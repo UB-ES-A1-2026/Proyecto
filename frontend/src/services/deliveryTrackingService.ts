@@ -38,6 +38,9 @@ export type DeliveryTracking = {
   history: { status: TrackingStep; at: string }[];
   // Solo para el arrendatario, con rider y antes de «Entregada».
   deliveryCode: string | null;
+  // Si el propietario ya ha confirmado las fotos del estado (US-09.02, #464). Sin ellas, ni «Ya tengo
+  // el objeto» ni la recogida del rider funcionan.
+  deliveryPhotosConfirmed: boolean;
 };
 
 // Respuesta de la API de T13 (GET /api/entregas/:id y las acciones): `steps` son todos los pasos del
@@ -60,6 +63,7 @@ export type ApiDeliveryTracking = {
   returnedAt: string | null;
   rider: { id: string; username: string } | null;
   deliveryCode: string | null;
+  deliveryPhotosConfirmed: boolean;
 };
 
 // De la respuesta de la API a lo que pinta la vista: los pasos alcanzados con su hora y, después
@@ -92,6 +96,7 @@ export function toDeliveryTracking(api: ApiDeliveryTracking): DeliveryTracking {
     deliveryStatus: api.status,
     history,
     deliveryCode: api.deliveryCode,
+    deliveryPhotosConfirmed: api.deliveryPhotosConfirmed,
   };
 }
 
