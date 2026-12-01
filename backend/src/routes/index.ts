@@ -17,6 +17,7 @@ import { reservationCancellationRoutes } from './reservationCancellationRoutes.j
 import { reservationDecisionRoutes } from './reservationDecisionRoutes.js';
 import { itemRoutes } from './itemRoutes.js';
 import { neighborhoodRoutes } from './neighborhoodRoutes.js';
+import { notificationRoutes } from './notificationRoutes.js';
 import { photoRoutes } from './photoRoutes.js';
 import { ratingRoutes } from './ratingRoutes.js';
 import { riderRoutes } from './riderRoutes.js';
@@ -55,3 +56,4 @@ apiRoutes.use(photoRoutes);
 apiRoutes.use(ratingRoutes);
 apiRoutes.use(deliveryTrackingRoutes);
 apiRoutes.use(riderJobRoutes);
+apiRoutes.use(notificationRoutes);
