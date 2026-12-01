@@ -3,11 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenIncident } from '../components/OpenIncident';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import type { OpenedIncident } from '../services/incidentService';
 import type { DecidedReservation } from '../services/reservationDecisionService';
 import {
   getMyReservations,
@@ -208,6 +210,29 @@ export function MyReservationsPage() {
     );
   }
 
+  // Al abrir una incidencia (US-09.01, #468), la solicitud pasa a «Incidencia abierta» sin esperar a
+  // la lista; después se vuelve a pedir para traer el estado real de la fianza.
+  function handleIncidentOpened(reservationId: string, opened: OpenedIncident) {
+    const incident = {
+      id: opened.id,
+      type: opened.type,
+      status: opened.status,
+      createdAt: opened.createdAt,
+    };
+    setReservations(
+      (current) =>
+        current && {
+          ...current,
+          received: current.received.map((reservation) =>
+            reservation.id === reservationId
+              ? { ...reservation, incident, canOpenIncident: false }
+              : reservation,
+          ),
+        },
+    );
+    refreshReservations();
+  }
+
   // Si falla, la tarjeta se queda como estaba: el aviso ya explica lo que ha pasado.
   function refreshReservations() {
     if (!token) return;
@@ -217,7 +242,8 @@ export function MyReservationsPage() {
   }
 
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
-  // ancha: aceptar y rechazar en las recibidas, y cancelar en las dos (US-04.05).
+  // ancha: aceptar y rechazar en las recibidas, abrir una incidencia en las recibidas (US-09.01) y cancelar
+  // en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
     return (
       <>
@@ -229,6 +255,12 @@ export function MyReservationsPage() {
             onOutdated={refreshReservations}
           />
         )}
+        <OpenIncident
+          reservation={reservation}
+          role={role}
+          onOpened={handleIncidentOpened}
+          onOutdated={refreshReservations}
+        />
         <CancelReservation
           reservation={reservation}
           role={role}
