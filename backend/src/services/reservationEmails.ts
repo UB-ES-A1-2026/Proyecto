@@ -114,7 +114,8 @@ export function buildReservationEmail(
 ): BuiltEmail {
   const template = TEMPLATES[kind];
   const recipient = data[template.recipient];
-  const subject = template.sentence(data);
+  // Un título o un nombre con saltos de línea no puede partir el asunto.
+  const subject = template.sentence(data).replace(/\s+/g, ' ').trim();
   const dates = formatDateRange(data.startDate, data.endDate);
   const link = requestLink(appUrl, data.id, template.tab);
 

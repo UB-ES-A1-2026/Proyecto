@@ -123,6 +123,21 @@ describe('seguridad del contenido', () => {
     );
   });
 
+  it('los saltos de línea de un título o un nombre no parten el asunto', () => {
+    const multiline: ReservationEmailData = {
+      ...data,
+      itemTitle: 'Taladro\r\n  Bosch\n',
+      renter: { username: 'bru\nno', email: 'bruno@rentit.test' },
+    };
+
+    expect(buildReservationEmail('accepted', multiline, APP_URL).subject).toBe(
+      'Han aceptado tu solicitud de Taladro Bosch',
+    );
+    expect(buildReservationEmail('received', multiline, APP_URL).subject).toBe(
+      'bru no ya tiene tu Taladro Bosch',
+    );
+  });
+
   it('no incluye direcciones ni datos de entrega o pago', () => {
     const email = buildReservationEmail('accepted', data, APP_URL);
     const content = `${email.html}\n${email.text}`.toLowerCase();
