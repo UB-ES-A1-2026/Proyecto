@@ -33,7 +33,8 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
   held: 'Retenida',
   released: 'Liberada',
   charged: 'Ejecutada',
-  collected: 'Cobrada',
+  // ADR 0003: para el usuario, la fianza cobrada de un alquiler largo también está «Retenida».
+  collected: 'Retenida',
   returned: 'Devuelta',
 };
 
