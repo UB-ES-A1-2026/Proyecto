@@ -8,6 +8,7 @@ import {
   findReservationForDecision,
   rejectIfPending,
 } from '../repositories/reservationDecisionRepository.js';
+import { sendReservationEmail } from './emailService.js';
 import { capture, release } from './paymentGateway.js';
 import {
   EXPIRED_MESSAGE,
@@ -97,6 +98,9 @@ export async function acceptReservation(
   if (result.outcome === 'expired') {
     throw new AppError(409, EXPIRED_MESSAGE);
   }
+
+  // Ya aceptada y guardada: avisa por correo al arrendatario (US-06.04). Nunca hace fallar la acción.
+  await sendReservationEmail('accepted', id);
 
   return toReservationDetail(await findReservationDetail(id), 'owner');
 }
