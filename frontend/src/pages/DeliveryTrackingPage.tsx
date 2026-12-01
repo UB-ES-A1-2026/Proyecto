@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { DeliveryPhotos } from '../components/DeliveryPhotos';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { useAuth } from '../context/useAuth';
@@ -15,6 +16,7 @@ import {
   type DeliveryTracking,
 } from '../services/deliveryTrackingService';
 import type { StreamEvent } from '../services/eventStreamService';
+import { NO_STATE_PHOTOS_MESSAGE } from '../services/statePhotoService';
 import {
   buildSteps,
   describeMode,
@@ -194,6 +196,14 @@ export function DeliveryTrackingPage() {
       // field "code"): si no, el rider vería «Este paso ya no está disponible».
       if (requestError instanceof ApiError && requestError.field === 'code') {
         setCodeError(requestError.message);
+      } else if (
+        requestError instanceof ApiError &&
+        requestError.status === 409 &&
+        requestError.message === NO_STATE_PHOTOS_MESSAGE
+      ) {
+        // Faltan las fotos del estado (US-09.02): se dice eso, no que el paso ya no está disponible.
+        setActionError(requestError.message);
+        load();
       } else if (requestError instanceof ApiError && requestError.status === 409) {
         // Alguien ya ha cambiado el estado (otra pestaña, doble clic): se enseña el actual.
         setNotice(OUTDATED_MESSAGE);
@@ -243,6 +253,9 @@ export function DeliveryTrackingPage() {
   const delivered = isDelivered(current);
   const isRenter = current.role === 'renter';
   const riderStep = current.role === 'rider' ? nextRiderStep(current.deliveryStatus) : null;
+  // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
+  const waitingPhotos = !current.deliveryPhotosConfirmed;
+  const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
   const facts = [
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
@@ -344,6 +357,18 @@ export function DeliveryTrackingPage() {
 
         <StepList steps={steps} />
 
+        {current.role !== 'rider' && (
+          <DeliveryPhotos
+            reservationId={id}
+            role={current.role}
+            mode={current.mode}
+            owner={current.owner.username}
+            renter={current.renter.username}
+            photosConfirmed={current.deliveryPhotosConfirmed}
+            onConfirmed={load}
+          />
+        )}
+
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}
         {isRenter && current.mode === 'rider' && current.deliveryCode && !delivered && (
           <p className="tracking-code">
@@ -373,10 +398,19 @@ export function DeliveryTrackingPage() {
                 <span>Recógela en: {current.pickupAddress}</span>
               </p>
             )}
+            {waitingPhotos && (
+              <p className="tracking-waiting">
+                <Icon name="photo_camera" />
+                <span>
+                  {current.owner.username} todavía no ha subido las fotos del estado. Cuando las
+                  confirme, podrás marcar que ya tienes el objeto.
+                </span>
+              </p>
+            )}
             <button
               type="button"
               className="button-primary tracking-action"
-              disabled={submitting}
+              disabled={submitting || waitingPhotos}
               onClick={() => setDialog('received')}
             >
               Ya tengo el objeto
@@ -436,7 +470,20 @@ export function DeliveryTrackingPage() {
                 )}
               </div>
             )}
-            <button type="submit" className="button-primary tracking-action" disabled={submitting}>
+            {riderWaiting && (
+              <p className="tracking-waiting">
+                <Icon name="photo_camera" />
+                <span>
+                  El propietario todavía no ha subido las fotos del estado. Espera a que las
+                  confirme antes de ir a recogerlo.
+                </span>
+              </p>
+            )}
+            <button
+              type="submit"
+              className="button-primary tracking-action"
+              disabled={submitting || riderWaiting}
+            >
               {submitting ? 'Guardando…' : `Marcar como ${STEP_LABELS[riderStep]}`}
             </button>
           </form>
