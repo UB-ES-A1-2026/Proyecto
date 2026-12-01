@@ -1,6 +1,6 @@
 // Envío de correos de mejor esfuerzo (US-06.04, #472).
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/services/mailGateway.js', () => ({
   sendMail: vi.fn(async () => {}),
@@ -10,7 +10,10 @@ vi.mock('../../src/repositories/reservationEmailRepository.js', () => ({
 }));
 
 import { findReservationForEmail } from '../../src/repositories/reservationEmailRepository.js';
-import { sendReservationEmail } from '../../src/services/emailService.js';
+import {
+  SEND_TIMEOUT_MS,
+  sendReservationEmail,
+} from '../../src/services/emailService.js';
 import { sendMail } from '../../src/services/mailGateway.js';
 
 const reservation = {
@@ -77,5 +80,37 @@ describe('sendReservationEmail', () => {
       ['received', 'ana@rentit.test', 'ana'],
       ['returned', 'ana@rentit.test', 'ana'],
     ]);
+  });
+});
+
+describe('límite de tiempo del envío', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('si el envío no termina, se corta a los 5 s, se registra y no lanza', async () => {
+    vi.useFakeTimers();
+    vi.mocked(findReservationForEmail).mockResolvedValue(reservation);
+    vi.mocked(sendMail).mockReturnValue(new Promise<void>(() => {}));
+
+    const done = sendReservationEmail('accepted', 'r1');
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    await expect(done).resolves.toBeUndefined();
+
+    expect(SEND_TIMEOUT_MS).toBe(5000);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('accepted'),
+      'tiempo agotado',
+    );
+  });
+
+  it('si el envío termina a tiempo, no deja el temporizador pendiente', async () => {
+    vi.useFakeTimers();
+    vi.mocked(findReservationForEmail).mockResolvedValue(reservation);
+
+    await sendReservationEmail('accepted', 'r1');
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(console.error).not.toHaveBeenCalled();
   });
 });
