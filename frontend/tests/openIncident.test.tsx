@@ -203,6 +203,7 @@ describe('Formulario de la incidencia', () => {
       within(detail).getByText('El campo "descripción" no es correcto, revísalo.'),
     ).toBeInTheDocument();
     expect(within(detail).getByLabelText('Descripción')).toBeInvalid();
+    expect(within(detail).getByRole('radio', { name: 'Daño' })).toHaveFocus();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -288,7 +289,7 @@ describe('Confirmar y abrir (criterios 3 y 6)', () => {
 
     const detail = screen.getByRole('region', REGION);
     const notice = await within(detail).findByText(/Incidencia abierta · Daño/);
-    expect(notice).toHaveTextContent('Fianza: Retenida');
+    expect(await within(detail).findByText(/Fianza: Retenida/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(detail).queryByRole('button', { name: 'Abrir incidencia' })).toBeNull();
     expect(within(detail).queryByLabelText('Descripción')).toBeNull();
@@ -301,6 +302,27 @@ describe('Confirmar y abrir (criterios 3 y 6)', () => {
       description: 'El portabrocas llegó roto.',
     });
     expect(new Headers(post?.[1]?.headers).get('Authorization')).toBe('Bearer token-de-ana');
+  });
+
+  it('si falla la nueva petición de la lista, la incidencia y «Fianza: Retenida» se quedan', async () => {
+    wideScreen();
+    mockApi({
+      'GET /usuarios/me/reservas': [
+        list([reservation()]),
+        Response.json({ error: 'Error interno.' }, { status: 500 }),
+      ],
+      'POST /reservas/r1/incidencia': Response.json(INCIDENT, { status: 201 }),
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/mis-solicitudes');
+    const dialog = await fillAndConfirm(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir incidencia' }));
+
+    const detail = screen.getByRole('region', REGION);
+    expect(await within(detail).findByText(/Incidencia abierta · Daño/)).toBeInTheDocument();
+    expect(await within(detail).findByText(/Fianza: Retenida/)).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Abrir incidencia' })).toBeNull();
   });
 
   it('con un 409 enseña el mensaje de la API en la ventana, no deja confirmar y al cerrar actualiza la lista', async () => {
@@ -412,6 +434,23 @@ describe('La incidencia abierta en la tarjeta', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText(/Incidencia abierta/)).toBeNull();
+  });
+
+  it('una fianza cobrada (alquiler largo) también se enseña como «Retenida»', () => {
+    render(
+      <MemoryRouter>
+        <ReservationCard
+          reservation={reservation({
+            canOpenIncident: false,
+            incident: { id: 'i1', type: 'damage', status: 'open', createdAt: INCIDENT.createdAt },
+            depositStatus: 'collected',
+          })}
+          role="received"
+          view="detail"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Incidencia abierta · Daño/)).toHaveTextContent('Fianza: Retenida');
   });
 
   it('sin depositStatus solo dice la incidencia', () => {

@@ -47,6 +47,8 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstTypeRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const descriptionId = useId();
@@ -79,6 +81,9 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
       text.length === 0 || text.length > MAX_INCIDENT_DESCRIPTION ? DESCRIPTION_ERROR : null;
     setTypeError(typeProblem);
     setDescriptionError(descriptionProblem);
+    // El foco va al primer campo con error.
+    if (typeProblem) firstTypeRef.current?.focus();
+    else if (descriptionProblem) descriptionRef.current?.focus();
     if (typeProblem || descriptionProblem) return;
     setConfirming(true);
   }
@@ -104,13 +109,13 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
           </h4>
           <fieldset
             className="incident-types"
-            aria-invalid={typeError ? true : undefined}
             aria-describedby={typeError ? typeErrorId : undefined}
           >
             <legend>Tipo</legend>
-            {INCIDENT_TYPES.map((option) => (
+            {INCIDENT_TYPES.map((option, index) => (
               <label key={option.value} className="incident-type">
                 <input
+                  ref={index === 0 ? firstTypeRef : undefined}
                   type="radio"
                   name={`incident-type-${reservation.id}`}
                   value={option.value}
@@ -133,6 +138,7 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
             <label htmlFor={descriptionId}>Descripción</label>
             <textarea
               id={descriptionId}
+              ref={descriptionRef}
               value={description}
               rows={4}
               aria-invalid={descriptionError ? true : undefined}
