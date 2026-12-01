@@ -7,6 +7,16 @@ import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
 import { createTestReservation } from '../helpers/reservations.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
+import { publish } from '../../src/services/realtimeService.js';
+
+// El canal en tiempo real de verdad, pero espiado: así se comprueba a quién avisa al confirmar.
+vi.mock('../../src/services/realtimeService.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../src/services/realtimeService.js')
+    >();
+  return { ...actual, publish: vi.fn(actual.publish) };
+});
 
 // Fotos del estado antes de entregar el objeto (US-09.02, #77, tarea #454). El bucket se sustituye
 // por uno en memoria, como en photos.test.ts: se prueban las reglas del backend, no el proveedor.
@@ -69,6 +79,7 @@ beforeEach(async () => {
   bucket.files.clear();
   bucket.deleted.length = 0;
   bucket.onRead = null;
+  vi.mocked(publish).mockClear();
 });
 
 async function loginAs(email: string): Promise<string> {
@@ -466,6 +477,28 @@ describe('POST /api/entregas/:id/fotos/entrega/confirmar («Confirmar fotos»)',
     await uploadPhoto(id, ownerToken);
 
     expect((await confirmPhotos(id, renterToken)).status).toBe(403);
+  });
+
+  it('tells the renter, the owner and the rider in real time, and nobody if it fails', async () => {
+    const users = await setUp('rider');
+    await uploadPhoto(users.id, users.ownerToken);
+
+    await confirmPhotos(users.id, users.ownerToken);
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    const [userIds, type, data] = vi.mocked(publish).mock.calls[0]!;
+    expect(userIds).toHaveLength(3);
+    expect(userIds).toContain(users.owner.id);
+    expect(type).toBe('entrega.estado');
+    expect(data).toEqual({
+      reservationId: users.id,
+      status: 'assigned',
+      at: expect.any(String),
+    });
+
+    vi.mocked(publish).mockClear();
+    expect((await confirmPhotos(users.id, users.ownerToken)).status).toBe(409);
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it('once confirmed, the renter can mark «Ya tengo el objeto»', async () => {
