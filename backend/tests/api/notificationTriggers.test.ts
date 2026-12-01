@@ -311,6 +311,49 @@ describe('entrega', () => {
     expect(await notificationsOf(rider.id)).toEqual([]);
   });
 
+  it('cuando va de camino y cuando lo entrega, avisa a los dos', async () => {
+    const { owner, renter, item } = await setUp();
+    const rider = await createTestUser({
+      username: 'rita',
+      email: 'rita@rentit.test',
+    });
+    const riderToken = await loginAs('rita@rentit.test');
+    const reservation = await createTestReservation(item.id, renter.id, {
+      startDate: START,
+      endDate: END,
+      status: 'paid',
+    });
+    await withDelivery(reservation.id, 'rider', {
+      status: 'assigned',
+      riderId: rider.id,
+    });
+
+    for (const body of [
+      { status: 'picked_up' },
+      { status: 'on_the_way' },
+      { status: 'delivered', code: '048213' },
+    ]) {
+      const response = await post(
+        `/entregas/${reservation.id}/estado`,
+        riderToken,
+        body,
+      );
+      expect(response.status).toBe(200);
+    }
+
+    const messages = [
+      `El rider ha recogido ${item.title}`,
+      `${item.title} va de camino`,
+      `Se ha entregado ${item.title}`,
+    ];
+    for (const user of [owner, renter]) {
+      expect(
+        (await notificationsOf(user.id)).map(({ message }) => message),
+      ).toEqual(messages);
+    }
+    expect(await notificationsOf(rider.id)).toEqual([]);
+  });
+
   it('«Ya tengo el objeto» avisa solo al propietario', async () => {
     const { owner, renter, item, renterToken } = await setUp();
     const reservation = await createTestReservation(item.id, renter.id, {
@@ -396,4 +439,59 @@ describe('valoraciones', () => {
       expect(await notificationsOf(authorUser.id)).toEqual([]);
     },
   );
+});
+
+describe('repetir o fallar', () => {
+  it('si el rider acepta dos veces el mismo trabajo, solo avisa una vez a cada uno', async () => {
+    const { renter, item } = await setUp();
+    await createTestRider('approved');
+    const riderToken = await loginAs('rider@rentit.test');
+    const reservation = await createTestReservation(item.id, renter.id, {
+      startDate: START,
+      endDate: END,
+      status: 'paid',
+    });
+    await withDelivery(reservation.id, 'rider', { status: 'pending' });
+
+    expect(
+      (await post(`/trabajos/${reservation.id}/aceptar`, riderToken)).status,
+    ).toBe(200);
+    expect(
+      (await post(`/trabajos/${reservation.id}/aceptar`, riderToken)).status,
+    ).toBe(200);
+
+    expect(await prisma.notification.count()).toBe(2);
+  });
+
+  it('valorar dos veces no repite el aviso', async () => {
+    const { renter, item, renterToken } = await setUp();
+    const reservation = await createTestReservation(item.id, renter.id, {
+      status: 'finished',
+    });
+    const body = { score: 4, comment: null };
+
+    await post(`/reservas/${reservation.id}/valoracion`, renterToken, body);
+    const again = await post(
+      `/reservas/${reservation.id}/valoracion`,
+      renterToken,
+      body,
+    );
+
+    expect(again.status).toBe(409);
+    expect(await prisma.notification.count()).toBe(1);
+  });
+
+  it('aceptar una solicitud ya aceptada (409) no vuelve a avisar', async () => {
+    const { renter, item, ownerToken } = await setUp();
+    const reservation = await createTestReservation(item.id, renter.id, {
+      startDate: START,
+      endDate: END,
+    });
+
+    await post(`/reservas/${reservation.id}/aceptar`, ownerToken);
+    const again = await post(`/reservas/${reservation.id}/aceptar`, ownerToken);
+
+    expect(again.status).toBe(409);
+    expect(await prisma.notification.count()).toBe(1);
+  });
 });
