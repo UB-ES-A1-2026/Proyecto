@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-09.05 Marcar que el objeto ha vuelto en buen estado · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-09.05 Marcar que el objeto ha vuelto en buen estado</h1>
+      <p class="wf-historia">Como <strong>propietario</strong>, quiero <strong>decir que mi objeto ha vuelto en buen estado</strong>, para <strong>que el arrendatario recupere la fianza sin esperar 48 h</strong>.</p>
+      <p class="wf-meta">Issue #460 · Tarea #469 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por el equipo, 01/12/2026</p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Hola, ana</h3>
+            <p class="wf-texto">Alquila objetos a tus vecinos.</p>
+            <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>El propietario pulsa «Mis solicitudes» de la cabecera y llega a <code>/mis-solicitudes</code> (US-04.02).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Mis solicitudes» y clic en el alquiler «Finalizada» de «Recibidas»</p>
+
+    <section class="wf-pantalla" data-captura="2-lista-y-detalle">
+      <h2><span class="wf-paso">2</span>Lista y detalle: el alquiler «Finalizada» elegido <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 0</p>
+                <div class="wf-caja">No tienes solicitudes abiertas</div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2</p>
+                <div class="wf-opcion wf-activo"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>Proyector Full HD</strong> · 9 dic <span class="wf-chip">Pendiente</span></p></div>
+              </div>              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov. 2026 <span class="wf-chip">Finalizada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 26 de noviembre de 2026 al 28 de noviembre de 2026</p>
+                  <p class="wf-texto">Alquiler: 18,00 € · Total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Finalizada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 20 de noviembre de 2026</p>
+                </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                <span class="wf-boton wf-secundario">Valorar a bruno</span>
+                <p class="wf-texto">Fianza: <strong>Retenida</strong> <span class="wf-marca">1</span></p>
+                <div class="wf-fila">
+                  <span class="wf-boton wf-secundario">Abrir incidencia</span><span class="wf-marca">2</span>
+                  <span class="wf-boton">Ha vuelto en buen estado</span><span class="wf-marca">3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Fianza «Retenida»: el alquiler está «Finalizada» hace menos de 48 h y la fianza aún no se ha liberado. En pantallas estrechas (menos de 1360 px) y en el móvil, la lista de siempre con la tarjeta desplegable, con los mismos botones dentro.</li>
+        <li>«Abrir incidencia» lleva al formulario de US-09.01 (solo se muestra aquí, no es parte de esta historia). «Valorar a bruno» es de US-08.02 y sale en cualquier alquiler «Finalizada» que aún no se ha valorado.</li>
+        <li>Solo sale al <strong>propietario</strong> de ese alquiler, con el alquiler «Finalizada» hace menos de 48 h, sin incidencia y con la fianza «Retenida». Si no se cumple algo de eso, no sale el botón y la API responde 409. Abre la ventana de confirmación.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ha vuelto en buen estado»</p>
+
+    <section class="wf-pantalla" data-captura="3-confirmar">
+      <h2><span class="wf-paso">3</span>Ventana de confirmación <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">¿Ha vuelto en buen estado?</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · del 26 al 28 de noviembre</p>
+                <p class="wf-aviso">¿Ha vuelto en buen estado? Se liberará la fianza y ya no podrás abrir una incidencia. <span class="wf-marca">1</span></p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario">Volver</span>
+                <span class="wf-boton">Ha vuelto en buen estado</span><span class="wf-marca">2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto de la historia. Avisa de que es definitivo: ya no se podrá abrir una incidencia de este alquiler.</li>
+        <li>Confirma y llama al endpoint de la tarea de backend de Marc (aún no existe). Los textos de «Volver» y del botón de confirmar, y el estado mientras se procesa, son propuestos: la historia no los fija. «Volver» o «×» cierran sin cambiar nada.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ha vuelto en buen estado» de la ventana y falla Stripe</p>
+
+    <section class="wf-pantalla" data-captura="4-error">
+      <h2><span class="wf-paso">4</span>Error: no se ha podido liberar la fianza <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">¿Ha vuelto en buen estado?</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · del 26 al 28 de noviembre</p>
+                <p class="wf-aviso">¿Ha vuelto en buen estado? Se liberará la fianza y ya no podrás abrir una incidencia.</p>
+                <p class="wf-error">No se ha podido liberar la fianza. Inténtalo de nuevo. <span class="wf-marca">1</span></p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario">Volver</span>
+                <span class="wf-boton">Ha vuelto en buen estado</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto de la historia. No cambia nada: la fianza sigue «Retenida», los dos botones siguen en el detalle y se puede reintentar. Si la API responde 409 (con incidencia, pasadas las 48 h o con la fianza ya liberada), el mensaje exacto no lo fija la historia: se propone cerrar la ventana y actualizar el detalle.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ha vuelto en buen estado» de la ventana y todo va bien</p>
+
+    <section class="wf-pantalla" data-captura="5-destino">
+      <h2><span class="wf-paso">5</span>Destino: el alquiler con la fianza «Liberada» <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 0</p>
+                <div class="wf-caja">No tienes solicitudes abiertas</div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2</p>
+                <div class="wf-opcion wf-activo"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>Proyector Full HD</strong> · 9 dic <span class="wf-chip">Pendiente</span></p></div>
+              </div>              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov. 2026 <span class="wf-chip">Finalizada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 26 de noviembre de 2026 al 28 de noviembre de 2026</p>
+                  <p class="wf-texto">Alquiler: 18,00 € · Total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Finalizada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 20 de noviembre de 2026</p>
+                </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                <span class="wf-boton wf-secundario">Valorar a bruno</span>
+                <p class="wf-texto">Fianza: <strong>Liberada</strong> <span class="wf-marca">1</span><span class="wf-marca">2</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Vuelve al mismo alquiler elegido en «Recibidas». Fianza «Liberada» (o «Devuelta» si ya se había cobrado) y ya no salen «Abrir incidencia» ni «Ha vuelto en buen estado».</li>
+        <li>Tampoco salen con incidencia abierta, pasadas las 48 h o con la fianza ya liberada (la API responde 409). Solo lo ve el propietario del alquiler.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">El arrendatario abre «Mis solicitudes»</p>
+
+    <section class="wf-pantalla" data-captura="6-arrendatario">
+      <h2><span class="wf-paso">6</span>Lo que ve el arrendatario <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-opcion wf-activo"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov <span class="wf-chip">Finalizada</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 0</p>
+                <div class="wf-caja">Todavía no has recibido solicitudes.</div>
+              </div>              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 26–28 nov. 2026 <span class="wf-chip">Finalizada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 26 de noviembre de 2026 al 28 de noviembre de 2026</p>
+                  <p class="wf-texto">Alquiler: 18,00 € · Total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Finalizada</p>
+                  <p class="wf-texto">Propietario: ana</p>
+                  <p class="wf-texto">Enviada el 20 de noviembre de 2026</p>
+                </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                <span class="wf-boton wf-secundario">Valorar</span>
+                <p class="wf-texto">Fianza: <strong>Liberada</strong> <span class="wf-marca">1</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Ve la fianza «Liberada» en «Enviadas» (o «Devuelta», si se le había cobrado) sin esperar las 48 h, y recibe una notificación en la campana (US-06.03). Sin botones de fianza: solo el propietario actúa.</li>
+      </ol>
+    </section>
+  </body>
+</html>
