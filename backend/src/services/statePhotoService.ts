@@ -22,6 +22,7 @@ import {
   phaseConfirmedWithout,
 } from '../repositories/statePhotoRepository.js';
 import { loadTracking } from './deliveryTrackingService.js';
+import { publish } from './realtimeService.js';
 import {
   newPhotoKey,
   validatePhotoRequest,
@@ -279,5 +280,17 @@ export async function confirmStatePhotoPhase(
   if ((await confirmStatePhotos(reservationId, phase, now)) === 0) {
     throw new AppError(409, ALREADY_CONFIRMED_MESSAGE);
   }
+
+  // Avisa en tiempo real, como cada paso del seguimiento (US-05.02): la pantalla del arrendatario y
+  // la del rider vuelven a pedir la entrega y ven que ya pueden seguir (petición de Kai en #465).
+  const { reservation, delivery } = loaded;
+  const userIds = [reservation.renterId, reservation.item.ownerId];
+  if (delivery.riderId) userIds.push(delivery.riderId);
+  publish(userIds, 'entrega.estado', {
+    reservationId,
+    status: delivery.status,
+    at: now.toISOString(),
+  });
+
   return getStatePhotos(userId, reservationId);
 }
