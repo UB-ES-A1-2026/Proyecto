@@ -166,6 +166,8 @@ const SECTIONS: HelpSection[] = [
       'En «Mis solicitudes», abre una reserva pagada y pulsa «Ver entrega». La ven el arrendatario, el propietario y el rider.',
       'Verás los pasos de la entrega con su fecha y hora. Con rider: «Asignada», «Recogida», «En camino» y «Entregada». Sin rider: «Pendiente de entrega» y «Entregada». Después siguen «En curso» y «Finalizada». La pantalla se actualiza sola cuando cambia algo.',
       'Con rider, si eres quien alquila, verás «Tu código de entrega». Enséñaselo al rider cuando te dé el objeto: lo necesita para marcar «Entregada».',
+      // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
+      'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
       'Cuando lo devuelvas, pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada».',
     ],
