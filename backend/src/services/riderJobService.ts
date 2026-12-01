@@ -1,5 +1,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 21/11/2026
 // Trabajos del rider (US-10.01, #292). Contrato en el issue.
+import { findReservationForTracking } from '../repositories/deliveryTrackingRepository.js';
+import { notify } from './notificationService.js';
+import { deliveryChanged } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import {
   claimJob,
@@ -109,5 +112,7 @@ export async function acceptJob(
   }
 
   notifyAssigned(job, userId, now);
+  const reservation = await findReservationForTracking(job.id);
+  if (reservation) await notify(deliveryChanged(reservation, 'assigned'));
   return toMyJob(current ?? job);
 }
