@@ -58,22 +58,18 @@ describe('notify', () => {
     ]);
 
     expect(publish).toHaveBeenCalledTimes(1);
-    expect(publish).toHaveBeenCalledWith(
-      ['ana'],
-      'notificacion.nueva',
-      {
-        unreadCount: 3,
-        notification: {
-          id: 'n1',
-          type: 'request_received',
-          message: 'bruno te ha enviado una solicitud de Taladro',
-          read: false,
-          createdAt,
-          reservationId: 'r1',
-          link: '/mis-solicitudes?pestana=recibidas&solicitud=r1',
-        },
+    expect(publish).toHaveBeenCalledWith(['ana'], 'notificacion.nueva', {
+      unreadCount: 3,
+      notification: {
+        id: 'n1',
+        type: 'request_received',
+        message: 'bruno te ha enviado una solicitud de Taladro',
+        read: false,
+        createdAt,
+        reservationId: 'r1',
+        link: '/mis-solicitudes?pestana=recibidas&solicitud=r1',
       },
-    );
+    });
   });
 
   it('si no se pueden guardar, lo registra y no lanza', async () => {
@@ -91,6 +87,38 @@ describe('notify', () => {
       'No se han podido crear las notificaciones:',
       'BD caída',
     );
+    consoleError.mockRestore();
+  });
+
+  it('si falla el aviso en tiempo real de uno, los demás lo reciben igual', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const stored = (userId: string, id: string) => ({
+      id,
+      userId,
+      type: 'request_rejected' as const,
+      message: 'Han rechazado tu solicitud de Taladro',
+      read: false,
+      createdAt,
+      reservationId: null,
+      reservation: null,
+    });
+    vi.mocked(insertNotifications).mockResolvedValue([
+      stored('bruno', 'n1'),
+      stored('carla', 'n2'),
+    ]);
+    vi.mocked(countUnreadNotifications)
+      .mockRejectedValueOnce(new Error('BD caída'))
+      .mockResolvedValueOnce(1);
+
+    await notify([
+      { userId: 'bruno', type: 'request_rejected', message: 'x' },
+      { userId: 'carla', type: 'request_rejected', message: 'x' },
+    ]);
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(publish).mock.calls[0]![0]).toEqual(['carla']);
     consoleError.mockRestore();
   });
 });

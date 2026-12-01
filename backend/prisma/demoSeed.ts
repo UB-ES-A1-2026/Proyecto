@@ -733,6 +733,9 @@ export async function upsertDemoModerations(
   return DEMO_MODERATIONS.length;
 }
 
+// Sin leer en la demo: lo que aún espera algo de quien lo recibe (US-06.03).
+const UNREAD_TYPES = new Set(['request_received', 'request_accepted']);
+
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 // Avisos de la campana de las solicitudes de DEMO_RESERVATIONS (US-06.03, #71), con los mismos
 // textos que genera la API: las pendientes y aceptadas, sin leer; el resto, leídas. Necesita que
@@ -785,8 +788,6 @@ export async function upsertDemoNotifications(
   });
   return rows.length;
 }
-
-const UNREAD_TYPES = new Set(['request_received', 'request_accepted']);
 
 function demoNotices(
   reservation: NoticeReservation,

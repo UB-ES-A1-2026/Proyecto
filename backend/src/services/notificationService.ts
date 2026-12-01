@@ -102,13 +102,18 @@ export async function markAsRead(userId: string, id: string): Promise<void> {
   }
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'error desconocido';
+}
+
 // Guarda los avisos y los publica en el canal de tiempo real (ADR 0004) para que la campana
 // cambie sin recargar. Se llama DESPUÉS de guardar la acción y nunca la hace fallar: si algo va
 // mal, se registra en el log y la acción sigue (el aviso es secundario).
 export async function notify(notifications: NewNotification[]): Promise<void> {
   if (notifications.length === 0) return;
+  let created: Awaited<ReturnType<typeof insertNotifications>>;
   try {
-    const created = await insertNotifications(
+    created = await insertNotifications(
       notifications.map(({ userId, type, message, reservationId }) => ({
         userId,
         type,
@@ -116,17 +121,27 @@ export async function notify(notifications: NewNotification[]): Promise<void> {
         reservationId: reservationId ?? null,
       })),
     );
-    for (const { userId, ...notification } of created) {
+  } catch (error) {
+    console.error(
+      'No se han podido crear las notificaciones:',
+      errorText(error),
+    );
+    return;
+  }
+
+  // Ya están guardadas: si falla el aviso de uno, los demás lo reciben igual y lo ven al recargar.
+  for (const { userId, ...notification } of created) {
+    try {
       const unreadCount = await countUnreadNotifications(userId);
       publish([userId], 'notificacion.nueva', {
         unreadCount,
         notification: toView(userId, notification),
       });
+    } catch (error) {
+      console.error(
+        'No se ha podido avisar en tiempo real de una notificación:',
+        errorText(error),
+      );
     }
-  } catch (error) {
-    console.error(
-      'No se han podido crear las notificaciones:',
-      error instanceof Error ? error.message : 'error desconocido',
-    );
   }
 }

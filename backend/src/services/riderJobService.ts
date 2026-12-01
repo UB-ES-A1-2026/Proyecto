@@ -86,6 +86,20 @@ function notifyAssigned(job: JobRecord, riderId: string, at: Date): void {
   }
 }
 
+// Aviso de la campana a las dos partes (US-06.03, #71). El trabajo ya es suyo: si leer la reserva
+// falla, se registra y la respuesta sigue siendo 200 (un reintento no volvería a avisar).
+async function notifyAssignedInBell(reservationId: string): Promise<void> {
+  try {
+    const reservation = await findReservationForTracking(reservationId);
+    if (reservation) await notify(deliveryChanged(reservation, 'assigned'));
+  } catch (error) {
+    console.error(
+      'No se ha podido avisar en la campana de la asignación',
+      error,
+    );
+  }
+}
+
 // POST /api/trabajos/:id/aceptar (:id es el de la reserva). Si otro rider se ha adelantado o el
 // trabajo ya no está disponible (cancelado o ya empezado), 409.
 export async function acceptJob(
@@ -112,7 +126,6 @@ export async function acceptJob(
   }
 
   notifyAssigned(job, userId, now);
-  const reservation = await findReservationForTracking(job.id);
-  if (reservation) await notify(deliveryChanged(reservation, 'assigned'));
+  await notifyAssignedInBell(job.id);
   return toMyJob(current ?? job);
 }
