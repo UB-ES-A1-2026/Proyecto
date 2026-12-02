@@ -2,34 +2,37 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>US-06.03 Notificaciones in-app y por email · wireframe</title>
+    <title>US-06.03 Ver mis notificaciones en la campana · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
   </head>
   <body>
     <header class="wf-doc">
-      <h1>US-06.03 Notificaciones in-app y por email</h1>
+      <h1>US-06.03 Ver mis notificaciones en la campana</h1>
       <p class="wf-historia">
-        Como <strong>usuario</strong>, quiero <strong>recibir notificaciones in-app y por email de los cambios de
-        estado</strong> para <strong>no perderme nada</strong>.
+        Como <strong>usuario con sesión</strong>, quiero <strong>ver en una campana los cambios de mis solicitudes</strong>,
+        para <strong>enterarme sin tener que ir a buscarlos</strong>.
       </p>
       <p class="wf-meta">
-        Issue #71 · Flujo propuesto: se confirma en el Sprint Planning · Wireframe de baja fidelidad · Generado con
-        asistencia de IA (Claude) – pendiente de revisar por el equipo en el Sprint Planning
+        Issue #71 · Dónde ocurre: en la cabecera de todas las pantallas, con la sesión iniciada · Wireframe de baja fidelidad
       </p>
-      <p class="wf-meta">Actualizado con asistencia de IA (Claude) tras el rediseño (#258), pendiente de revisar por el equipo</p>
+      <p class="wf-meta">
+        Rehecho al empezar el frontend (Sprint 3) tras partir la historia el 26/11: sin la parte del correo, que es US-06.04
+        (#447), y con los textos de la API (#466). Generado con asistencia de IA (Claude) – pendiente de revisión
+      </p>
     </header>
 
     <section class="wf-pantalla" data-captura="1-entrada">
-      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión <code>/</code></h2>
+      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier pantalla con sesión <code>/</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
-              <span class="wf-boton wf-secundario">Campana · 3</span><span class="wf-marca">1</span>
               <span class="wf-enlace">Mis objetos</span>
               <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+              <span class="wf-chip">Campana · 3</span><span class="wf-marca">1</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
           </nav>
           <div class="wf-contenido">
             <h3 class="wf-h1">Hola, bruno</h3>
@@ -37,9 +40,18 @@
             <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
           </div>
         </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 3</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Hola, bruno</h3>
+            <p class="wf-texto">Alquila objetos a tus vecinos.</p>
+            <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 1: icono de campana en la cabecera con el contador de no leídas. En el dibujo, «Campana · 3» representa el icono con el número.</li>
+        <li>Criterio 1: icono de campana con el número de avisos sin leer, al lado de la ayuda; en el móvil, también arriba. Con 0 no sale ningún número y, con más de 99, «99+» (propuesto). Un lector de pantalla lee «Notificaciones, 3 sin leer». No sale sin sesión ni en el panel de administración, que no tiene la cabecera de la web. El número cambia sin recargar (<code>notificacion.nueva</code>); si el canal falla, se consulta cada 5 s, como en el seguimiento.</li>
       </ol>
     </section>
 
@@ -52,30 +64,72 @@
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
-              <span class="wf-boton wf-secundario">Campana · 3</span>
               <span class="wf-enlace">Mis objetos</span>
               <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+              <span class="wf-chip">Campana · 3</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
           </nav>
           <div class="wf-contenido">
-            <div class="wf-tarjeta">
-              <h4>Notificaciones <span class="wf-marca">1</span></h4>
-              <div class="wf-fila">
-                <button type="button" class="wf-boton wf-ancho">No leída · Han aceptado tu solicitud de Taladro percutor Bosch · hoy, 10:20</button>
-                <button type="button" class="wf-boton wf-ancho">No leída · Se ha entregado Tienda de campaña · ayer, 17:45</button>
-                <button type="button" class="wf-boton wf-ancho">No leída · Se ha devuelto Bicicleta de paseo · 28 nov. 2026, 12:05</button>
-                <button type="button" class="wf-boton wf-secundario wf-ancho">Leída · Has recibido una solicitud de Escalera plegable · 25 nov. 2026, 09:30</button>
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <h4>Notificaciones <span class="wf-marca">1</span></h4>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● Han aceptado tu solicitud de Taladro percutor Bosch</strong> <span class="wf-marca">2</span></p>
+                  <p class="wf-ayuda">02/12/2026, 10:20 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● El rider ha recogido Hidrolimpiadora Kärcher</strong> </p>
+                  <p class="wf-ayuda">02/12/2026, 09:45 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● ana te ha valorado por el alquiler de Tienda de campaña</strong> </p>
+                  <p class="wf-ayuda">01/12/2026, 17:45 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto">marta te ha enviado una solicitud de Proyector Full HD <span class="wf-marca">3</span></p>
+                  <p class="wf-ayuda">25/11/2026, 09:30</p>
+                </div>
               </div>
             </div>
           </div>
         </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 3</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <h4>Notificaciones </h4>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● Han aceptado tu solicitud de Taladro percutor Bosch</strong> </p>
+                  <p class="wf-ayuda">02/12/2026, 10:20 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● El rider ha recogido Hidrolimpiadora Kärcher</strong> </p>
+                  <p class="wf-ayuda">02/12/2026, 09:45 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>● ana te ha valorado por el alquiler de Tienda de campaña</strong> </p>
+                  <p class="wf-ayuda">01/12/2026, 17:45 · Sin leer</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto">marta te ha enviado una solicitud de Proyector Full HD </p>
+                  <p class="wf-ayuda">25/11/2026, 09:30</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
       </div>
       <ol class="wf-notas">
-        <li>De la más reciente a la más antigua. Se abre sobre la pantalla donde está el usuario, sin cambiar de página. Textos de ejemplo.</li>
+        <li>Criterio 2: se abre debajo de la campana, sobre la pantalla en la que está, sin cambiar de página; en el móvil ocupa el ancho. Tiene scroll propio y enseña las 50 más recientes, de la más reciente a la más antigua. Se cierra con Esc, al pulsar fuera o con la campana. Si llega una con la lista abierta, sale arriba.</li>
+        <li>Sin leer: resaltada, con un punto y el texto «Sin leer», para no depender solo del color. Se puede pulsar toda la fila.</li>
+        <li>Leída: sin resaltar. También se puede pulsar.</li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Lo que ve un usuario que todavía no tiene notificaciones</p>
+    <p class="wf-flecha">Lo que ve quien todavía no tiene notificaciones</p>
 
     <section class="wf-pantalla" data-captura="3-vacia">
       <h2><span class="wf-paso">3</span>Lista vacía <code>/</code></h2>
@@ -84,84 +138,145 @@
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
-              <span class="wf-boton wf-secundario">Campana</span><span class="wf-marca">1</span>
               <span class="wf-enlace">Mis objetos</span>
               <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+              <span class="wf-chip">Campana</span><span class="wf-marca">1</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
           </nav>
           <div class="wf-contenido">
-            <div class="wf-tarjeta">
-              <h4>Notificaciones</h4>
-              <p class="wf-texto">No tienes notificaciones.</p>
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <h4>Notificaciones </h4>
+                <p class="wf-texto">No tienes notificaciones.</p>
+              </div>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Sin no leídas, la campana se ve sin número (propuesto).</li>
+        <li>Criterio 4: texto de la historia. Sin avisos sin leer, la campana no tiene número.</li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Otra entrada: al aceptarse una reserva, al entregarse y al devolverse, también llega un correo</p>
+    <p class="wf-flecha">La API no responde al cargar las notificaciones</p>
 
-    <section class="wf-pantalla" data-captura="4-correo">
-      <h2><span class="wf-paso">4</span>Correo de cambio de estado <code>correo electrónico</code></h2>
+    <section class="wf-pantalla" data-captura="4-error">
+      <h2><span class="wf-paso">4</span>Error al cargar <code>/</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="correo electrónico del usuario">
-          <div class="wf-contenido">
-            <div class="wf-centrado wf-tarjeta">
-              <p class="wf-texto"><strong>Asunto:</strong> Han aceptado tu solicitud <span class="wf-marca">1</span></p>
-              <p class="wf-texto">Han aceptado tu solicitud de Taladro percutor Bosch, del 8 al 10 de diciembre de 2026.</p>
-              <span class="wf-boton wf-ancho">Ver en Rentit <span class="wf-marca">2</span></span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <ol class="wf-notas">
-        <li>Criterio 2: correo al aceptar la reserva, al entregar y al devolver. Asunto y cuerpo propuestos. Si falla el envío del correo, la notificación se ve igualmente en la aplicación.</li>
-        <li>Lleva a la misma pantalla que la notificación, pasando por el login si no tiene sesión. Texto del botón propuesto.</li>
-      </ol>
-    </section>
-
-    <p class="wf-flecha">Clic en una notificación (pantalla 2) o en el enlace del correo (pantalla 4)</p>
-
-    <section class="wf-pantalla" data-captura="5-destino">
-      <h2><span class="wf-paso">5</span>Destino: pantalla relacionada <code>/mis-solicitudes</code></h2>
-      <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+        <div class="wf-escritorio" data-url="rentit.app/">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
-              <span class="wf-boton wf-secundario">Campana · 2</span><span class="wf-marca">1</span>
               <span class="wf-enlace">Mis objetos</span>
               <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <h4>Notificaciones </h4>
+                <p class="wf-error">No hemos podido cargar tus notificaciones. <span class="wf-marca">1</span></p>
+                <span class="wf-boton wf-secundario">Reintentar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto propuesto. Solo se ve al abrir la campana: si falla, la pantalla en la que está no enseña ningún error.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «El rider ha recogido Hidrolimpiadora Kärcher» (pantalla 2)</p>
+
+    <section class="wf-pantalla" data-captura="5-destino-entrega">
+      <h2><span class="wf-paso">5</span>Destino si el aviso es de la entrega <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/9c04…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana · 2</span><span class="wf-marca">1</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Hidrolimpiadora Kärcher</h3>
+            <p class="wf-ayuda">4–6 dic. 2026 · Entrega por rider · Lo antes posible · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Asignada · 02/12/2026, 09:10</p>
+              <p class="wf-texto"><strong>● Recogida</strong> · 02/12/2026, 09:45</p>
+              <p class="wf-texto">○ En camino</p>
+              <p class="wf-texto">○ Entregada</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 3: la lista se cierra, el aviso queda leído (<code>PATCH /api/notificaciones/:id/leida</code>) y el número baja de 3 a 2. Si marcarlo falla, se va igualmente a la pantalla y el número vuelve al de la API.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Han aceptado tu solicitud de Taladro percutor Bosch» (pantalla 2)</p>
+
+    <section class="wf-pantalla" data-captura="6-destino-solicitud">
+      <h2><span class="wf-paso">6</span>Destino si el aviso es de una solicitud <code>/mis-solicitudes?solicitud=:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?solicitud=71be…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana · 2</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
           </nav>
           <div class="wf-contenido">
             <h3 class="wf-h1">Mis solicitudes</h3>
             <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
             <div class="wf-columnas wf-iguales">
               <div>
-                <h4>Enviadas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">Aceptada</span><span class="wf-marca">2</span><span>▾</span></div>
-                  <p class="wf-ayuda">8–10 dic. 2026</p>
-                </div>
-              </div>
-              <div>
+                <h4>Enviadas <span class="wf-chip">2</span></h4>
+                <div class="wf-tarjeta"><div class="wf-fila">Altavoz Bluetooth JBL<span class="wf-chip">Rechazada</span></div></div>
+                <div class="wf-tarjeta"><div class="wf-fila"><strong>▸ Taladro percutor Bosch</strong><span class="wf-chip wf-activo">Pagada</span><span class="wf-marca">1</span></div></div>
                 <h4>Recibidas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Proyector Full HD</strong><span class="wf-chip">Pendiente</span><span>▾</span></div>
-                  <p class="wf-ayuda">9 nov. 2026</p>
-                </div>
+                <div class="wf-tarjeta"><div class="wf-fila">Proyector Full HD<span class="wf-chip">Pendiente</span></div></div>
+              </div>
+              <div class="wf-tarjeta">
+                <h4>Taladro percutor Bosch</h4>
+                <p class="wf-texto">Fechas: Del 8 al 10 de diciembre de 2026</p>
+                <p class="wf-texto">Importe total: 18,00 €</p>
+                <p class="wf-texto">Estado: Pagada</p>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
               </div>
             </div>
           </div>
         </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 2</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Enviadas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta"><div class="wf-fila">Altavoz Bluetooth JBL<span class="wf-chip">Rechazada</span><span>▾</span></div></div>
+            <div class="wf-tarjeta">
+              <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">Pagada</span><span>▴</span></div>
+              <p class="wf-texto">Fechas: Del 8 al 10 de diciembre de 2026</p>
+              <p class="wf-texto">Estado: Pagada</p>
+              <span class="wf-boton wf-secundario wf-ancho">Ver entrega</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
       </div>
       <ol class="wf-notas">
-        <li>La notificación pulsada se marca como leída y el contador baja de 3 a 2.</li>
-        <li>Va a la pantalla relacionada con la notificación; en este ejemplo, «Mis solicitudes».</li>
+        <li>Se abre la solicitud del aviso en lugar de la primera, también si está rechazada o cancelada o si ya se estaba en «Mis solicitudes». En pantalla ancha, elegida en la lista; en el móvil, desplegada y a la vista. Si esa solicitud ya no está, la pantalla se ve como siempre. Las valoraciones también llevan aquí.</li>
       </ol>
     </section>
   </body>
