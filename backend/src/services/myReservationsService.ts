@@ -13,7 +13,7 @@ import {
   releaseReturnedDeposits,
   settleDueDeposits,
 } from './depositService.js';
-import { isWithinIncidentWindow } from './incidentService.js';
+import { canOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
@@ -38,7 +38,7 @@ export type MyReservation = ReservationDetail & {
     createdAt: Date;
   } | null;
   // Si quien mira puede pulsar «Abrir incidencia» ahora: el propietario, sin incidencia, con el
-  // alquiler en curso o devuelto hace menos de 48 h.
+  // alquiler en curso o devuelto hace menos de 48 h y la fianza sin liberar.
   canOpenIncident: boolean;
   // Estado de la fianza (null sin pago o sin fianza): «held» es «Retenida».
   depositStatus: DepositStatus | null;
@@ -79,10 +79,7 @@ function toMyReservation(
       ratings.find(({ authorId }) => authorId !== userId),
     ),
     incident,
-    canOpenIncident:
-      viewer === 'owner' &&
-      incident === null &&
-      isWithinIncidentWindow(reservation, now),
+    canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
     depositStatus: reservation.payment?.depositStatus ?? null,
   };
 }

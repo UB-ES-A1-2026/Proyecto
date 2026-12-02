@@ -291,6 +291,21 @@ describe('«Mis solicitudes» con incidencias (US-09.01)', () => {
     }
   });
 
+  // Revisión de Kai en #461: en plazo, pero la fianza ya se liberó y el POST respondería 409.
+  it('in time but with the deposit already released, the button does not show', async () => {
+    const { ownerToken } = await setUp({
+      returnedHoursAgo: 2,
+      depositStatus: 'released',
+    });
+
+    const owner = await myReservations(ownerToken);
+
+    expect(owner.received[0]).toMatchObject({
+      canOpenIncident: false,
+      depositStatus: 'released',
+    });
+  });
+
   it('more than 48 h after the return the button is gone', async () => {
     const { ownerToken } = await setUp({ returnedHoursAgo: 49 });
 
