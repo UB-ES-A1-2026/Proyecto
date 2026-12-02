@@ -16,6 +16,7 @@ import {
   type DepositToSettle,
 } from '../repositories/deliveryTrackingRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
+import { sendReservationEmail } from './emailService.js';
 import { refund, release } from './paymentGateway.js';
 import { publish } from './realtimeService.js';
 
@@ -275,6 +276,7 @@ export async function confirmReceived(
   }
 
   notifyChange(loaded, 'delivered', now);
+  await sendReservationEmail('received', reservationId);
   return getDeliveryTracking(userId, reservationId);
 }
 
@@ -316,6 +318,7 @@ export async function confirmReturned(
   }
 
   notifyChange(loaded, 'finished', now);
+  await sendReservationEmail('returned', reservationId);
   return getDeliveryTracking(userId, reservationId);
 }
 

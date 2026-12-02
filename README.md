@@ -195,6 +195,9 @@ Cada carpeta tiene su `.env.example`; cópialo a `.env` (que nunca se sube al re
 | `CORS_ORIGINS` | Orígenes permitidos, separados por comas | `http://localhost:5173` |
 | `BCRYPT_ROUNDS` | Coste de bcrypt (entre 4 y 31) | `10` |
 | `S3_BUCKET` y el resto de `S3_*` | Bucket de las fotos de los objetos (ADR 0002). **Opcionales**: sin ellas la API arranca igual y la subida de fotos responde `503` | ver `backend/.env.example` |
+| `RESEND_API_KEY` | Clave de Resend (empieza por `re_`) para los correos de US-06.04 (ADR 0007). **Opcional**: sin ella no se envía nada y solo se escribe una línea en el log | vacía |
+| `MAIL_FROM` | Remitente de los correos. Con un dominio sin verificar, Resend solo deja `onboarding@resend.dev` | `Rentit <onboarding@resend.dev>` |
+| `APP_URL` | Dirección del frontend, para el enlace «Ver solicitud» de los correos (origen HTTP o HTTPS, sin barra final) | `http://localhost:5173` |
 
 Los tests del backend usan `backend/.env.test`, que apunta a la BD `rentit_test`.
 
