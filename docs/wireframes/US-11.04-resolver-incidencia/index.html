@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-11.04 Resolver una incidencia desde el panel · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-11.04 Resolver una incidencia desde el panel</h1>
+      <p class="wf-historia">
+        Como <strong>admin</strong>, quiero <strong>revisar una incidencia y decidir qué pasa con la fianza</strong>, para
+        <strong>cerrar el conflicto entre el propietario y el arrendatario</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #450 · Tarea #471 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por el equipo, 01/12/2026
+      </p>
+      <p class="wf-meta">
+        Parte de las pantallas «Incidencias» y «Resolver» de US-11.01 (<a href="../US-11.01-panel-admin/">wireframe</a>), que pasan a esta historia con los textos de #450. El menú lleva «Usuarios» (US-11.01) además de «Incidencias»; el resto es el panel que ya existe (US-11.03).
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión de admin <code>/</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/">
+        <nav class="wf-nav">
+          <span class="wf-logo">Rentit</span>
+          <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Panel</span><span class="wf-marca">1</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+        </nav>
+        <div class="wf-contenido">
+          <h3 class="wf-h1">Hola, admin</h3>
+          <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Solo lo ve quien tiene rol de admin. Lleva al panel (<code>/admin</code>), ya programado en US-11.03.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Panel»</p>
+
+    <section class="wf-pantalla" data-captura="2-menu">
+      <h2><span class="wf-paso">2</span>Panel: «Incidencias» en el menú lateral <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion wf-activo"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Resumen</h3>
+            <div class="wf-caja">Cifras y listas del resumen <span class="wf-marca">1</span></div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Sección nueva «Incidencias» del menú lateral, que lleva a <code>/admin/incidencias</code>. El número es el de incidencias abiertas (propuesta, como el de «Solicitudes»). Lo demás del resumen no cambia.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Incidencias»</p>
+
+    <section class="wf-pantalla" data-captura="3-lista">
+      <h2><span class="wf-paso">3</span>Lista de incidencias <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">2</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Incidencias</h3>
+            <p class="wf-texto">2 abiertas y 1 resuelta <span class="wf-marca">1</span></p>
+            <table class="wf-tabla">
+              <tr><th>Objeto</th><th>Propietario</th><th>Arrendatario</th><th>Tipo</th><th>Fecha</th><th>Estado <span class="wf-marca">2</span></th></tr>
+              <tr><td><strong>Taladro percutor Bosch</strong></td><td>marta_c</td><td>bruno</td><td>Daño</td><td>10 dic 2026</td><td><strong>Abierta</strong></td></tr>
+              <tr><td><strong>Tienda de campaña 4 plazas</strong></td><td>laia.m</td><td>pau_reparte</td><td>Retraso en la devolución</td><td>2 dic 2026</td><td><strong>Abierta</strong></td></tr>
+              <tr><td>Carro de la compra plegable</td><td>jordi_rider</td><td>marta_c</td><td>No devolución</td><td>28 nov 2026</td><td>Resuelta</td></tr>
+            </table>
+            <p class="wf-ayuda">Clic en una fila para abrirla <span class="wf-marca">3</span></p>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Una fila por incidencia, con objeto, propietario, arrendatario, tipo, fecha y estado. Los tipos son los de US-09.01: «Daño», «Retraso en la devolución» y «No devolución». Se piden al backend (#457); no se dibuja ninguna URL de API.</li>
+        <li>Estado: «Abierta» o «Resuelta». Las abiertas salen primero; entre las del mismo estado, el orden queda por decidir (ver dudas).</li>
+        <li>Clic en una fila: abre el detalle de esa incidencia (pantalla 5). Las resueltas también se abren, pero sin botones.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en una incidencia abierta</p>
+
+    <section class="wf-pantalla" data-captura="4-sin-incidencias">
+      <h2><span class="wf-paso">4</span>Estado vacío: todavía no hay incidencias <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">0</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Incidencias</h3>
+            <div class="wf-caja">No hay incidencias. (texto pendiente) <span class="wf-marca">1</span></div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La historia no da el texto del estado vacío: es una duda (el texto de este recuadro es un marcador, no definitivo).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Estado alternativo: la lista no tiene ninguna incidencia</p>
+
+    <section class="wf-pantalla" data-captura="5-detalle">
+      <h2><span class="wf-paso">5</span>Detalle de una incidencia abierta <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <p class="wf-enlace">← Volver a Incidencias</p>
+            <h3 class="wf-h1">Taladro percutor Bosch</h3>
+            <p class="wf-texto"><strong>Abierta</strong><span class="wf-marca">2</span> · Daño · 10 dic 2026<br />Propietario: marta_c · Arrendatario: bruno</p>
+            <p class="wf-texto"><strong>Descripción</strong><span class="wf-marca">1</span><br />El taladro se ha devuelto con el portabrocas roto.</p>
+            <p class="wf-texto"><strong>Fotos de la entrega y de la devolución</strong> <span class="wf-marca">3</span></p>
+            <div class="wf-rejilla">
+              <div><div class="wf-imagen"></div><p class="wf-ayuda">Entrega · 8 dic 2026, 10:15</p></div>
+              <div><div class="wf-imagen"></div><p class="wf-ayuda">Devolución · 10 dic 2026, 19:40</p></div>
+            </div>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Decisión sobre la fianza</strong> <span class="wf-marca">4</span></p>
+              <div class="wf-opcion"><span><strong>Devolver la fianza al arrendatario</strong><br /><span class="wf-ayuda">La fianza se libera a favor de bruno.</span></span></div>
+              <div class="wf-opcion"><span><strong>Dar la fianza al propietario</strong><br /><span class="wf-ayuda">La fianza se cobra y pasa a marta_c.</span></span></div>
+              <div class="wf-campo">
+                <label>Comentario <span class="wf-marca">5</span></label>
+                <div class="wf-input">Escribe el comentario…</div>
+                <p class="wf-ayuda">Lo leerán las dos personas. De 1 a 1000 caracteres.</p>
+              </div>
+              <span class="wf-boton">Resolver incidencia</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Datos de la incidencia: estado, tipo, fecha, personas y descripción que escribió el propietario al abrirla (US-09.01).</li>
+        <li>Estado: «Abierta», así que se muestran la decisión y el botón.</li>
+        <li>Fotos de la entrega (US-09.02) y de la devolución (US-09.03). Si falta alguna, ese hueco no tiene texto en la historia: (texto pendiente), por ejemplo «Sin foto de la entrega.» (ver dudas).</li>
+        <li>Decisión obligatoria, una de las dos: «Devolver la fianza al arrendatario» o «Dar la fianza al propietario». Empieza sin elegir. No hay opción de dar solo una parte (fuera de alcance).</li>
+        <li>Comentario obligatorio, de 1 a 1000 caracteres. Se envía a las dos personas junto con la decisión.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Resolver incidencia» sin decisión ni comentario</p>
+
+    <section class="wf-pantalla" data-captura="6-errores">
+      <h2><span class="wf-paso">6</span>Errores: sin decisión y sin comentario <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <p class="wf-enlace">← Volver a Incidencias</p>
+            <h3 class="wf-h1">Taladro percutor Bosch</h3>
+            <p class="wf-texto"><strong>Abierta</strong> · Daño · 10 dic 2026<br />Propietario: marta_c · Arrendatario: bruno</p>
+            <p class="wf-texto"><strong>Descripción</strong><br />El taladro se ha devuelto con el portabrocas roto.</p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Decisión sobre la fianza</strong> <span class="wf-marca">1</span></p>
+              <div class="wf-opcion"><span><strong>Devolver la fianza al arrendatario</strong><br /><span class="wf-ayuda">La fianza se libera a favor de bruno.</span></span></div>
+              <div class="wf-opcion"><span><strong>Dar la fianza al propietario</strong><br /><span class="wf-ayuda">La fianza se cobra y pasa a marta_c.</span></span></div>
+              <p class="wf-error">Elige qué pasa con la fianza.</p>
+              <div class="wf-campo">
+                <label>Comentario <span class="wf-marca">2</span></label>
+                <div class="wf-input wf-con-error"></div>
+                <p class="wf-error">Explica la decisión.</p>
+                <p class="wf-ayuda">Lo leerán las dos personas. De 1 a 1000 caracteres.</p>
+              </div>
+              <span class="wf-boton">Resolver incidencia</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Sin decisión: «Elige qué pasa con la fianza.».</li>
+        <li>Sin comentario: «Explica la decisión.». Si faltan las dos cosas, salen los dos mensajes a la vez (supuesto).</li>
+        <li>No se abre la ventana de confirmación hasta que no hay errores. El mismo texto de error aplica si el comentario supera los 1000 caracteres: la historia no da un mensaje propio (ver dudas).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Elige «Dar la fianza al propietario», escribe el comentario y pulsa «Resolver incidencia»</p>
+
+    <section class="wf-pantalla" data-captura="7-confirmar">
+      <h2><span class="wf-paso">7</span>Ventana «¿Resolver la incidencia?» <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <strong>¿Resolver la incidencia?</strong>
+                <p class="wf-aviso">⚠ Taladro percutor Bosch · Daño. La fianza se cobrará y pasará al propietario. Las dos personas recibirán la decisión y tu comentario. <span class="wf-marca">1</span></p>
+                <p class="wf-texto"><strong>Decisión:</strong> Dar la fianza al propietario<br /><strong>Comentario:</strong> Las fotos de la devolución muestran el portabrocas roto.</p>
+              </div>
+              <div class="wf-ventana-botones"><span class="wf-boton">Resolver incidencia</span><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-marca">2</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Resume la decisión y el comentario antes de aplicarla. Los textos de aviso de la ventana son una propuesta; la historia solo da el título. Con «Devolver la fianza al arrendatario» diría que la fianza se libera.</li>
+        <li>«Resolver incidencia» aplica la decisión: la fianza se libera o se cobra (Stripe en modo de prueba) y se avisa a las dos personas. «Cancelar» cierra la ventana y deja el detalle como estaba.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Resolver incidencia» de la ventana</p>
+
+    <section class="wf-pantalla" data-captura="8-destino">
+      <h2><span class="wf-paso">8</span>Destino: incidencia «Resuelta», sin botones <code>/admin/incidencias</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin/incidencias">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion wf-activo"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <p class="wf-enlace">← Volver a Incidencias</p>
+            <h3 class="wf-h1">Taladro percutor Bosch</h3>
+            <p class="wf-texto"><strong>Resuelta</strong> · Daño · 10 dic 2026<br />Propietario: marta_c · Arrendatario: bruno</p>
+            <p class="wf-texto"><strong>Descripción</strong><br />El taladro se ha devuelto con el portabrocas roto.</p>
+            <p class="wf-aviso">Incidencia resuelta. <span class="wf-marca">1</span></p>
+            <p class="wf-texto"><strong>Fotos de la entrega y de la devolución</strong> </p>
+            <div class="wf-rejilla">
+              <div><div class="wf-imagen"></div><p class="wf-ayuda">Entrega · 8 dic 2026, 10:15</p></div>
+              <div><div class="wf-imagen"></div><p class="wf-ayuda">Devolución · 10 dic 2026, 19:40</p></div>
+            </div>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Decisión:</strong> Dar la fianza al propietario<br /><strong>Comentario:</strong> Las fotos de la devolución muestran el portabrocas roto. <span class="wf-marca">2</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Mensaje «Incidencia resuelta.». El estado pasa a «Resuelta» y el número del menú baja.</li>
+        <li>Una incidencia resuelta ya no muestra la decisión, el comentario editable ni «Resolver incidencia»; solo queda lo decidido (que se vea la decisión guardada es una propuesta). La lista la pone en «Resuelta», después de las abiertas.</li>
+        <li>Fuera de la pantalla: el propietario y el arrendatario reciben una notificación en la campana (US-06.03) con la decisión y el comentario, y la fianza se libera o se cobra (Stripe en modo de prueba; los pagos de demo no llaman a la pasarela).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Alternativa: una persona sin rol de admin</p>
+
+    <section class="wf-pantalla" data-captura="9-sin-rol">
+      <h2><span class="wf-paso">9</span>Sin rol de admin: vuelve a la página de inicio <code>/</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/">
+        <nav class="wf-nav">
+          <span class="wf-logo">Rentit</span>
+          <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-marca">1</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+        </nav>
+        <div class="wf-contenido">
+          <h3 class="wf-h1">Hola, bruno</h3>
+          <div class="wf-caja">Página de inicio</div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>No ve «Panel». Si escribe <code>/admin/incidencias</code>, vuelve a <code>/</code>; sin sesión, va al login. La API también lo rechaza. Ya programado en US-11.03.</li>
+      </ol>
+    </section>
+
+  </body>
+</html>

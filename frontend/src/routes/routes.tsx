@@ -22,6 +22,7 @@ import { RiderJobsPage } from '../pages/RiderJobsPage';
 import { SearchPage } from '../pages/SearchPage';
 import { AdminActiveRidersPage } from '../pages/AdminActiveRidersPage';
 import { AdminDashboardPage } from '../pages/AdminDashboardPage';
+import { AdminIncidentsPage } from '../pages/AdminIncidentsPage';
 import { AdminItemsPage } from '../pages/AdminItemsPage';
 import { AdminRiderApplicationsPage } from '../pages/AdminRiderApplicationsPage';
 import { AdminLayout } from '../components/AdminLayout';
@@ -92,6 +93,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <AdminDashboardPage /> },
               { path: 'objetos', element: <AdminItemsPage /> },
+              { path: 'incidencias', element: <AdminIncidentsPage /> },
               { path: 'riders', element: <AdminActiveRidersPage /> },
               { path: 'solicitudes', element: <AdminRiderApplicationsPage /> },
             ],
