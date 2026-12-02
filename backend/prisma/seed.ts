@@ -19,6 +19,8 @@ import {
   upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
+  blockedDemoUser,
+  upsertDemoBlock,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -36,6 +38,16 @@ async function main(): Promise<void> {
   const items = await upsertDemoItems(prisma, [anaId, brunoId, anaId]);
   // El admin retira un objeto de bruno con motivo (US-11.03).
   await upsertDemoModerations(prisma, [anaId, brunoId, anaId], DEV_ADMIN_EMAIL);
+
+  // nacho, bloqueado por el admin con su motivo (US-11.01).
+  const [nachoId] = await upsertUsers(
+    prisma,
+    [blockedDemoUser('rentit.test')],
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoBlock(prisma, nachoId!, DEV_ADMIN_EMAIL);
+
   // Las solicitudes son entre ana (0 y 2) y bruno (1), con los mismos dueños que los objetos: así
   // también se pueden usar los objetos del tercer dueño (US-05.02, #288).
   const reservations = await upsertDemoReservations(prisma, [
