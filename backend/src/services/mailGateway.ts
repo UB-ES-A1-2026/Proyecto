@@ -13,12 +13,50 @@ export type {
   OutgoingEmail,
 } from './mailGatewayTypes.js';
 
+// Dominios que no existen por definición (RFC 2606 y 6761), como los de las cuentas de demo
+// (`@demo.rentit.test`) y de los e2e. Con la clave puesta, cada correo a uno de ellos rebotaría, y
+// los rebotes bajan la reputación del dominio en Resend, que puede llegar a suspender el envío.
+const RESERVED_TLDS = ['test', 'example', 'invalid', 'localhost'];
+const RESERVED_DOMAINS = ['example.com', 'example.net', 'example.org'];
+
+export function isReservedAddress(address: string): boolean {
+  const domain = address
+    .slice(address.lastIndexOf('@') + 1)
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '');
+  const tld = domain.slice(domain.lastIndexOf('.') + 1);
+  return (
+    RESERVED_TLDS.includes(tld) ||
+    RESERVED_DOMAINS.some(
+      (reserved) => domain === reserved || domain.endsWith(`.${reserved}`),
+    )
+  );
+}
+
+// A un dominio reservado no se envía: solo queda en el log, igual que sin clave.
+function skipReservedAddresses(gateway: MailGateway): MailGateway {
+  return {
+    async send(email) {
+      if (isReservedAddress(email.to)) {
+        console.info(
+          `Correo «${email.kind}» para ${email.recipientUsername} (no enviado: dominio reservado)`,
+        );
+        return;
+      }
+      await gateway.send(email);
+    },
+  };
+}
+
 export function createMailGateway(
   resendApiKey: string | undefined,
   from: string,
 ): MailGateway {
   return resendApiKey
-    ? createResendMailGateway(new Resend(resendApiKey), from)
+    ? skipReservedAddresses(
+        createResendMailGateway(new Resend(resendApiKey), from),
+      )
     : logMailGateway;
 }
 

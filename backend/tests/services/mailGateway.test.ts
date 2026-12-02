@@ -12,7 +12,10 @@ const { send, ResendMock } = vi.hoisted(() => {
 
 vi.mock('resend', () => ({ Resend: ResendMock }));
 
-import { createMailGateway } from '../../src/services/mailGateway.js';
+import {
+  createMailGateway,
+  isReservedAddress,
+} from '../../src/services/mailGateway.js';
 import { logMailGateway } from '../../src/services/logMailGateway.js';
 import type { OutgoingEmail } from '../../src/services/mailGatewayTypes.js';
 
@@ -20,7 +23,7 @@ const FROM = 'Rentit <onboarding@resend.dev>';
 const email: OutgoingEmail = {
   kind: 'accepted',
   recipientUsername: 'bruno',
-  to: 'bruno@rentit.test',
+  to: 'bruno@correo.es',
   subject: 'Han aceptado tu solicitud de Taladro',
   html: '<p>hola</p>',
   text: 'hola',
@@ -55,11 +58,51 @@ describe('elección de la pasarela de correo', () => {
     expect(ResendMock).toHaveBeenCalledWith('re_clave_falsa');
     expect(send).toHaveBeenCalledWith({
       from: FROM,
-      to: 'bruno@rentit.test',
+      to: 'bruno@correo.es',
       subject: email.subject,
       html: email.html,
       text: email.text,
     });
+  });
+});
+
+describe('dominios reservados', () => {
+  it.each([
+    'ana@demo.rentit.test',
+    'ana@rentit.test',
+    'ANA@Demo.Rentit.TEST',
+    'ana@algo.example',
+    'ana@nada.invalid',
+    'ana@localhost',
+    'ana@example.com',
+    'ana@correo.example.org',
+    'ana@demo.rentit.test.',
+  ])('%s es reservada', (address) => {
+    expect(isReservedAddress(address)).toBe(true);
+  });
+
+  it.each([
+    'ana@gmail.com',
+    'ana@correo.es',
+    'ana@testing.com',
+    'ana@myexample.com',
+    'ana@ub.edu',
+  ])('%s no es reservada', (address) => {
+    expect(isReservedAddress(address)).toBe(false);
+  });
+
+  it('con clave, a un dominio reservado no envía y lo deja en el log sin la dirección', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const gateway = createMailGateway('re_clave_falsa', FROM);
+
+    await gateway.send({ ...email, to: 'bruno@demo.rentit.test' });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledTimes(1);
+    const line = String(info.mock.calls[0]?.[0]);
+    expect(line).toContain('dominio reservado');
+    expect(line).toContain('bruno');
+    expect(line).not.toContain('demo.rentit.test');
   });
 });
 
@@ -73,7 +116,7 @@ describe('pasarela de log', () => {
     const line = String(info.mock.calls[0]?.[0]);
     expect(line).toContain('accepted');
     expect(line).toContain('bruno');
-    expect(line).not.toContain('bruno@rentit.test');
+    expect(line).not.toContain('bruno@correo.es');
     expect(line).not.toContain('\n');
   });
 });
