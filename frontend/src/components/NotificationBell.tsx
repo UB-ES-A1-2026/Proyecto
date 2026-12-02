@@ -18,10 +18,29 @@ import { Icon } from './Icon';
 import '../styles/notifications.css';
 
 const MAX_COUNT = 99;
+// Mientras la carga falle, cada cuánto se vuelve a pedir.
+const RETRY_MS = 30_000;
 const LOAD_ERROR_MESSAGE = 'No hemos podido cargar tus notificaciones.';
 
 function isNewNotification(event: StreamEvent): boolean {
   return event.type === 'notificacion.nueva';
+}
+
+// El enlace lo da la API, pero solo se sigue dentro de la web.
+function safeLink(link: string): string {
+  return link.startsWith('/') && !link.startsWith('//') ? link : '/mis-solicitudes';
+}
+
+// Las que se están marcando cuentan como leídas, aunque la API todavía las devuelva sin leer.
+function withMarked(loaded: MyNotifications, marking: Set<string>): MyNotifications {
+  const pending = loaded.notifications.filter(({ id, read }) => !read && marking.has(id));
+  if (pending.length === 0) return loaded;
+  return {
+    unreadCount: Math.max(0, loaded.unreadCount - pending.length),
+    notifications: loaded.notifications.map((entry) =>
+      marking.has(entry.id) ? { ...entry, read: true } : entry,
+    ),
+  };
 }
 
 // Una sección de la lista: «Nuevas» (sin leer) o «Leídas» (decisión de Kai, 02/12). Sin ninguna, no sale.
@@ -43,7 +62,7 @@ function NotificationSection({
         {notifications.map((notification) => (
           <li key={notification.id}>
             <Link
-              to={notification.link}
+              to={safeLink(notification.link)}
               className={`notification${notification.read ? '' : ' is-unread'}`}
               onClick={() => onSelect(notification)}
             >
@@ -68,13 +87,15 @@ export function NotificationBell({ token }: { token: string }) {
   const titleId = useId();
   // Solo vale la última respuesta: si se piden dos seguidas, la antigua se ignora.
   const lastRequest = useRef(0);
+  // Las que se están marcando como leídas ahora mismo.
+  const marking = useRef(new Set<string>());
 
   const load = useCallback(() => {
     const request = ++lastRequest.current;
     getMyNotifications(token)
       .then((loaded) => {
         if (request !== lastRequest.current) return;
-        setData(loaded);
+        setData(withMarked(loaded, marking.current));
         setFailed(false);
       })
       .catch((error: unknown) => {
@@ -103,6 +124,13 @@ export function NotificationBell({ token }: { token: string }) {
   useEffect(() => {
     if (liveStatus === 'live' && failed) load();
   }, [liveStatus, failed, load]);
+
+  // Y, si no, se reintenta cada cierto tiempo, para que la campana no se quede sin número.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setInterval(load, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [failed, load]);
 
   // Se cierra con Esc (y el foco vuelve a la campana) y al pulsar fuera.
   useEffect(() => {
@@ -141,9 +169,10 @@ export function NotificationBell({ token }: { token: string }) {
   // El enlace lleva a su pantalla; aquí se cierra la lista y, si no lo estaba, se marca como leída.
   function handleSelect(notification: Notification) {
     setOpen(false);
+    // El enlace pulsado desaparece con la lista: el foco no se pierde, vuelve a la campana.
+    buttonRef.current?.focus();
     if (notification.read) return;
-    // Una lista pedida antes de marcarla la traería sin leer.
-    lastRequest.current += 1;
+    marking.current.add(notification.id);
     setData(
       (current) =>
         current && {
@@ -154,9 +183,13 @@ export function NotificationBell({ token }: { token: string }) {
         },
     );
     // Bien o mal, se vuelve a pedir: manda lo que diga la API.
-    markNotificationRead(token, notification.id).then(load, (error: unknown) => {
+    const finish = () => {
+      marking.current.delete(notification.id);
+      load();
+    };
+    markNotificationRead(token, notification.id).then(finish, (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) clearSession();
-      else load();
+      else finish();
     });
   }
 
@@ -184,8 +217,8 @@ export function NotificationBell({ token }: { token: string }) {
       {open && (
         <section id={panelId} className="notifications-panel" aria-labelledby={titleId}>
           <h2 id={titleId}>Notificaciones</h2>
-          {failed ? (
-            <>
+          {failed && (
+            <div className="notifications-error">
               <p role="alert" className="form-error manage-notice">
                 <Icon name="error" />
                 {LOAD_ERROR_MESSAGE}
@@ -193,9 +226,10 @@ export function NotificationBell({ token }: { token: string }) {
               <button type="button" className="button-secondary" onClick={retry}>
                 Reintentar
               </button>
-            </>
-          ) : !data ? (
-            <p role="status">Cargando…</p>
+            </div>
+          )}
+          {!data ? (
+            !failed && <p role="status">Cargando…</p>
           ) : data.notifications.length === 0 ? (
             <p>No tienes notificaciones.</p>
           ) : (

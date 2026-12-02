@@ -285,6 +285,142 @@ describe('Campana de notificaciones (US-06.03)', () => {
     expect(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
   });
 
+  it('mientras la carga falla, se reintenta cada 30 s', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let works = false;
+    mockApi(
+      () =>
+        works
+          ? { unreadCount: 1, notifications: [notification()] }
+          : Response.json({ error: 'Ha ocurrido un error.' }, { status: 500 }),
+      undefined,
+      // El canal no llega a conectar.
+      () => new Response(null, { status: 503 }),
+    );
+
+    renderRoute('/ayuda');
+    await act(async () => Promise.resolve());
+    await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+    works = true;
+    await act(async () => vi.advanceTimersByTime(30_000));
+
+    expect(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
+  });
+
+  it('si falla al refrescar, la lista que había sigue y el error sale encima', async () => {
+    const user = userEvent.setup();
+    const sse = sseResponse();
+    let works = true;
+    mockApi(
+      () =>
+        works
+          ? { unreadCount: 1, notifications: [notification()] }
+          : Response.json({ error: 'Ha ocurrido un error.' }, { status: 500 }),
+      undefined,
+      () => sse.response,
+    );
+
+    renderRoute('/ayuda');
+    await user.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+    works = false;
+    act(() => sse.send('event: notificacion.nueva\ndata: {}\n\n'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No hemos podido cargar tus notificaciones.',
+    );
+    expect(screen.getByRole('link', { name: /Han aceptado tu solicitud/ })).toBeVisible();
+  });
+
+  it('si llega otra mientras se marca una, esa no vuelve a contar como sin leer', async () => {
+    const user = userEvent.setup();
+    const sse = sseResponse();
+    let list: MyNotifications = { unreadCount: 1, notifications: [DELIVERY] };
+    const fetchMock = mockApi(
+      () => list,
+      undefined,
+      () => sse.response,
+    );
+    const original = fetchMock.getMockImplementation()!;
+    let answer: ((response: Response) => void) | undefined;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/leida')
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : original(input, init),
+    );
+
+    renderRoute('/ayuda');
+    await user.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+    await user.click(screen.getByRole('link', { name: /El rider ha recogido/ }));
+
+    // La API aún no la ha marcado: la devuelve sin leer junto con la nueva.
+    list = { unreadCount: 2, notifications: [notification(), DELIVERY] };
+    act(() => sse.send('event: notificacion.nueva\ndata: {}\n\n'));
+    expect(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Notificaciones, 2 sin leer' })).toBeNull();
+
+    list = { unreadCount: 1, notifications: [notification(), { ...DELIVERY, read: true }] };
+    await act(async () => answer?.(new Response(null, { status: 204 })));
+    expect(screen.getByRole('button', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
+  });
+
+  it('si la sesión ha caducado al marcar una, se cierra la sesión', async () => {
+    const user = userEvent.setup();
+    mockApi(
+      () => ({ unreadCount: 1, notifications: [DELIVERY] }),
+      () => Response.json({ error: 'No autorizado' }, { status: 401 }),
+    );
+
+    renderRoute('/ayuda');
+    await user.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+    await user.click(screen.getByRole('link', { name: /El rider ha recogido/ }));
+
+    await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
+  });
+
+  it('al pulsar una, el foco vuelve a la campana', async () => {
+    const user = userEvent.setup();
+    mockApi(() => ({ unreadCount: 0, notifications: [READ] }));
+
+    renderRoute('/ayuda');
+    await user.click(screen.getByRole('button', { name: 'Notificaciones' }));
+    await user.click(await screen.findByRole('link', { name: /marta te ha enviado/ }));
+
+    expect(screen.getByRole('button', { name: 'Notificaciones' })).toHaveFocus();
+  });
+
+  it.each(['https://otra.web/', '//otra.web', 'otra'])(
+    'un enlace que no es de la web (%s) lleva a «Mis solicitudes»',
+    async (link) => {
+      const user = userEvent.setup();
+      mockApi(() => ({ unreadCount: 0, notifications: [{ ...READ, link }] }));
+
+      renderRoute('/ayuda');
+      await user.click(screen.getByRole('button', { name: 'Notificaciones' }));
+
+      expect(await screen.findByRole('link', { name: /marta te ha enviado/ })).toHaveAttribute(
+        'href',
+        '/mis-solicitudes',
+      );
+    },
+  );
+
+  it('en el panel de administración no hay campana ni se piden sus notificaciones', async () => {
+    localStorage.setItem(
+      'rentit.session',
+      JSON.stringify({ ...SESSION, user: { ...SESSION.user, role: 'admin' } }),
+    );
+    const fetchMock = mockApi(() => ({ unreadCount: 3, notifications: [] }));
+
+    renderRoute('/admin/solicitudes');
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /Notificaciones/ })).not.toBeInTheDocument();
+    expect(calls(fetchMock, '/notificaciones')).toHaveLength(0);
+    expect(calls(fetchMock, '/eventos/stream')).toHaveLength(0);
+  });
+
   it('con la sesión caducada se cierra la sesión', async () => {
     mockApi(() => Response.json({ error: 'No autorizado' }, { status: 401 }));
 

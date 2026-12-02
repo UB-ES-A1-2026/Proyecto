@@ -64,6 +64,10 @@
   color: var(--color-text-muted);
 }
 
+.notifications-error {
+  margin-bottom: var(--space-md);
+}
+
 .notification-list {
   display: flex;
   flex-direction: column;
