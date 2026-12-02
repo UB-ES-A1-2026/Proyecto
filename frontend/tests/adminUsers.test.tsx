@@ -273,7 +273,25 @@ describe('ventana «¿Bloquear a {usuario}?»', () => {
     await events.click(dialog.getByRole('button', { name: 'Bloquear' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(message);
-    expect(row('bruno').getByText('Activo')).toBeInTheDocument();
+    if (status === 409) {
+      // Otro admin ya lo bloqueó: la fila lo refleja y pierde el botón.
+      await waitFor(() => expect(row('bruno').getByText('Bloqueado')).toBeInTheDocument());
+      expect(row('bruno').queryByRole('button')).not.toBeInTheDocument();
+    } else {
+      expect(row('bruno').getByText('Activo')).toBeInTheDocument();
+    }
+  });
+
+  it('un 404 vuelve a pedir la lista', async () => {
+    const onList = vi.fn(() => Response.json(USERS));
+    mockApi({ onList, onBlock: () => Response.json({ error: 'No existe.' }, { status: 404 }) });
+    const { events, dialog } = await openBlockDialog();
+    expect(onList).toHaveBeenCalledTimes(1);
+
+    await events.type(dialog.getByRole('textbox', { name: 'Motivo' }), 'Estafa');
+    await events.click(dialog.getByRole('button', { name: 'Bloquear' }));
+
+    await waitFor(() => expect(onList).toHaveBeenCalledTimes(2));
   });
 
   it('avisa si no hay conexión y se puede reintentar', async () => {
@@ -308,5 +326,87 @@ describe('ventana «¿Bloquear a {usuario}?»', () => {
 
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/login'));
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+});
+
+describe('sección «Usuarios»: robustez', () => {
+  it('la búsqueda llega a la API como busqueda= con el texto recortado y codificado', async () => {
+    const fetchMock = mockApi();
+    const events = userEvent.setup();
+    renderRoute('/admin/usuarios');
+    await screen.findByText('4 usuarios');
+
+    await events.type(screen.getByRole('searchbox', { name: 'Buscar usuarios' }), ' ana & co ');
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) =>
+          String(url).endsWith('/admin/usuarios?busqueda=ana%20%26%20co'),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('no ofrece «Bloquear» en la fila del propio admin aunque la API diga que se puede', async () => {
+    mockApi({
+      users: [
+        user({ id: 'a1', username: 'admin', email: 'admin@rentit.test', canBlock: true }),
+        user({ id: 'u9', username: 'zoe', email: 'zoe@rentit.test', status: 'blocked' }),
+      ],
+    });
+
+    renderRoute('/admin/usuarios');
+
+    await screen.findByText('2 usuarios');
+    expect(row('admin').queryByRole('button')).not.toBeInTheDocument();
+    expect(row('zoe').queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('una respuesta tardía de la lista no deshace un bloqueo hecho antes', async () => {
+    let calls = 0;
+    let releaseLate: () => void = () => {};
+    mockApi({
+      onList: async () => {
+        calls += 1;
+        if (calls === 2) await new Promise<void>((resolve) => (releaseLate = resolve));
+        return Response.json(USERS);
+      },
+    });
+    const { events, dialog } = await openBlockDialog();
+
+    // Una búsqueda deja una petición de lista en vuelo (la segunda).
+    await events.type(screen.getByRole('searchbox', { name: 'Buscar usuarios' }), 'b');
+    await waitFor(() => expect(calls).toBe(2));
+    await events.type(dialog.getByRole('textbox', { name: 'Motivo' }), 'Estafa');
+    await events.click(dialog.getByRole('button', { name: 'Bloquear' }));
+    expect(await screen.findByText('Usuario bloqueado.')).toBeInTheDocument();
+
+    releaseLate();
+
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(row('bruno').getByText('Bloqueado')).toBeInTheDocument());
+    expect(row('bruno').queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('«Reintentar» vuelve a pedir la lista con la búsqueda actual', async () => {
+    let fail = true;
+    const fetchMock = mockApi({
+      onList: () =>
+        fail ? Response.json({ error: 'Fallo' }, { status: 500 }) : Response.json(USERS),
+    });
+    const events = userEvent.setup();
+    renderRoute('/admin/usuarios');
+    await events.type(screen.getByRole('searchbox', { name: 'Buscar usuarios' }), 'ana');
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('busqueda=ana'))).toBe(true),
+    );
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+
+    fail = false;
+    await events.click(retry);
+
+    expect(await screen.findByText('4 usuarios')).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls[urls.length - 1]).toMatch(/busqueda=ana$/);
   });
 });
