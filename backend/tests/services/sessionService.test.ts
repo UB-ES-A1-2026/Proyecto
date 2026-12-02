@@ -5,6 +5,7 @@ import {
   findValidSession,
   hashToken,
   revokeSession,
+  revokeAllSessions,
 } from '../../src/services/sessionService.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestUser } from '../helpers/users.js';
@@ -53,5 +54,22 @@ describe('sessionService', () => {
     expect(await findValidSession('token-que-no-existe')).toBeNull();
     expect(await findValidSession(revoked.token)).toBeNull();
     expect(await findValidSession(expired.token)).toBeNull();
+  });
+
+  it('revokes every open session of a user and leaves the others alone', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser({
+      username: 'bruno',
+      email: 'bruno@rentit.test',
+    });
+    const first = await createSession(user.id);
+    const second = await createSession(user.id);
+    const otherSession = await createSession(other.id);
+
+    await revokeAllSessions(user.id);
+
+    expect(await findValidSession(first.token)).toBeNull();
+    expect(await findValidSession(second.token)).toBeNull();
+    expect(await findValidSession(otherSession.token)).not.toBeNull();
   });
 });

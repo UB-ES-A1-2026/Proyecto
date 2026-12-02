@@ -18,3 +18,11 @@ export function markSessionRevoked(sessionId: string, revokedAt: Date) {
     data: { revokedAt },
   });
 }
+
+// Revoca todas las sesiones abiertas de un usuario (al bloquearlo, US-11.01).
+export function markUserSessionsRevoked(userId: string, revokedAt: Date) {
+  return prisma.session.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt },
+  });
+}
