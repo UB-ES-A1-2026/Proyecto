@@ -1,5 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AdminBlockUserDialog } from '../components/AdminBlockUserDialog';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
@@ -27,6 +27,22 @@ export function AdminUsersPage() {
   const [blocking, setBlocking] = useState<AdminUser | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  // Cambiar este número vuelve a pedir la lista con la búsqueda actual.
+  const [reloadKey, setReloadKey] = useState(0);
+  // Usuarios bloqueados en esta sesión: se aplican a toda respuesta de la lista, para que una
+  // respuesta tardía (pedida antes del bloqueo) no los vuelva a dejar como activos.
+  const blockedIds = useRef(new Set<string>());
+
+  const markBlocked = useCallback((id: string) => {
+    blockedIds.current.add(id);
+    setUsers(
+      (current) =>
+        current &&
+        current.map((row) =>
+          row.id === id ? { ...row, status: 'blocked', canBlock: false } : row,
+        ),
+    );
+  }, []);
 
   // El aviso se lleva el foco: así se ve aunque el usuario bloqueado estuviera más abajo.
   useEffect(() => {
@@ -45,7 +61,11 @@ export function AdminUsersPage() {
     getAdminUsers(token, search)
       .then((data) => {
         if (ignore) return;
-        setUsers(data);
+        setUsers(
+          data.map((row) =>
+            blockedIds.current.has(row.id) ? { ...row, status: 'blocked', canBlock: false } : row,
+          ),
+        );
         setError(null);
       })
       .catch((requestError: unknown) => {
@@ -63,19 +83,19 @@ export function AdminUsersPage() {
     return () => {
       ignore = true;
     };
-  }, [token, search, clearSession]);
+  }, [token, search, reloadKey, clearSession]);
 
   function handleBlocked(user: AdminUser) {
     setBlocking(null);
     setNotice('Usuario bloqueado.');
     // La fila pasa a «Bloqueado» sin volver a pedir la lista.
-    setUsers(
-      (current) =>
-        current &&
-        current.map((row) =>
-          row.id === user.id ? { ...row, status: 'blocked', canBlock: false } : row,
-        ),
-    );
+    markBlocked(user.id);
+  }
+
+  function reload() {
+    setError(null);
+    setUsers(null);
+    setReloadKey((key) => key + 1);
   }
 
   return (
@@ -115,10 +135,13 @@ export function AdminUsersPage() {
         </div>
 
         {error ? (
-          <p role="alert" className="form-error manage-notice admin-table-message">
+          <div role="alert" className="form-error manage-notice admin-table-message">
             <Icon name="error" />
             {error}
-          </p>
+            <button type="button" className="button-secondary" onClick={reload}>
+              Reintentar
+            </button>
+          </div>
         ) : (
           <table className="admin-table">
             <caption className="manage-visually-hidden">Usuarios</caption>
@@ -176,20 +199,22 @@ export function AdminUsersPage() {
                       )}
                     </td>
                     <td className="admin-table-action">
-                      {user.canBlock && (
-                        <button
-                          type="button"
-                          className="admin-table-danger"
-                          aria-label={`Bloquear a ${user.username}`}
-                          onClick={() => {
-                            setNotice(null);
-                            setBlocking(user);
-                          }}
-                        >
-                          <Icon name="lock" />
-                          Bloquear
-                        </button>
-                      )}
+                      {user.canBlock &&
+                        user.id !== session?.user.id &&
+                        user.status !== 'blocked' && (
+                          <button
+                            type="button"
+                            className="admin-table-danger"
+                            aria-label={`Bloquear a ${user.username}`}
+                            onClick={() => {
+                              setNotice(null);
+                              setBlocking(user);
+                            }}
+                          >
+                            <Icon name="lock" />
+                            Bloquear
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))
@@ -204,6 +229,10 @@ export function AdminUsersPage() {
           user={blocking}
           onClose={() => setBlocking(null)}
           onBlocked={() => handleBlocked(blocking)}
+          // Otro admin ya lo bloqueó: la fila pasa a «Bloqueado».
+          onConflict={() => markBlocked(blocking.id)}
+          // El usuario ya no existe: se vuelve a pedir la lista.
+          onNotFound={() => setReloadKey((key) => key + 1)}
         />
       )}
     </section>

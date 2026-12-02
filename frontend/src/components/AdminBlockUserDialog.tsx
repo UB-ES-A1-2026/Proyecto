@@ -14,10 +14,19 @@ type AdminBlockUserDialogProps = {
   user: { id: string; username: string };
   onClose: () => void;
   onBlocked: () => void;
+  // 409: otro admin ya lo había bloqueado. 404: el usuario ya no existe.
+  onConflict?: () => void;
+  onNotFound?: () => void;
 };
 
 // El admin confirma el bloqueo de un usuario y escribe el motivo, todo en la misma ventana.
-export function AdminBlockUserDialog({ user, onClose, onBlocked }: AdminBlockUserDialogProps) {
+export function AdminBlockUserDialog({
+  user,
+  onClose,
+  onBlocked,
+  onConflict,
+  onNotFound,
+}: AdminBlockUserDialogProps) {
   const { session, clearSession } = useAuth();
   const reasonId = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -48,6 +57,8 @@ export function AdminBlockUserDialog({ user, onClose, onBlocked }: AdminBlockUse
         clearSession();
         return;
       }
+      if (requestError instanceof ApiError && requestError.status === 409) onConflict?.();
+      if (requestError instanceof ApiError && requestError.status === 404) onNotFound?.();
       if (requestError instanceof ApiError && requestError.status === 400) {
         // Un 400 es un problema del motivo: sale junto al campo.
         setFieldError(requestError.message);
