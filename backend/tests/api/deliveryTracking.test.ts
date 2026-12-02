@@ -106,8 +106,8 @@ describe('GET /api/entregas/:id', () => {
       reservationId: reservation.id,
       role: 'renter',
       item: { id: item.id, title: item.title },
-      startDate: '2026-12-01',
-      endDate: '2026-12-03',
+      startDate: '2036-12-01',
+      endDate: '2036-12-03',
       slot: 'asap',
       renter: { id: renter.id, username: 'bruno' },
       owner: { id: owner.id, username: 'ana' },
@@ -222,7 +222,7 @@ describe('GET /api/entregas/:id', () => {
     const old = await createTestReservation(
       reservation.itemId,
       reservation.renterId,
-      { startDate: '2026-12-20', endDate: '2026-12-21' },
+      { startDate: '2036-12-20', endDate: '2036-12-21' },
     );
 
     const response = await track(old.id, renterToken);

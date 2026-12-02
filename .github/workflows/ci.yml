@@ -1,5 +1,4 @@
-# CI de Rentit (#19, TR-03): ramas y commits con su historia (US-12.02), lint, tests con cobertura (US-12.01) y
-# build del backend y del frontend, y los tests e2e,
+# CI de Rentit (#19, TR-03): lint, tests con cobertura (US-12.01) y build del backend y del frontend, y los tests e2e,
 # en cada PR hacia develop, staging, main y las ramas de historia (feature/**, estrategia de #160).
 # Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 25/10/2026
 # Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
@@ -21,20 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  # US-12.02 (#277): la rama y los commits del PR llevan el código de su historia (CONTRIBUTING.md, regla 11).
-  metodologia:
-    name: Metodología
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-      - run: node .github/scripts/metodologia.mjs "${{ github.event.pull_request.number }}"
-        env:
-          GH_TOKEN: ${{ github.token }}
+  # El check «Metodología» (US-12.02) está en metodologia.yml: se ejecuta en todos los PR, no solo en estos (#431).
 
   backend:
     name: Backend
