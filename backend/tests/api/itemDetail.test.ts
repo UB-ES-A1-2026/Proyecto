@@ -163,4 +163,18 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
 
     expect(response.status).toBe(200);
   });
+
+  it('returns 404 for an item whose owner is blocked (US-11.01)', async () => {
+    const bruno = await createTestUser({
+      username: 'bruno',
+      email: 'bruno@rentit.test',
+      status: 'blocked',
+    });
+    const item = await createTestItem(bruno.id);
+
+    const response = await getDetail(item.id);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual(NOT_FOUND);
+  });
 });
