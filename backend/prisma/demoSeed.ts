@@ -287,6 +287,7 @@ async function upsertDemoReservation(
     | 'status'
     | 'cancellation'
     | 'deliveryPhotos'
+    | 'returnPhotos'
   >,
   today: Date,
   cancelledById?: string,
@@ -327,11 +328,19 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
-  const delivery = await demoDeliveryData(
-    prisma,
-    reservation.delivery,
-    item.neighborhood,
-  );
+  const delivery = {
+    ...(await demoDeliveryData(
+      prisma,
+      reservation.delivery,
+      item.neighborhood,
+    )),
+    // Ya entregada y devuelta (US-09.03, #455).
+    ...(reservation.returnPhotos && {
+      status: 'delivered' as const,
+      deliveredAt: data.startDate,
+      returnedAt: new Date(today.getTime() - DAY_MS),
+    }),
+  };
   await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
@@ -351,21 +360,38 @@ async function upsertDemoReservation(
       take: 2,
       select: { key: true },
     });
-    const keys = itemPhotos.length
-      ? itemPhotos.map(({ key }) => key)
-      : [`reservas/${id}/entrega/demo.jpg`];
+    const keys = itemPhotos.map(({ key }) => key);
+    // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
+    const returnKey = reservation.returnPhotos && keys.splice(1)[0];
+    // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.
+    const uploadedAt = new Date(today.getTime() - DAY_MS);
+    const deliveryAt = reservation.returnPhotos ? data.startDate : uploadedAt;
     await prisma.statePhoto.createMany({
-      data: keys.map((key, index) => ({
-        reservationId: id,
-        uploadedById: ownerId,
-        phase: 'delivery' as const,
-        key,
-        order: index + 1,
-        // Las subió el día antes de cargar el seed.
-        createdAt: new Date(today.getTime() - DAY_MS),
-        confirmedAt: new Date(today.getTime() - DAY_MS),
-      })),
+      data: (keys.length ? keys : [`reservas/${id}/entrega/demo.jpg`]).map(
+        (key, index) => ({
+          reservationId: id,
+          uploadedById: ownerId,
+          phase: 'delivery' as const,
+          key,
+          order: index + 1,
+          createdAt: deliveryAt,
+          confirmedAt: deliveryAt,
+        }),
+      ),
     });
+    if (reservation.returnPhotos) {
+      await prisma.statePhoto.create({
+        data: {
+          reservationId: id,
+          uploadedById: ownerId,
+          phase: 'return',
+          key: returnKey ?? `reservas/${id}/devolucion/demo.jpg`,
+          order: 1,
+          createdAt: uploadedAt,
+          confirmedAt: uploadedAt,
+        },
+      });
+    }
   }
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,

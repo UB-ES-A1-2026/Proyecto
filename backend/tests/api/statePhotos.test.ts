@@ -180,6 +180,12 @@ describe('GET /api/entregas/:id/fotos', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       delivery: { photos: [], confirmedAt: null, canEdit: true },
+      return: {
+        photos: [],
+        confirmedAt: null,
+        canEdit: false,
+        editableUntil: null,
+      },
     });
   });
 
@@ -264,17 +270,20 @@ describe('POST /api/entregas/:id/fotos/entrega/subida', () => {
     });
   });
 
-  it('returns 404 for an unknown phase', async () => {
-    const { id, ownerToken } = await setUp();
+  it.each(['otra', 'constructor', 'toString'])(
+    'returns 404 for an unknown phase (%s)',
+    async (slug) => {
+      const { id, ownerToken } = await setUp();
 
-    const response = await request(app)
-      .post(`/api/entregas/${id}/fotos/otra/subida`)
-      .set(auth(ownerToken))
-      .send(PHOTO);
+      const response = await request(app)
+        .post(`/api/entregas/${id}/fotos/${slug}/subida`)
+        .set(auth(ownerToken))
+        .send(PHOTO);
 
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'No existe esa fase de fotos.' });
-  });
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: 'No existe esa fase de fotos.' });
+    },
+  );
 
   it('returns 400 for a file that is not JPG, PNG or WebP', async () => {
     const { id, ownerToken } = await setUp();
