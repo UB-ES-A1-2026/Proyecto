@@ -1,6 +1,6 @@
 // Incidencias de un alquiler (US-09.01, #76, tarea #456).
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
-import type { IncidentType } from '@prisma/client';
+import type { DepositStatus, IncidentType } from '@prisma/client';
 import { prisma } from './prisma.js';
 
 // Lo necesario para decidir si el usuario puede abrir una incidencia en esta reserva.
@@ -16,6 +16,13 @@ export function findReservationForIncident(reservationId: string) {
       incident: { select: { id: true } },
     },
   });
+}
+
+// Si la fianza ya se ha liberado o devuelto: ya no queda nada que retener con una incidencia.
+export function isDepositReleased(
+  status: DepositStatus | null | undefined,
+): boolean {
+  return status === 'released' || status === 'returned';
 }
 
 export class DepositAlreadyReleased extends Error {}
@@ -35,10 +42,7 @@ export function createIncident(data: {
       where: { reservationId: data.reservationId },
       select: { depositStatus: true },
     });
-    if (
-      payment?.depositStatus === 'released' ||
-      payment?.depositStatus === 'returned'
-    ) {
+    if (isDepositReleased(payment?.depositStatus)) {
       throw new DepositAlreadyReleased();
     }
     return transaction.incident.create({ data });
