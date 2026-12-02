@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – revisado por Max, 02/12/2026
+// Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';

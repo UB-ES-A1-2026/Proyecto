@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – revisado por Max, 02/12/2026
+// Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
