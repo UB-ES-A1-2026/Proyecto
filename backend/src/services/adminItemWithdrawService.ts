@@ -7,6 +7,8 @@ import {
   withdrawItemByAdmin,
 } from '../repositories/adminItemWithdrawRepository.js';
 import { ADMIN_ONLY_WITHDRAW_MESSAGE, assertAdmin } from './adminService.js';
+import { notify } from './notificationService.js';
+import { requestCancelledByWithdrawal } from './reservationNotices.js';
 import { releaseHoldsBestEffort } from './reservationExpiry.js';
 
 export const ITEM_NOT_FOUND_MESSAGE = 'No hemos encontrado este objeto.';
@@ -87,4 +89,9 @@ export async function withdrawItemAsAdmin(
   // Después de confirmar la retirada: si Stripe no responde, el objeto queda retirado igual y el
   // bloqueo caduca solo en la tarjeta.
   await releaseHoldsBestEffort(withdrawn.releaseReferences);
+  // Aviso en la campana a quien se le ha cancelado la solicitud (US-06.03, #491). Es best effort:
+  // `notify` no lanza, así que la retirada se completa igual.
+  await notify(
+    requestCancelledByWithdrawal(withdrawn.cancelled, withdrawn.itemTitle),
+  );
 }
