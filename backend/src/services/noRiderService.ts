@@ -5,10 +5,33 @@
 import {
   claimNoRiderNotice,
   findUnnoticedNoRider,
+  releaseNoRiderNotice,
 } from '../repositories/noRiderRepository.js';
 import { noRiderWindow } from './noRider.js';
 import { notify } from './notificationService.js';
 import { noRiderAccepted } from './reservationNotices.js';
+
+// Ya marcado: si el aviso no se guarda (notify no lanza, devuelve false) o algo falla, se quita la
+// marca para que la siguiente lectura lo reintente y el aviso no se pierda.
+async function sendOrRelease(
+  reservation: Parameters<typeof noRiderAccepted>[0],
+): Promise<void> {
+  let stored = false;
+  try {
+    stored = await notify(noRiderAccepted(reservation));
+  } catch {
+    stored = false;
+  }
+  if (stored) return;
+  try {
+    await releaseNoRiderNotice(reservation.id);
+  } catch (error) {
+    console.error(
+      'No se ha podido reintentar el aviso de sin rider:',
+      error instanceof Error ? error.message : 'error desconocido',
+    );
+  }
+}
 
 // Crea el aviso «Ningún rider ha aceptado la entrega de {objeto}» de cada solicitud del
 // propietario que lo necesita y aún no lo tiene. De mejor esfuerzo: nunca lanza, para que no
@@ -21,7 +44,7 @@ export async function notifyOwnersWithoutRider(
     const candidates = await findUnnoticedNoRider(ownerId, noRiderWindow(now));
     for (const reservation of candidates) {
       if (await claimNoRiderNotice(reservation.id, now)) {
-        await notify(noRiderAccepted(reservation));
+        await sendOrRelease(reservation);
       }
     }
   } catch (error) {

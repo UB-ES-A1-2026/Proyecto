@@ -80,7 +80,7 @@ describe('notify', () => {
 
     await expect(
       notify([{ userId: 'ana', type: 'request_received', message: 'x' }]),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(publish).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledWith(

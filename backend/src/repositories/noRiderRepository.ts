@@ -60,6 +60,17 @@ const DB_MODE: Record<OfferableMode, string> = {
   pickup_point: 'punto_recogida',
 };
 
+// Deshace la marca de aviso si el aviso no se ha podido crear, para que la siguiente lectura
+// vuelva a intentarlo.
+export async function releaseNoRiderNotice(
+  reservationId: string,
+): Promise<void> {
+  await prisma.delivery.updateMany({
+    where: { reservationId },
+    data: { noRiderNoticeAt: null },
+  });
+}
+
 // Guarda la oferta en una sola sentencia condicional, como claimJob: si un rider acepta a la vez,
 // PostgreSQL vuelve a comprobar `rider_id IS NULL` y `oferta_en IS NULL` al obtener el bloqueo de la
 // fila y solo uno de los dos cambia algo. Devuelve si la ha guardado.

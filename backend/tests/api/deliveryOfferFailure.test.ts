@@ -97,7 +97,7 @@ describe('si fallan los avisos', () => {
   });
 
   it('la campana responde 200 aunque no se pueda crear el aviso de «sin rider»', async () => {
-    const { token } = await setUp();
+    const { reservation, token } = await setUp();
 
     const response = await request(app)
       .get('/api/notificaciones')
@@ -105,6 +105,11 @@ describe('si fallan los avisos', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.notifications).toEqual([]);
+    // El aviso no se guardó: la marca se quita para que la siguiente lectura lo reintente.
+    const delivery = await prisma.delivery.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(delivery.noRiderNoticeAt).toBeNull();
   });
 
   it('y si falla la propia detección, la lectura también responde 200', async () => {
