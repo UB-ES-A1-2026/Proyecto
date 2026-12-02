@@ -262,7 +262,12 @@ export function MyReservationsPage() {
           ...current,
           received: current.received.map((reservation) =>
             reservation.id === reservationId
-              ? { ...reservation, incident, canOpenIncident: false }
+              ? {
+                  ...reservation,
+                  incident,
+                  canOpenIncident: false,
+                  canMarkGoodCondition: false,
+                }
               : reservation,
           ),
         },
