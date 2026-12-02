@@ -1,6 +1,6 @@
 // Fianza (US-07.01, T10 #285): sin tarea programada, se retiene o se cobra al leer las
-// reservas a partir del día antes del inicio. Hasta 6 días de alquiler se bloquea (retenida);
-// más de 6 se cobra (cobrada). Al finalizar («He devuelto el objeto», US-05.02) se queda 48 h por si
+// reservas a partir del día antes del inicio. Un alquiler de 1 día se bloquea (retenida);
+// más largo se cobra (cobrada). Al finalizar («He devuelto el objeto», US-05.02) se queda 48 h por si
 // el propietario abre una incidencia (US-09.01, #456) y después se libera o se devuelve
 // (releaseReturnedDeposits), también al leer las reservas.
 // Generado con asistencia de IA (Claude) – revisado por Maxim Jaume, 17/11/2026
@@ -22,8 +22,10 @@ import {
 } from './paymentGateway.js';
 import { countRentalDays, todayInSpain } from './reservationService.js';
 
-// Hasta estos días de alquiler la fianza se bloquea; con más, se cobra (un bloqueo caduca a ~7 días).
-export const MAX_HOLD_RENTAL_DAYS = 6;
+// Hasta estos días de alquiler la fianza se bloquea; con más, se cobra y se devuelve. Un bloqueo dura
+// los días de alquiler más 3 (el de antes y las 48 h de después, US-09.01), y en Visa con cobro fuera
+// de sesión caduca a los 4 días y 18 horas (ADR 0003): solo cabe un alquiler de 1 día.
+export const MAX_HOLD_RENTAL_DAYS = 1;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // «AAAA-MM-DD» de mañana en España.
