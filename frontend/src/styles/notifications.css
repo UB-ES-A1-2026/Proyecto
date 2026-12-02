@@ -1,0 +1,138 @@
+/* La campana de la cabecera y su lista (US-06.03, #481). Generado con asistencia de IA (Claude) –
+   pendiente de revisión. */
+.notifications {
+  position: relative;
+}
+
+.nav-bell {
+  padding: var(--space-sm);
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.nav-bell-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25rem;
+  color: var(--color-on-accent);
+  text-align: center;
+  background-color: var(--color-accent);
+  border-radius: 999px;
+}
+
+.notifications-panel {
+  position: absolute;
+  top: calc(100% + var(--space-sm));
+  right: 0;
+  width: 24rem;
+  max-height: min(32rem, calc(100dvh - var(--header-height) - var(--space-xl)));
+  padding: var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius-large);
+  box-shadow: var(--shadow-lg);
+}
+
+.notifications-panel h2 {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.125rem;
+}
+
+.notifications-panel p {
+  margin: 0 0 var(--space-sm);
+}
+
+/* La lista es blanca: el foco, del color de las zonas claras y no del de la cabecera. */
+.app-header .notifications-panel :focus-visible {
+  outline-color: var(--color-focus);
+  outline-offset: -2px;
+}
+
+.notifications-panel h3 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.notification-list + h3 {
+  padding-top: var(--space-md);
+  margin-top: var(--space-lg);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+/* Cada una en su caja, sin relleno de color: se distinguen por el borde y el espacio. */
+.notification {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: 0.75rem var(--space-md);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+}
+
+.notification:hover {
+  color: var(--color-text);
+  text-decoration: none;
+  background-color: var(--color-surface);
+}
+
+.notification-time {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.notification.is-unread {
+  color: var(--color-text);
+  border-color: var(--color-border-soft);
+  border-left: 4px solid var(--color-primary);
+}
+
+.notification.is-unread .notification-message {
+  font-weight: var(--font-weight-medium);
+}
+
+@media (min-width: 761px) {
+  /* A la derecha, justo antes de la ayuda, que deja de llevar el margen. */
+  .notifications {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .app-header .notifications + .nav-help {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .notifications-panel {
+    position: fixed;
+    top: calc(var(--header-height) + var(--space-xs));
+    right: var(--space-sm);
+    left: var(--space-sm);
+    width: auto;
+    max-height: calc(100dvh - var(--header-height) - var(--bottom-bar-height) - var(--space-lg));
+  }
+}

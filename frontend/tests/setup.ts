@@ -10,6 +10,12 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
   this.removeAttribute('open');
 };
 
+// La campana de la cabecera (US-06.03, #481) pide sus notificaciones y abre el canal de tiempo real en
+// todas las pantallas con sesión: en los tests de las demás pantallas no se enseña, para que sus
+// peticiones no se mezclen. Los de la campana la recuperan con vi.unmock.
+// Generado con asistencia de IA (Claude) – pendiente de revisión
+vi.mock('../src/components/NotificationBell', () => ({ NotificationBell: () => null }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
