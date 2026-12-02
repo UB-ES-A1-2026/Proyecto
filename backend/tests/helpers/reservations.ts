@@ -24,8 +24,8 @@ export async function createTestReservation(
     data: {
       itemId,
       renterId,
-      startDate: new Date(overrides.startDate ?? '2026-12-01'),
-      endDate: new Date(overrides.endDate ?? '2026-12-03'),
+      startDate: new Date(overrides.startDate ?? '2036-12-01'),
+      endDate: new Date(overrides.endDate ?? '2036-12-03'),
       totalPrice: overrides.totalPrice ?? 15,
       status: overrides.status ?? 'pending',
     },
