@@ -419,6 +419,14 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
+              {/* US-09.05 (#469): sin incidencia, la fianza de un alquiler finalizado. */}
+              {reservation.status === 'finished' &&
+                !reservation.incident &&
+                reservation.depositStatus && (
+                  <p className="reservation-deposit">
+                    Fianza: <strong>{DEPOSIT_STATUS_LABELS[reservation.depositStatus]}</strong>
+                  </p>
+                )}
               {children}
             </div>
           </div>
