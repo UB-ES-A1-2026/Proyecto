@@ -50,6 +50,10 @@ model User {
   reviewedRiderApplications RiderApplication[] @relation("RiderReviewer")
   // Objetos que ha retirado este usuario (si es admin, US-11.03).
   moderatedItems            ItemModeration[]   @relation("ItemModerator")
+  // Su bloqueo, si un admin lo ha bloqueado (US-11.01).
+  block                     UserBlock?         @relation("BlockedUser")
+  // Usuarios que ha bloqueado este usuario (si es admin, US-11.01).
+  blocksMade                UserBlock[]        @relation("BlockingAdmin")
 
   @@map("usuario")
 }
@@ -431,6 +435,21 @@ model ItemModeration {
   admin       User             @relation("ItemModerator", fields: [adminId], references: [id], onDelete: Restrict)
 
   @@map("retirada_objeto")
+}
+
+// Bloqueo de un usuario desde el panel del admin (US-11.01, #486). Diseño en docs/modelo-datos.md.
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 02/12/2026
+model UserBlock {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("usuario_id") @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  reason    String   @map("motivo") @db.VarChar(500)
+  blockedAt DateTime @default(now()) @map("bloqueado_en")
+  // Restrict: es el historial de la moderación, como retirada_objeto.
+  user      User     @relation("BlockedUser", fields: [userId], references: [id], onDelete: Restrict)
+  admin     User     @relation("BlockingAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@map("bloqueo_usuario")
 }
 
 // Cancelación de una reserva (US-04.05, #308): quién la canceló, cuándo y qué penalización y
