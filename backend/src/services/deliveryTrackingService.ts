@@ -1,5 +1,7 @@
 // Seguimiento de la entrega (US-05.02, #288). Contrato en el issue.
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 18/11/2026
+import { notify } from './notificationService.js';
+import { deliveryChanged } from './reservationNotices.js';
 import type {
   DeliveryMode,
   DeliveryStatus,
@@ -245,6 +247,7 @@ export async function advanceDelivery(
     throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
   }
   notifyChange(loaded, status, now);
+  await notify(deliveryChanged(loaded.reservation, status));
   return getDeliveryTracking(userId, reservationId);
 }
 
@@ -275,6 +278,7 @@ export async function confirmReceived(
   }
 
   notifyChange(loaded, 'delivered', now);
+  await notify(deliveryChanged(loaded.reservation, 'received'));
   return getDeliveryTracking(userId, reservationId);
 }
 
@@ -316,6 +320,7 @@ export async function confirmReturned(
   }
 
   notifyChange(loaded, 'finished', now);
+  await notify(deliveryChanged(loaded.reservation, 'returned'));
   return getDeliveryTracking(userId, reservationId);
 }
 

@@ -12,6 +12,15 @@ import {
 } from '@prisma/client';
 import { quoteRiderFee } from '../src/services/deliveryFee.js';
 import { generateDeliveryCode } from '../src/services/deliveryCode.js';
+import type { NewNotification } from '../src/services/notificationService.js';
+import {
+  deliveryChanged,
+  requestAccepted,
+  requestCancelled,
+  requestReceived,
+  requestRejected,
+  type NoticeReservation,
+} from '../src/services/reservationNotices.js';
 import {
   DEMO_DEMAND_ITEM,
   DEMO_DEMAND_REQUESTS,
@@ -722,4 +731,83 @@ export async function upsertDemoModerations(
   }
 
   return DEMO_MODERATIONS.length;
+}
+
+// Sin leer en la demo: lo que aún espera algo de quien lo recibe (US-06.03).
+const UNREAD_TYPES = new Set(['request_received', 'request_accepted']);
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+// Avisos de la campana de las solicitudes de DEMO_RESERVATIONS (US-06.03, #71), con los mismos
+// textos que genera la API: las pendientes y aceptadas, sin leer; el resto, leídas. Necesita que
+// existan antes las solicitudes (upsertDemoReservations). Repetirlo vuelve a dejar los mismos.
+export async function upsertDemoNotifications(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const rows: NewNotification[] = [];
+  for (const demo of DEMO_RESERVATIONS) {
+    const ownerId = userIds[demo.item.owner];
+    const renterId = userIds[demo.renter];
+    const reservation = await prisma.reservation.findFirst({
+      where: { renterId, item: { ownerId, title: demo.item.title } },
+      select: {
+        id: true,
+        renter: { select: { id: true, username: true } },
+        item: {
+          select: {
+            title: true,
+            owner: { select: { id: true, username: true } },
+          },
+        },
+      },
+    });
+    if (!reservation) {
+      throw new Error(
+        `No existe la solicitud de «${demo.item.title}»: crea antes las solicitudes (upsertDemoReservations)`,
+      );
+    }
+
+    await prisma.notification.deleteMany({
+      where: { reservationId: reservation.id },
+    });
+    const cancelledBy = demo.cancellation
+      ? userIds[demo.cancellation.by]
+      : undefined;
+    rows.push(...demoNotices(reservation, demo.status, cancelledBy));
+  }
+
+  // Una por minuto hacia atrás, en el orden del catálogo: la primera es la más reciente.
+  await prisma.notification.createMany({
+    data: rows.map((row, index) => ({
+      ...row,
+      reservationId: row.reservationId ?? null,
+      read: !UNREAD_TYPES.has(row.type),
+      createdAt: new Date(now.getTime() - (index + 1) * 60_000),
+    })),
+  });
+  return rows.length;
+}
+
+function demoNotices(
+  reservation: NoticeReservation,
+  status: DemoReservation['status'],
+  cancelledBy: string | undefined,
+): NewNotification[] {
+  switch (status) {
+    case 'pending':
+      return requestReceived(reservation);
+    case 'accepted':
+    case 'paid':
+      return requestAccepted(reservation);
+    case 'rejected':
+      return requestRejected(
+        [{ id: reservation.id, renterId: reservation.renter.id }],
+        reservation.item.title,
+      );
+    case 'finished':
+      return deliveryChanged(reservation, 'returned');
+    case 'cancelled':
+      return cancelledBy ? requestCancelled(reservation, cancelledBy) : [];
+  }
 }

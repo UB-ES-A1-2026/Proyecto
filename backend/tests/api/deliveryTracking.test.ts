@@ -618,6 +618,13 @@ describe('POST /api/entregas/:id/devuelta («He devuelto el objeto»)', () => {
   });
 });
 
+// Solo los avisos del seguimiento: desde US-06.03 (#71) también sale «notificacion.nueva».
+function deliveryEvents() {
+  return vi
+    .mocked(publish)
+    .mock.calls.filter(([, type]) => type === 'entrega.estado');
+}
+
 describe('aviso en tiempo real al cambiar el estado', () => {
   beforeEach(() => {
     vi.mocked(publish).mockClear();
@@ -633,7 +640,7 @@ describe('aviso en tiempo real al cambiar el estado', () => {
     const owner = await prisma.item.findUniqueOrThrow({
       where: { id: reservation.itemId },
     });
-    expect(vi.mocked(publish)).toHaveBeenCalledTimes(1);
+    expect(deliveryEvents()).toHaveLength(1);
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renterId, owner.ownerId, rider.id],
       'entrega.estado',
@@ -660,12 +667,10 @@ describe('aviso en tiempo real al cambiar el estado', () => {
     await received(reservation.id, renterToken);
     await returned(reservation.id, renterToken);
 
-    const statuses = vi
-      .mocked(publish)
-      .mock.calls.map(([userIds, , data]) => [
-        userIds.length,
-        (data as { status: string }).status,
-      ]);
+    const statuses = deliveryEvents().map(([userIds, , data]) => [
+      userIds.length,
+      (data as { status: string }).status,
+    ]);
     expect(statuses).toEqual([
       [2, 'delivered'],
       [2, 'finished'],
