@@ -29,6 +29,7 @@ const jobSelect = {
       deliveryNeighborhood: true,
       deliveryAddress: true,
       riderId: true,
+      offeredAt: true,
     },
   },
 } satisfies Prisma.ReservationSelect;

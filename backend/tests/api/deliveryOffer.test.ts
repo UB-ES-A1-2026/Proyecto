@@ -545,7 +545,7 @@ describe('POST /reservas/:id/otra-entrega/ofrecer', () => {
 });
 
 describe('riders con una entrega ofrecida', () => {
-  it('no sale en «Trabajos» y no se puede aceptar: «Ya asignado a otro rider.»', async () => {
+  it('no sale en «Trabajos» y no se puede aceptar: «El propietario ha ofrecido otra entrega…»', async () => {
     const { renter, item, ownerToken, ritaToken } = await setUp();
     const reservation = await createRiderReservation(item.id, renter.id);
     await offer(reservation.id, ownerToken, { modes: ['pickup_point'] });
@@ -557,7 +557,10 @@ describe('riders con una entrega ofrecida', () => {
 
     expect(list.body.jobs).toEqual([]);
     expect(accept.status).toBe(409);
-    expect(accept.body).toEqual({ error: 'Ya asignado a otro rider.' });
+    expect(accept.body).toEqual({
+      error:
+        'El propietario ha ofrecido otra entrega. Este trabajo ya no está disponible.',
+    });
     expect(
       (
         await prisma.delivery.findUniqueOrThrow({
