@@ -273,6 +273,11 @@ export async function advanceDelivery(
   }
   notifyChange(loaded, status, now);
   await notify(deliveryChanged(loaded.reservation, status));
+  // Con rider, el arrendatario nunca pulsa «Ya tengo el objeto»: es el rider quien entrega, y el
+  // propietario recibe el mismo correo de «ya tiene tu objeto» (#472).
+  if (status === 'delivered') {
+    await sendReservationEmail('received', reservationId);
+  }
   return getDeliveryTracking(userId, reservationId);
 }
 
