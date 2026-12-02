@@ -1,0 +1,34 @@
+# Check «Metodología» (US-12.02, #277): la rama y los commits del PR llevan el código de su historia
+# (CONTRIBUTING.md, regla 11). Va aparte del CI porque tiene que ejecutarse en TODOS los PR, también
+# hacia una rama que no es destino válido, para que falle con el mensaje de destinos (bug #431). El CI
+# solo se lanza hacia develop, main, staging y feature/**, y no merece la pena lanzar los e2e en el resto.
+# Con «edited», se vuelve a comprobar si alguien cambia la rama destino de un PR ya abierto.
+# Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+name: Metodología
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+# Si se sube otro commit o se edita el PR, se cancela la comprobación anterior.
+concurrency:
+  group: metodologia-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # El nombre del job es el del check obligatorio de las reglas de develop, main y staging: no cambiarlo.
+  metodologia:
+    name: Metodología
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/scripts/metodologia.mjs "${{ github.event.pull_request.number }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
