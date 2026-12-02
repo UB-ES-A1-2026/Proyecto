@@ -63,8 +63,8 @@ describe('GET /api/usuarios/me/reservas', () => {
   it('returns the reservations the user has made in sent, with the agreed shape', async () => {
     const { ana, bruno, item } = await setUp();
     const reservation = await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-12-04',
-      endDate: '2026-12-06',
+      startDate: '2036-12-04',
+      endDate: '2036-12-06',
       totalPrice: 15,
     });
     const token = await loginAs('bruno@rentit.test');
@@ -77,8 +77,8 @@ describe('GET /api/usuarios/me/reservas', () => {
         {
           id: reservation.id,
           item: { id: item.id, title: item.title },
-          startDate: '2026-12-04',
-          endDate: '2026-12-06',
+          startDate: '2036-12-04',
+          endDate: '2036-12-06',
           totalPrice: '15.00',
           deposit: '30.00',
           deliveryAmount: '0.00',
