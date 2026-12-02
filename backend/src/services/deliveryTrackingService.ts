@@ -18,6 +18,7 @@ import {
 } from '../repositories/deliveryTrackingRepository.js';
 import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
+import { sendReservationEmail } from './emailService.js';
 import { publish } from './realtimeService.js';
 
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
@@ -306,6 +307,7 @@ export async function confirmReceived(
 
   notifyChange(loaded, 'delivered', now);
   await notify(deliveryChanged(loaded.reservation, 'received'));
+  await sendReservationEmail('received', reservationId);
   return getDeliveryTracking(userId, reservationId);
 }
 
@@ -332,6 +334,7 @@ export async function confirmReturned(
 
   notifyChange(loaded, 'finished', now);
   await notify(deliveryChanged(loaded.reservation, 'returned'));
+  await sendReservationEmail('returned', reservationId);
   return getDeliveryTracking(userId, reservationId);
 }
 

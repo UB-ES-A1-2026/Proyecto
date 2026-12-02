@@ -1,0 +1,397 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../../src/app.js';
+import { prisma } from '../../src/repositories/prisma.js';
+import { sendMail } from '../../src/services/mailGateway.js';
+import { capture, release } from '../../src/services/paymentGateway.js';
+import { resetDb } from '../helpers/db.js';
+import { createTestItem } from '../helpers/items.js';
+import { createTestReservation } from '../helpers/reservations.js';
+import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
+
+// La pasarela de correo, espiada: así se comprueba a quién se escribe y con qué asunto.
+vi.mock('../../src/services/mailGateway.js', () => ({
+  sendMail: vi.fn(async () => {}),
+}));
+
+// La pasarela de pago de verdad, pero espiada: así se fuerzan los fallos de cobro y de fianza.
+vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../src/services/paymentGateway.js')
+    >();
+  return {
+    ...actual,
+    capture: vi.fn(actual.capture),
+    release: vi.fn(actual.release),
+  };
+});
+
+// Correos de la solicitud (US-06.04, #472): aceptar, «Ya tengo el objeto» y «He devuelto el objeto».
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+
+const sendMailMock = vi.mocked(sendMail);
+
+beforeEach(async () => {
+  await resetDb();
+  sendMailMock.mockReset();
+  sendMailMock.mockResolvedValue(undefined);
+  vi.mocked(capture).mockClear();
+  vi.mocked(release).mockClear();
+});
+
+async function loginAs(email: string): Promise<string> {
+  const response = await request(app)
+    .post('/api/auth/login')
+    .send({ email, password: TEST_PASSWORD });
+  return response.body.token as string;
+}
+
+// ana es la propietaria del «Taladro» y bruno el arrendatario.
+async function setUp(status: 'pending' | 'paid' | 'in_progress') {
+  const owner = await createTestUser();
+  const renter = await createTestUser({
+    username: 'bruno',
+    email: 'bruno@rentit.test',
+  });
+  const item = await createTestItem(owner.id, {
+    title: 'Taladro',
+    homeDelivery: true,
+  });
+  const reservation = await createTestReservation(item.id, renter.id, {
+    status,
+    startDate: '2026-12-08',
+    endDate: '2026-12-10',
+  });
+  if (status !== 'pending') {
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: {
+        deliveryMode: 'home',
+        delivery: {
+          create:
+            status === 'in_progress'
+              ? { status: 'delivered', deliveredAt: new Date() }
+              : {},
+        },
+      },
+    });
+  }
+  return {
+    reservation,
+    ownerToken: await loginAs('ana@rentit.test'),
+    renterToken: await loginAs('bruno@rentit.test'),
+  };
+}
+
+function post(path: string, token: string) {
+  return request(app).post(path).set('Authorization', `Bearer ${token}`);
+}
+
+describe('aceptar una solicitud', () => {
+  it('escribe una vez al arrendatario con el asunto de la historia', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'accepted',
+      to: 'bruno@rentit.test',
+      subject: 'Han aceptado tu solicitud de Taladro',
+    });
+    expect(sendMailMock.mock.calls[0]?.[0].text).toContain(
+      `pestana=enviadas&solicitud=${reservation.id}`,
+    );
+  });
+
+  it('rechazar no escribe a nadie', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/rechazar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si no es el propietario (403) no escribe a nadie', async () => {
+    const { reservation, renterToken } = await setUp('pending');
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(403);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si ya no está pendiente (409) no escribe a nadie', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+    await post(`/api/reservas/${reservation.id}/aceptar`, ownerToken);
+    sendMailMock.mockClear();
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si el correo falla, la solicitud queda aceptada y responde 200', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+    sendMailMock.mockRejectedValue(new Error('Resend caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('accepted');
+    const saved = await prisma.reservation.findUniqueOrThrow({
+      where: { id: reservation.id },
+    });
+    expect(saved.status).toBe('accepted');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+describe('«Ya tengo el objeto»', () => {
+  it('escribe una vez al propietario', async () => {
+    const { reservation, renterToken } = await setUp('paid');
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/recibida`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'received',
+      to: 'ana@rentit.test',
+      subject: 'bruno ya tiene tu Taladro',
+    });
+    expect(sendMailMock.mock.calls[0]?.[0].text).toContain(
+      `pestana=recibidas&solicitud=${reservation.id}`,
+    );
+  });
+
+  it('si lo marca quien no es el arrendatario (403) no escribe a nadie', async () => {
+    const { reservation, ownerToken } = await setUp('paid');
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/recibida`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(403);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si el correo falla, la entrega queda hecha y responde 200', async () => {
+    const { reservation, renterToken } = await setUp('paid');
+    sendMailMock.mockRejectedValue(new Error('Resend caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/recibida`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(200);
+    const saved = await prisma.reservation.findUniqueOrThrow({
+      where: { id: reservation.id },
+      include: { delivery: true },
+    });
+    expect(saved.delivery?.status).toBe('delivered');
+    error.mockRestore();
+  });
+});
+
+describe('«He devuelto el objeto»', () => {
+  it('escribe una vez al propietario', async () => {
+    const { reservation, renterToken } = await setUp('in_progress');
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/devuelta`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'returned',
+      to: 'ana@rentit.test',
+      subject: 'bruno ha devuelto tu Taladro',
+    });
+  });
+
+  it('si el alquiler no está en curso (409) no escribe a nadie', async () => {
+    const { reservation, renterToken } = await setUp('paid');
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/devuelta`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si el correo falla, la reserva queda finalizada y responde 200', async () => {
+    const { reservation, renterToken } = await setUp('in_progress');
+    sendMailMock.mockRejectedValue(new Error('Resend caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/devuelta`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(200);
+    const saved = await prisma.reservation.findUniqueOrThrow({
+      where: { id: reservation.id },
+    });
+    expect(saved.status).toBe('finished');
+    error.mockRestore();
+  });
+});
+
+describe('cuando la acción no llega a completarse no se escribe a nadie', () => {
+  it('aceptar una solicitud vencida (409) no escribe', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('aceptar con el cobro fallido (502) no escribe', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+    await prisma.payment.create({
+      data: {
+        reservationId: reservation.id,
+        rentalAmount: 15,
+        depositAmount: 30,
+        depositStatus: 'pending',
+        rentalReference: 'simulado_a',
+      },
+    });
+    vi.mocked(capture).mockRejectedValueOnce(new Error('Stripe caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(502);
+    expect(sendMailMock).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('aceptar con una competidora solapada escribe una sola vez, a quien se acepta', async () => {
+    const { reservation, ownerToken } = await setUp('pending');
+    const carla = await createTestUser({
+      username: 'carla',
+      email: 'carla@rentit.test',
+    });
+    const competitor = await createTestReservation(
+      reservation.itemId,
+      carla.id,
+      { startDate: '2026-12-09', endDate: '2026-12-11' },
+    );
+
+    const response = await post(
+      `/api/reservas/${reservation.id}/aceptar`,
+      ownerToken,
+    );
+
+    expect(response.status).toBe(200);
+    const rejected = await prisma.reservation.findUniqueOrThrow({
+      where: { id: competitor.id },
+    });
+    expect(rejected.status).toBe('rejected');
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0].to).toBe('bruno@rentit.test');
+  });
+
+  it('«He devuelto el objeto» con la fianza sin liberar (502) no escribe', async () => {
+    const { reservation, renterToken } = await setUp('in_progress');
+    await prisma.payment.create({
+      data: {
+        reservationId: reservation.id,
+        rentalAmount: 15,
+        depositAmount: 30,
+        status: 'paid',
+        depositStatus: 'held',
+        depositReference: 'pi_fianza',
+        rentalReference: 'pi_alquiler',
+      },
+    });
+    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/devuelta`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(502);
+    expect(sendMailMock).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('«Ya tengo el objeto» con rider (409) no escribe', async () => {
+    const { reservation, renterToken } = await setUp('paid');
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { deliveryMode: 'rider' },
+    });
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/recibida`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('«Ya tengo el objeto» sin estar pagada (409) no escribe', async () => {
+    const { reservation, renterToken } = await setUp('paid');
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { status: 'accepted' },
+    });
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/recibida`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+});

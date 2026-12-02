@@ -200,6 +200,60 @@ export function parseStripeSecretKey(
   return key;
 }
 
+// Clave de Resend (US-06.04, #472). Opcional: sin ella los correos no se envían, solo se registran
+// en el log (local, tests y CI). Las claves de Resend empiezan por «re_».
+export function parseResendApiKey(
+  value: string | undefined,
+): string | undefined {
+  const key = value?.trim();
+
+  if (!key) {
+    return undefined;
+  }
+
+  if (!key.startsWith('re_')) {
+    throw new Error('La variable RESEND_API_KEY debe empezar por re_');
+  }
+
+  return key;
+}
+
+export const DEFAULT_MAIL_FROM = 'Rentit <onboarding@resend.dev>';
+
+// Remitente de los correos. Con el dominio sin verificar, Resend solo deja usar onboarding@resend.dev.
+export function parseMailFrom(value: string | undefined): string {
+  return value?.trim() || DEFAULT_MAIL_FROM;
+}
+
+export const DEFAULT_APP_URL = 'http://localhost:5173';
+
+// Dirección del frontend para los enlaces de los correos: origen HTTP o HTTPS, sin «/» final.
+export function parseAppUrl(value: string | undefined): string {
+  const raw = value?.trim();
+
+  if (!raw) {
+    return DEFAULT_APP_URL;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('La variable APP_URL debe ser una URL HTTP o HTTPS');
+  }
+
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error('La variable APP_URL debe ser solo un origen HTTP o HTTPS');
+  }
+
+  return url.origin;
+}
+
 export const env = Object.freeze({
   port: parsePort(),
   databaseUrl: parseDatabaseUrl('DATABASE_URL'),
@@ -210,4 +264,7 @@ export const env = Object.freeze({
   s3: parseS3Config(),
   isProduction: process.env.NODE_ENV === 'production',
   stripeSecretKey: parseStripeSecretKey(process.env.STRIPE_SECRET_KEY),
+  resendApiKey: parseResendApiKey(process.env.RESEND_API_KEY),
+  mailFrom: parseMailFrom(process.env.MAIL_FROM),
+  appUrl: parseAppUrl(process.env.APP_URL),
 });
