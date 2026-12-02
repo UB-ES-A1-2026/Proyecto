@@ -27,7 +27,8 @@ vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
   };
 });
 
-// Correos de la solicitud (US-06.04, #472): aceptar, «Ya tengo el objeto» y «He devuelto el objeto».
+// Correos de la solicitud (US-06.04, #472): aceptar, «Ya tengo el objeto» (o la entrega del rider)
+// y «He devuelto el objeto».
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 
 const sendMailMock = vi.mocked(sendMail);
@@ -217,6 +218,107 @@ describe('«Ya tengo el objeto»', () => {
       include: { delivery: true },
     });
     expect(saved.delivery?.status).toBe('delivered');
+    error.mockRestore();
+  });
+});
+
+describe('entrega del rider', () => {
+  // Con rider, rita lleva la entrega hasta «En camino» y solo falta el código del arrendatario.
+  async function setUpRider() {
+    const base = await setUp('paid');
+    const rider = await createTestUser({
+      username: 'rita',
+      email: 'rita@rentit.test',
+    });
+    await prisma.reservation.update({
+      where: { id: base.reservation.id },
+      data: {
+        deliveryMode: 'rider',
+        delivery: {
+          update: {
+            riderId: rider.id,
+            deliveryCode: '048213',
+            status: 'on_the_way',
+            assignedAt: new Date(),
+          },
+        },
+      },
+    });
+    return { ...base, riderToken: await loginAs('rita@rentit.test') };
+  }
+
+  function deliver(id: string, token: string, code = '048213') {
+    return post(`/api/entregas/${id}/estado`, token).send({
+      status: 'delivered',
+      code,
+    });
+  }
+
+  it('escribe una vez al propietario cuando el rider marca entregada', async () => {
+    const { reservation, riderToken } = await setUpRider();
+
+    const response = await deliver(reservation.id, riderToken);
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'received',
+      to: 'ana@rentit.test',
+      subject: 'bruno ya tiene tu Taladro',
+    });
+  });
+
+  it('no vuelve a escribir si se repite la entrega (409)', async () => {
+    const { reservation, riderToken } = await setUpRider();
+    await deliver(reservation.id, riderToken);
+    sendMailMock.mockClear();
+
+    const again = await deliver(reservation.id, riderToken);
+
+    expect(again.status).toBe(409);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('con un código incorrecto (400) no escribe a nadie', async () => {
+    const { reservation, riderToken } = await setUpRider();
+
+    const response = await deliver(reservation.id, riderToken, '111111');
+
+    expect(response.status).toBe(400);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('los pasos anteriores a «Entregada» no escriben a nadie', async () => {
+    const { reservation, riderToken } = await setUpRider();
+    await prisma.delivery.update({
+      where: { reservationId: reservation.id },
+      data: { status: 'assigned' },
+    });
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/estado`,
+      riderToken,
+    ).send({ status: 'picked_up' });
+
+    expect(response.status).toBe(200);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it('si el correo falla, la entrega queda hecha y responde 200', async () => {
+    const { reservation, riderToken } = await setUpRider();
+    sendMailMock.mockRejectedValue(new Error('Resend caído'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await deliver(reservation.id, riderToken);
+
+    expect(response.status).toBe(200);
+    const saved = await prisma.reservation.findUniqueOrThrow({
+      where: { id: reservation.id },
+      include: { delivery: true },
+    });
+    expect(saved.delivery?.status).toBe('delivered');
+    expect(saved.status).toBe('in_progress');
+    expect(error).toHaveBeenCalled();
     error.mockRestore();
   });
 });
