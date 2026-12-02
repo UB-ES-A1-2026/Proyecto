@@ -10,6 +10,7 @@ import { LogoutButton } from './LogoutButton';
 
 const SECTIONS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/admin', label: 'Resumen', icon: 'dashboard', end: true },
+  { to: '/admin/usuarios', label: 'Usuarios', icon: 'person' },
   { to: '/admin/objetos', label: 'Objetos', icon: 'inventory_2' },
   { to: '/admin/riders', label: 'Riders activos', icon: 'group' },
   { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'receipt_long' },
