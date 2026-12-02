@@ -5,6 +5,7 @@ import {
   findSessionByTokenHash,
   insertSession,
   markSessionRevoked,
+  markUserSessionsRevoked,
 } from '../repositories/sessionRepository.js';
 
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -37,4 +38,9 @@ export async function findValidSession(token: string) {
 
 export async function revokeSession(sessionId: string): Promise<void> {
   await markSessionRevoked(sessionId, new Date());
+}
+
+// Cierra todas las sesiones abiertas del usuario: al bloquearlo deja de poder usar la app (US-11.01).
+export async function revokeAllSessions(userId: string): Promise<void> {
+  await markUserSessionsRevoked(userId, new Date());
 }
