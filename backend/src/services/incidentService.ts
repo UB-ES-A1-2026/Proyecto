@@ -3,12 +3,18 @@
 // en curso o en las 48 h siguientes a la devolución. Mientras está abierta, la fianza no se libera
 // (depositService.releaseReturnedDeposits): la resuelve el admin en US-11.04.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
-import { Prisma, type IncidentStatus, type IncidentType } from '@prisma/client';
+import {
+  Prisma,
+  type DepositStatus,
+  type IncidentStatus,
+  type IncidentType,
+} from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
   createIncident,
   DepositAlreadyReleased,
   findReservationForIncident,
+  isDepositReleased,
 } from '../repositories/incidentRepository.js';
 import { RETURN_REVIEW_HOURS } from './depositService.js';
 
@@ -52,6 +58,22 @@ export function isWithinIncidentWindow(
     reservation.status === 'finished' &&
     returnedAt != null &&
     now.getTime() - returnedAt.getTime() < RETURN_REVIEW_HOURS * MS_PER_HOUR
+  );
+}
+
+// Si se puede abrir una incidencia en este alquiler (para el botón de «Mis solicitudes»): las mismas
+// reglas que el POST. Con la fianza ya liberada, aunque esté en plazo, el POST responde 409.
+export function canOpenIncident(
+  reservation: Parameters<typeof isWithinIncidentWindow>[0] & {
+    incident: object | null;
+    payment: { depositStatus: DepositStatus | null } | null;
+  },
+  now: Date,
+): boolean {
+  return (
+    reservation.incident === null &&
+    !isDepositReleased(reservation.payment?.depositStatus) &&
+    isWithinIncidentWindow(reservation, now)
   );
 }
 
