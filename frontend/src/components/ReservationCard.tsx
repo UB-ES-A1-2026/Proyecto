@@ -6,7 +6,13 @@ import {
   formatSlot,
   type ReservationDelivery,
 } from '../services/deliveryService';
-import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
+import { INCIDENT_TYPE_LABELS } from '../services/incidentService';
+import {
+  DEPOSIT_STATUS_LABELS,
+  type Rating,
+  type Reservation,
+  type ReservationStatus,
+} from '../services/reservationService';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -258,9 +264,20 @@ export function ReservationCard({
     if (requested) cardRef.current?.scrollIntoView?.({ block: 'center' });
   }, [requested]);
 
+  const incidentRef = useRef<HTMLParagraphElement>(null);
+  const hadIncident = useRef(Boolean(reservation.incident));
+
   useEffect(() => {
     if (justCancelled) cancellationRef.current?.focus();
   }, [justCancelled]);
+
+  // Al abrir una incidencia, el botón desaparece: el foco va al aviso de «Incidencia abierta»
+  // (US-09.01, #468).
+  const hasIncident = Boolean(reservation.incident);
+  useEffect(() => {
+    if (hasIncident && !hadIncident.current) incidentRef.current?.focus();
+    hadIncident.current = hasIncident;
+  }, [hasIncident]);
   const detailId = useId();
   const status =
     statusLabels[reservation.status as ReservationStatus] ?? String(reservation.status);
@@ -394,6 +411,21 @@ export function ReservationCard({
                 >
                   <Icon name="do_not_disturb_on" size="1.125rem" />
                   <span>{cancellationText(reservation, role)}</span>
+                </p>
+              )}
+              {/* US-09.01 (#468): el propietario ve la incidencia abierta y el estado de la fianza. */}
+              {role === 'received' && reservation.incident && (
+                <p ref={incidentRef} role="status" tabIndex={-1} className="reservation-incident">
+                  <Icon name="warning" size="1.125rem" />
+                  <span>
+                    Incidencia abierta · {INCIDENT_TYPE_LABELS[reservation.incident.type]}
+                    {reservation.depositStatus && (
+                      <>
+                        <br />
+                        Fianza: {DEPOSIT_STATUS_LABELS[reservation.depositStatus]}
+                      </>
+                    )}
+                  </span>
                 </p>
               )}
               {children}
