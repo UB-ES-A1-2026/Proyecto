@@ -11,6 +11,8 @@
 @import './styles/rating.css';
 @import './styles/admin.css';
 @import './styles/cancel.css';
+@import './styles/incident.css';
+@import './styles/good-condition.css';
 @import './styles/jobs.css';
 
 @font-face {
