@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
+import { getAdminIncidents, type IncidentSummary } from '../services/adminIncidentService';
 import { getRiderApplications, type RiderApplication } from '../services/adminRiderService';
 import { ApiError } from '../services/apiClient';
 import type { AdminData } from './adminData';
@@ -11,6 +12,7 @@ import { LogoutButton } from './LogoutButton';
 const SECTIONS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/admin', label: 'Resumen', icon: 'dashboard', end: true },
   { to: '/admin/objetos', label: 'Objetos', icon: 'inventory_2' },
+  { to: '/admin/incidencias', label: 'Incidencias', icon: 'warning' },
   { to: '/admin/riders', label: 'Riders activos', icon: 'group' },
   { to: '/admin/solicitudes', label: 'Solicitudes', icon: 'receipt_long' },
 ];
@@ -22,6 +24,9 @@ export function AdminLayout() {
   const { pathname } = useLocation();
   const [applications, setApplications] = useState<RiderApplication[] | null>(null);
   const [applicationsError, setApplicationsError] = useState<string | null>(null);
+
+  const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
+  const [incidentsError, setIncidentsError] = useState<string | null>(null);
 
   const handleError = useCallback(
     (requestError: unknown) => {
@@ -57,6 +62,34 @@ export function AdminLayout() {
     };
   }, [token, handleError]);
 
+  useEffect(() => {
+    if (!token) return;
+    let ignore = false;
+
+    getAdminIncidents(token)
+      .then((response) => {
+        if (ignore) return;
+        setIncidents(response.incidents);
+        setIncidentsError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        if (requestError instanceof ApiError && requestError.status === 401) {
+          clearSession();
+        } else if (requestError instanceof ApiError && requestError.status === 0) {
+          setIncidentsError(requestError.message);
+        } else {
+          setIncidentsError(
+            'No hemos podido cargar las incidencias. Inténtalo de nuevo más tarde.',
+          );
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [token, clearSession]);
+
   const data = useMemo<AdminData>(
     () => ({
       applications,
@@ -77,11 +110,39 @@ export function AdminLayout() {
           })
           .catch(handleError);
       },
+      incidents,
+      incidentsError,
+      // Al resolver una incidencia se actualiza su fila y las abiertas siguen saliendo primero.
+      replaceIncident: (updated) =>
+        setIncidents(
+          (current) =>
+            current &&
+            current
+              .map((incident) =>
+                incident.id === updated.id
+                  ? {
+                      id: updated.id,
+                      item: updated.item,
+                      owner: updated.owner,
+                      renter: updated.renter,
+                      type: updated.type,
+                      createdAt: updated.createdAt,
+                      status: updated.status,
+                    }
+                  : incident,
+              )
+              .sort(
+                (a, b) =>
+                  Number(b.status === 'open') - Number(a.status === 'open') ||
+                  b.createdAt.localeCompare(a.createdAt),
+              ),
+        ),
     }),
-    [applications, applicationsError, token, handleError],
+    [applications, applicationsError, incidents, incidentsError, token, handleError],
   );
 
   const pending = applications?.filter((application) => application.status === 'pending').length;
+  const openIncidents = incidents?.filter((incident) => incident.status === 'open').length;
   const username = session?.user.username ?? '';
 
   return (
@@ -100,6 +161,14 @@ export function AdminLayout() {
             <NavLink key={section.to} to={section.to} end={section.end} className="admin-nav-link">
               <Icon name={section.icon} />
               <span className="admin-nav-label">{section.label}</span>
+              {section.to === '/admin/incidencias' &&
+                openIncidents !== undefined &&
+                openIncidents > 0 && (
+                  <span className="admin-nav-count">
+                    {openIncidents}
+                    <span className="manage-visually-hidden"> abiertas</span>
+                  </span>
+                )}
               {section.to === '/admin/solicitudes' && pending !== undefined && pending > 0 && (
                 <span className="admin-nav-count">
                   {pending}
