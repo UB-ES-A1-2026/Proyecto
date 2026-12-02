@@ -300,7 +300,7 @@ enum PaymentStatus {
   @@map("estado_pago")
 }
 
-// Fianza: «pendiente» hasta el día antes de empezar. Si el alquiler dura hasta 6 días se retiene
+// Fianza: «pendiente» hasta el día antes de empezar. Si el alquiler dura 1 día se retiene
 // y al final se libera o se ejecuta; si dura más, se cobra y se devuelve (#72).
 enum DepositStatus {
   pending   @map("pendiente")
