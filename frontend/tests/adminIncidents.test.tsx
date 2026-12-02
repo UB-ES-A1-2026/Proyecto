@@ -52,6 +52,8 @@ type Options = {
   list?: IncidentSummary[];
   detailBody?: IncidentDetail;
   detailResponse?: Response;
+  // Respuestas sucesivas del detalle (la última se repite).
+  detailQueue?: IncidentDetail[];
   resolveResponse?: Response | (() => Response);
 };
 
@@ -76,6 +78,11 @@ function mockApi(options: Options = {}) {
       );
     }
     if (/\/admin\/incidencias\/[^/]+$/.test(url)) {
+      if (options.detailQueue) {
+        const next =
+          options.detailQueue.length > 1 ? options.detailQueue.shift() : options.detailQueue[0];
+        return Response.json(next);
+      }
       return options.detailResponse ?? Response.json(options.detailBody ?? detail());
     }
     if (url.endsWith('/admin/incidencias')) {
@@ -353,7 +360,6 @@ describe('sección «Incidencias» del panel (US-11.04, #471)', () => {
   });
 
   it.each([
-    [409, 'La incidencia ya está resuelta.'],
     [404, 'La incidencia no existe.'],
     [502, 'No se ha podido mover la fianza. Inténtalo de nuevo.'],
   ])('un %i de la API se enseña en la ventana y no cambia nada', async (status, message) => {
@@ -367,6 +373,97 @@ describe('sección «Incidencias» del panel (US-11.04, #471)', () => {
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(message);
     expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument();
+  });
+
+  it('un 409 recarga la incidencia: sale resuelta, sin botones y con el aviso de la API', async () => {
+    signIn();
+    const resolved = detail({
+      status: 'resolved',
+      resolution: {
+        decision: 'refund_renter',
+        comment: 'Lo resolvió otra persona',
+        resolvedAt: '2026-12-11T10:00:00.000Z',
+      },
+    });
+    mockApi({
+      detailQueue: [detail(), resolved],
+      resolveResponse: Response.json({ error: 'La incidencia ya está resuelta.' }, { status: 409 }),
+    });
+    const user = userEvent.setup();
+    await openFirst(user);
+
+    const dialog = within(await fillAndSubmit(user));
+    await user.click(dialog.getByRole('button', { name: 'Resolver incidencia' }));
+
+    expect(await screen.findByText('La incidencia ya está resuelta.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Resolver incidencia' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Lo resolvió otra persona', { exact: false })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Volver a Incidencias' }));
+    expect(await screen.findByText('1 abierta y 2 resueltas')).toBeInTheDocument();
+  });
+
+  it('con errores, el foco va a la decisión y después al comentario', async () => {
+    signIn();
+    mockApi();
+    const user = userEvent.setup();
+    await openFirst(user);
+
+    await user.click(screen.getByRole('button', { name: 'Resolver incidencia' }));
+    const radio = screen.getByLabelText(/Devolver la fianza al arrendatario/);
+    expect(radio).toHaveFocus();
+    expect(radio).toHaveAttribute('aria-invalid', 'true');
+    expect(radio).toHaveAccessibleDescription(
+      expect.stringContaining('Elige qué pasa con la fianza.'),
+    );
+
+    await user.click(radio);
+    await user.click(screen.getByRole('button', { name: 'Resolver incidencia' }));
+    expect(screen.getByLabelText('Comentario')).toHaveFocus();
+  });
+
+  it('al resolver, la incidencia ocupa su sitio por fecha entre las resueltas', async () => {
+    signIn();
+    mockApi({
+      list: [
+        summary({ id: 'i1', createdAt: '2026-12-10T12:00:00.000Z' }),
+        summary({
+          id: 'i2',
+          item: { id: 'o2', title: 'Tienda de campaña' },
+          createdAt: '2026-12-02T12:00:00.000Z',
+        }),
+        summary({
+          id: 'i3',
+          item: { id: 'o3', title: 'Carro plegable' },
+          status: 'resolved',
+          createdAt: '2026-12-12T12:00:00.000Z',
+        }),
+        summary({
+          id: 'i4',
+          item: { id: 'o4', title: 'Bici' },
+          status: 'resolved',
+          createdAt: '2026-11-28T12:00:00.000Z',
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    await openFirst(user);
+
+    const dialog = within(await fillAndSubmit(user));
+    await user.click(dialog.getByRole('button', { name: 'Resolver incidencia' }));
+    await screen.findByText('Incidencia resuelta.');
+    await user.click(screen.getByRole('button', { name: 'Volver a Incidencias' }));
+
+    const rows = (await screen.findAllByRole('row')).slice(1);
+    expect(rows.map((row) => within(row).getByRole('button').textContent)).toEqual([
+      'Tienda de campaña',
+      'Carro plegable',
+      'Taladro percutor Bosch',
+      'Bici',
+    ]);
   });
 
   it('un 400 con campo sale junto a su campo', async () => {

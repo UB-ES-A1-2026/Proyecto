@@ -131,7 +131,11 @@ export function AdminLayout() {
                     }
                   : incident,
               )
-              .sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open')),
+              .sort(
+                (a, b) =>
+                  Number(b.status === 'open') - Number(a.status === 'open') ||
+                  b.createdAt.localeCompare(a.createdAt),
+              ),
         ),
     }),
     [applications, applicationsError, incidents, incidentsError, token, handleError],

@@ -1,8 +1,10 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../services/apiClient';
 import { useAuth } from '../context/useAuth';
 import {
   DECISION_LABELS,
+  getAdminIncident,
   INCIDENT_TYPE_LABELS,
   type IncidentDecision,
   type IncidentDetail,
@@ -54,19 +56,21 @@ type AdminIncidentDetailProps = {
 // Detalle de una incidencia: lo que escribió el propietario, las fotos y, si sigue abierta, la
 // decisión sobre la fianza con su comentario.
 export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetailProps) {
-  const { session } = useAuth();
+  const { session, clearSession } = useAuth();
+  const decisionRef = useRef<HTMLInputElement>(null);
+  const commentRef = useRef<HTMLTextAreaElement>(null);
   const commentId = useId();
   const [decision, setDecision] = useState<IncidentDecision | null>(null);
   const [comment, setComment] = useState('');
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [justResolved, setJustResolved] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (justResolved) noticeRef.current?.focus();
-  }, [justResolved]);
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   const isOpen = incident.status === 'open';
 
@@ -79,6 +83,21 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
     setCommentError(badComment ? COMMENT_ERROR : null);
     // La ventana de confirmación solo se abre cuando no hay errores.
     if (!missingDecision && !badComment && session) setConfirming(true);
+    // El foco va al primer control con error.
+    else if (missingDecision) decisionRef.current?.focus();
+    else if (badComment) commentRef.current?.focus();
+  }
+
+  // 409: ya estaba resuelta. Se pide su estado real para que detalle y lista no mientan.
+  async function handleConflict(message: string) {
+    setConfirming(false);
+    setNotice(message);
+    if (!session) return;
+    try {
+      onResolved(await getAdminIncident(session.token, incident.id));
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 401) clearSession();
+    }
   }
 
   return (
@@ -90,16 +109,16 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
         <br />
         Propietario: {incident.owner.username} · Arrendatario: {incident.renter.username}
       </p>
-      <p>
+      <p className="admin-incident-text">
         <strong>Descripción</strong>
         <br />
         {incident.description}
       </p>
 
-      {justResolved && (
+      {notice && (
         <p ref={noticeRef} tabIndex={-1} role="status" className="form-success manage-notice">
           <Icon name="check_circle" />
-          Incidencia resuelta.
+          {notice}
         </p>
       )}
 
@@ -133,6 +152,9 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
               <input
                 type="radio"
                 name="decision"
+                ref={decisionRef}
+                aria-invalid={decisionError ? 'true' : undefined}
+                aria-describedby={decisionError ? `${commentId}-decision-error` : undefined}
                 checked={decision === 'refund_renter'}
                 onChange={() => setDecision('refund_renter')}
               />
@@ -147,6 +169,8 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
               <input
                 type="radio"
                 name="decision"
+                aria-invalid={decisionError ? 'true' : undefined}
+                aria-describedby={decisionError ? `${commentId}-decision-error` : undefined}
                 checked={decision === 'pay_owner'}
                 onChange={() => setDecision('pay_owner')}
               />
@@ -158,7 +182,7 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
               </span>
             </label>
             {decisionError && (
-              <p role="alert" className="field-error">
+              <p id={`${commentId}-decision-error`} role="alert" className="field-error">
                 {decisionError}
               </p>
             )}
@@ -168,6 +192,7 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
             <label htmlFor={commentId}>Comentario</label>
             <textarea
               id={commentId}
+              ref={commentRef}
               rows={4}
               value={comment}
               placeholder="Escribe el comentario…"
@@ -194,7 +219,7 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
       ) : (
         incident.resolution && (
           <div className="admin-incident-form card">
-            <p>
+            <p className="admin-incident-text">
               <strong>Decisión:</strong> {DECISION_LABELS[incident.resolution.decision]}
               <br />
               <strong>Comentario:</strong> {incident.resolution.comment}
@@ -209,6 +234,7 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
           decision={decision}
           comment={comment.trim()}
           onClose={() => setConfirming(false)}
+          onConflict={handleConflict}
           onFieldError={(field, message) => {
             setConfirming(false);
             if (field === 'decision') setDecisionError(message);
@@ -216,7 +242,7 @@ export function AdminIncidentDetail({ incident, onResolved }: AdminIncidentDetai
           }}
           onResolved={(updated) => {
             setConfirming(false);
-            setJustResolved(true);
+            setNotice('Incidencia resuelta.');
             onResolved(updated);
           }}
         />

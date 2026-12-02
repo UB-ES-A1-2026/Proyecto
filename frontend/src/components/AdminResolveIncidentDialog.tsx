@@ -20,6 +20,8 @@ type AdminResolveIncidentDialogProps = {
   onResolved: (updated: IncidentDetail) => void;
   // Errores de campo (400) que la API devuelve aunque el formulario ya los validara.
   onFieldError: (field: string | undefined, message: string) => void;
+  // 409: otra persona ya la había resuelto; quien la usa vuelve a pedir su estado real.
+  onConflict: (message: string) => void;
 };
 
 // Ventana «¿Resolver la incidencia?»: resume la decisión y el comentario antes de moverse la fianza.
@@ -30,6 +32,7 @@ export function AdminResolveIncidentDialog({
   onClose,
   onResolved,
   onFieldError,
+  onConflict,
 }: AdminResolveIncidentDialogProps) {
   const { session, clearSession } = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +56,10 @@ export function AdminResolveIncidentDialog({
       ) {
         // El error sale junto a su campo, en el formulario.
         onFieldError(requestError.field, requestError.message);
+        return;
+      }
+      if (requestError instanceof ApiError && requestError.status === 409) {
+        onConflict(requestError.message);
         return;
       }
       setError(
