@@ -11,12 +11,39 @@ const RATINGS = {
   select: { authorId: true, score: true, comment: true, createdAt: true },
 } as const;
 
+// La incidencia del alquiler (US-09.01, #456) y el estado de la fianza, que se queda retenida
+// mientras la incidencia está abierta.
+const INCIDENT = {
+  select: { id: true, type: true, status: true, createdAt: true },
+} as const;
+const PAYMENT = {
+  select: { deliveryAmount: true, depositStatus: true },
+} as const;
+
+// Una solicitud recibida por un objeto del usuario, con lo mismo que la lista (US-09.05, #477).
+export function findReceivedReservation(ownerId: string, id: string) {
+  return prisma.reservation.findFirst({
+    where: { id, item: { ownerId } },
+    include: {
+      ...reservationDetailInclude,
+      ratings: RATINGS,
+      incident: INCIDENT,
+      payment: PAYMENT,
+    },
+  });
+}
+
 // Las solicitudes que ha hecho el usuario como arrendatario.
 export function findReservationsByRenter(renterId: string) {
   return prisma.reservation.findMany({
     where: { renterId },
     orderBy: [...NEWEST_FIRST],
-    include: { ...reservationDetailInclude, ratings: RATINGS },
+    include: {
+      ...reservationDetailInclude,
+      ratings: RATINGS,
+      incident: INCIDENT,
+      payment: PAYMENT,
+    },
   });
 }
 
@@ -25,6 +52,11 @@ export function findReservationsByItemOwner(ownerId: string) {
   return prisma.reservation.findMany({
     where: { item: { ownerId } },
     orderBy: [...NEWEST_FIRST],
-    include: { ...reservationDetailInclude, ratings: RATINGS },
+    include: {
+      ...reservationDetailInclude,
+      ratings: RATINGS,
+      incident: INCIDENT,
+      payment: PAYMENT,
+    },
   });
 }
