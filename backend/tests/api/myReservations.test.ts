@@ -96,6 +96,7 @@ describe('GET /api/usuarios/me/reservas', () => {
           // fianza.
           incident: null,
           canOpenIncident: false,
+          canMarkGoodCondition: false,
           depositStatus: null,
         },
       ],

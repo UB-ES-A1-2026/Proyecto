@@ -14,6 +14,7 @@ export function findReservationForIncident(reservationId: string) {
       item: { select: { ownerId: true } },
       delivery: { select: { returnedAt: true } },
       incident: { select: { id: true } },
+      payment: { select: { depositStatus: true } },
     },
   });
 }
