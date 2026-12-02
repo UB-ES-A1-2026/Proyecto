@@ -171,6 +171,9 @@ erDiagram
     fecha_hora en_camino_en
     fecha_hora entregada_en
     fecha_hora devuelta_en
+    lista modos_ofrecidos "otra entrega: domicilio | punto_recogida; vacia = sin oferta"
+    fecha_hora oferta_en "cuando se ofrecio; null = sin oferta"
+    fecha_hora aviso_sin_rider_en "cuando se aviso al propietario"
     fecha_hora creada_en
   }
   FOTO_ESTADO {
@@ -555,7 +558,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida` | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `entrega_sin_rider`, `otra_entrega_ofrecida` | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -573,6 +576,9 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
 | Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
 
+| Pasan 24 h sin que ningún rider acepte la entrega (US-05.04) | Propietario | «Ningún rider ha aceptado la entrega de {objeto}» (`entrega_sin_rider`) |
+| El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
+
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
 **API** (con sesión; cada usuario solo ve y toca las suyas):
@@ -587,6 +593,38 @@ Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y 
 | El mensaje se guarda ya montado | Es el texto del momento: si el objeto cambia de nombre después, el aviso sigue diciendo lo que pasó. |
 
 **Datos de demo:** `upsertDemoNotifications` crea los avisos de las solicitudes de `DEMO_RESERVATIONS`, con los mismos textos que la API: las pendientes y aceptadas sin leer, y el resto leídas. Repetir el seed los vuelve a dejar igual.
+
+## Otra entrega si ningún rider acepta (Sprint 3 · US-05.04 · #479)
+
+Tres columnas nuevas de `entrega` y dos tipos nuevos de `tipo_notificacion`, en la migración `otra_entrega`. No hay tabla nueva.
+
+| Campo | Tipo | Obligatorio | Para qué |
+|---|---|---|---|
+| `modos_ofrecidos` | `modo_entrega[]` | no, por defecto vacío | Los modos que el propietario ofrece en lugar del rider: `domicilio` («Recoger en casa del propietario») y/o `punto_recogida`. Vacío = no hay oferta. Nunca `rider`. |
+| `oferta_en` | `timestamp` | no | Cuándo los ofreció. No nulo = espera a que el arrendatario elija (US-05.05, #446) y el trabajo ya no sale en «Trabajos». |
+| `aviso_sin_rider_en` | `timestamp` | no | Cuándo se avisó al propietario de que ningún rider aceptó. Solo se avisa una vez por entrega. |
+
+En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider` y `delivery_offered` en `NotificationType`. US-05.05 leerá `modos_ofrecidos` para enseñar solo esos modos al arrendatario y, al elegir uno, cambiará `reserva.modo_entrega` y vaciará la oferta.
+
+**Cuándo una solicitud está «sin rider»:** reserva `aceptada` o `pagada`, con `modo_entrega = rider`, sin `entrega.rider_id`, sin `oferta_en` y con inicio **hoy o mañana** (fecha de España). El inicio es un día entero (`DATE`), así que «a 24 h» se cuenta desde las 00:00 del día anterior, y a partir del propio día de inicio ya no hay tiempo de aceptar el trabajo… pero sigue pudiéndose ofrecer otra entrega ese día.
+
+**API** (con sesión):
+- Aviso: no hay tarea programada (el backend duerme en Render), así que se detecta al leer. `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` crean, para las solicitudes del propietario que lo necesiten, el aviso «Ningún rider ha aceptado la entrega de {objeto}». Se marca `aviso_sin_rider_en` con un `UPDATE` condicional (`IS NULL`): solo quien lo consigue avisa, así dos lecturas a la vez crean un solo aviso. Si falla, se registra en el log y la lectura sigue.
+- `GET /api/usuarios/me/reservas`: todas las solicitudes llevan `deliveryOffer`: `{ modes: ["home" | "pickup_point"], offeredAt }` o `null`. Las de `received` llevan además `noRider` (cumple las condiciones de arriba), `canOfferDelivery` (`noRider`; el propietario es quien las lee) y `canOfferHome` (el objeto tiene dirección).
+- `POST /api/reservas/:id/otra-entrega/ofrecer`, solo el propietario, con `{ "modes": ["home", "pickup_point"] }`. Devuelve **200** con la solicitud como sale en `received` (con `deliveryOffer`, `noRider: false`) y avisa al arrendatario. Errores:
+  - **400** «Elige al menos un modo de entrega.» (`field: "modes"`): vacío, no es una lista, repetidos o con otro modo (también `rider`);
+  - **400** «Añade tu dirección en "Editar" para ofrecer este modo.» (`field: "modes"`): con `home` y el objeto sin dirección;
+  - **401** sin sesión; **403** si no es el propietario; **404** si no existe o el id no es válido;
+  - **409** «Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.» si ya hay rider; **409** «Ya has ofrecido otra entrega. Espera a que el arrendatario elija.» si ya se ofreció; **409** «Esta solicitud ya no necesita otra entrega.» en el resto (cancelada, no es por rider, ya empezó o aún faltan más de 24 h).
+- Riders: una entrega con `oferta_en` no sale en `GET /api/trabajos` y `POST /api/trabajos/:id/aceptar` da el **409** de siempre («Ya asignado a otro rider.»).
+
+| Decisión | Por qué |
+|---|---|
+| Ofrecer y aceptar el trabajo son sentencias `UPDATE` condicionales sobre la misma fila (`rider_id IS NULL AND oferta_en IS NULL`) | Si el propietario ofrece y un rider acepta a la vez, PostgreSQL vuelve a comprobar la condición al obtener el bloqueo: gana uno y el otro recibe el 409. Nunca hay rider y oferta a la vez. |
+| `modos_ofrecidos` es un array de `modo_entrega`, no una tabla | Son como mucho dos valores y siempre se leen juntos con la entrega. |
+| `oferta_en` y `modos_ofrecidos` juntos | `oferta_en` dice que hay oferta aunque US-05.05 vacíe la lista; el aviso va aparte para que ofrecer no repita el aviso. |
+
+**Datos de demo:** los trabajos de `DEMO_RIDER_JOBS` empiezan mañana y no tienen rider, así que cumplen las condiciones: al abrir la campana o «Mis solicitudes» el propietario recibe el aviso. Repetir el seed borra la oferta y el aviso (y su notificación), y vuelven a salir.
 
 ## Qué tablas entran en cada sprint
 
