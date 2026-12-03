@@ -139,13 +139,16 @@ async function toView(photo: {
   };
 }
 
-// GET /api/entregas/:id/fotos: las fotos de cada fase, para la propietaria y el arrendatario.
+// GET /api/entregas/:id/fotos: las fotos de cada fase. El arrendatario solo las recibe cuando la
+// propietaria las ha confirmado: hasta entonces puede quitarlas (revisión de Kai en #501).
 export async function getStatePhotos(
   userId: string,
   reservationId: string,
 ): Promise<StatePhotos> {
   const loaded = await loadForPhotos(userId, reservationId);
-  const all = await findAllStatePhotos(reservationId);
+  const all = (await findAllStatePhotos(reservationId)).filter(
+    ({ confirmedAt }) => loaded.viewer === 'owner' || confirmedAt !== null,
+  );
   const delivery = all.filter(({ phase }) => phase === 'delivery');
 
   return {
