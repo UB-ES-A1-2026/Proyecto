@@ -26,6 +26,7 @@ export function tracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTra
       { status: 'on_the_way', at: '2026-11-18T09:41:00.000Z' },
     ],
     deliveryCode: '482193',
+    deliveryPhotosConfirmed: true,
     ...overrides,
   };
 }
@@ -71,6 +72,7 @@ export function apiTracking(view: DeliveryTracking): ApiDeliveryTracking {
     returnedAt: timeOf('finished'),
     rider: view.mode === 'rider' ? { id: 'u3', username: 'dani' } : null,
     deliveryCode: view.deliveryCode,
+    deliveryPhotosConfirmed: view.deliveryPhotosConfirmed,
   };
 }
 
