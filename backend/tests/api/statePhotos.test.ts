@@ -189,9 +189,24 @@ describe('GET /api/entregas/:id/fotos', () => {
     });
   });
 
-  it('shows the renter the photos, with their time, but he cannot edit them', async () => {
+  it('does not show the renter the photos until the owner confirms them', async () => {
     const { id, ownerToken, renterToken } = await setUp();
     await uploadPhoto(id, ownerToken);
+
+    expect((await getPhotos(id, renterToken)).body.delivery).toEqual({
+      photos: [],
+      confirmedAt: null,
+      canEdit: false,
+    });
+    expect((await getPhotos(id, ownerToken)).body.delivery.photos).toHaveLength(
+      1,
+    );
+  });
+
+  it('shows the renter the confirmed photos, with their time, but he cannot edit them', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+    await uploadPhoto(id, ownerToken);
+    expect((await confirmPhotos(id, ownerToken)).status).toBe(200);
 
     const response = await getPhotos(id, renterToken);
 
@@ -207,7 +222,7 @@ describe('GET /api/entregas/:id/fotos', () => {
           createdAt: expect.any(String),
         },
       ],
-      confirmedAt: null,
+      confirmedAt: expect.any(String),
       canEdit: false,
     });
   });
