@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { adminIncidentRoutes } from './adminIncidentRoutes.js';
 import { adminItemRoutes } from './adminItemRoutes.js';
 import { adminRiderRoutes } from './adminRiderRoutes.js';
 import { authRoutes } from './authRoutes.js';
@@ -25,6 +26,8 @@ import { itemDemandRoutes } from './itemDemandRoutes.js';
 import { profileRoutes } from './profileRoutes.js';
 import { deliveryTrackingRoutes } from './deliveryTrackingRoutes.js';
 import { riderJobRoutes } from './riderJobRoutes.js';
+import { incidentRoutes } from './incidentRoutes.js';
+import { statePhotoRoutes } from './statePhotoRoutes.js';
 
 export const apiRoutes = Router();
 
@@ -37,6 +40,7 @@ apiRoutes.use(profileRoutes);
 apiRoutes.use(eventRoutes);
 apiRoutes.use(adminRiderRoutes);
 apiRoutes.use(adminItemRoutes);
+apiRoutes.use(adminIncidentRoutes);
 apiRoutes.use(itemEditRoutes);
 apiRoutes.use(itemSearchRoutes);
 apiRoutes.use(itemDetailRoutes);
@@ -54,4 +58,6 @@ apiRoutes.use(itemRoutes);
 apiRoutes.use(photoRoutes);
 apiRoutes.use(ratingRoutes);
 apiRoutes.use(deliveryTrackingRoutes);
+apiRoutes.use(statePhotoRoutes);
 apiRoutes.use(riderJobRoutes);
+apiRoutes.use(incidentRoutes);

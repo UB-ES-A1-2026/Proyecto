@@ -280,7 +280,14 @@ async function upsertDemoReservation(
   renterId: string,
   reservation: Pick<
     DemoReservation,
-    'item' | 'delivery' | 'startInDays' | 'days' | 'status' | 'cancellation'
+    | 'item'
+    | 'delivery'
+    | 'startInDays'
+    | 'days'
+    | 'status'
+    | 'cancellation'
+    | 'deliveryPhotos'
+    | 'incident'
   >,
   today: Date,
   cancelledById?: string,
@@ -321,16 +328,54 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
-  const delivery = await demoDeliveryData(
-    prisma,
-    reservation.delivery,
-    item.neighborhood,
-  );
+  const delivery = {
+    ...(await demoDeliveryData(
+      prisma,
+      reservation.delivery,
+      item.neighborhood,
+    )),
+    // Ya entregada y devuelta (US-11.04, #457).
+    ...(reservation.incident && {
+      status: 'delivered' as const,
+      deliveredAt: data.startDate,
+      returnedAt: new Date(today.getTime() - DAY_MS),
+    }),
+  };
   await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
     create: { reservationId: id, ...delivery },
   });
+
+  // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
+  // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del
+  // propio objeto (las sube el script de fotos de la demo al bucket), para que en la demo se vean imágenes
+  // reales; sin fotos del objeto (en local), una clave de ejemplo que sale sin imagen.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 27/11/2026
+  await prisma.statePhoto.deleteMany({ where: { reservationId: id } });
+  if (reservation.deliveryPhotos) {
+    const itemPhotos = await prisma.itemPhoto.findMany({
+      where: { itemId: item.id },
+      orderBy: { order: 'asc' },
+      take: 2,
+      select: { key: true },
+    });
+    const keys = itemPhotos.length
+      ? itemPhotos.map(({ key }) => key)
+      : [`reservas/${id}/entrega/demo.jpg`];
+    await prisma.statePhoto.createMany({
+      data: keys.map((key, index) => ({
+        reservationId: id,
+        uploadedById: ownerId,
+        phase: 'delivery' as const,
+        key,
+        order: index + 1,
+        // Las subió el día antes de cargar el seed.
+        createdAt: new Date(today.getTime() - DAY_MS),
+        confirmedAt: new Date(today.getTime() - DAY_MS),
+      })),
+    });
+  }
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas
@@ -338,6 +383,7 @@ async function upsertDemoReservation(
   // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 14/11/2026
   await prisma.payment.deleteMany({ where: { reservationId: id } });
   const hasPayment =
+    reservation.incident !== undefined ||
     reservation.status === 'pending' ||
     reservation.status === 'paid' ||
     reservation.status === 'cancelled';
@@ -349,14 +395,33 @@ async function upsertDemoReservation(
         // Con rider, la tarifa se bloquea y se cobra con el alquiler (US-05.01).
         deliveryAmount: delivery.fee ?? 0,
         depositAmount: item.deposit,
-        status: PAYMENT_STATUS[reservation.status],
+        status: reservation.incident
+          ? 'paid'
+          : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS],
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada.
         depositStatus: item.deposit.gte(0.5)
-          ? reservation.status === 'cancelled'
-            ? 'released'
-            : 'pending'
+          ? reservation.incident
+            ? 'collected'
+            : reservation.status === 'cancelled'
+              ? 'released'
+              : 'pending'
           : null,
+      },
+    });
+  }
+
+  // Incidencias (US-09.01 y US-11.04): las abiertas o resueltas al probar desaparecen y la del catálogo
+  // vuelve a estar abierta, desde una hora después de devolver el objeto.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 03/12/2026
+  await prisma.incident.deleteMany({ where: { reservationId: id } });
+  if (reservation.incident) {
+    await prisma.incident.create({
+      data: {
+        reservationId: id,
+        openedById: ownerId,
+        ...reservation.incident,
+        createdAt: new Date(today.getTime() - DAY_MS + 60 * 60 * 1000),
       },
     });
   }
