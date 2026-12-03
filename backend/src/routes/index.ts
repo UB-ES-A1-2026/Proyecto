@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { adminIncidentRoutes } from './adminIncidentRoutes.js';
 import { adminItemRoutes } from './adminItemRoutes.js';
 import { adminRiderRoutes } from './adminRiderRoutes.js';
 import { authRoutes } from './authRoutes.js';
@@ -39,6 +40,7 @@ apiRoutes.use(profileRoutes);
 apiRoutes.use(eventRoutes);
 apiRoutes.use(adminRiderRoutes);
 apiRoutes.use(adminItemRoutes);
+apiRoutes.use(adminIncidentRoutes);
 apiRoutes.use(itemEditRoutes);
 apiRoutes.use(itemSearchRoutes);
 apiRoutes.use(itemDetailRoutes);

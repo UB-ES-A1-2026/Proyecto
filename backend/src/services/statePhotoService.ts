@@ -294,3 +294,27 @@ export async function confirmStatePhotoPhase(
 
   return getStatePhotos(userId, reservationId);
 }
+
+export type IncidentPhoto = Pick<StatePhotoView, 'id' | 'url' | 'createdAt'>;
+export type IncidentPhotos = Record<StatePhotoPhase, IncidentPhoto[]>;
+
+// Las fotos de las dos fases para el admin que revisa una incidencia (US-11.04, #457). Quién puede
+// verlas lo comprueba adminIncidentService.
+export async function getIncidentPhotos(
+  reservationId: string,
+): Promise<IncidentPhotos> {
+  const all = await findAllStatePhotos(reservationId);
+  const ofPhase = (phase: StatePhotoPhase): Promise<IncidentPhoto[]> =>
+    Promise.all(
+      all
+        .filter((photo) => photo.phase === phase)
+        .map(async (photo) => {
+          const { id, url, createdAt } = await toView(photo);
+          return { id, url, createdAt };
+        }),
+    );
+  return {
+    delivery: await ofPhase('delivery'),
+    return: await ofPhase('return'),
+  };
+}

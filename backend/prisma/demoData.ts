@@ -301,6 +301,12 @@ export interface DemoReservation {
   // #454): sin ellas, ni «Ya tengo el objeto» ni la recogida del rider funcionan. Las pagadas sin
   // esta marca sirven para enseñar cómo se suben.
   deliveryPhotos?: true;
+  // Ya devuelta y con una incidencia abierta del propietario (US-11.04, #457), para resolverla en el
+  // panel. La fianza está cobrada. Repetir el seed la deja otra vez abierta.
+  incident?: {
+    type: 'damage' | 'late_return' | 'no_return';
+    description: string;
+  };
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -370,6 +376,7 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     deliveryPhotos: true,
   },
   // Finalizada y sin valorar (US-08.01, #295): ana puede valorarla en la demo.
+  // Devuelta ayer y con una incidencia abierta (US-11.04, #457): el admin la resuelve en el panel.
   {
     item: { owner: 1, title: 'Máquina de palomitas' },
     renter: 0,
@@ -377,6 +384,11 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: -6,
     days: 2,
     status: 'finished',
+    deliveryPhotos: true,
+    incident: {
+      type: 'damage',
+      description: 'La máquina ha vuelto con la tapa rota y no cierra.',
+    },
   },
   // Pagada con entrega en el domicilio del dueño (US-05.02, #288): el arrendatario marca «Ya tengo
   // el objeto» y después «He devuelto el objeto».
