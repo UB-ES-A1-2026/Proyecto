@@ -305,6 +305,7 @@ async function upsertDemoReservation(
     | 'status'
     | 'cancellation'
     | 'deliveryPhotos'
+    | 'incident'
   >,
   today: Date,
   cancelledById?: string,
@@ -356,10 +357,13 @@ async function upsertDemoReservation(
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
     }),
+    // Ya entregada y devuelta (US-11.04, #457).
+    ...(reservation.incident && {
+      status: 'delivered' as const,
+      deliveredAt: data.startDate,
+      returnedAt: new Date(today.getTime() - DAY_MS),
+    }),
   };
-  // Repetir el seed vuelve a dejar abrible la incidencia del alquiler en curso (e2e de #512). La
-  // incidencia no se borra con la reserva (onDelete: Restrict), así que se borra aquí antes.
-  await prisma.incident.deleteMany({ where: { reservationId: id } });
   await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
@@ -402,6 +406,7 @@ async function upsertDemoReservation(
   // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 14/11/2026
   await prisma.payment.deleteMany({ where: { reservationId: id } });
   const hasPayment =
+    reservation.incident !== undefined ||
     reservation.status === 'pending' ||
     reservation.status === 'paid' ||
     reservation.status === 'in_progress' ||
@@ -414,17 +419,38 @@ async function upsertDemoReservation(
         // Con rider, la tarifa se bloquea y se cobra con el alquiler (US-05.01).
         deliveryAmount: delivery.fee ?? 0,
         depositAmount: item.deposit,
-        status: PAYMENT_STATUS[reservation.status],
+        status: reservation.incident
+          ? 'paid'
+          : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS],
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
         // está en curso (US-09.01) ya se retuvo o se cobró.
         depositStatus: item.deposit.gte(0.5)
-          ? reservation.status === 'cancelled'
-            ? 'released'
-            : reservation.status === 'in_progress'
-              ? startedDepositStatus(reservation.days)
-              : 'pending'
+          ? reservation.incident
+            ? 'collected'
+            : reservation.status === 'cancelled'
+              ? 'released'
+              : reservation.status === 'in_progress'
+                ? startedDepositStatus(reservation.days)
+                : 'pending'
           : null,
+      },
+    });
+  }
+
+  // Incidencias (US-09.01 y US-11.04): las abiertas o resueltas al probar desaparecen y la del catálogo
+  // vuelve a estar abierta, desde una hora después de devolver el objeto.
+  // También deja abrible otra vez la del alquiler en curso (e2e de #512). Se borran aquí porque no
+  // se borran con la reserva (onDelete: Restrict).
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 03/12/2026
+  await prisma.incident.deleteMany({ where: { reservationId: id } });
+  if (reservation.incident) {
+    await prisma.incident.create({
+      data: {
+        reservationId: id,
+        openedById: ownerId,
+        ...reservation.incident,
+        createdAt: new Date(today.getTime() - DAY_MS + 60 * 60 * 1000),
       },
     });
   }

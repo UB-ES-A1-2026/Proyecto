@@ -505,6 +505,45 @@ describe('solicitudes de la demo', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('hay una incidencia abierta con la fianza cobrada, y repetir el seed la vuelve a abrir (US-11.04)', async () => {
+    const userIds = await seedWithReservations();
+    const incident = await prisma.incident.findFirstOrThrow();
+    // Un admin la resuelve al probar la demo…
+    await prisma.incident.update({
+      where: { id: incident.id },
+      data: {
+        status: 'resolved',
+        decision: 'pay_owner',
+        resolutionComment: 'Se ve el daño.',
+        resolvedById: userIds[0],
+        resolvedAt: TODAY,
+      },
+    });
+
+    // …y repetir el seed la deja otra vez abierta.
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const incidents = await prisma.incident.findMany({
+      include: {
+        reservation: { include: { payment: true, delivery: true, item: true } },
+      },
+    });
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({
+      status: 'open',
+      openedById: userIds[1],
+      reservation: {
+        status: 'finished',
+        item: { title: 'Máquina de palomitas' },
+        payment: { status: 'paid', depositStatus: 'collected' },
+        delivery: { status: 'delivered' },
+      },
+    });
+    expect(
+      incidents[0]!.reservation.delivery!.returnedAt!.getTime(),
+    ).toBeLessThan(incidents[0]!.createdAt.getTime());
+  });
+
   it('las entregas con rider tienen su código de 6 cifras', async () => {
     await seedWithReservations();
 
@@ -564,7 +603,7 @@ describe('solicitudes de la demo', () => {
     await seedWithReservations();
 
     const reservations = await prisma.reservation.findMany({
-      include: { payment: true, item: true },
+      include: { payment: true, item: true, incident: true },
     });
     const twoDays = 48 * 60 * 60 * 1000;
 
@@ -601,6 +640,14 @@ describe('solicitudes de la demo', () => {
         );
         // Pagos sin pasarela: la T10 no debe llamar a Stripe con ellos.
         expect(payment?.rentalReference).toBeNull();
+      } else if (reservation.incident) {
+        // La de la incidencia (US-11.04): pagada y con la fianza cobrada, sin pasarela.
+        expect(payment).toMatchObject({
+          status: 'paid',
+          depositStatus: 'collected',
+          rentalReference: null,
+          depositReference: null,
+        });
       } else {
         expect(payment).toBeNull();
       }

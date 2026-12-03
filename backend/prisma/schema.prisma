@@ -54,7 +54,9 @@ model User {
   // Fotos del estado de un objeto que ha subido este usuario (US-09.02).
   statePhotos               StatePhoto[]
   // Incidencias que ha abierto este usuario (US-09.01).
-  openedIncidents           Incident[]
+  openedIncidents           Incident[]         @relation("IncidentOpener")
+  // Incidencias que ha resuelto este usuario (si es admin, US-11.04).
+  resolvedIncidents         Incident[]         @relation("IncidentResolver")
 
   @@map("usuario")
 }
@@ -531,8 +533,8 @@ model StatePhoto {
 
 // Incidencias de un alquiler (US-09.01, #76, tarea #456). El propietario la abre con el alquiler en
 // curso o en las 48 h siguientes a la devolución; mientras está abierta, la fianza no se libera.
-// Una por reserva (reserva_id único). La resolución del admin es de US-11.04.
-// descripcion no vacía: CHECK en la migración.
+// Una por reserva (reserva_id único). La resuelve un admin (US-11.04, #457): decision, comentario, quién
+// y cuándo, los cuatro o ninguno (CHECK). descripcion y comentario no vacíos: CHECK en la migración.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
 enum IncidentType {
   damage      @map("danio")
@@ -549,19 +551,33 @@ enum IncidentStatus {
   @@map("estado_incidencia")
 }
 
+// Qué pasa con la fianza al resolverla (US-11.04, #457).
+enum IncidentDecision {
+  refund_renter @map("devolver_arrendatario")
+  pay_owner     @map("dar_propietario")
+
+  @@map("decision_incidencia")
+}
+
 model Incident {
-  id            String         @id @default(uuid()) @db.Uuid
-  reservationId String         @unique @map("reserva_id") @db.Uuid
-  openedById    String         @map("abierta_por") @db.Uuid
-  type          IncidentType   @map("tipo")
-  description   String         @map("descripcion") @db.VarChar(2000)
-  status        IncidentStatus @default(open) @map("estado")
-  createdAt     DateTime       @default(now()) @map("creada_en")
+  id                String            @id @default(uuid()) @db.Uuid
+  reservationId     String            @unique @map("reserva_id") @db.Uuid
+  openedById        String            @map("abierta_por") @db.Uuid
+  type              IncidentType      @map("tipo")
+  description       String            @map("descripcion") @db.VarChar(2000)
+  status            IncidentStatus    @default(open) @map("estado")
+  createdAt         DateTime          @default(now()) @map("creada_en")
+  decision          IncidentDecision? @map("decision")
+  resolutionComment String?           @map("comentario_resolucion") @db.VarChar(1000)
+  resolvedById      String?           @map("resuelta_por") @db.Uuid
+  resolvedAt        DateTime?         @map("resuelta_en")
   // Restrict: es el historial del conflicto; no se borra con la reserva ni con el usuario.
-  reservation   Reservation    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
-  openedBy      User           @relation(fields: [openedById], references: [id], onDelete: Restrict)
+  reservation       Reservation       @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  openedBy          User              @relation("IncidentOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  resolvedBy        User?             @relation("IncidentResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
 
   @@index([openedById])
+  @@index([resolvedById])
   @@index([status])
   @@map("incidencia")
 }
