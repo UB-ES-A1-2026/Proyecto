@@ -180,13 +180,13 @@ describe('Pagar al solicitar desde la ficha', () => {
     // Lo destacado es lo que se paga ahora: sin la fianza.
     expect(document.querySelector('.rental-total')).toHaveTextContent(/^18,00\s€$/);
     const deposit = document.querySelector('.checkout-deposit') as HTMLElement;
-    expect(deposit).toHaveTextContent(/Fianza \(se retiene, no se cobra\)\s*40,00\s€/);
+    expect(deposit).toHaveTextContent(/Fianza \(se cobra y se devuelve al terminar\)\s*40,00\s€/);
     expect(deposit).toHaveTextContent(/Total con fianza\s*58,00\s€/);
     expect(screen.getByText(/Bloquearemos 18,00\s€ en tu tarjeta/)).toBeInTheDocument();
     expect(screen.getByText('Solo se cobran si ana acepta')).toBeInTheDocument();
     expect(
       screen.getByText(
-        /La fianza \(40,00\s€\) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla\./,
+        /Como el alquiler dura más de 1 día, la fianza \(40,00\s€\) se cobra el día antes de empezar y se devuelve al terminar\./,
       ),
     ).toBeInTheDocument();
     // Indica qué tarjetas de prueba usar.
@@ -195,20 +195,20 @@ describe('Pagar al solicitar desde la ficha', () => {
     expect(screen.getByRole('button', { name: 'Confirmar y enviar solicitud' })).toBeEnabled();
   });
 
-  // Un bloqueo con tarjeta caduca a los ~7 días: con más de 6 días de alquiler, la fianza se cobra
-  // y se devuelve al terminar.
+  // Un bloqueo con tarjeta caduca a los pocos días y la fianza se queda 48 h más (US-09.01): con más
+  // de 1 día de alquiler, la fianza se cobra y se devuelve al terminar.
   it.each([
     [
-      '6 días: se bloquea',
-      '09/11/2026',
+      '1 día: se bloquea',
+      '04/11/2026',
       'Fianza (se retiene, no se cobra)',
-      /se bloquea el día antes/,
+      /La fianza \(40,00\s€\) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla\./,
     ],
     [
-      '8 días: se cobra y se devuelve',
-      '11/11/2026',
+      '2 días: se cobra y se devuelve',
+      '05/11/2026',
       'Fianza (se cobra y se devuelve al terminar)',
-      /Como el alquiler dura más de 6 días, la fianza \(40,00\s€\) se cobra el día antes de empezar y se devuelve al terminar\./,
+      /Como el alquiler dura más de 1 día, la fianza \(40,00\s€\) se cobra el día antes de empezar y se devuelve al terminar\./,
     ],
   ])('con %s', async (_label, endDate, depositLabel, note) => {
     mockRequestApi();

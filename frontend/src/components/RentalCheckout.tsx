@@ -34,9 +34,10 @@ const LAST_MINUTE_DAYS = 3;
 
 const EMPTY_CARD: CardDetails = { number: '', expiry: '', cvc: '' };
 
-// Un bloqueo con tarjeta caduca a los ~7 días: hasta 6 días de alquiler la fianza se bloquea el día
-// antes de empezar; si dura más, se cobra y se devuelve al terminar (propuesta de US-07.01, #286).
-const MAX_DEPOSIT_HOLD_DAYS = 6;
+// Un bloqueo con tarjeta caduca a los pocos días (4 días y 18 horas en Visa, ADR 0003) y la fianza se
+// queda 48 h más después de devolver el objeto: con 1 día de alquiler se bloquea el día antes de
+// empezar; si dura más, se cobra y se devuelve al terminar (US-07.01, #286; límite de US-09.01, #456).
+const MAX_DEPOSIT_HOLD_DAYS = 1;
 // Stripe no puede retener menos de 0,50 €: con una fianza menor no hay pago de fianza (#72).
 const MIN_DEPOSIT_TO_HOLD = 0.5;
 
@@ -248,7 +249,7 @@ export function RentalCheckout({
             horas, se liberan.
             {deposit > 0 &&
               (depositCharged
-                ? ` Como el alquiler dura más de ${MAX_DEPOSIT_HOLD_DAYS} días, la fianza (${formatPrice(deposit)}) se cobra el día antes de empezar y se devuelve al terminar.`
+                ? ` Como el alquiler dura más de ${MAX_DEPOSIT_HOLD_DAYS} día, la fianza (${formatPrice(deposit)}) se cobra el día antes de empezar y se devuelve al terminar.`
                 : ` La fianza (${formatPrice(deposit)}) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla.`)}
           </p>
         </div>

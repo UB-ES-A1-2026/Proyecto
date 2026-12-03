@@ -168,7 +168,7 @@ describe('fianza 48 h después de la devolución (US-09.01, #456)', () => {
     expect(release).not.toHaveBeenCalled();
   });
 
-  it('devuelve la fianza cobrada (más de 6 días) y la marca «devuelta»', async () => {
+  it('devuelve la fianza cobrada (2 días o más) y la marca «devuelta»', async () => {
     const { reservation, token } = await inProgress({
       depositStatus: 'collected',
       depositReference: 'pi_fianza',
