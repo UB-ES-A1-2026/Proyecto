@@ -170,6 +170,8 @@ const SECTIONS: HelpSection[] = [
       'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
       'Cuando lo devuelvas, pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada».',
+      // Fotos de la devolución (US-09.03, #498): generado con asistencia de IA (Claude) – pendiente de revisión
+      'Si eres el propietario, en las 48 horas siguientes puedes subir de 1 a 5 fotos de cómo ha vuelto en «Fotos de la devolución», al lado de las de la entrega, y pulsar «Confirmar fotos». Son opcionales, y con la fianza ya resuelta no se pueden subir. Quien alquila también las ve.',
     ],
     note: 'El rider marca cada paso en orden con «Marcar como…»; no se puede saltar ninguno ni volver atrás. Si el rider escribe mal el código 5 veces, se bloquea: quien alquila pulsa «Generar un código nuevo» y el anterior deja de valer.',
   },
