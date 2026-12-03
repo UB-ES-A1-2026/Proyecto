@@ -204,6 +204,10 @@ erDiagram
     texto descripcion "1 a 2000, no vacía (CHECK)"
     enum estado "abierta | resuelta"
     fecha_hora creada_en
+    enum decision "devolver_arrendatario | dar_propietario, null abierta"
+    texto comentario_resolucion "1 a 1000, no vacío (CHECK)"
+    id resuelta_por FK
+    fecha_hora resuelta_en
   }
   CONVERSACION {
     id id PK
@@ -643,7 +647,8 @@ Migración `incidencias`. El propietario abre una incidencia desde «Mis solicit
 | `abierta_por` | Quién la abrió: el propietario (la del arrendatario es US-09.04). |
 | `tipo` | `danio`, `retraso_devolucion` o `no_devolucion` («Daño», «Retraso en la devolución», «No devolución»). |
 | `descripcion` | De 1 a 2000 caracteres, sin espacios en los extremos; `CHECK` de que no está en blanco. |
-| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04, que añadirá la resolución). |
+| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04). |
+| `decision`, `comentario_resolucion`, `resuelta_por`, `resuelta_en` | La resolución del admin (US-11.04, #457, migración `resolucion_incidencia`): `devolver_arrendatario` o `dar_propietario`, un comentario de 1 a 1000 caracteres, quién y cuándo. Un `CHECK` obliga a que una resuelta tenga las cuatro y una abierta, ninguna. |
 
 En Prisma es `Incident` (`reservationId`, `openedById`, `type`, `description`, `status`, `createdAt`) con los enums `IncidentType` (`damage`, `late_return`, `no_return`) e `IncidentStatus` (`open`, `resolved`).
 
@@ -660,7 +665,21 @@ Errores: **400** sin tipo o con uno desconocido («Elige el tipo de incidencia.�
 | Liberar la fianza y abrir una incidencia bloquean la misma fila de `pago` (`SELECT … FOR UPDATE`) | Si las dos cosas pasan a la vez, una espera a la otra: nunca se libera una fianza con una incidencia recién abierta, ni se abre una incidencia sobre una fianza ya liberada. |
 | Sin tarea programada | Como la retención del día antes: se comprueba al leer «Mis solicitudes» (de cualquiera de las dos personas). |
 
-**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas».
+**Resolver (US-11.04, #457).** Solo un admin (`assertAdmin` en el servicio); si no, **403** «Solo un admin puede ver y resolver las incidencias.».
+- `GET /api/admin/incidencias`: `{ incidents: [{ id, item, owner, renter, type, createdAt, status }] }`, las abiertas primero y, dentro de cada estado, la más nueva arriba.
+- `GET /api/admin/incidencias/:id`: además, `description`, `photos: { delivery, return }` (`{ id, url, createdAt }`; `url` es `null` sin almacenamiento) y `resolution` (`{ decision, comment, resolvedAt }` o `null`).
+- `POST /api/admin/incidencias/:id/resolver` con `{ decision: "refund_renter" | "pay_owner", comment }`: devuelve el detalle actualizado. Errores: **400** («Elige qué pasa con la fianza.», «Explica la decisión.»), **404**, **409** «Esta incidencia ya está resuelta.» y **502** «No se ha podido mover la fianza. Inténtalo de nuevo.» (no cambia nada).
+
+| Fianza | Devolver al arrendatario | Dar al propietario |
+|---|---|---|
+| `retenida` | Se suelta: `liberada` | Se cobra lo bloqueado: `ejecutada` |
+| `cobrada` | Se reembolsa: `devuelta` | Ya está cobrada: `ejecutada` |
+| `pendiente` (no se llegó a retener) | `liberada` | Se cobra ahora con la tarjeta del alquiler: `ejecutada` |
+| Sin fianza, o ya liberada, devuelta o ejecutada | No cambia | No cambia |
+
+Todo va en una transacción que bloquea la misma fila de `pago`: o se resuelve y se mueve la fianza, o no cambia nada; si dos admins resuelven a la vez, gana uno. Como en el resto de la app, «dar la fianza al propietario» la cobra y queda registrada como `ejecutada`; no hay una transferencia al propietario (Stripe en modo de prueba). Los pagos de demo, sin referencia, no llaman a la pasarela.
+
+**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas». Para resolver, la «Máquina de palomitas» finalizada de jordi (bruno en local), alquilada por laura (ana en local), está devuelta desde ayer y con una incidencia abierta y la fianza cobrada; repetir el seed la vuelve a abrir.
 
 ## Otra entrega si ningún rider acepta (Sprint 3 · US-05.04 · #479)
 
