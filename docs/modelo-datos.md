@@ -599,7 +599,7 @@ Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y 
 
 ## Tabla `foto_estado` (Sprint 3 · US-09.02 · #454)
 
-Fotos del estado del objeto, en la migración `fotos_estado`. El propietario las sube en «Entrega de {objeto}» (el seguimiento de US-05.02) antes de que el objeto salga de sus manos, para tener pruebas si vuelve dañado (US-09.01). La fase `devolucion` es de US-09.03 (#448).
+Fotos del estado del objeto, en la migración `fotos_estado`. El propietario las sube en «Entrega de {objeto}» (el seguimiento de US-05.02) antes de que el objeto salga de sus manos, para tener pruebas si vuelve dañado (US-09.01). Con la fase `devolucion` (US-09.03, #448, tarea #455) puede subir otras cuando se lo devuelven, para compararlas; estas son opcionales.
 
 | Columna | Qué guarda |
 |---|---|
@@ -612,14 +612,14 @@ Fotos del estado del objeto, en la migración `fotos_estado`. El propietario las
 
 En Prisma es `StatePhoto` (`reservationId`, `uploadedById`, `phase`, `key`, `order`, `createdAt`, `confirmedAt`) con el enum `StatePhotoPhase` (`delivery`, `return`).
 
-**API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`; `:fase` es `entrega`):
-- `GET /api/entregas/:id/fotos`: `{ delivery: { photos: [{ id, order, url, createdAt }], confirmedAt, canEdit } }`. La ven el propietario y el arrendatario, no el rider; el arrendatario, solo las fotos ya confirmadas. `url` es la URL de lectura (1 h) o `null` sin almacenamiento. `canEdit` dice si quien mira puede subir, quitar o confirmar ahora.
+**API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`; `:fase` es `entrega` o `devolucion`):
+- `GET /api/entregas/:id/fotos`: `{ delivery: { photos: [{ id, order, url, createdAt }], confirmedAt, canEdit }, return: { …lo mismo, editableUntil } }`. `editableUntil` es hasta cuándo puede cambiarlas quien mira (48 h desde la devolución), o `null` si ahora no puede. La ven el propietario y el arrendatario, no el rider; el arrendatario, solo las fotos ya confirmadas. `url` es la URL de lectura (1 h) o `null` sin almacenamiento. `canEdit` dice si quien mira puede subir, quitar o confirmar ahora.
 - `POST /api/entregas/:id/fotos/:fase/subida` con `{ contentType, size }`: `{ key, uploadUrl, expiresIn }`, como la subida de las fotos de un objeto.
 - `POST /api/entregas/:id/fotos/:fase` con `{ key }`: comprueba el fichero subido (tipo real, tamaño) y guarda la foto con el siguiente orden libre.
 - `DELETE /api/entregas/:id/fotos/:fase/:fotoId`: quita una foto sin confirmar (también del bucket).
 - `POST /api/entregas/:id/fotos/:fase/confirmar`: «Confirmar fotos». Devuelve lo mismo que el `GET`.
 
-Solo el propietario cambia las fotos, y solo con la reserva `aceptada` o `pagada` y la entrega `pendiente` o `asignada` (antes de que el rider la recoja o de «Ya tengo el objeto»). Errores: **400** sin fotos al confirmar («Sube al menos una foto.»), tipo o tamaño no válidos, o clave de otra carpeta; **403** a quien no es el propietario («Solo el propietario puede subir las fotos del estado.») o, en el `GET`, al rider y a cualquier otra persona; **404** reserva, fase o foto que no existe; **409** fotos ya confirmadas, el objeto ya ha salido («Las fotos de la entrega se suben antes de entregar el objeto.») o ya hay 5.
+Solo el propietario cambia las fotos. Las de la **entrega**, con la reserva `aceptada` o `pagada` y la entrega `pendiente` o `asignada` (antes de que el rider la recoja o de «Ya tengo el objeto»). Las de la **devolución**, con la reserva `finalizada` y en las 48 h siguientes a `devuelta_en`: con una incidencia abierta se pueden subir (son sus pruebas), pero no con la fianza ya liberada, devuelta o ejecutada (decisión del 02/12); sin fianza, sí. Errores: **400** sin fotos al confirmar («Sube al menos una foto.»), tipo o tamaño no válidos, o clave de otra carpeta; **403** a quien no es el propietario («Solo el propietario puede subir las fotos del estado.») o, en el `GET`, al rider y a cualquier otra persona; **404** reserva, fase o foto que no existe; **409** fotos ya confirmadas, el objeto ya ha salido («Las fotos de la entrega se suben antes de entregar el objeto.»), fuera del plazo de la devolución («Las fotos de la devolución se suben en las 48 h siguientes a la devolución.»), con la fianza resuelta («La fianza ya está resuelta: no se pueden subir más fotos de la devolución.») o ya hay 5.
 
 **Obligatorias (decisión del 27/11, aceptada por Kai en la revisión de #459):** sin las fotos de la entrega confirmadas, «Ya tengo el objeto» (`POST /api/entregas/:id/recibida`) y el paso del rider a `picked_up` responden **409** «El propietario todavía no ha subido las fotos del estado.». Para avisarlo antes de pulsar, `GET /api/entregas/:id` devuelve `deliveryPhotosConfirmed` a las tres personas (también al rider, que no ve las fotos). Si una foto se guarda justo después de «Confirmar fotos», se deshace (también del bucket) con **409**: si no, quedaría sin confirmar y ya no se podría quitar.
 

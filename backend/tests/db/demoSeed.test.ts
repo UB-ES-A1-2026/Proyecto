@@ -508,6 +508,30 @@ describe('solicitudes de la demo', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('la finalizada de ana tiene las fotos de la entrega y de la devolución, y repetir el seed no las duplica (US-09.03)', async () => {
+    const userIds = await seedWithReservations();
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const finished = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'finished', renterId: userIds[0] },
+      include: { delivery: true, statePhotos: { orderBy: { phase: 'asc' } } },
+    });
+
+    expect(finished.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: new Date(TODAY.getTime() - 24 * 60 * 60 * 1000),
+    });
+    expect(
+      finished.statePhotos.map(({ phase, confirmedAt }) => [
+        phase,
+        confirmedAt !== null,
+      ]),
+    ).toEqual([
+      ['delivery', true],
+      ['return', true],
+    ]);
+  });
+
   it('las entregas con rider tienen su código de 6 cifras', async () => {
     await seedWithReservations();
 
