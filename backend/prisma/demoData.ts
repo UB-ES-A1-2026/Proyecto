@@ -290,7 +290,8 @@ export interface DemoReservation {
   delivery: DemoDelivery;
   startInDays: number;
   days: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
+  status:
+    'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
   // El rider aceptado de la demo ya ha aceptado el trabajo (US-05.02, #288). Se asigna al final del
   // seed, después de crear los riders (assignDemoRider).
   riderAssigned?: true;
@@ -301,6 +302,9 @@ export interface DemoReservation {
   // #454): sin ellas, ni «Ya tengo el objeto» ni la recogida del rider funcionan. Las pagadas sin
   // esta marca sirven para enseñar cómo se suben.
   deliveryPhotos?: true;
+  // Devuelta el día antes de cargar el seed, con las fotos de la devolución confirmadas (US-09.03,
+  // #455): sirve para enseñar la comparación con las de la entrega.
+  returnPhotos?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -369,7 +373,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     status: 'paid',
     deliveryPhotos: true,
   },
-  // Finalizada y sin valorar (US-08.01, #295): ana puede valorarla en la demo.
+  // Finalizada y sin valorar (US-08.01, #295): ana puede valorarla en la demo. Con las fotos del
+  // estado de la entrega y de la devolución (US-09.03, #455).
   {
     item: { owner: 1, title: 'Máquina de palomitas' },
     renter: 0,
@@ -377,6 +382,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: -6,
     days: 2,
     status: 'finished',
+    deliveryPhotos: true,
+    returnPhotos: true,
   },
   // Pagada con entrega en el domicilio del dueño (US-05.02, #288): el arrendatario marca «Ya tengo
   // el objeto» y después «He devuelto el objeto».

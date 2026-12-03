@@ -180,12 +180,33 @@ describe('GET /api/entregas/:id/fotos', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       delivery: { photos: [], confirmedAt: null, canEdit: true },
+      return: {
+        photos: [],
+        confirmedAt: null,
+        canEdit: false,
+        editableUntil: null,
+      },
     });
   });
 
-  it('shows the renter the photos, with their time, but he cannot edit them', async () => {
+  it('does not show the renter the photos until the owner confirms them', async () => {
     const { id, ownerToken, renterToken } = await setUp();
     await uploadPhoto(id, ownerToken);
+
+    expect((await getPhotos(id, renterToken)).body.delivery).toEqual({
+      photos: [],
+      confirmedAt: null,
+      canEdit: false,
+    });
+    expect((await getPhotos(id, ownerToken)).body.delivery.photos).toHaveLength(
+      1,
+    );
+  });
+
+  it('shows the renter the confirmed photos, with their time, but he cannot edit them', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+    await uploadPhoto(id, ownerToken);
+    expect((await confirmPhotos(id, ownerToken)).status).toBe(200);
 
     const response = await getPhotos(id, renterToken);
 
@@ -201,7 +222,7 @@ describe('GET /api/entregas/:id/fotos', () => {
           createdAt: expect.any(String),
         },
       ],
-      confirmedAt: null,
+      confirmedAt: expect.any(String),
       canEdit: false,
     });
   });
@@ -264,17 +285,20 @@ describe('POST /api/entregas/:id/fotos/entrega/subida', () => {
     });
   });
 
-  it('returns 404 for an unknown phase', async () => {
-    const { id, ownerToken } = await setUp();
+  it.each(['otra', 'constructor', 'toString'])(
+    'returns 404 for an unknown phase (%s)',
+    async (slug) => {
+      const { id, ownerToken } = await setUp();
 
-    const response = await request(app)
-      .post(`/api/entregas/${id}/fotos/otra/subida`)
-      .set(auth(ownerToken))
-      .send(PHOTO);
+      const response = await request(app)
+        .post(`/api/entregas/${id}/fotos/${slug}/subida`)
+        .set(auth(ownerToken))
+        .send(PHOTO);
 
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'No existe esa fase de fotos.' });
-  });
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: 'No existe esa fase de fotos.' });
+    },
+  );
 
   it('returns 400 for a file that is not JPG, PNG or WebP', async () => {
     const { id, ownerToken } = await setUp();
