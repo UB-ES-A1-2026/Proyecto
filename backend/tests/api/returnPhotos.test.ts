@@ -188,10 +188,13 @@ describe('fotos de la devolución (US-09.03, #455)', () => {
     });
   });
 
-  it('el arrendatario las ve, pero no las puede cambiar', async () => {
+  it('el arrendatario no las ve hasta que el propietario las confirma, y no las puede cambiar', async () => {
     const { id, ownerToken, renterToken } = await setUp();
     await uploadPhoto(id, ownerToken);
 
+    expect((await photosOf(id, renterToken)).return.photos).toEqual([]);
+
+    expect((await confirmPhotos(id, ownerToken)).status).toBe(200);
     const body = await photosOf(id, renterToken);
 
     expect(body.return.photos).toHaveLength(1);
