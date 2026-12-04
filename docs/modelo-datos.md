@@ -563,7 +563,7 @@ Fotos del estado del objeto, en la migración `fotos_estado`. El propietario las
 En Prisma es `StatePhoto` (`reservationId`, `uploadedById`, `phase`, `key`, `order`, `createdAt`, `confirmedAt`) con el enum `StatePhotoPhase` (`delivery`, `return`).
 
 **API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`; `:fase` es `entrega`):
-- `GET /api/entregas/:id/fotos`: `{ delivery: { photos: [{ id, order, url, createdAt }], confirmedAt, canEdit } }`. La ven el propietario y el arrendatario, no el rider. `url` es la URL de lectura (1 h) o `null` sin almacenamiento. `canEdit` dice si quien mira puede subir, quitar o confirmar ahora.
+- `GET /api/entregas/:id/fotos`: `{ delivery: { photos: [{ id, order, url, createdAt }], confirmedAt, canEdit } }`. La ven el propietario y el arrendatario, no el rider; el arrendatario, solo las fotos ya confirmadas. `url` es la URL de lectura (1 h) o `null` sin almacenamiento. `canEdit` dice si quien mira puede subir, quitar o confirmar ahora.
 - `POST /api/entregas/:id/fotos/:fase/subida` con `{ contentType, size }`: `{ key, uploadUrl, expiresIn }`, como la subida de las fotos de un objeto.
 - `POST /api/entregas/:id/fotos/:fase` con `{ key }`: comprueba el fichero subido (tipo real, tamaño) y guarda la foto con el siguiente orden libre.
 - `DELETE /api/entregas/:id/fotos/:fase/:fotoId`: quita una foto sin confirmar (también del bucket).
