@@ -39,11 +39,13 @@ export function StatePhotos({ tracking, returnOpen, onConfirmed }: StatePhotosPr
   const [loadFailed, setLoadFailed] = useState(false);
   // Solo vale la última respuesta: si se piden dos seguidas, la antigua se ignora.
   const lastRequest = useRef(0);
+  // Las de la devolución no salen en el seguimiento: cuando avisa de un cambio, el arrendatario las
+  // vuelve a pedir. Una vez confirmadas ya no cambian, y el propietario es quien las cambia: ninguno
+  // de los dos las vuelve a pedir en cada recarga (revisión de Marc en #503).
+  const waitingReturn = role === 'renter' && finished && !photos?.return?.confirmedAt;
+  const refreshKey = waitingReturn ? tracking : null;
   // El arrendatario solo ve las fotos ya confirmadas; el rider, ninguna (la API le da 403).
   const shouldLoad = isOwner || (role === 'renter' && (deliveryPhotosConfirmed || finished));
-  // Las de la devolución no salen en el seguimiento: cuando avisa de un cambio, el arrendatario las
-  // vuelve a pedir. El propietario no: es quien las cambia.
-  const refreshKey = role === 'renter' && finished ? tracking : null;
 
   const load = useCallback(() => {
     if (!token || !shouldLoad) return;
@@ -158,15 +160,21 @@ export function StatePhotos({ tracking, returnOpen, onConfirmed }: StatePhotosPr
           onReload={load}
           onConfirmed={onConfirmed}
         >
-          {isOwner && returned.confirmedAt !== null && returnOpen && deadline && (
-            <p>
-              ¿Ha vuelto mal?{' '}
-              <Link to={`/mis-solicitudes?solicitud=${encodeURIComponent(reservationId)}`}>
-                Abre una incidencia en «Mis solicitudes»
-              </Link>{' '}
-              antes del {formatStepTime(deadline)}.
-            </p>
-          )}
+          {isOwner &&
+            returned.confirmedAt !== null &&
+            returnOpen &&
+            deadline &&
+            // Con una incidencia abierta o la fianza resuelta no hay nada que abrir. Si la API aún no
+            // lo dice, se enseña dentro del plazo.
+            returned.canOpenIncident !== false && (
+              <p>
+                ¿Ha vuelto mal?{' '}
+                <Link to={`/mis-solicitudes?solicitud=${encodeURIComponent(reservationId)}`}>
+                  Abre una incidencia en «Mis solicitudes»
+                </Link>{' '}
+                antes del {formatStepTime(deadline)}.
+              </p>
+            )}
         </StatePhotoBlock>
       )}
     </div>

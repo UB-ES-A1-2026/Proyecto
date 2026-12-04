@@ -493,6 +493,18 @@ describe('Fotos de la devolución: propietario (US-09.03)', () => {
     expect(url).toBe('http://localhost:3000/api/entregas/r1/fotos/devolucion/confirmar');
   });
 
+  it('si la API dice que ya no se puede abrir una incidencia, no la ofrece', async () => {
+    mockReturn(returned('owner', 2), () => ({
+      ...closedReturn([photo(1)], '2026-12-10T18:05:00.000Z'),
+      canOpenIncident: false,
+    }));
+
+    renderRoute('/entregas/r1');
+
+    expect(await screen.findByRole('img', { name: 'Foto 1 de la devolución' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: INCIDENT_LINK })).not.toBeInTheDocument();
+  });
+
   it('pasadas 48 h dice que el plazo ha terminado y no deja subir', async () => {
     mockReturn(returned('owner', 49), () => closedReturn());
 
@@ -617,6 +629,34 @@ describe('Fotos de la devolución: arrendatario (US-09.03)', () => {
     expect(await screen.findByRole('heading', { name: 'Fotos de la devolución' })).toBeVisible();
     expect(screen.getByText(/^Confirmadas por ana el 10\/12\/2026, \d{2}:05$/)).toBeVisible();
     expect(screen.queryByRole('link', { name: INCIDENT_LINK })).not.toBeInTheDocument();
+  });
+
+  it('una vez confirmadas, no las vuelve a pedir en cada cambio del seguimiento', async () => {
+    const sse = sseResponse();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/eventos/stream')) return sse.response;
+      if (url.includes('/fotos')) {
+        return Response.json({
+          delivery: DELIVERY,
+          return: closedReturn([photo(1)], '2026-12-10T18:05:00.000Z'),
+        });
+      }
+      return Response.json(apiTracking(returned('renter', 2)));
+    });
+    const trackingCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/entregas/r1')).length;
+
+    renderRoute('/entregas/r1');
+    expect(await screen.findByRole('heading', { name: 'Fotos de la devolución' })).toBeVisible();
+    expect(await screen.findByText('● Actualizado al momento')).toBeVisible();
+    const before = photoCalls(fetchMock, 'GET').length;
+    const trackingBefore = trackingCalls();
+
+    act(() => sse.send('event: entrega.estado\ndata: {"reservationId":"r1"}\n\n'));
+
+    await waitFor(() => expect(trackingCalls()).toBeGreaterThan(trackingBefore));
+    expect(photoCalls(fetchMock, 'GET')).toHaveLength(before);
   });
 
   it('en un alquiler sin fotos de la entrega también las ve', async () => {
