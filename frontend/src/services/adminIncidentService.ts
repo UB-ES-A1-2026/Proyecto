@@ -19,7 +19,8 @@ export type IncidentSummary = {
   status: IncidentStatus;
 };
 
-export type IncidentPhoto = { url: string; createdAt: string };
+// `url` es null si la API no puede firmar la foto (por ejemplo, sin S3 en local).
+export type IncidentPhoto = { id: string; url: string | null; createdAt: string };
 
 export type IncidentDetail = IncidentSummary & {
   description: string;

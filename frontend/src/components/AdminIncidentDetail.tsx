@@ -37,8 +37,12 @@ function PhotoGroup({ label, missing, photos }: PhotoGroupProps) {
   return (
     <>
       {photos.map((photo) => (
-        <figure key={photo.url} className="admin-incident-photo">
-          <img src={photo.url} alt={`Foto de la ${label.toLowerCase()}`} />
+        <figure key={photo.id} className="admin-incident-photo">
+          {photo.url ? (
+            <img src={photo.url} alt={`Foto de la ${label.toLowerCase()}`} />
+          ) : (
+            <p className="admin-incident-no-photo">Foto no disponible</p>
+          )}
           <figcaption>
             {label} · {dateTimeFormatter.format(new Date(photo.createdAt))}
           </figcaption>
