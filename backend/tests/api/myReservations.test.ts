@@ -91,6 +91,7 @@ describe('GET /api/usuarios/me/reservas', () => {
           createdAt: reservation.createdAt.toISOString(),
           myRating: null,
           receivedRating: null,
+          deliveryOffer: null,
           cancellation: null,
         },
       ],
