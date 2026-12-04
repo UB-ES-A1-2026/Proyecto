@@ -20,6 +20,8 @@ export type StatePhotoPhase = {
   canEdit: boolean;
   // Solo en la devolución: hasta cuándo puede cambiarlas quien lo mira; null si ahora no puede.
   editableUntil?: string | null;
+  // Solo en la devolución, si la API lo manda: si el propietario puede abrir una incidencia ahora.
+  canOpenIncident?: boolean;
 };
 
 export type StatePhotos = {
