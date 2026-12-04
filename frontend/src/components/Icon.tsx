@@ -44,6 +44,7 @@ export type IconName =
   | 'lock'
   | 'login'
   | 'mail'
+  | 'notifications'
   | 'open_in_new'
   | 'pause'
   | 'payments'

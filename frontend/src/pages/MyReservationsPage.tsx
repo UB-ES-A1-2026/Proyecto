@@ -1,7 +1,7 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
@@ -59,14 +59,17 @@ function ReservationsMasterDetail({
   renderActions,
   justCancelledId,
   onSelect,
+  requestedId,
 }: {
   reservations: MyReservations;
   renderActions: (reservation: Reservation, role: 'sent' | 'received') => ReactNode;
   justCancelledId: string | null;
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
+  // La del aviso de la campana (US-06.03, #481): se elige esa en lugar de la primera.
+  requestedId: string | null;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(requestedId);
   function select(id: string) {
     setSelectedId(id);
     onSelect();
@@ -142,6 +145,12 @@ export function MyReservationsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useWideLayout();
+  // «?solicitud=<id>»: se llega desde un aviso de la campana (US-06.03, #481). Cada vez que se pulsa
+  // uno se vuelve a pedir la lista y se abre esa solicitud, aunque ya se estuviera aquí.
+  // Generado con asistencia de IA (Claude) – pendiente de revisión
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get('solicitud');
+  const visit = requestedId === null ? '' : `${requestedId}-${location.key}`;
   // Aviso que deja otra pantalla al volver aquí, como «Solicitud enviada.» (US-07.01, #286).
   const [notice] = useState<string | null>(() => {
     const state: unknown = location.state;
@@ -164,7 +173,9 @@ export function MyReservationsPage() {
 
     getMyReservations(token)
       .then((data) => {
-        if (!ignore) setReservations(data);
+        if (ignore) return;
+        setReservations(data);
+        setError(null);
       })
       .catch((requestError: unknown) => {
         if (ignore) return;
@@ -180,7 +191,7 @@ export function MyReservationsPage() {
     return () => {
       ignore = true;
     };
-  }, [token, clearSession]);
+  }, [token, clearSession, visit]);
 
   // Al responder a una solicitud, su tarjeta pasa al estado nuevo sin volver a pedir la lista.
   function handleDecided(updated: DecidedReservation) {
@@ -262,6 +273,8 @@ export function MyReservationsPage() {
         </p>
       ) : reservations && wide ? (
         <ReservationsMasterDetail
+          key={visit}
+          requestedId={requestedId}
           reservations={reservations}
           renderActions={renderActions}
           justCancelledId={justCancelledId}
@@ -278,9 +291,10 @@ export function MyReservationsPage() {
           >
             {reservations.sent.map((reservation) => (
               <ReservationCard
-                key={reservation.id}
+                key={`${reservation.id}${reservation.id === requestedId ? visit : ''}`}
                 reservation={reservation}
                 role="sent"
+                requested={reservation.id === requestedId}
                 justCancelled={reservation.id === justCancelledId}
               >
                 {renderActions(reservation, 'sent')}
@@ -296,9 +310,10 @@ export function MyReservationsPage() {
           >
             {reservations.received.map((reservation) => (
               <ReservationCard
-                key={reservation.id}
+                key={`${reservation.id}${reservation.id === requestedId ? visit : ''}`}
                 reservation={reservation}
                 role="received"
+                requested={reservation.id === requestedId}
                 justCancelled={reservation.id === justCancelledId}
               >
                 {renderActions(reservation, 'received')}
