@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-05.04 Ofrecer otra entrega si ningún rider la acepta · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-05.04 Ofrecer otra entrega si ningún rider la acepta</h1>
+      <p class="wf-historia">Como <strong>propietario</strong>, quiero <strong>ofrecer otro modo de entrega cuando ningún rider acepta la entrega</strong> para <strong>no perder el alquiler</strong>.</p>
+      <p class="wf-meta">Issue #306 · Tarea #479 · Parte del propietario; la del arrendatario es US-05.05 (#446) · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por el equipo</p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: la campana del propietario <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-boton wf-secundario">Campana · 1</span><span class="wf-marca">1</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <h4>Notificaciones</h4>
+              <div class="wf-fila">
+                <button type="button" class="wf-boton wf-ancho">No leída · Ningún rider ha aceptado la entrega de Taladro percutor Bosch · hoy, 10:00 <span class="wf-marca">2</span></button>
+                <button type="button" class="wf-boton wf-secundario wf-ancho">Leída · Has recibido una solicitud de Escalera de aluminio · 25 nov. 2026, 09:30</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Campana de la cabecera (US-06.03) con una notificación sin leer. Pulsarla abre la lista; no hace falta entrar antes en «Mis solicitudes».</li>
+        <li>La notificación «Ningún rider ha aceptado la entrega de {objeto}» llega a la vez que el aviso de la solicitud. Al pulsarla lleva a «Mis solicitudes» con esa solicitud elegida. Textos de ejemplo.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en la notificación (o entrar en «Mis solicitudes» → «Recibidas» y elegir la solicitud)</p>
+
+    <section class="wf-pantalla" data-captura="2-solicitud-con-aviso">
+      <h2><span class="wf-paso">2</span>Solicitud recibida con el aviso <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 <span class="wf-marca">1</span></p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <p class="wf-aviso"><strong>Ningún rider ha aceptado la entrega</strong> <span class="wf-marca">2</span><br />Faltan menos de 24 h para el inicio y bruno ha elegido «Entrega por rider».</p>
+                <span class="wf-boton">Ofrecer otra entrega</span><span class="wf-marca">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <p class="wf-aviso"><strong>Ningún rider ha aceptado la entrega</strong> <span class="wf-marca">2</span><br />Faltan menos de 24 h para el inicio y bruno ha elegido «Entrega por rider».</p>
+                <span class="wf-boton">Ofrecer otra entrega</span><span class="wf-marca">3</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>«Recibidas» a la izquierda y el detalle de la solicitud elegida a la derecha (como en US-04.02, desde 1360 px). En el móvil y por debajo de 1360 px, la lista de siempre con la tarjeta desplegable.</li>
+        <li>El aviso «Ningún rider ha aceptado la entrega» solo sale en una solicitud «Aceptada» con «Entrega por rider» que, a partir de 24 h antes del inicio, todavía no tiene rider. Si no, no se ve.</li>
+        <li>«Ofrecer otra entrega» solo lo ve el propietario de esa solicitud (en «Recibidas»); el arrendatario no. La API rechaza a cualquier otra persona.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ofrecer otra entrega»</p>
+
+    <section class="wf-pantalla" data-captura="3-formulario">
+      <h2><span class="wf-paso">3</span>Elegir los modos que se ofrecen <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 </p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div>
+                  
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-marca">2</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div>
+                  
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-marca">2</span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Casillas, no radios: se marca «Recoger en casa del propietario», «Punto de recogida» o las dos. «Entrega por rider» no sale, porque es la que no ha funcionado. Al menos una es obligatoria.</li>
+        <li>Se hace en el mismo detalle, sin cambiar de página; «Cancelar» vuelve al aviso sin enviar nada. «Enviar al arrendatario» manda los modos ofrecidos a la API.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Enviar al arrendatario» sin marcar ningún modo</p>
+
+    <section class="wf-pantalla" data-captura="4-error-sin-modo">
+      <h2><span class="wf-paso">4</span>Error: ningún modo marcado <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 </p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input wf-con-error">Recoger en casa del propietario <input type="checkbox"  /></div>
+                  
+                  <div class="wf-input wf-con-error">Punto de recogida <input type="checkbox"  /></div>
+                  <p class="wf-error">Elige al menos un modo de entrega.</p>
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input wf-con-error">Recoger en casa del propietario <input type="checkbox"  /></div>
+                  
+                  <div class="wf-input wf-con-error">Punto de recogida <input type="checkbox"  /></div>
+                  <p class="wf-error">Elige al menos un modo de entrega.</p>
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>No se envía nada y la solicitud sigue igual. El error sale bajo las casillas y se quita al marcar una.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Objeto sin dirección: se abre «Ofrecer otra entrega»</p>
+
+    <section class="wf-pantalla" data-captura="5-error-sin-direccion">
+      <h2><span class="wf-paso">5</span>«Recoger en casa del propietario» desactivado: el objeto no tiene dirección <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 </p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input wf-desactivado">Recoger en casa del propietario <input type="checkbox" disabled /></div>
+                  <p class="wf-ayuda">Añade tu dirección en "Editar" para ofrecer este modo.</p>
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input wf-desactivado">Recoger en casa del propietario <input type="checkbox" disabled /></div>
+                  <p class="wf-ayuda">Añade tu dirección en "Editar" para ofrecer este modo.</p>
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Con el objeto sin dirección la casilla sale desactivada, con la ayuda «Añade tu dirección en "Editar" para ofrecer este modo.». «Editar» es el de «Mis objetos» (US-02.02); aquí solo se puede ofrecer «Punto de recogida».</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Mientras tanto, un rider acepta la entrega y el propietario pulsa «Enviar al arrendatario»</p>
+
+    <section class="wf-pantalla" data-captura="6-error-rider-acepta">
+      <h2><span class="wf-paso">6</span>Error: un rider acaba de aceptar la entrega <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 </p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div>
+                  
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                <p class="wf-error">Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.</p>
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <div class="wf-campo">
+                  <label>Ofrece a bruno otra forma de entrega <span class="wf-marca">1</span></label>
+                  <div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div>
+                  
+                  <div class="wf-input">Punto de recogida <input type="checkbox" checked /></div>
+                  
+                </div>
+                <p class="wf-error">Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.</p>
+                <div class="wf-fila"><span class="wf-boton">Enviar al arrendatario</span><span class="wf-boton wf-secundario">Cancelar</span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La API lo rechaza porque ya hay un rider: no cambia nada, la entrega sigue siendo por rider y el arrendatario no recibe ninguna notificación. Al recargar, el aviso de la solicitud desaparece.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Enviar al arrendatario» con al menos un modo marcado y sin rider</p>
+
+    <section class="wf-pantalla" data-captura="7-destino">
+      <h2><span class="wf-paso">7</span>Destino: la solicitud espera la elección del arrendatario <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><strong class="wf-enlace">Mis solicitudes</strong></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div style="display:grid;grid-template-columns:2fr 3fr;gap:16px;align-items:start">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 1</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 2 </p>
+                <div class="wf-tarjeta" style="outline:2px solid currentColor"><p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">Aceptada</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+                <p class="wf-aviso"><strong>Esperando a que bruno elija la entrega</strong> <span class="wf-marca">1</span></p>
+                <p class="wf-ayuda">Has ofrecido: Recoger en casa del propietario, Punto de recogida. <span class="wf-marca">2</span></p>
+                <p class="wf-ayuda">Los datos vienen de la API. <span class="wf-marca">3</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <h4>Recibidas <span class="wf-chip">2</span></h4>
+            <div class="wf-tarjeta">
+              <strong>Taladro percutor Bosch</strong>
+              <p class="wf-ayuda">8–10 dic. 2026</p>
+              <div class="wf-fila"><span class="wf-chip">Aceptada</span><span>▴</span></div>
+              <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: 8–10 dic. 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Entrega: Entrega por rider</p>
+                </div>
+              <p class="wf-aviso"><strong>Esperando a que bruno elija la entrega</strong> <span class="wf-marca">1</span></p>
+                <p class="wf-ayuda">Has ofrecido: Recoger en casa del propietario, Punto de recogida. <span class="wf-marca">2</span></p>
+                <p class="wf-ayuda">Los datos vienen de la API. <span class="wf-marca">3</span></p>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La solicitud muestra «Esperando a que {arrendatario} elija la entrega» y ya no tiene botón ni aviso. Desaparece de la bandeja «Trabajos» de los riders (US-10.01).</li>
+        <li>El arrendatario recibe una notificación en la campana y elige uno de los modos ofrecidos en US-05.05 (#446), que tiene su propio wireframe.</li>
+        <li>Todos los datos (aviso, modos, nombre del arrendatario y si el objeto tiene dirección) vienen de la API; el frontend no calcula las 24 h.</li>
+      </ol>
+    </section>
+  </body>
+</html>
