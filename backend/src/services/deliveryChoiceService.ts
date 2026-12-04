@@ -101,7 +101,7 @@ export async function chooseDelivery(
     today,
     async (reference, amount) => {
       try {
-        await refund(reference, toCents(amount));
+        await refund(reference, toCents(amount), 'delivery_fee');
       } catch (error) {
         console.error(
           'La pasarela no ha podido devolver la tarifa del rider:',
