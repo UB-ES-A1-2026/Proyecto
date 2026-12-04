@@ -136,6 +136,18 @@
   color: var(--color-text);
 }
 
+/* Las de la entrega y las de la devolución, una al lado de la otra si caben (US-09.03, #498). */
+.tracking-photo-phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.tracking-photo-phases:empty {
+  display: none;
+}
+
 .tracking-photos {
   display: flex;
   flex-direction: column;
