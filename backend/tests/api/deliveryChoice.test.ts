@@ -377,7 +377,9 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
       canChooseDelivery: false,
       delivery: { mode: 'home' },
     });
-    expect(vi.mocked(refund).mock.calls).toEqual([['alquiler_ref', 500]]);
+    expect(vi.mocked(refund).mock.calls).toEqual([
+      ['alquiler_ref', 500, 'delivery_fee'],
+    ]);
     expect(release).not.toHaveBeenCalled();
 
     const row = await stored(reservation.id);
@@ -694,7 +696,7 @@ describe('cancelación automática si no se elige antes del inicio', () => {
     });
   });
 
-  it('con la fianza aún pendiente, al leer se retiene (US-07.01) y enseguida se suelta', async () => {
+  it('con la fianza aún pendiente no se retiene para soltarla enseguida: queda liberada sin tocar la pasarela', async () => {
     const { item, renter, renterToken } = await setUp();
     const reservation = await createOffered(item.id, renter.id, {
       ...PAST,
@@ -703,10 +705,14 @@ describe('cancelación automática si no se elige antes del inicio', () => {
 
     await get('/usuarios/me/reservas', renterToken);
 
-    expect(vi.mocked(release).mock.calls).toHaveLength(1);
-    expect((await stored(reservation.id)).payment?.depositStatus).toBe(
-      'released',
-    );
+    expect(release).not.toHaveBeenCalled();
+    expect(vi.mocked(refund).mock.calls).toEqual([['alquiler_ref', 2000]]);
+    const row = await stored(reservation.id);
+    expect(row.status).toBe('cancelled');
+    expect(row.payment).toMatchObject({
+      depositStatus: 'released',
+      depositReference: null,
+    });
   });
 
   it('sin pago (flujo antiguo) cancela sin mover dinero', async () => {
@@ -758,6 +764,36 @@ describe('cancelación automática si no se elige antes del inicio', () => {
 
     const retried = await get('/usuarios/me/reservas', renterToken);
     expect(retried.body.sent[0].status).toBe('cancelled');
+    expect(await noticesOf(renter.id)).toHaveLength(1);
+  });
+
+  it('si se suelta la fianza pero falla el reembolso del alquiler, se deshace todo y el reintento converge', async () => {
+    const { item, renter, owner, renterToken } = await setUp();
+    const reservation = await createOffered(item.id, renter.id, PAST);
+    vi.mocked(refund).mockRejectedValueOnce(new Error('Stripe caído'));
+
+    const failed = await get('/usuarios/me/reservas', renterToken);
+    expect(failed.body.sent[0].status).toBe('paid');
+    expect((await stored(reservation.id)).payment).toMatchObject({
+      status: 'paid',
+      depositStatus: 'held',
+    });
+    expect(await noticesOf(owner.id)).toEqual([]);
+
+    const retried = await get('/usuarios/me/reservas', renterToken);
+    const again = await get('/notificaciones', renterToken);
+
+    expect(retried.body.sent[0].status).toBe('cancelled');
+    expect(again.status).toBe(200);
+    // La suelta de la fianza se repite (la pasarela la trata como éxito) y el reembolso del alquiler
+    // solo se concreta una vez: el primer intento falló y el segundo se hizo; después, nada.
+    expect(vi.mocked(release)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(refund)).toHaveBeenCalledTimes(2);
+    expect((await stored(reservation.id)).payment).toMatchObject({
+      status: 'refunded',
+      depositStatus: 'released',
+    });
+    expect(await noticesOf(owner.id)).toHaveLength(1);
     expect(await noticesOf(renter.id)).toHaveLength(1);
   });
 
