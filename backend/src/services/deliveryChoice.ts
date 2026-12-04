@@ -58,7 +58,8 @@ const STARTED_STATUSES: readonly ReservationStatus[] = [
 ];
 
 // ¿Hay una oferta que elegir? Aceptada o pagada, por rider, sin rider y con modos ofrecidos. Con
-// la oferta ya elegida, el modo deja de ser «rider» y la oferta se borra.
+// la oferta ya elegida, el modo deja de ser «rider» (la oferta se conserva, para que el propietario
+// vea qué se ha elegido), así que deja de haber oferta pendiente.
 export function hasPendingOffer(reservation: ChoiceState): boolean {
   const { delivery } = reservation;
   return (

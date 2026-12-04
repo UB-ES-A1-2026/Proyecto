@@ -74,7 +74,8 @@ export type ChoiceResult =
 // Elige en una sola transacción. Bloquea el objeto y después la reserva (el mismo orden que al
 // cancelar), así elegir y la cancelación automática a la vez van una detrás de otra: la segunda ya
 // ve el cambio. Con la reserva bloqueada se vuelve a decidir; si ya no se puede, no se toca nada.
-// El cambio de modo y el borrado de la oferta van juntos: ningún rider ve el trabajo entre medias.
+// Se conserva la oferta (`modos_ofrecidos` y `oferta_en`): con el modo ya distinto de rider, «oferta y
+// modo ≠ rider» significa «ya elegida», y así el propietario ve qué ha elegido el arrendatario.
 // `refundFee` devuelve la tarifa del rider en la pasarela justo antes de confirmar: si lanza, se
 // deshace todo y la reserva no cambia.
 export function chooseIfPending(
@@ -113,8 +114,6 @@ export function chooseIfPending(
           fee: null,
           deliveryCode: null,
           codeAttempts: 0,
-          offeredModes: [],
-          offeredAt: null,
         },
       });
 

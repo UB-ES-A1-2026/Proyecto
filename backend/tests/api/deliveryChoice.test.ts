@@ -373,7 +373,7 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
       status: 'paid',
       refundedAmount: '5.00',
       deliveryAmount: '0.00',
-      deliveryOffer: null,
+      deliveryOffer: { modes: ['home', 'pickup_point'] },
       canChooseDelivery: false,
       delivery: { mode: 'home' },
     });
@@ -391,10 +391,11 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
       deliveryNeighborhood: null,
       fee: null,
       deliveryCode: null,
-      offeredModes: [],
-      offeredAt: null,
       riderId: null,
     });
+    // La oferta se conserva: oferta y modo ≠ rider = ya elegida.
+    expect(row.delivery?.offeredModes).toEqual(['home', 'pickup_point']);
+    expect(row.delivery?.offeredAt).not.toBeNull();
     // El pago sigue pagado: solo se devuelve la entrega, y la fianza no se toca.
     expect(row.payment).toMatchObject({
       status: 'paid',
@@ -550,7 +551,7 @@ describe('GET /usuarios/me/reservas: lo de elegir la entrega', () => {
   });
 
   it('canChooseDelivery es falso sin oferta, con rider asignado o ya elegida', async () => {
-    const { item, renter, renterToken } = await setUp();
+    const { item, renter, renterToken, ownerToken } = await setUp();
     await createOffered(item.id, renter.id, { offered: false });
     const chosen = await createOffered(item.id, renter.id, {
       startDate: day(5),
@@ -565,6 +566,21 @@ describe('GET /usuarios/me/reservas: lo de elegir la entrega', () => {
           canChooseDelivery,
       ),
     ).toEqual([false, false]);
+    // La elegida sigue llevando su oferta, para que el propietario vea qué se eligió.
+    const mine = response.body.sent.find(
+      ({ id }: { id: string }) => id === chosen.id,
+    );
+    expect(mine.deliveryOffer.modes).toEqual(['home', 'pickup_point']);
+    expect(mine.delivery.mode).toBe('home');
+    const received = await get('/usuarios/me/reservas', ownerToken);
+    const seen = received.body.received.find(
+      ({ id }: { id: string }) => id === chosen.id,
+    );
+    expect(seen).toMatchObject({
+      deliveryOffer: { modes: ['home', 'pickup_point'] },
+      noRider: false,
+      canOfferDelivery: false,
+    });
   });
 
   it('una reserva sin oferta lleva canChooseDelivery falso', async () => {
@@ -795,6 +811,43 @@ describe('cancelación automática si no se elige antes del inicio', () => {
     });
     expect(await noticesOf(owner.id)).toHaveLength(1);
     expect(await noticesOf(renter.id)).toHaveLength(1);
+  });
+
+  it('una reserva ya elegida no se cancela sola, ni al día siguiente del inicio, ni se puede volver a elegir u ofrecer', async () => {
+    const { item, renter, renterToken, ownerToken } = await setUp();
+    const reservation = await createOffered(item.id, renter.id, {
+      startDate: day(0),
+    });
+    await choose(reservation.id, renterToken, { mode: 'home' });
+    // Pasa el día de inicio: el inicio queda en el pasado.
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { startDate: new Date(day(-1)), endDate: new Date(day(-1)) },
+    });
+
+    const read = await get('/usuarios/me/reservas', renterToken);
+    await get('/notificaciones', ownerToken);
+
+    expect(read.body.sent[0]).toMatchObject({
+      status: 'paid',
+      cancellationReason: null,
+      delivery: { mode: 'home' },
+    });
+    expect((await stored(reservation.id)).status).toBe('paid');
+    expect(vi.mocked(refund)).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+    expect(
+      await prisma.notification.count({
+        where: { type: 'delivery_not_chosen' },
+      }),
+    ).toBe(0);
+    const again = await choose(reservation.id, renterToken, { mode: 'home' });
+    expect(again.status).toBe(409);
+    const offerAgain = await request(app)
+      .post(`/api/reservas/${reservation.id}/otra-entrega/ofrecer`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ modes: ['home'] });
+    expect(offerAgain.status).toBe(409);
   });
 
   it('elegir después de cancelada sola es un 409', async () => {
