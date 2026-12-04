@@ -120,12 +120,13 @@ export async function getMyReservations(
 ): Promise<MyReservations> {
   // Antes de leer, se caducan las solicitudes vencidas de este usuario (#343).
   await expireOverdueReservations(userId, now);
+  // Cancelación de lo que nadie ha elegido a tiempo (US-05.05), antes de retener fianzas: así no se retiene ni se cobra la de una reserva que
+  // se cancela enseguida: de mejor esfuerzo, nunca lanza.
+  await cancelUnchosenOffers(userId, now);
   // Fianza el día antes de empezar (T10, #285): de mejor esfuerzo, no hace fallar la lectura.
   await settleDueDeposits(userId);
   // Aviso de «sin rider» del propietario (US-05.04): de mejor esfuerzo, nunca lanza.
   await notifyOwnersWithoutRider(userId, now);
-  // Cancelación de lo que nadie ha elegido a tiempo (US-05.05): de mejor esfuerzo, nunca lanza.
-  await cancelUnchosenOffers(userId, now);
 
   const [sent, received] = await Promise.all([
     findReservationsByRenter(userId),
