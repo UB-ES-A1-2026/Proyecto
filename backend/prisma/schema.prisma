@@ -50,6 +50,9 @@ model User {
   reviewedRiderApplications RiderApplication[] @relation("RiderReviewer")
   // Objetos que ha retirado este usuario (si es admin, US-11.03).
   moderatedItems            ItemModeration[]   @relation("ItemModerator")
+  // Conversaciones que ha empezado preguntando por un objeto (US-06.01).
+  conversations             Conversation[]     @relation("ConversationRequester")
+  messagesSent              Message[]
 
   @@map("usuario")
 }
@@ -118,6 +121,8 @@ model Item {
   reservations        Reservation[]
   // Solo existe si un admin lo retiró (US-11.03).
   moderation          ItemModeration?
+  // Conversaciones sobre este objeto (US-06.01).
+  conversations       Conversation[]
 
   @@index([ownerId])
   @@index([categoryId])
@@ -454,4 +459,37 @@ model Cancellation {
 
   @@index([cancelledById])
   @@map("cancelacion")
+}
+
+// Conversación entre quien se interesa por un objeto y su propietario (US-06.01, #487). Una por
+// objeto e interesado: desde la ficha y desde una reserva se llega a la misma. El propietario es el
+// del objeto. Diseño en docs/modelo-datos.md.
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 04/12/2026
+model Conversation {
+  id          String    @id @default(uuid()) @db.Uuid
+  itemId      String    @map("objeto_id") @db.Uuid
+  requesterId String    @map("interesado_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("creada_en")
+  // Restrict: los objetos se retiran, no se borran, y la conversación es historial.
+  item        Item      @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  requester   User      @relation("ConversationRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  messages    Message[]
+
+  @@unique([itemId, requesterId])
+  @@index([requesterId])
+  @@map("conversacion")
+}
+
+// Mensaje de una conversación (US-06.01, #487).
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @map("conversacion_id") @db.Uuid
+  authorId       String       @map("autor_id") @db.Uuid
+  text           String       @map("contenido") @db.VarChar(1000)
+  sentAt         DateTime     @default(now()) @map("enviado_en")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([conversationId, sentAt])
+  @@map("mensaje")
 }

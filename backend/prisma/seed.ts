@@ -16,6 +16,7 @@ import {
   upsertDemoDemand,
   assignDemoRider,
   upsertDemoRiderJobs,
+  upsertDemoConversation,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -40,6 +41,8 @@ async function main(): Promise<void> {
     brunoId,
     anaId,
   ]);
+  // bruno pregunta a ana por el taladro (US-06.01).
+  await upsertDemoConversation(prisma, [anaId, brunoId, anaId]);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,

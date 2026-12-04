@@ -290,7 +290,8 @@ export interface DemoReservation {
   delivery: DemoDelivery;
   startInDays: number;
   days: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
+  status:
+    'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
   // El rider aceptado de la demo ya ha aceptado el trabajo (US-05.02, #288). Se asigna al final del
   // seed, después de crear los riders (assignDemoRider).
   riderAssigned?: true;
@@ -514,3 +515,38 @@ export const DEMO_RIDER_JOBS: readonly DemoRiderJob[] = [
     days: 1,
   },
 ];
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 04/12/2026
+// Conversación de la demo (US-06.01, #487): el usuario `requester` pregunta al propietario del
+// objeto. `fromRequester` dice quién escribe cada mensaje y `minutesAgo`, hace cuánto.
+export interface DemoConversation {
+  item: { owner: number; title: string };
+  requester: number;
+  messages: readonly {
+    fromRequester: boolean;
+    text: string;
+    minutesAgo: number;
+  }[];
+}
+
+export const DEMO_CONVERSATION: DemoConversation = {
+  item: { owner: 0, title: 'Taladro percutor Bosch' },
+  requester: 1,
+  messages: [
+    {
+      fromRequester: true,
+      text: '¡Hola! ¿A qué hora te iría bien que lo recogiera?',
+      minutesAgo: 90,
+    },
+    {
+      fromRequester: false,
+      text: 'Sobre las cinco de la tarde, si te va bien.',
+      minutesAgo: 82,
+    },
+    {
+      fromRequester: true,
+      text: 'Perfecto. ¿Incluye las brocas?',
+      minutesAgo: 80,
+    },
+  ],
+};

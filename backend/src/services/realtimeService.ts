@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 
 // Se añadirán 'mensaje.nuevo' y 'notificacion.nueva' en S3.
-export type RealtimeEventType = 'entrega.estado';
+export type RealtimeEventType = 'entrega.estado' | 'mensaje.nuevo';
 
 export interface RealtimeMessage {
   id: string;

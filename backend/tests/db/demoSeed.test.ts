@@ -6,6 +6,7 @@ import {
   DEMO_MODERATIONS,
   DEMO_RESERVATIONS,
   DEMO_RIDER_JOBS,
+  DEMO_CONVERSATION,
 } from '../../prisma/demoData.js';
 import {
   DEMO_ADMIN,
@@ -24,6 +25,7 @@ import {
   upsertUsers,
   assignDemoRider,
   upsertDemoRiderJobs,
+  upsertDemoConversation,
 } from '../../prisma/demoSeed.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
@@ -953,6 +955,46 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
 
     await expect(upsertDemoRiderJobs(prisma, ownerIds, [])).rejects.toThrow(
       'Faltan usuarios para el trabajo de rider',
+    );
+  });
+});
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 04/12/2026
+describe('conversación de la demo (US-06.01, #487)', () => {
+  it('crea la conversación del taladro con sus mensajes en orden, también al repetir el seed', async () => {
+    const ownerIds = await seedDemo();
+    await upsertDemoConversation(prisma, ownerIds);
+    await prisma.message.create({
+      data: {
+        conversationId: (await prisma.conversation.findFirstOrThrow()).id,
+        authorId: ownerIds[0]!,
+        text: 'Mensaje escrito al probar',
+      },
+    });
+
+    const created = await upsertDemoConversation(prisma, ownerIds);
+
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      include: {
+        item: true,
+        messages: { orderBy: { sentAt: 'asc' } },
+      },
+    });
+    expect(created).toBe(DEMO_CONVERSATION.messages.length);
+    expect(await prisma.conversation.count()).toBe(1);
+    expect(conversation.item.title).toBe(DEMO_CONVERSATION.item.title);
+    expect(conversation.item.ownerId).toBe(ownerIds[0]);
+    expect(conversation.requesterId).toBe(ownerIds[1]);
+    expect(conversation.messages.map(({ text }) => text)).toEqual(
+      DEMO_CONVERSATION.messages.map(({ text }) => text),
+    );
+  });
+
+  it('falla con un mensaje claro si no se han creado antes los objetos', async () => {
+    const ownerIds = await upsertUsers(prisma, DEMO_USERS, DEMO_PASSWORD, 4);
+
+    await expect(upsertDemoConversation(prisma, ownerIds)).rejects.toThrow(
+      'crea antes los objetos',
     );
   });
 });
