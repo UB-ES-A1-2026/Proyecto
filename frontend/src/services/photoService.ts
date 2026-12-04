@@ -128,3 +128,29 @@ export function uploadProfilePhoto(
     resize,
   );
 }
+
+// Foto del estado del objeto antes de entregarlo (US-09.02, #464): mismo recorrido en tres pasos,
+// en la carpeta de la reserva. Devuelve la foto guardada, aún sin confirmar.
+// Generado con asistencia de IA (Claude) – pendiente de revisión
+export type StatePhoto = {
+  id: string;
+  order: number;
+  // URL de lectura, o null si el almacenamiento no está configurado (en local).
+  url: string | null;
+  createdAt: string;
+};
+
+export function uploadStatePhoto(
+  reservationId: string,
+  file: File,
+  token: string,
+  resize: (file: File) => Promise<Blob> = resizePhoto,
+): Promise<StatePhoto> {
+  const base = `/entregas/${encodeURIComponent(reservationId)}/fotos/entrega`;
+  return uploadPhoto<StatePhoto>(
+    file,
+    token,
+    { upload: `${base}/subida`, confirm: base, field: 'photos' },
+    resize,
+  );
+}
