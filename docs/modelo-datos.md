@@ -606,7 +606,7 @@ Tres columnas nuevas de `entrega` y dos tipos nuevos de `tipo_notificacion`, en 
 | `oferta_en` | `timestamp` | no | Cuándo los ofreció. No nulo = espera a que el arrendatario elija (US-05.05, #446) y el trabajo ya no sale en «Trabajos». |
 | `aviso_sin_rider_en` | `timestamp` | no | Cuándo se avisó al propietario de que ningún rider aceptó. Solo se avisa una vez por entrega. |
 
-En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider` y `delivery_offered` en `NotificationType`. US-05.05 leerá `modos_ofrecidos` para enseñar solo esos modos al arrendatario y, al elegir uno, cambiará `reserva.modo_entrega` y vaciará la oferta.
+En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider` y `delivery_offered` en `NotificationType`. US-05.05 leerá `modos_ofrecidos` para enseñar solo esos modos al arrendatario y, al elegir uno, cambiará `reserva.modo_entrega` y conservará la oferta (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida».
 
 **Cuándo una solicitud está «sin rider»:** reserva `aceptada` o `pagada`, con `modo_entrega = rider`, sin `entrega.rider_id`, sin `oferta_en` y con inicio **hoy o mañana** (fecha de España). El inicio es un día entero (`DATE`), así que «a 24 h» se cuenta desde las 00:00 del día anterior, y a partir del propio día de inicio ya no hay tiempo de aceptar el trabajo… pero sigue pudiéndose ofrecer otra entrega ese día.
 
@@ -624,7 +624,7 @@ En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider
 |---|---|
 | Ofrecer y aceptar el trabajo son sentencias `UPDATE` condicionales sobre la misma fila (`rider_id IS NULL AND oferta_en IS NULL`) | Si el propietario ofrece y un rider acepta a la vez, PostgreSQL vuelve a comprobar la condición al obtener el bloqueo: gana uno y el otro recibe el 409. Nunca hay rider y oferta a la vez. |
 | `modos_ofrecidos` es un array de `modo_entrega`, no una tabla | Son como mucho dos valores y siempre se leen juntos con la entrega. |
-| `oferta_en` y `modos_ofrecidos` juntos | `oferta_en` dice que hay oferta aunque US-05.05 vacíe la lista; el aviso va aparte para que ofrecer no repita el aviso. |
+| `oferta_en` y `modos_ofrecidos` juntos | `oferta_en` dice que hay oferta (US-05.05 no la borra al elegir, para que el propietario vea qué se eligió); el aviso va aparte para que ofrecer no repita el aviso. |
 
 **Datos de demo:** los trabajos de `DEMO_RIDER_JOBS` empiezan mañana y no tienen rider, así que cumplen las condiciones: al abrir la campana o «Mis solicitudes» el propietario recibe el aviso. Repetir el seed borra la oferta y el aviso (y su notificación), y vuelven a salir.
 
@@ -633,7 +633,7 @@ En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider
 La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tabla ni columna nueva: `motivo_cancelacion.entrega_sin_elegir` y `tipo_notificacion.entrega_elegida` y `entrega_sin_elegir`. En Prisma: `CancellationReason.delivery_not_chosen` y `NotificationType.delivery_chosen` y `delivery_not_chosen`.
 
 **Elegir** (`POST /api/reservas/:id/otra-entrega/elegir`, solo el arrendatario; contrato en el [README](../README.md#post-reservasidotra-entregaelegir-privado-solo-el-arrendatario)). Solo con una oferta pendiente: reserva `aceptada` o `pagada`, `modo_entrega = rider`, sin rider y con `modos_ofrecidos`, y mientras no haya empezado (se puede elegir hasta el propio día de inicio). En una sola transacción, con el objeto y la reserva bloqueados (como al cancelar):
-- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino`, `tarifa`, `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida) y se vacía la oferta (`modos_ofrecidos = {}`, `oferta_en = NULL`). Como el modo ya no es `rider`, el trabajo no vuelve a salir a los riders.
+- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino`, `tarifa`, `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
 - Se devuelve **toda la tarifa del rider** (`pago.importe_entrega`) como reembolso parcial del cobro del alquiler (`refund(referencia_alquiler, tarifa)`), `pago.importe_entrega` pasa a 0 y el pago sigue `pagado`; la fianza no se toca. Si la pasarela falla, se deshace todo (502) y se puede reintentar.
 - Se avisa al propietario en la campana.
 

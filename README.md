@@ -423,7 +423,7 @@ Desde US-05.05 (#480), cada solicitud lleva también `canChooseDelivery` (boolea
 
 ### `POST /reservas/:id/otra-entrega/elegir` (privado, solo el arrendatario)
 
-Elige una de las otras entregas que ha ofrecido el propietario. Cuerpo: `{ "mode": "home" | "pickup_point", "pickupPointId": "…" }` (`pickupPointId` solo con `pickup_point`). Respuesta `200`: la solicitud como sale en `sent` (con `deliveryOffer: null`, `canChooseDelivery: false`, `deliveryAmount: "0.00"`) y `refundedAmount`, la tarifa del rider devuelta (`"5.00"`; `"0.00"` si no había pago).
+Elige una de las otras entregas que ha ofrecido el propietario. Cuerpo: `{ "mode": "home" | "pickup_point", "pickupPointId": "…" }` (`pickupPointId` solo con `pickup_point`). Respuesta `200`: la solicitud como sale en `sent` (con `deliveryOffer` conservado, `canChooseDelivery: false`, `deliveryAmount: "0.00"`) y `refundedAmount`, la tarifa del rider devuelta (`"5.00"`; `"0.00"` si no había pago).
 
 | Código | Cuándo | `field` |
 |---|---|---|
