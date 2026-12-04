@@ -1,0 +1,185 @@
+/*
+ * Generado con asistencia de IA (Claude) – revisado por Max Nicolau, 04/12/2026
+ * Ofrecer otra entrega (US-05.04, #509): línea de tiempo de la entrega (también para US-05.05),
+ * aviso, formulario de modos y estados de la solicitud. Solo usa los tokens de :root de styles.css.
+ */
+
+@keyframes delivery-step-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--color-accent);
+  }
+
+  to {
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
+  }
+}
+
+/* Línea de tiempo */
+.delivery-timeline {
+  display: flex;
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.delivery-step {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: center;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-align: center;
+  transition: color var(--duration) var(--ease-out);
+}
+
+/* Tramo que llega al paso desde el anterior: la pista gris y, encima, el relleno que se anima. */
+.delivery-step:not(:first-child)::before,
+.delivery-step:not(:first-child)::after {
+  position: absolute;
+  top: calc(0.6875rem - 1px);
+  right: 50%;
+  z-index: 0;
+  width: 100%;
+  height: 2px;
+  content: '';
+  background-color: var(--color-border-soft);
+}
+
+.delivery-step:not(:first-child)::after {
+  background-color: var(--color-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    background-color var(--duration) var(--ease-out);
+}
+
+.delivery-step.is-done:not(:first-child)::after,
+.delivery-step.is-current:not(:first-child)::after,
+.delivery-step.is-final:not(:first-child)::after,
+.delivery-step.is-failed:not(:first-child)::after {
+  transform: scaleX(1);
+}
+
+.delivery-step.is-final:not(:first-child)::after {
+  background-color: var(--color-success);
+}
+
+.delivery-step.is-failed:not(:first-child)::after {
+  background-color: var(--color-error);
+}
+
+.delivery-step-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-muted);
+  background-color: var(--color-background);
+  border: 2px solid var(--color-border-soft);
+  border-radius: 50%;
+  transition:
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    color var(--duration) var(--ease-out);
+}
+
+.delivery-step.is-done .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.delivery-step.is-current .delivery-step-dot {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+  animation: delivery-step-pulse var(--duration-slow) var(--ease-out);
+}
+
+.delivery-step.is-final .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-success);
+  border-color: var(--color-success);
+  box-shadow: 0 0 0 4px var(--color-success-background);
+}
+
+.delivery-step.is-failed .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-error);
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 4px var(--color-error-background);
+}
+
+.delivery-step.is-current,
+.delivery-step.is-final,
+.delivery-step.is-failed {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.delivery-step.is-failed {
+  color: var(--color-error);
+}
+
+.delivery-step-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+.delivery-step-short {
+  display: none;
+}
+
+/* Estrecho (móvil o detalle pequeño): etiquetas cortas y las horas debajo de «Sin rider». */
+@container (max-width: 25rem) {
+  .delivery-step {
+    font-size: 0.6875rem;
+  }
+
+  .delivery-step-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .delivery-step-short {
+    display: inline;
+  }
+
+  .delivery-step-hours {
+    flex-basis: 100%;
+    font-weight: var(--font-weight-bold);
+  }
+
+  .delivery-step-hours [aria-hidden='true'] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-step,
+  .delivery-step::after,
+  .delivery-step-dot {
+    transition: none;
+  }
+
+  .delivery-step.is-current .delivery-step-dot {
+    animation: none;
+  }
+}
