@@ -232,7 +232,9 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
           ) : (
             <div className="delivery-offer-panel is-notice">
               <p className="delivery-offer-title">
-                <Icon name="pedal_bike" />
+                <span className="delivery-offer-badge">
+                  <Icon name="pedal_bike" />
+                </span>
                 Ningún rider ha aceptado la entrega
               </p>
               <p>
