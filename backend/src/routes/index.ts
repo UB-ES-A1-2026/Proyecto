@@ -27,6 +27,7 @@ import { profileRoutes } from './profileRoutes.js';
 import { deliveryTrackingRoutes } from './deliveryTrackingRoutes.js';
 import { riderJobRoutes } from './riderJobRoutes.js';
 import { deliveryOfferRoutes } from './deliveryOfferRoutes.js';
+import { deliveryChoiceRoutes } from './deliveryChoiceRoutes.js';
 
 export const apiRoutes = Router();
 
@@ -58,4 +59,5 @@ apiRoutes.use(ratingRoutes);
 apiRoutes.use(deliveryTrackingRoutes);
 apiRoutes.use(riderJobRoutes);
 apiRoutes.use(deliveryOfferRoutes);
+apiRoutes.use(deliveryChoiceRoutes);
 apiRoutes.use(notificationRoutes);

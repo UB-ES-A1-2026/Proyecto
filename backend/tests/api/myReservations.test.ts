@@ -92,6 +92,7 @@ describe('GET /api/usuarios/me/reservas', () => {
           myRating: null,
           receivedRating: null,
           deliveryOffer: null,
+          canChooseDelivery: false,
           cancellation: null,
         },
       ],
