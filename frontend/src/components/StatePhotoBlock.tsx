@@ -1,28 +1,26 @@
-// «Fotos de la entrega» en «Entrega de {objeto}» (US-09.02, #77; tarea #464). El propietario sube
-// de 1 a 5 fotos del estado del objeto antes de entregarlo y las confirma; desde entonces no se
-// pueden cambiar y las ve también el arrendatario. Wireframe: docs/wireframes/US-09.02-check-in-out.
+// Las fotos de una fase en «Entrega de {objeto}»: las de la entrega (US-09.02, #464) o las de la
+// devolución (US-09.03, #498). El propietario sube de 1 a 5, quita las que no quiera y las confirma;
+// desde entonces no se pueden cambiar. Los textos de cada fase los pone StatePhotos.
 // Generado con asistencia de IA (Claude) – pendiente de revisión
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import type { DeliveryMode, TrackingRole } from '../services/deliveryTrackingService';
 import { ACCEPTED_PHOTO_TYPES, uploadStatePhoto, type StatePhoto } from '../services/photoService';
 import {
-  confirmDeliveryPhotos,
-  deleteDeliveryPhoto,
-  getDeliveryPhotos,
+  confirmStatePhotos,
+  deleteStatePhoto,
+  PHASE_SLUGS,
+  type PhotoPhase,
   type StatePhotoPhase,
 } from '../services/statePhotoService';
 import { formatStepTime } from '../utils/deliveryTracking';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
-const MAX_PHOTOS = 5;
+export const MAX_PHOTOS = 5;
 const NO_PHOTOS_MESSAGE = 'Sube al menos una foto.';
 const FORMAT_MESSAGE = 'Solo se pueden subir fotos JPG, PNG o WebP.';
 const MAX_MESSAGE = `Ya hay ${MAX_PHOTOS} fotos, que es el máximo.`;
-const LOAD_ERROR_MESSAGE = 'No hemos podido cargar las fotos de la entrega.';
-const CONFIRMED_MESSAGE = 'Fotos confirmadas. Ya puedes entregar el objeto.';
 
 // Una foto elegida que aún no está guardada: se está subiendo o ha fallado.
 type PendingPhoto = {
@@ -33,31 +31,47 @@ type PendingPhoto = {
   retryable: boolean;
 };
 
-type DeliveryPhotosProps = {
+type StatePhotoBlockProps = {
+  phase: PhotoPhase;
+  title: string;
+  data: StatePhotoPhase;
+  token: string;
   reservationId: string;
-  role: TrackingRole;
-  mode: DeliveryMode;
-  owner: string;
-  renter: string;
-  // Lo que dice el seguimiento: si cambia (el propietario las confirma), se vuelven a pedir.
-  photosConfirmed: boolean;
-  // Tras «Confirmar fotos», para que el seguimiento se ponga al día.
+  // Quién las confirmó, para el arrendatario; null para el propietario.
+  confirmedBy: string | null;
+  // Qué se le pide al propietario mientras puede cambiarlas.
+  intro: string;
+  // Por qué ya no se pueden cambiar, si hay que decirlo.
+  note?: string | null;
+  // Qué pasa al confirmar, en la ventana.
+  afterConfirm: string;
+  confirmedMessage: string;
+  photoLabel: (order: number) => string;
+  onChange: (phase: PhotoPhase, change: (current: StatePhotoPhase) => StatePhotoPhase) => void;
+  // Vuelve a pedir las fotos: han cambiado por otro lado.
+  onReload: () => void;
   onConfirmed: () => void;
+  children?: ReactNode;
 };
 
-export function DeliveryPhotos({
+export function StatePhotoBlock({
+  phase,
+  title,
+  data,
+  token,
   reservationId,
-  role,
-  mode,
-  owner,
-  renter,
-  photosConfirmed,
+  confirmedBy,
+  intro,
+  note = null,
+  afterConfirm,
+  confirmedMessage,
+  photoLabel,
+  onChange,
+  onReload,
   onConfirmed,
-}: DeliveryPhotosProps) {
-  const { session, clearSession } = useAuth();
-  const token = session?.token;
-  const [phase, setPhase] = useState<StatePhotoPhase | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  children,
+}: StatePhotoBlockProps) {
+  const { clearSession } = useAuth();
   const [pending, setPending] = useState<PendingPhoto[]>([]);
   const [uploading, setUploading] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,64 +81,32 @@ export function DeliveryPhotos({
   // Las fotos cuya imagen no ha cargado (por ejemplo, su URL ha caducado): sale su hueco, no una rota.
   const [brokenUrls, setBrokenUrls] = useState<string[]>([]);
   const nextId = useRef(0);
-  // El arrendatario solo ve las fotos ya confirmadas; el rider, ninguna (la API le da 403).
-  const shouldLoad = role === 'owner' || (role === 'renter' && photosConfirmed);
+  const titleId = `${phase}-photos-title`;
 
-  const handleError = useCallback(
-    (requestError: unknown, fallback: string): string | null => {
-      if (requestError instanceof ApiError && requestError.status === 401) {
-        clearSession();
-        return null;
-      }
-      return requestError instanceof ApiError ? requestError.message : fallback;
-    },
-    [clearSession],
-  );
-
-  const load = useCallback(() => {
-    if (!token || !shouldLoad) return;
-    getDeliveryPhotos(token, reservationId)
-      .then((loaded) => {
-        setPhase(loaded);
-        setLoadFailed(false);
-      })
-      .catch((requestError: unknown) => {
-        if (handleError(requestError, LOAD_ERROR_MESSAGE) !== null) setLoadFailed(true);
-      });
-  }, [token, shouldLoad, reservationId, handleError]);
-
-  useEffect(() => {
-    load();
-  }, [load, photosConfirmed]);
-
-  if (!shouldLoad) return null;
-  if (loadFailed) {
-    return (
-      <p role="alert" className="form-error manage-notice">
-        <Icon name="error" />
-        {LOAD_ERROR_MESSAGE}
-      </p>
-    );
+  function handleError(requestError: unknown, fallback: string): string | null {
+    if (requestError instanceof ApiError && requestError.status === 401) {
+      clearSession();
+      return null;
+    }
+    return requestError instanceof ApiError ? requestError.message : fallback;
   }
-  if (!phase) return null;
 
-  const photos = phase.photos;
-  const canEdit = phase.canEdit;
-  // Fuera del plazo de cambiarlas y sin ninguna (alquileres de antes de esta historia): nada.
-  if (!canEdit && photos.length === 0) return null;
+  const { photos, canEdit, confirmedAt } = data;
+  // Si el plazo acaba a media subida, las que quedaban no se enseñan, pero sí por qué han fallado.
+  const shownPending = canEdit ? pending : [];
+  const shownError = error ?? (canEdit ? null : pending.find((entry) => entry.error)?.error);
 
   const busy = uploading !== null || submitting;
   const freeSlots = MAX_PHOTOS - photos.length - pending.length;
 
   async function upload(queue: PendingPhoto[]) {
-    if (!token) return;
     // De una en una: la API numera cada foto según las que ya hay.
     for (const photo of queue) {
       setUploading(photo.localId);
       try {
-        const saved = await uploadStatePhoto(reservationId, photo.file, token);
+        const saved = await uploadStatePhoto(reservationId, photo.file, token, PHASE_SLUGS[phase]);
         setPending((current) => current.filter(({ localId }) => localId !== photo.localId));
-        setPhase((current) => current && { ...current, photos: [...current.photos, saved] });
+        onChange(phase, (current) => ({ ...current, photos: [...current.photos, saved] }));
       } catch (uploadError) {
         const message = handleError(uploadError, 'No se ha podido subir la foto.');
         if (message === null) return;
@@ -134,8 +116,8 @@ export function DeliveryPhotos({
             entry.localId === photo.localId ? { ...entry, error: message, retryable } : entry,
           ),
         );
-        // Ya confirmadas o el objeto ya ha salido: se enseña lo que hay ahora.
-        if (uploadError instanceof ApiError && uploadError.status === 409) load();
+        // Ya confirmadas o fuera de plazo: se enseña lo que hay ahora.
+        if (uploadError instanceof ApiError && uploadError.status === 409) onReload();
       }
     }
     setUploading(null);
@@ -173,20 +155,20 @@ export function DeliveryPhotos({
   }
 
   async function remove(photo: StatePhoto) {
-    if (!token || busy) return;
+    if (busy) return;
     setError(null);
     setSubmitting(true);
     try {
-      await deleteDeliveryPhoto(token, reservationId, photo.id);
-      setPhase(
-        (current) =>
-          current && { ...current, photos: current.photos.filter(({ id }) => id !== photo.id) },
-      );
+      await deleteStatePhoto(token, reservationId, phase, photo.id);
+      onChange(phase, (current) => ({
+        ...current,
+        photos: current.photos.filter(({ id }) => id !== photo.id),
+      }));
     } catch (removeError) {
       const message = handleError(removeError, 'No se ha podido quitar la foto.');
       if (message !== null) {
         setError(message);
-        load();
+        onReload();
       }
     } finally {
       setSubmitting(false);
@@ -203,10 +185,10 @@ export function DeliveryPhotos({
   }
 
   async function confirm() {
-    if (!token) return;
     setSubmitting(true);
     try {
-      setPhase(await confirmDeliveryPhotos(token, reservationId));
+      const saved = await confirmStatePhotos(token, reservationId, phase);
+      onChange(phase, (current) => saved[phase] ?? current);
       setPending([]);
       setConfirmed(true);
       onConfirmed();
@@ -214,7 +196,7 @@ export function DeliveryPhotos({
       const message = handleError(confirmError, 'No se han podido confirmar las fotos.');
       if (message !== null) {
         setError(message);
-        load();
+        onReload();
       }
     } finally {
       setSubmitting(false);
@@ -222,28 +204,20 @@ export function DeliveryPhotos({
     }
   }
 
-  const blocked =
-    mode === 'rider'
-      ? 'el rider no podrá recogerlo'
-      : `${renter} no podrá marcar «Ya tengo el objeto»`;
-  const afterConfirm =
-    mode === 'rider'
-      ? `${renter} las verá en su «Ver entrega» y el rider ya podrá recogerlo.`
-      : `${renter} las verá en su «Ver entrega» y ya podrá marcar que tiene el objeto.`;
-  const confirmedLine = phase.confirmedAt
-    ? `Confirmadas ${role === 'renter' ? `por ${owner} ` : ''}el ${formatStepTime(phase.confirmedAt)}`
+  const confirmedLine = confirmedAt
+    ? `Confirmadas ${confirmedBy ? `por ${confirmedBy} ` : ''}el ${formatStepTime(confirmedAt)}`
     : null;
 
   return (
-    <section className="tracking-photos" aria-labelledby="delivery-photos-title">
+    <section className="tracking-photos" aria-labelledby={titleId}>
       {confirmed && (
         <p role="status" className="form-success manage-notice">
           <Icon name="check_circle" />
-          {CONFIRMED_MESSAGE}
+          {confirmedMessage}
         </p>
       )}
       <div className="tracking-photos-header">
-        <h2 id="delivery-photos-title">Fotos de la entrega</h2>
+        <h2 id={titleId}>{title}</h2>
         {canEdit && (
           <span className="badge badge-neutral">
             {photos.length} de {MAX_PHOTOS}
@@ -253,23 +227,21 @@ export function DeliveryPhotos({
 
       {canEdit && (
         <>
-          <p>
-            Antes de entregar el objeto, sube de 1 a {MAX_PHOTOS} fotos de cómo está. Hasta que las
-            confirmes, {blocked}.
-          </p>
+          <p>{intro}</p>
           <p className="field-hint">JPG, PNG o WebP, de 5 MB como máximo cada una.</p>
         </>
       )}
       {confirmedLine && <p className="field-hint">{confirmedLine}</p>}
+      {note && <p>{note}</p>}
 
-      {(photos.length > 0 || pending.length > 0) && (
+      {(photos.length > 0 || shownPending.length > 0) && (
         <ul className="tracking-photo-list">
           {photos.map((photo) => (
             <li key={photo.id} className="tracking-photo">
               {photo.url && !brokenUrls.includes(photo.url) ? (
                 <img
                   src={photo.url}
-                  alt={`Foto ${photo.order} del estado del objeto`}
+                  alt={photoLabel(photo.order)}
                   onError={() => setBrokenUrls((current) => [...current, photo.url ?? ''])}
                 />
               ) : (
@@ -290,7 +262,7 @@ export function DeliveryPhotos({
               )}
             </li>
           ))}
-          {pending.map((photo) => (
+          {shownPending.map((photo) => (
             <li key={photo.localId} className="tracking-photo">
               <span className="tracking-photo-file">{photo.file.name}</span>
               {photo.error ? (
@@ -335,9 +307,9 @@ export function DeliveryPhotos({
         </ul>
       )}
 
-      {error && (
+      {shownError && (
         <p role="alert" className="field-error">
-          {error}
+          {shownError}
         </p>
       )}
 
@@ -363,6 +335,8 @@ export function DeliveryPhotos({
           </button>
         </div>
       )}
+
+      {children}
 
       {dialog && (
         <Modal
