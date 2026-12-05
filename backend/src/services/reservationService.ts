@@ -110,7 +110,7 @@ export async function checkAvailability(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -224,7 +224,7 @@ export async function createReservation(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 

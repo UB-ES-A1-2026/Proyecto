@@ -15,7 +15,12 @@ export async function getItemDetail(
 ): Promise<ItemDetail> {
   const item = await findItemDetailById(itemId);
 
-  if (!item || (item.status !== 'published' && item.ownerId !== viewerId)) {
+  // El objeto de un usuario bloqueado deja de verse (US-11.01): 404, como si no existiera.
+  if (
+    !item ||
+    item.owner.status === 'blocked' ||
+    (item.status !== 'published' && item.ownerId !== viewerId)
+  ) {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
