@@ -8,9 +8,18 @@ export function findReservationForRating(id: string) {
   return prisma.reservation.findUnique({
     where: { id },
     select: {
+      id: true,
       status: true,
       renterId: true,
-      item: { select: { ownerId: true } },
+      // Para el aviso de la campana a quien valoran (US-06.03).
+      renter: { select: { id: true, username: true } },
+      item: {
+        select: {
+          ownerId: true,
+          title: true,
+          owner: { select: { id: true, username: true } },
+        },
+      },
     },
   });
 }

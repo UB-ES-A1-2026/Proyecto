@@ -261,6 +261,24 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Otra entrega ofrecida (US-05.05, #480): objeto que solo usa la reserva de DEMO_OFFERED_DELIVERIES.
+  // Ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos: los e2e de los filtros cuentan esos
+  // resultados.
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Proyector Epson Full HD',
+    description:
+      'Proyector Full HD con mando, cable HDMI y bolsa de transporte. Para ver pelis o presentar en casa.',
+    dailyPrice: 8,
+    deposit: 35,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 140, 2º 1ª',
+    homeDelivery: true,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -290,7 +308,8 @@ export interface DemoReservation {
   delivery: DemoDelivery;
   startInDays: number;
   days: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
+  status:
+    'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
   // El rider aceptado de la demo ya ha aceptado el trabajo (US-05.02, #288). Se asigna al final del
   // seed, después de crear los riders (assignDemoRider).
   riderAssigned?: true;
@@ -512,5 +531,32 @@ export const DEMO_RIDER_JOBS: readonly DemoRiderJob[] = [
     },
     startInDays: 2,
     days: 1,
+  },
+];
+
+// Otra entrega ofrecida (US-05.05, #480): una reserva pagada, por rider, que ningún rider ha
+// aceptado y en la que el propietario ya ha ofrecido otra entrega. La hace vecino4 (índice 3 en
+// DEMO_DEMAND_REQUESTS) sobre un objeto que no usa ningún otro e2e: al entrar como vecino4, «Mis
+// solicitudes» enseña «Elegir entrega». Repetir el seed vuelve a dejar la oferta sin elegir (con
+// el modo de rider, la tarifa cobrada, y sin la cancelación ni los avisos de elegir).
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 04/12/2026
+export interface DemoOfferedDelivery extends Omit<DemoRiderJob, 'delivery'> {
+  delivery: Extract<DemoDelivery, { mode: 'rider' }>;
+  offeredModes: ('home' | 'pickup_point')[];
+}
+
+export const DEMO_OFFERED_DELIVERIES: readonly DemoOfferedDelivery[] = [
+  {
+    item: { owner: 2, title: 'Proyector Epson Full HD' },
+    neighbour: 3,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Carrer de Verdi, 80, 1º 2ª',
+      neighborhood: 'Gràcia',
+    },
+    startInDays: 1,
+    days: 1,
+    offeredModes: ['home', 'pickup_point'],
   },
 ];

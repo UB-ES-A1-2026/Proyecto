@@ -112,7 +112,7 @@ erDiagram
     enum modo_entrega "domicilio | rider | punto_recogida"
     enum estado "pendiente | aceptada | rechazada | cancelada | pagada | en_curso | finalizada | caducada"
     fecha_hora caduca_en "solo en las pendientes"
-    enum motivo_cancelacion "objeto_retirado, opcional, solo si cancelada por el sistema"
+    enum motivo_cancelacion "objeto_retirado | entrega_sin_elegir, opcional, solo si cancelada por el sistema"
     fecha_hora creada_en
     fecha_hora actualizada_en
   }
@@ -171,6 +171,9 @@ erDiagram
     fecha_hora en_camino_en
     fecha_hora entregada_en
     fecha_hora devuelta_en
+    lista modos_ofrecidos "otra entrega: domicilio | punto_recogida; vacia = sin oferta"
+    fecha_hora oferta_en "cuando se ofrecio; null = sin oferta"
+    fecha_hora aviso_sin_rider_en "cuando se aviso al propietario"
     fecha_hora creada_en
   }
   FOTO_ESTADO {
@@ -220,8 +223,9 @@ erDiagram
   NOTIFICACION {
     id id PK
     id usuario_id FK
-    texto tipo
+    enum tipo
     texto mensaje
+    id reserva_id FK "opcional"
     booleano leida
     fecha_hora creada_en
   }
@@ -471,7 +475,7 @@ Las crea la migración `retirada_objeto_por_admin` como parte de US-11.03 (#305)
 | `detalles` | texto (≤ 500) | no | `CHECK`: obligatorio y no en blanco si `motivo = otro` | Explicación para el propietario |
 | `retirado_en` | fecha y hora | sí | por defecto «ahora» | Cuándo se retiró |
 
-Además, `reserva` gana la columna `motivo_cancelacion` (enum `motivo_cancelacion`, por ahora solo `objeto_retirado`; opcional, `null` en el resto de reservas) para que las dos partes sepan por qué se canceló una reserva sin que nadie la cancelase.
+Además, `reserva` gana la columna `motivo_cancelacion` (enum `motivo_cancelacion`, `objeto_retirado` y, desde US-05.05, `entrega_sin_elegir`; opcional, `null` en el resto de reservas) para que las dos partes sepan por qué se canceló una reserva sin que nadie la cancelase.
 
 | Decisión | Por qué |
 |---|---|
@@ -545,6 +549,99 @@ Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los
 | Sin direcciones hasta aceptar | Lo dice la historia (#78): hasta entonces, solo los barrios. |
 
 **Datos de demo:** dos trabajos disponibles (`DEMO_RIDER_JOBS`) sobre objetos que no usa ningún otro e2e: la «Máquina de coser Singer» (Sants → Gràcia, «Lo antes posible», mañana) y la «Barbacoa de carbón portátil» (Les Corts → Poblenou, 17:00-19:00, pasado mañana), de ana en local (marta en producción), solicitadas por vecino5 y vecino6. Hay un segundo rider aceptado para el caso de dos riders con el mismo trabajo: oscar en local (con dani) y ona en producción (con pau). Repetir el seed los deja otra vez sin rider.
+
+## Tabla `notificacion` (Sprint 3 · US-06.03 · #71)
+
+Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea S3-T7 #466). Una fila por aviso de la campana.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | |
+| `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `entrega_sin_rider`, `otra_entrega_ofrecida`, `entrega_elegida`, `entrega_sin_elegir` | Qué ha pasado; decide a qué pantalla lleva |
+| `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
+| `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
+| `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
+| `creada_en` | `timestamp` | sí | por defecto ahora; índice con `usuario_id` | Orden de la lista |
+
+**Qué genera una notificación** (lo dice la historia; nadie recibe aviso de lo que acaba de hacer él mismo):
+
+| Acción | Recibe | Texto |
+|---|---|---|
+| Solicitar (`POST /api/reservas`) | Propietario | «{arrendatario} te ha enviado una solicitud de {objeto}» |
+| Aceptar | Arrendatario | «Han aceptado tu solicitud de {objeto}» |
+| Rechazar, o aceptar otra con fechas solapadas | Arrendatario | «Han rechazado tu solicitud de {objeto}» |
+| Cancelar | La otra parte | «{quien cancela} ha cancelado la solicitud de {objeto}» |
+| El rider acepta, recoge, va de camino o entrega | Los dos | «Un rider ha aceptado la entrega de…», «El rider ha recogido…», «… va de camino», «Se ha entregado…» |
+| «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
+| Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
+
+| Pasan 24 h sin que ningún rider acepte la entrega (US-05.04) | Propietario | «Ningún rider ha aceptado la entrega de {objeto}» (`entrega_sin_rider`) |
+| El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
+| El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / punto de recogida} para {objeto}.» (`entrega_elegida`) |
+| Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega. Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
+
+Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
+
+**API** (con sesión; cada usuario solo ve y toca las suyas):
+- `GET /api/notificaciones`: `{ unreadCount, notifications: [{ id, type, message, read, createdAt, reservationId, link }] }`, de la más reciente a la más antigua, como mucho las 50 últimas. `unreadCount` cuenta todas las no leídas. `link` es la pantalla a la que lleva: `/entregas/:id` si es de la entrega; `/mis-solicitudes?pestana=enviadas|recibidas&solicitud=:id` (la pestaña de quien la recibe) si es de una solicitud; `/mis-solicitudes` si no tiene reserva.
+- `PATCH /api/notificaciones/:id/leida`, sin cuerpo: **204**, también si ya estaba leída. **404** «No existe esa notificación.» si no existe, es de otro usuario o el id no es válido.
+- Tiempo real (ADR 0004): al crearse, se publica `notificacion.nueva` con `{ unreadCount, notification }` (el mismo formato que la lista) solo a quien la recibe, por `GET /api/eventos/stream`.
+
+| Decisión | Por qué |
+|---|---|
+| `link` no se guarda: lo calcula la API con `tipo` y `reserva_id` | Así la BD no guarda rutas del frontend; si cambian, solo cambia `notificationService`. |
+| Se crean después de guardar la acción y si fallan no la hacen fallar | El aviso es secundario: aceptar, cancelar o valorar no puede fallar porque no se guarde la notificación (se registra en el log). Lo mismo pedirá US-06.04 para los correos. |
+| El mensaje se guarda ya montado | Es el texto del momento: si el objeto cambia de nombre después, el aviso sigue diciendo lo que pasó. |
+
+**Datos de demo:** `upsertDemoNotifications` crea los avisos de las solicitudes de `DEMO_RESERVATIONS`, con los mismos textos que la API: las pendientes y aceptadas sin leer, y el resto leídas. Repetir el seed los vuelve a dejar igual.
+
+## Otra entrega si ningún rider acepta (Sprint 3 · US-05.04 · #479)
+
+Tres columnas nuevas de `entrega` y dos tipos nuevos de `tipo_notificacion`, en la migración `otra_entrega`. No hay tabla nueva.
+
+| Campo | Tipo | Obligatorio | Para qué |
+|---|---|---|---|
+| `modos_ofrecidos` | `modo_entrega[]` | no, por defecto vacío | Los modos que el propietario ofrece en lugar del rider: `domicilio` («Recoger en casa del propietario») y/o `punto_recogida`. Vacío = no hay oferta. Nunca `rider`. |
+| `oferta_en` | `timestamp` | no | Cuándo los ofreció. No nulo = espera a que el arrendatario elija (US-05.05, #446) y el trabajo ya no sale en «Trabajos». |
+| `aviso_sin_rider_en` | `timestamp` | no | Cuándo se avisó al propietario de que ningún rider aceptó. Solo se avisa una vez por entrega. |
+
+En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider` y `delivery_offered` en `NotificationType`. US-05.05 leerá `modos_ofrecidos` para enseñar solo esos modos al arrendatario y, al elegir uno, cambiará `reserva.modo_entrega` y conservará la oferta (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida».
+
+**Cuándo una solicitud está «sin rider»:** reserva `aceptada` o `pagada`, con `modo_entrega = rider`, sin `entrega.rider_id`, sin `oferta_en` y con inicio **hoy o mañana** (fecha de España). El inicio es un día entero (`DATE`), así que «a 24 h» se cuenta desde las 00:00 del día anterior, y a partir del propio día de inicio ya no hay tiempo de aceptar el trabajo… pero sigue pudiéndose ofrecer otra entrega ese día.
+
+**API** (con sesión):
+- Aviso: no hay tarea programada (el backend duerme en Render), así que se detecta al leer. `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` crean, para las solicitudes del propietario que lo necesiten, el aviso «Ningún rider ha aceptado la entrega de {objeto}». Se marca `aviso_sin_rider_en` con un `UPDATE` condicional (`IS NULL`): solo quien lo consigue avisa, así dos lecturas a la vez crean un solo aviso. Si falla, se registra en el log y la lectura sigue.
+- `GET /api/usuarios/me/reservas`: todas las solicitudes llevan `deliveryOffer`: `{ modes: ["home" | "pickup_point"], offeredAt }` o `null`. Las de `received` llevan además `noRider` (cumple las condiciones de arriba), `canOfferDelivery` (`noRider`; el propietario es quien las lee) y `canOfferHome` (el objeto tiene dirección).
+- `POST /api/reservas/:id/otra-entrega/ofrecer`, solo el propietario, con `{ "modes": ["home", "pickup_point"] }`. Devuelve **200** con la solicitud como sale en `received` (con `deliveryOffer`, `noRider: false`) y avisa al arrendatario. Errores:
+  - **400** «Elige al menos un modo de entrega.» (`field: "modes"`): vacío, no es una lista, repetidos o con otro modo (también `rider`);
+  - **400** «Añade tu dirección en "Editar" para ofrecer este modo.» (`field: "modes"`): con `home` y el objeto sin dirección;
+  - **401** sin sesión; **403** si no es el propietario; **404** si no existe o el id no es válido;
+  - **409** «Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.» si ya hay rider; **409** «Ya has ofrecido otra entrega. Espera a que el arrendatario elija.» si ya se ofreció; **409** «Esta solicitud ya no necesita otra entrega.» en el resto (cancelada, no es por rider, ya empezó o aún faltan más de 24 h).
+- Riders: una entrega con `oferta_en` no sale en `GET /api/trabajos` y `POST /api/trabajos/:id/aceptar` da el **409** de siempre («Ya asignado a otro rider.»).
+
+| Decisión | Por qué |
+|---|---|
+| Ofrecer y aceptar el trabajo son sentencias `UPDATE` condicionales sobre la misma fila (`rider_id IS NULL AND oferta_en IS NULL`) | Si el propietario ofrece y un rider acepta a la vez, PostgreSQL vuelve a comprobar la condición al obtener el bloqueo: gana uno y el otro recibe el 409. Nunca hay rider y oferta a la vez. |
+| `modos_ofrecidos` es un array de `modo_entrega`, no una tabla | Son como mucho dos valores y siempre se leen juntos con la entrega. |
+| `oferta_en` y `modos_ofrecidos` juntos | `oferta_en` dice que hay oferta (US-05.05 no la borra al elegir, para que el propietario vea qué se eligió); el aviso va aparte para que ofrecer no repita el aviso. |
+
+**Datos de demo:** los trabajos de `DEMO_RIDER_JOBS` empiezan mañana y no tienen rider, así que cumplen las condiciones: al abrir la campana o «Mis solicitudes» el propietario recibe el aviso. Repetir el seed borra la oferta y el aviso (y su notificación), y vuelven a salir.
+
+## Elegir la otra entrega (Sprint 3 · US-05.05 · #480)
+
+La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tabla ni columna nueva: `motivo_cancelacion.entrega_sin_elegir` y `tipo_notificacion.entrega_elegida` y `entrega_sin_elegir`. En Prisma: `CancellationReason.delivery_not_chosen` y `NotificationType.delivery_chosen` y `delivery_not_chosen`.
+
+**Elegir** (`POST /api/reservas/:id/otra-entrega/elegir`, solo el arrendatario; contrato en el [README](../README.md#post-reservasidotra-entregaelegir-privado-solo-el-arrendatario)). Solo con una oferta pendiente: reserva `aceptada` o `pagada`, `modo_entrega = rider`, sin rider y con `modos_ofrecidos`, y mientras no haya empezado (se puede elegir hasta el propio día de inicio). En una sola transacción, con el objeto y la reserva bloqueados (como al cancelar):
+- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino`, `tarifa`, `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
+- Se devuelve **toda la tarifa del rider** (`pago.importe_entrega`) como reembolso parcial del cobro del alquiler (`refund(referencia_alquiler, tarifa)`), `pago.importe_entrega` pasa a 0 y el pago sigue `pagado`; la fianza no se toca. Si la pasarela falla, se deshace todo (502) y se puede reintentar.
+- Se avisa al propietario en la campana.
+
+**Cancelación automática** (decisión de Marc, 02/12): si el arrendatario no ha elegido y el inicio ya ha pasado (`fecha_inicio` anterior a hoy en España), la reserva pasa a `cancelada` con `motivo_cancelacion = entrega_sin_elegir`, **sin penalización** (no se crea fila en `cancelacion`) y con todo devuelto: reembolso del alquiler y la tarifa juntos y la fianza según su estado (`retenida` se libera, de los alquileres de un día; `cobrada` se devuelve, de los más largos; `pendiente` queda `liberada`). No hay tarea programada (el backend duerme en Render): lo hace `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` para cualquiera de las dos partes, igual que el aviso de «sin rider». No hace falta columna de marca: la propia transacción (con la reserva bloqueada y vuelta a comprobar) es la marca; la reserva deja de ser `aceptada` o `pagada` y la segunda lectura no encuentra nada, así que el reembolso y los avisos salen una sola vez. Si la pasarela falla, no cambia nada y la siguiente lectura lo reintenta. De mejor esfuerzo: nunca rompe la lectura.
+
+`GET /api/usuarios/me/reservas`: cada solicitud lleva `canChooseDelivery`, verdadero solo para el arrendatario con la oferta sin elegir y el alquiler sin empezar. `deliveryOffer` (US-05.04) trae los modos entre los que elegir.
+
+**Datos de demo:** `DEMO_OFFERED_DELIVERIES` (el «Proyector Epson Full HD», de ana en local y marta en producción, alquilado por vecino4): pagada, por rider, sin rider, empieza mañana y con `home` y `pickup_point` ofrecidos, con su aviso en la campana de vecino4. Repetir el seed deshace la elección o la cancelación.
 
 ## Qué tablas entran en cada sprint
 
