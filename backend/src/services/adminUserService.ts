@@ -63,11 +63,11 @@ function toRow(user: UserForRow, adminId: string): AdminUserRow {
 export function parseSearch(raw: unknown): string | null {
   if (raw === undefined) return null;
   if (typeof raw !== 'string') {
-    throw new AppError(400, SEARCH_TOO_LONG_MESSAGE, 'q');
+    throw new AppError(400, SEARCH_TOO_LONG_MESSAGE, 'busqueda');
   }
   const search = raw.trim();
   if (search.length > SEARCH_MAX_LENGTH) {
-    throw new AppError(400, SEARCH_TOO_LONG_MESSAGE, 'q');
+    throw new AppError(400, SEARCH_TOO_LONG_MESSAGE, 'busqueda');
   }
   return search === '' ? null : search;
 }

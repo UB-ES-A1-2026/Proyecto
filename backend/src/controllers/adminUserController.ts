@@ -2,11 +2,11 @@
 import type { RequestHandler } from 'express';
 import * as adminUserService from '../services/adminUserService.js';
 
-// GET /api/admin/usuarios?q= (US-11.01, #486). requireAuth garantiza request.auth.
+// GET /api/admin/usuarios?busqueda= (US-11.01, #486). requireAuth garantiza request.auth.
 export const listUsersForAdmin: RequestHandler = async (request, response) => {
   const users = await adminUserService.listUsersForAdmin(
     request.auth!.userId,
-    request.query.q,
+    request.query.busqueda,
   );
 
   response.status(200).json(users);

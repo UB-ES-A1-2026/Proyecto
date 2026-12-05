@@ -95,8 +95,8 @@ describe('GET /api/admin/usuarios', () => {
   it('searches by username or email, ignoring case', async () => {
     const { token } = await setup();
 
-    const byName = await list(token, '?q=BRU');
-    const byEmail = await list(token, '?q=ana@rentit');
+    const byName = await list(token, '?busqueda=BRU');
+    const byEmail = await list(token, '?busqueda=ana@rentit');
 
     expect(
       byName.body.map(({ username }: { username: string }) => username),
@@ -109,7 +109,7 @@ describe('GET /api/admin/usuarios', () => {
   it('returns an empty list when nothing matches', async () => {
     const { token } = await setup();
 
-    const response = await list(token, '?q=nadie');
+    const response = await list(token, '?busqueda=nadie');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
@@ -118,12 +118,12 @@ describe('GET /api/admin/usuarios', () => {
   it('rejects a search longer than 100 characters', async () => {
     const { token } = await setup();
 
-    const response = await list(token, `?q=${'a'.repeat(101)}`);
+    const response = await list(token, `?busqueda=${'a'.repeat(101)}`);
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
       error: SEARCH_TOO_LONG_MESSAGE,
-      field: 'q',
+      field: 'busqueda',
     });
   });
 });
@@ -240,7 +240,7 @@ describe('POST /api/admin/usuarios/:id/bloquear', () => {
     const { ana, token } = await setup();
     await block(ana.id, token, { reason: 'Spam' });
 
-    const response = await list(token, '?q=ana');
+    const response = await list(token, '?busqueda=ana');
 
     expect(response.body).toEqual([
       expect.objectContaining({
