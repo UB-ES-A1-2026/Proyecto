@@ -121,7 +121,8 @@ export async function blockUserAsAdmin(
   if (!(await blockUserByAdmin(user.id, { adminId, reason }))) {
     throw new AppError(409, ALREADY_BLOCKED_MESSAGE);
   }
-  // Ya bloqueado: el login lo rechaza, así que ninguna sesión nueva se cuela entre los dos pasos.
+  // Cierra sus sesiones abiertas. Aunque alguna se escapara (un login a la vez, o si esto falla),
+  // findValidSession ya no la acepta: el usuario está bloqueado.
   await revokeAllSessions(user.id);
 
   return toRow({ ...user, status: 'blocked' }, adminId);

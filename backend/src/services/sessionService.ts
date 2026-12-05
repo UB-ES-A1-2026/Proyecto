@@ -25,11 +25,18 @@ export async function createSession(
   return { token, expiresAt };
 }
 
-// Devuelve la sesión si existe, no está revocada y no ha caducado; si no, null.
+// Devuelve la sesión si existe, no está revocada, no ha caducado y su usuario no está bloqueado
+// (US-11.01: aunque al bloquear se cierran todas, así ninguna que se escape sirve para nada);
+// si no, null.
 export async function findValidSession(token: string) {
   const session = await findSessionByTokenHash(hashToken(token));
 
-  if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+  if (
+    !session ||
+    session.revokedAt ||
+    session.expiresAt <= new Date() ||
+    session.user.status === 'blocked'
+  ) {
     return null;
   }
 

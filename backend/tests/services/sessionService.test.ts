@@ -72,4 +72,16 @@ describe('sessionService', () => {
     expect(await findValidSession(second.token)).toBeNull();
     expect(await findValidSession(otherSession.token)).not.toBeNull();
   });
+
+  it('rejects a session whose user is blocked, even if it was not revoked', async () => {
+    const user = await createTestUser();
+    const { token } = await createSession(user.id);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { status: 'blocked' },
+    });
+
+    expect(await findValidSession(token)).toBeNull();
+  });
 });
