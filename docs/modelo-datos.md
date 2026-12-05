@@ -798,13 +798,14 @@ La crea la migración `crea_bloqueo_usuario`. El admin bloquea desde el panel (�
 |---|---|
 | El bloqueo es una transición única | El backend pasa al usuario a `bloqueado` con `WHERE estado = 'activo' AND rol = 'usuario'` y guarda el motivo en la misma transacción: si dos admins bloquean a la vez, solo uno lo consigue y el otro recibe un 409. |
 | Ni a uno mismo ni a otro admin | Uno mismo lo impide también un `CHECK`; otro admin, el backend (depende del rol, que está en otra tabla). En la lista esas filas salen con `canBlock: false`. |
-| Se cierran todas sus sesiones | Justo después de la transacción, con `revokeAllSessions` de `sessionService`. Como el usuario ya está bloqueado, el login lo rechaza y no se cuela ninguna sesión nueva entre los dos pasos. |
+| Se cierran todas sus sesiones | Justo después de la transacción, con `revokeAllSessions` de `sessionService`. Además, `findValidSession` rechaza la sesión de un usuario bloqueado: si cerrarlas falla, o un login que ya estaba en marcha crea una justo después, esa sesión tampoco sirve (ni para la API ni para el canal en tiempo real). |
 | Deja de verse | Su perfil público (ya desde US-01.4) y sus objetos: la búsqueda solo devuelve objetos de usuarios `activo` y la ficha de un objeto suyo da 404, como si no existiera. |
+| Sus objetos no se pueden pedir | `GET /api/reservas/disponibilidad` y `POST /api/reservas` dan 404 «No hemos encontrado este objeto.» si el propietario está bloqueado, aunque se tenga la ficha abierta o el id. |
 | `bloqueo_usuario` es historial | Un usuario bloqueado o el admin que bloqueó **no se pueden borrar**. |
 
 **API** (solo admin; sin rol de admin, 403 «Solo un admin puede gestionar usuarios.», antes de validar nada):
 
-- `GET /api/admin/usuarios?q=`: todos los usuarios, del alta más reciente a la más antigua, cada uno `{ id, username, email, createdAt, status, canBlock }`. `q` es opcional (recortada, hasta 100 caracteres) y busca en el nombre de usuario o el correo sin distinguir mayúsculas. Sin resultados, `[]`.
+- `GET /api/admin/usuarios?busqueda=`: todos los usuarios, del alta más reciente a la más antigua, cada uno `{ id, username, email, createdAt, status, canBlock }`. `busqueda` es opcional (recortada, hasta 100 caracteres) y busca en el nombre de usuario o el correo sin distinguir mayúsculas. Sin resultados, `[]`.
 - `POST /api/admin/usuarios/:id/bloquear` con `{ "reason": "…" }` → **200** con la fila del usuario ya `blocked`. Errores:
   - **400** `field: "reason"`: «Explica el motivo del bloqueo.» (sin motivo o en blanco) o «El motivo puede tener como máximo 500 caracteres.».
   - **403**: «No puedes bloquearte a ti mismo.» o «No se puede bloquear a otro admin.».
