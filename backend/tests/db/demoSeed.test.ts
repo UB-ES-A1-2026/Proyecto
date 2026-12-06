@@ -24,6 +24,9 @@ import {
   upsertUsers,
   assignDemoRider,
   upsertDemoRiderJobs,
+  DEMO_BLOCK_REASON,
+  blockedDemoUser,
+  upsertDemoBlock,
 } from '../../prisma/demoSeed.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
@@ -954,5 +957,47 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     await expect(upsertDemoRiderJobs(prisma, ownerIds, [])).rejects.toThrow(
       'Faltan usuarios para el trabajo de rider',
     );
+  });
+});
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 02/12/2026
+describe('usuario bloqueado de la demo (US-11.01, #486)', () => {
+  async function seedBlocked() {
+    await upsertUsers(prisma, [DEMO_ADMIN], DEMO_PASSWORD, 4);
+    const [nachoId] = await upsertUsers(
+      prisma,
+      [blockedDemoUser('demo.rentit.test')],
+      DEMO_PASSWORD,
+      4,
+    );
+    await upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email);
+    return nachoId!;
+  }
+
+  it('queda bloqueado con el motivo y el admin de la demo, también al repetir el seed', async () => {
+    await seedBlocked();
+    const nachoId = await seedBlocked();
+
+    const nacho = await prisma.user.findUniqueOrThrow({
+      where: { id: nachoId },
+      include: { block: { include: { admin: true } } },
+    });
+    expect(nacho.status).toBe('blocked');
+    expect(nacho.block).toMatchObject({ reason: DEMO_BLOCK_REASON });
+    expect(nacho.block?.admin.email).toBe(DEMO_ADMIN.email);
+    expect(await prisma.userBlock.count()).toBe(1);
+  });
+
+  it('falla con un mensaje claro si no existe el admin', async () => {
+    const [nachoId] = await upsertUsers(
+      prisma,
+      [blockedDemoUser('demo.rentit.test')],
+      DEMO_PASSWORD,
+      4,
+    );
+
+    await expect(
+      upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email),
+    ).rejects.toThrow('No existe el admin');
   });
 });

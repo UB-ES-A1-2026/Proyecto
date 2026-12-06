@@ -723,3 +723,40 @@ export async function upsertDemoModerations(
 
   return DEMO_MODERATIONS.length;
 }
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 02/12/2026
+// Usuario ya bloqueado por el admin (US-11.01, #486): sale «Bloqueado» en «Usuarios» del panel
+// y no puede entrar. No publica ni solicita nada.
+export const DEMO_BLOCK_REASON =
+  'Pedía pagos fuera de Rentit con anuncios falsos.';
+
+export function blockedDemoUser(domain: string): SeedUser {
+  return { username: 'nacho', email: `nacho@${domain}` };
+}
+
+// Bloquea al usuario con el motivo de la demo. Repetir el seed lo deja igual.
+export async function upsertDemoBlock(
+  prisma: PrismaClient,
+  userId: string,
+  adminEmail: string,
+): Promise<void> {
+  const admin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+    select: { id: true },
+  });
+  if (!admin) {
+    throw new Error(
+      `No existe el admin ${adminEmail}: crea antes los usuarios del seed`,
+    );
+  }
+
+  const data = { adminId: admin.id, reason: DEMO_BLOCK_REASON };
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { status: 'blocked' } }),
+    prisma.userBlock.upsert({
+      where: { userId },
+      update: data,
+      create: { ...data, userId },
+    }),
+  ]);
+}

@@ -18,6 +18,8 @@ import {
   upsertUsers,
   assignDemoRider,
   upsertDemoRiderJobs,
+  blockedDemoUser,
+  upsertDemoBlock,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -48,6 +50,16 @@ async function main(): Promise<void> {
   await upsertUsers(prisma, [DEMO_ADMIN], password, rounds);
   // El admin retira de la demo un objeto sospechoso (US-11.03).
   await upsertDemoModerations(prisma, ownerIds, DEMO_ADMIN.email);
+
+  // nacho, bloqueado por el admin con su motivo (US-11.01).
+  const [nachoId] = await upsertUsers(
+    prisma,
+    [blockedDemoUser('demo.rentit.test')],
+    password,
+    rounds,
+  );
+  await upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email);
+
   const riders = await upsertDemoRiders(
     prisma,
     password,
