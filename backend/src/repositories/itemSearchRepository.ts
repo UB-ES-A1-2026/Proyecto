@@ -10,9 +10,13 @@ export interface ItemSearchCriteria {
   neighborhood?: string;
 }
 
-// Solo objetos publicados: los pausados y retirados no salen en la búsqueda (#112).
+// Solo objetos publicados: los pausados y retirados no salen en la búsqueda (#112), y tampoco
+// los de un usuario bloqueado (US-11.01).
 function buildWhere(criteria: ItemSearchCriteria): Prisma.ItemWhereInput {
-  const where: Prisma.ItemWhereInput = { status: 'published' };
+  const where: Prisma.ItemWhereInput = {
+    status: 'published',
+    owner: { status: 'active' },
+  };
 
   if (criteria.categoryId) {
     where.categoryId = criteria.categoryId;

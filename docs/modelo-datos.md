@@ -16,6 +16,8 @@ erDiagram
   USUARIO ||--o{ OBJETO : "publica"
   OBJETO ||--o| RETIRADA_OBJETO : "retira (admin)"
   USUARIO ||--o{ RETIRADA_OBJETO : "retira (admin)"
+  USUARIO ||--o| BLOQUEO_USUARIO : "es bloqueado"
+  USUARIO ||--o{ BLOQUEO_USUARIO : "bloquea (admin)"
   CATEGORIA ||--o{ OBJETO : "clasifica"
   OBJETO ||--o{ FOTO_OBJETO : "tiene"
   USUARIO ||--o{ RESERVA : "solicita (arrendatario)"
@@ -124,6 +126,13 @@ erDiagram
     enum motivo "posible_estafa | prohibido | enganoso | otro"
     texto detalles "≤ 500, obligatorio si motivo = otro"
     fecha_hora retirado_en
+  }
+  BLOQUEO_USUARIO {
+    id id PK
+    id usuario_id FK,UK
+    id admin_id FK
+    texto motivo "1-500, no en blanco"
+    fecha_hora bloqueado_en
   }
   PAGO {
     id id PK
@@ -773,6 +782,42 @@ Las crea la migración `crea_conversacion_y_mensaje`. Una conversación es entre
 
 En Prisma, los modelos son `Conversation` (relaciones `Item.conversations` y `User.conversations`) y `Message` (`User.messagesSent`).
 
+## Tabla `bloqueo_usuario` (Sprint 3 · US-11.01 · #486)
+
+La crea la migración `crea_bloqueo_usuario`. El admin bloquea desde el panel («Usuarios») a quien incumple las normas, con un motivo. El estado sigue en `usuario.estado` (`bloqueado`), que ya existía; esta tabla guarda quién lo bloqueó, por qué y cuándo. No se puede desbloquear (fuera del alcance de la historia).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | UUID | sí | PK | Identificador |
+| `usuario_id` | UUID | sí | FK → `usuario.id`, único, borrado restringido | Un solo bloqueo por usuario |
+| `admin_id` | UUID | sí | FK → `usuario.id`, borrado restringido; `CHECK` distinto de `usuario_id` | Admin que lo bloqueó |
+| `motivo` | texto (≤ 500) | sí | `CHECK`: no en blanco | Por qué se bloqueó |
+| `bloqueado_en` | fecha y hora | sí | por defecto «ahora» | Cuándo |
+
+| Decisión | Por qué |
+|---|---|
+| El bloqueo es una transición única | El backend pasa al usuario a `bloqueado` con `WHERE estado = 'activo' AND rol = 'usuario'` y guarda el motivo en la misma transacción: si dos admins bloquean a la vez, solo uno lo consigue y el otro recibe un 409. |
+| Ni a uno mismo ni a otro admin | Uno mismo lo impide también un `CHECK`; otro admin, el backend (depende del rol, que está en otra tabla). En la lista esas filas salen con `canBlock: false`. |
+| Se cierran todas sus sesiones | Justo después de la transacción, con `revokeAllSessions` de `sessionService`. Además, `findValidSession` rechaza la sesión de un usuario bloqueado: si cerrarlas falla, o un login que ya estaba en marcha crea una justo después, esa sesión tampoco sirve (ni para la API ni para el canal en tiempo real). |
+| Deja de verse | Su perfil público (ya desde US-01.4) y sus objetos: la búsqueda solo devuelve objetos de usuarios `activo` y la ficha de un objeto suyo da 404, como si no existiera. |
+| Sus objetos no se pueden pedir | `GET /api/reservas/disponibilidad` y `POST /api/reservas` dan 404 «No hemos encontrado este objeto.» si el propietario está bloqueado, aunque se tenga la ficha abierta o el id. |
+| `bloqueo_usuario` es historial | Un usuario bloqueado o el admin que bloqueó **no se pueden borrar**. |
+
+**API** (solo admin; sin rol de admin, 403 «Solo un admin puede gestionar usuarios.», antes de validar nada):
+
+- `GET /api/admin/usuarios?busqueda=`: todos los usuarios, del alta más reciente a la más antigua, cada uno `{ id, username, email, createdAt, status, canBlock }`. `busqueda` es opcional (recortada, hasta 100 caracteres) y busca en el nombre de usuario o el correo sin distinguir mayúsculas. Sin resultados, `[]`.
+- `POST /api/admin/usuarios/:id/bloquear` con `{ "reason": "…" }` → **200** con la fila del usuario ya `blocked`. Errores:
+  - **400** `field: "reason"`: «Explica el motivo del bloqueo.» (sin motivo o en blanco) o «El motivo puede tener como máximo 500 caracteres.».
+  - **403**: «No puedes bloquearte a ti mismo.» o «No se puede bloquear a otro admin.».
+  - **404**: «No hemos encontrado este usuario.».
+  - **409**: «Este usuario ya está bloqueado.».
+
+Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta con el administrador.».
+
+**Datos de demo:** nacho (`nacho@rentit.test` en local, `nacho@demo.rentit.test` en producción) ya está bloqueado por el admin con el motivo «Pedía pagos fuera de Rentit con anuncios falsos.». Para bloquear a alguien en directo, cualquiera de los vecinos (`vecino1`…`vecino6`). Repetir el seed lo deja igual.
+
+En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -780,4 +825,4 @@ En Prisma, los modelos son `Conversation` (relaciones `Item.conversations` y `Us
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
