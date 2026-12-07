@@ -21,9 +21,10 @@ const ADMIN = { email: 'admin@rentit.test', password: PASSWORD };
 type Credentials = { email: string; password: string };
 type Account = Credentials & { username: string };
 
-// Objetos de ana que se entregan en un punto de recogida (no necesitan dirección).
+// Objeto de ana que se entrega en un punto de recogida (no necesita dirección). Solo lo usan los
+// e2e de cancelar y de filtrar, que no cuentan sus solicitudes: así estos tests no cambian lo que
+// ven los demás sobre «Carro de la compra plegable», «Taladro percutor Bosch», etc.
 const PADDLE = 'Tabla de paddle surf hinchable';
-const CARRO = 'Carro de la compra plegable';
 const EMPTY_MESSAGE = 'No tienes notificaciones.';
 
 const usedDates = new Set<string>();
@@ -131,7 +132,14 @@ async function ownerDecides(
   expect(response.status(), `${action}: ${await response.text()}`).toBe(200);
 }
 
-type Notice = { id: string; message: string; read: boolean; link: string; createdAt: string };
+type Notice = {
+  id: string;
+  reservationId: string;
+  message: string;
+  read: boolean;
+  link: string;
+  createdAt: string;
+};
 
 async function myNotices(request: APIRequestContext, token: string) {
   const response = await request.get(`${API_URL}/notificaciones`, { headers: auth(token) });
@@ -147,31 +155,45 @@ async function markRead(request: APIRequestContext, token: string, id: string) {
 }
 
 // Un arrendatario nuevo con cuatro avisos, del más antiguo al más nuevo:
-//   1. aceptan PADDLE · 2. rechazan PADDLE · 3. rechazan CARRO · 4. aceptan CARRO
-// Los dos primeros ya están leídos: «Nuevas» = [4, 3] y «Leídas» = [2, 1].
+//   1. aceptan · 2. rechazan · 3. rechazan · 4. aceptan (todas de PADDLE, con fechas distintas)
+// Los dos primeros ya están leídos: «Nuevas» = [4, 3] y «Leídas» = [2, 1]. Como los textos se
+// repiten, cada aviso se reconoce por la solicitud a la que lleva (`solicitud=<id>` en su enlace).
 async function renterWithNotices(request: APIRequestContext) {
   const renter = await newAccount(request);
   const token = await apiToken(request, renter);
-  const accepted = await requestItem(request, token, PADDLE);
-  await ownerDecides(request, 'aceptar', accepted);
-  const rejected = await requestItem(request, token, PADDLE);
-  await ownerDecides(request, 'rechazar', rejected);
-  await ownerDecides(request, 'rechazar', await requestItem(request, token, CARRO));
-  const lastAccepted = await requestItem(request, token, CARRO);
+  const first = await requestItem(request, token, PADDLE);
+  await ownerDecides(request, 'aceptar', first);
+  const second = await requestItem(request, token, PADDLE);
+  await ownerDecides(request, 'rechazar', second);
+  const third = await requestItem(request, token, PADDLE);
+  await ownerDecides(request, 'rechazar', third);
+  const lastAccepted = await requestItem(request, token, PADDLE);
   await ownerDecides(request, 'aceptar', lastAccepted);
 
   const { notifications } = await myNotices(request, token);
   expect(notifications).toHaveLength(4);
   const messages = notifications.map(({ message }) => message);
   expect(messages).toEqual([
-    `Han aceptado tu solicitud de ${CARRO}`,
-    `Han rechazado tu solicitud de ${CARRO}`,
+    `Han aceptado tu solicitud de ${PADDLE}`,
+    `Han rechazado tu solicitud de ${PADDLE}`,
     `Han rechazado tu solicitud de ${PADDLE}`,
     `Han aceptado tu solicitud de ${PADDLE}`,
   ]);
+  expect(notifications.map(({ reservationId }) => reservationId)).toEqual([
+    lastAccepted,
+    third,
+    second,
+    first,
+  ]);
   await markRead(request, token, notifications[2].id);
   await markRead(request, token, notifications[3].id);
-  return { renter, token, lastAccepted };
+  return { renter, token, reservations: { first, second, third, lastAccepted }, lastAccepted };
+}
+
+// El enlace de un aviso de solicitud del arrendatario: «Mis solicitudes» → «Enviadas», con la
+// solicitud abierta
+function solicitud(reservationId: string): RegExp {
+  return new RegExp(`^/mis-solicitudes\\?pestana=enviadas&solicitud=${reservationId}$`);
 }
 
 function bell(page: Page): Locator {
@@ -240,7 +262,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     page,
     request,
   }) => {
-    const { renter } = await renterWithNotices(request);
+    const { renter, reservations } = await renterWithNotices(request);
 
     await login(page, renter);
     await expect(bell(page)).toHaveAccessibleName(unreadName(2));
@@ -251,13 +273,29 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
 
     const nuevas = section(panel, 'Nuevas').getByRole('listitem');
     await expect(nuevas).toHaveCount(2);
-    await expect(nuevas.nth(0)).toContainText(`Han aceptado tu solicitud de ${CARRO}`);
-    await expect(nuevas.nth(1)).toContainText(`Han rechazado tu solicitud de ${CARRO}`);
+    await expect(nuevas.nth(0)).toContainText(`Han aceptado tu solicitud de ${PADDLE}`);
+    await expect(nuevas.nth(0).getByRole('link')).toHaveAttribute(
+      'href',
+      solicitud(reservations.lastAccepted),
+    );
+    await expect(nuevas.nth(1)).toContainText(`Han rechazado tu solicitud de ${PADDLE}`);
+    await expect(nuevas.nth(1).getByRole('link')).toHaveAttribute(
+      'href',
+      solicitud(reservations.third),
+    );
 
     const leidas = section(panel, 'Leídas').getByRole('listitem');
     await expect(leidas).toHaveCount(2);
     await expect(leidas.nth(0)).toContainText(`Han rechazado tu solicitud de ${PADDLE}`);
+    await expect(leidas.nth(0).getByRole('link')).toHaveAttribute(
+      'href',
+      solicitud(reservations.second),
+    );
     await expect(leidas.nth(1)).toContainText(`Han aceptado tu solicitud de ${PADDLE}`);
+    await expect(leidas.nth(1).getByRole('link')).toHaveAttribute(
+      'href',
+      solicitud(reservations.first),
+    );
 
     // Solo las nuevas van resaltadas
     await expect(section(panel, 'Nuevas').locator('.notification.is-unread')).toHaveCount(2);
@@ -275,7 +313,8 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(2));
     const panel = await openBell(page);
     await panel
-      .getByRole('link', { name: new RegExp(`Han aceptado tu solicitud de ${CARRO}`) })
+      .getByRole('link', { name: /^Han aceptado tu solicitud de/ })
+      .first()
       .click();
 
     // «Han aceptado tu solicitud…» lleva a «Mis solicitudes» → «Enviadas», con la solicitud abierta
@@ -290,9 +329,9 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     // Y ahora está en «Leídas», la primera (la más reciente de las leídas)
     const reopened = await openBell(page);
     await expect(section(reopened, 'Nuevas').getByRole('listitem')).toHaveCount(1);
-    await expect(section(reopened, 'Leídas').getByRole('listitem').first()).toContainText(
-      `Han aceptado tu solicitud de ${CARRO}`,
-    );
+    await expect(
+      section(reopened, 'Leídas').getByRole('listitem').first().getByRole('link'),
+    ).toHaveAttribute('href', solicitud(lastAccepted));
   });
 
   // Criterio 4
@@ -358,7 +397,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     request,
   }) => {
     const renter = await newAccount(request);
-    const reservationId = await requestItem(request, await apiToken(request, renter), CARRO);
+    const reservationId = await requestItem(request, await apiToken(request, renter), PADDLE);
 
     await ownerDecides(request, 'rechazar', reservationId);
 
@@ -366,7 +405,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(1));
     const panel = await openBell(page);
     await expect(section(panel, 'Nuevas').getByRole('listitem')).toHaveText(
-      new RegExp(`^Han rechazado tu solicitud de ${CARRO}`),
+      new RegExp(`^Han rechazado tu solicitud de ${PADDLE}`),
     );
   });
 
@@ -377,7 +416,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
   }) => {
     const renter = await newAccount(request);
     const renterToken = await apiToken(request, renter);
-    const reservationId = await requestItem(request, renterToken, CARRO);
+    const reservationId = await requestItem(request, renterToken, PADDLE);
     await loginLive(page, ANA);
     const before = (await myNotices(request, await apiToken(request, ANA))).unreadCount;
     await expect(bell(page)).toHaveAccessibleName(unreadName(before));
@@ -391,7 +430,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(before + 1), { timeout: 15_000 });
     const panel = await openBell(page);
     await expect(section(panel, 'Nuevas').getByRole('listitem').first()).toContainText(
-      `${renter.username} ha cancelado la solicitud de ${CARRO}`,
+      `${renter.username} ha cancelado la solicitud de ${PADDLE}`,
     );
   });
 
@@ -412,7 +451,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await login(page, other);
     const panel = await openBell(page);
     await expect(panel.getByText(EMPTY_MESSAGE)).toBeVisible();
-    await expect(panel.getByText(CARRO)).toHaveCount(0);
+    await expect(panel.getByText(PADDLE)).toHaveCount(0);
   });
 
   test('la campana no se ve en el panel de administración', async ({ page }) => {
