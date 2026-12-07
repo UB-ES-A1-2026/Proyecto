@@ -96,6 +96,15 @@ describe('login conectado con la API (US-01.2, #27)', () => {
     );
   });
 
+  it('muestra «Tu cuenta está bloqueada.» tal como la envía la API (US-11.01)', async () => {
+    mockFetch(Response.json({ error: 'Tu cuenta está bloqueada.' }, { status: 403 }));
+    renderRoute('/login');
+
+    await submitLogin();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu cuenta está bloqueada.');
+  });
+
   it('muestra un aviso general si no hay conexión con el servidor', async () => {
     // El rechazo se crea al llamar a fetch; creado antes, Node lo trata como no gestionado.
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
