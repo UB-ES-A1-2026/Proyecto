@@ -39,11 +39,13 @@ function startOfDayInMadrid(date: string): number {
 }
 
 // Horas que faltan hasta el inicio de la reserva (el día de inicio a las 00:00, hora de Madrid),
-// redondeadas hacia arriba. null si el inicio ya ha empezado o la fecha no es válida.
+// redondeadas hacia abajo (así «menos de 24 h» nunca va junto a «24 h»). null si falta menos de una
+// hora, el inicio ya ha empezado o la fecha no es válida.
 export function hoursUntilStart(startDate: string, now: Date = new Date()): number | null {
   if (!/^\d{4}-\d{2}-\d{2}/.test(startDate)) return null;
   const remaining = startOfDayInMadrid(startDate) - now.getTime();
-  return remaining > 0 ? Math.ceil(remaining / HOUR_MS) : null;
+  const hours = Math.floor(remaining / HOUR_MS);
+  return hours >= 1 ? hours : null;
 }
 
 export function formatHoursLeft(hours: number): string {
