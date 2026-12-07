@@ -678,10 +678,20 @@
   color: var(--color-text-muted);
 }
 
-.reservation-card-status {
+.reservation-card-badges {
+  display: flex;
+  flex-wrap: wrap;
   grid-area: status;
+  gap: var(--space-xs);
   justify-self: start;
+}
+
+.reservation-card-status,
+.reservation-card-choose {
   white-space: nowrap;
+}
+
+.reservation-card-status {
   animation: status-pop var(--duration) var(--ease-out);
 }
 
