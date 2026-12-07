@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_ADDRESS_HINT } from '../src/components/DeliveryOffer';
@@ -394,6 +394,116 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
 
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
+  });
+
+  it('un doble envío en el mismo instante manda una sola petición', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    let finish: (response: Response) => void = () => undefined;
+    const fetchMock = mockApi(
+      [[reservation()]],
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+    );
+    await openForm();
+    const form = screen.getByRole('button', { name: 'Enviar a bruno' }).closest('form')!;
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    await screen.findByRole('button', { name: 'Enviando…' });
+    expect(postCalls(fetchMock)).toHaveLength(1);
+    finish(Response.json(reservation(offered(['home', 'pickup_point']))));
+    await screen.findByText('Esperando a que bruno elija la entrega.');
+  });
+
+  it('tras un fallo se puede volver a enviar', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    let calls = 0;
+    const fetchMock = mockApi([[reservation()]], () => {
+      calls += 1;
+      return calls === 1
+        ? Response.json({ error: 'No se pudo.', field: 'modes' }, { status: 400 })
+        : Response.json(reservation(offered(['home', 'pickup_point'])));
+    });
+    const user = await openForm();
+
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+    await screen.findByText('No se pudo.', { selector: '.field-error' });
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+
+    await screen.findByText('Esperando a que bruno elija la entrega.');
+    expect(postCalls(fetchMock)).toHaveLength(2);
+  });
+
+  it('al cerrar el aviso de error el foco vuelve al botón «Ofrecer otra entrega»', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[reservation()]], () =>
+      Response.json({ error: 'Solo el propietario puede ofrecer otra entrega.' }, { status: 403 }),
+    );
+    const user = await openForm();
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+    await screen.findByRole('alert');
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Ofrecer otra entrega' })).toHaveFocus(),
+    );
+  });
+
+  it('al cerrar el aviso del 409, sin botón, el foco va a la tarjeta', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[reservation()], [reservation({ noRider: false, canOfferDelivery: false })]], () =>
+      Response.json({ error: RIDER_ACCEPTED }, { status: 409 }),
+    );
+    const user = await openForm();
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+    await screen.findByRole('alert');
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: 'Estado de la entrega' })).not.toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+
+    await waitFor(() => expect(document.querySelector('article')).toHaveFocus());
+  });
+
+  it('en la tarjeta plegada, «Sin rider» y «Esperando elección» avisan de que hay algo que hacer', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([
+      [
+        reservation(),
+        reservation(offered(['home'], { id: 'r2', item: { id: 'i2', title: 'Escalera' } })),
+        reservation({
+          id: 'r3',
+          item: { id: 'i3', title: 'Bici' },
+          noRider: false,
+          canOfferDelivery: false,
+        }),
+      ],
+    ]);
+
+    renderRoute('/mis-solicitudes');
+
+    const notice = await screen.findByRole('button', { name: /Taladro percutor Bosch/ });
+    expect(notice).toHaveAccessibleName(/Pagada · Sin rider$/);
+    expect(within(notice).getByText('Sin rider')).toHaveClass('is-accent');
+    const waiting = screen.getByRole('button', { name: /Escalera/ });
+    expect(waiting).toHaveAccessibleName(/Pagada · Esperando elección$/);
+    expect(
+      within(screen.getByRole('button', { name: /Bici/ })).queryByText(/Sin rider|Esperando/),
+    ).toBeNull();
+  });
+
+  it('las enviadas no llevan la etiqueta', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ sent: [reservation()], received: [] }),
+    );
+
+    renderRoute('/mis-solicitudes');
+
+    const toggle = await screen.findByRole('button', { name: /Taladro percutor Bosch/ });
+    expect(within(toggle).queryByText('Sin rider')).toBeNull();
   });
 
   it('muestra la espera al volver a entrar con la oferta ya enviada', async () => {
