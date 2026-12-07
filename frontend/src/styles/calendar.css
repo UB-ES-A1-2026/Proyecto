@@ -277,9 +277,32 @@
   color: var(--color-text-muted);
 }
 
-.calendar-legend {
+/*
+ * Marca de la demanda sin depender del color (US-04.09, #541): uno, dos o tres puntos, iguales en
+ * la leyenda y en el día. Toman el color del texto, así que el contraste es el del número.
+ */
+.calendar-dots {
+  position: absolute;
+  top: 0.1875rem;
+  left: 50%;
   display: flex;
-  flex-wrap: wrap;
+  gap: 0.125rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.calendar-dot {
+  display: block;
+  width: 0.25rem;
+  height: 0.25rem;
+  background-color: currentcolor;
+  border-radius: 50%;
+}
+
+/* Rejilla de una o dos columnas: nunca más de dos, así las filas quedan alineadas. */
+.calendar-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(12.5rem, 45%), 1fr));
   gap: var(--space-xs) var(--space-sm);
   padding: 0;
   margin: var(--space-xs) 0 0;
@@ -288,16 +311,24 @@
 }
 
 .calendar-legend li {
-  display: inline-flex;
+  display: flex;
   gap: 0.375rem;
   align-items: center;
 }
 
 .calendar-swatch {
+  position: relative;
   display: inline-block;
-  width: 0.875rem;
-  height: 0.875rem;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.25rem;
+  color: var(--color-text);
   background-color: transparent;
   border: 1px solid var(--color-border-soft);
   border-radius: 3px;
+}
+
+.calendar-swatch .calendar-dots {
+  top: 50%;
+  transform: translate(-50%, -50%);
 }

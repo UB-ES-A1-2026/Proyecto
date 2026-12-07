@@ -1,4 +1,6 @@
 // Generado con asistencia de IA (Claude)
+// Marcas de demanda y leyenda en rejilla (US-04.09, #541): generado con asistencia de IA (Claude) –
+// revisado por Alex Matos, 07/12/2026
 // Demanda de fechas y días reservados (US-04.07, #312): generado con asistencia de IA (Claude) –
 // revisado por Marc Sanz, 13/11/2026
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
@@ -36,6 +38,19 @@ type DateRangeCalendarProps = {
 export type CalendarDemand = { counts: Record<string, number>; booked: string[] };
 
 const LEGEND_LEVELS = [0, 1, 2, 3] as const;
+
+// Marca de la demanda sin depender del color (US-04.09, #541): un punto por nivel. La misma en
+// la leyenda y en el día; «Libre» no lleva ninguno. Es decorativa: el texto ya dice la demanda.
+function DemandDots({ level }: { level: number }) {
+  if (level < 1) return null;
+  return (
+    <span className="calendar-dots" data-level={level} aria-hidden="true">
+      {Array.from({ length: level }, (_, index) => (
+        <i key={index} className="calendar-dot" />
+      ))}
+    </span>
+  );
+}
 
 // Destino de cada tecla de navegación dentro de los días.
 const KEY_TARGETS: Record<string, (date: string) => string> = {
@@ -211,6 +226,7 @@ export function DateRangeCalendar({
                       }}
                     >
                       {Number(date.slice(8))}
+                      <DemandDots level={level} />
                     </button>
                   </td>
                 );
@@ -229,7 +245,9 @@ export function DateRangeCalendar({
           <ul className="calendar-legend" aria-label="Leyenda de la demanda">
             {LEGEND_LEVELS.map((level) => (
               <li key={level}>
-                <span className={`calendar-swatch has-demand-${level}`} aria-hidden="true" />
+                <span className={`calendar-swatch has-demand-${level}`} aria-hidden="true">
+                  <DemandDots level={level} />
+                </span>
                 {DEMAND_LEVEL_LABELS[level]}
               </li>
             ))}
