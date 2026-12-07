@@ -76,7 +76,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
     // El nombre del propietario enlaza a su perfil público (US-01.4).
     expect(screen.getByRole('link', { name: 'ana' })).toHaveAttribute('href', '/usuarios/user-ana');
     expect(screen.getByRole('region', { name: 'Propietario' })).toHaveTextContent(
-      /^APublicado por ana/,
+      /^APublicado por anaEnviar mensaje$/,
     );
     expect(screen.queryByText('ana@rentit.test')).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent('ana@rentit.test');
@@ -98,7 +98,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
       'https://ejemplo.test/ana.jpg',
     );
     expect(container.querySelector('.item-owner .user-avatar img')).toHaveAttribute('alt', '');
-    expect(owner).toHaveTextContent(/^Publicado por ana/);
+    expect(owner).toHaveTextContent(/^Publicado por anaEnviar mensaje$/);
     expect(within(owner).getByRole('link', { name: 'ana' })).toHaveAttribute(
       'href',
       '/usuarios/user-ana',
@@ -123,7 +123,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
     fireEvent.error(photo as Element);
 
     expect(container.querySelector('.item-owner img')).not.toBeInTheDocument();
-    expect(owner).toHaveTextContent(/^APublicado por ana/);
+    expect(owner).toHaveTextContent(/^APublicado por anaEnviar mensaje$/);
   });
 
   it('sin foto de perfil, enseña la inicial de quien publica', async () => {
@@ -132,7 +132,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
     const { container } = renderRoute('/objetos/taladro-1');
 
     const owner = await screen.findByRole('region', { name: 'Propietario' });
-    expect(owner).toHaveTextContent(/^APublicado por ana/);
+    expect(owner).toHaveTextContent(/^APublicado por anaEnviar mensaje$/);
     expect(container.querySelector('.item-owner img')).not.toBeInTheDocument();
   });
 

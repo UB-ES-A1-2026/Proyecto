@@ -6,6 +6,7 @@ import {
   isConversationMessage,
   openConversation,
   parseNewMessageEvent,
+  SEND_TIMEOUT_MS,
   sendMessage,
 } from '../src/services/conversationService';
 
@@ -58,6 +59,26 @@ describe('conversationService (US-06.01, #525)', () => {
     expect(String(url)).toMatch(/\/conversaciones\/c1\/mensajes$/);
     expect(init?.method).toBe('POST');
     expect(init?.body).toBe(JSON.stringify({ text: 'Hola' }));
+  });
+
+  it('sendMessage corta la petición a los 15 s', async () => {
+    const timeoutSignal = new AbortController().signal;
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutSignal);
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json(MESSAGE, { status: 201 }));
+
+    await sendMessage('tok', 'c1', 'Hola');
+
+    expect(timeoutSpy).toHaveBeenCalledWith(SEND_TIMEOUT_MS);
+    expect(SEND_TIMEOUT_MS).toBe(15_000);
+    expect(fetchMock.mock.calls[0][1]?.signal).toBe(timeoutSignal);
+  });
+
+  it('una petición abortada falla como un corte de red (ApiError 0)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('t', 'TimeoutError'));
+
+    await expect(sendMessage('tok', 'c1', 'Hola')).rejects.toMatchObject({ status: 0 });
   });
 
   it('los errores de la API llegan como ApiError con su estado y su texto', async () => {
