@@ -1,6 +1,7 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
+import { DeliveryChoice } from '../components/DeliveryChoice';
 import { DeliveryOffer } from '../components/DeliveryOffer';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
@@ -9,6 +10,7 @@ import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import { getDeliveryChoiceState } from '../utils/deliveryChoice';
 import type { DecidedReservation } from '../services/reservationDecisionService';
 import {
   getMyReservations,
@@ -129,6 +131,7 @@ function ReservationsMasterDetail({
             view="detail"
             justCancelled={selected.reservation.id === justCancelledId}
             deliveryOffer={renderDeliveryOffer(selected.reservation, selected.role)}
+            hideTrackLink={getDeliveryChoiceState(selected.reservation) === 'chosen'}
           >
             {renderActions(selected.reservation, selected.role)}
           </ReservationCard>
@@ -234,9 +237,32 @@ export function MyReservationsPage() {
     );
   }
 
-  // Solo en «Recibidas»: la línea de tiempo y el aviso de «otra entrega».
+  // Elegir otra entrega (US-05.05, #510): al confirmar, la solicitud pasa al resumen con lo que
+  // responde la API, sin volver a pedir la lista.
+  function handleChosen(updated: Reservation) {
+    setReservations(
+      (current) =>
+        current && {
+          ...current,
+          sent: current.sent.map((reservation) =>
+            reservation.id === updated.id ? updated : reservation,
+          ),
+        },
+    );
+  }
+
+  // La línea de tiempo y los avisos de «otra entrega»: el propietario ofrece en «Recibidas» y el
+  // arrendatario elige en «Enviadas».
   function renderDeliveryOffer(reservation: Reservation, role: 'sent' | 'received') {
-    if (role !== 'received') return null;
+    if (role === 'sent') {
+      return (
+        <DeliveryChoice
+          reservation={reservation}
+          onChosen={handleChosen}
+          onOutdated={refreshReservations}
+        />
+      );
+    }
     return (
       <DeliveryOffer
         reservation={reservation}
@@ -313,6 +339,8 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="sent"
                 justCancelled={reservation.id === justCancelledId}
+                deliveryOffer={renderDeliveryOffer(reservation, 'sent')}
+                hideTrackLink={getDeliveryChoiceState(reservation) === 'chosen'}
               >
                 {renderActions(reservation, 'sent')}
               </ReservationCard>

@@ -7,6 +7,7 @@ import {
   type ReservationDelivery,
 } from '../services/deliveryService';
 import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
+import { TRACKABLE_STATUSES } from '../utils/deliveryChoice';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -56,9 +57,6 @@ const statusStyles: Record<ReservationStatus, StatusStyle> = {
   in_progress: { badge: 'badge-success', icon: 'swap_horiz' },
   finished: { badge: 'badge-neutral', icon: 'task_alt' },
 };
-
-// «Ver entrega» (US-05.02): solo con el alquiler pagado, en curso o finalizado.
-const TRACKABLE_STATUSES: ReservationStatus[] = ['paid', 'in_progress', 'finished'];
 
 const UNKNOWN_STATUS_STYLE: StatusStyle = { badge: 'badge-neutral', icon: 'info' };
 
@@ -203,10 +201,13 @@ function ReservationSummary({
   reservation,
   status,
   badge,
+  chooseDelivery = false,
 }: {
   reservation: Reservation;
   status: string;
   badge: string;
+  // Hay otra entrega que elegir (US-05.05, #510): una marca junto al estado.
+  chooseDelivery?: boolean;
 }) {
   return (
     <>
@@ -218,8 +219,16 @@ function ReservationSummary({
         </span>
       </span>{' '}
       <span className="manage-visually-hidden">·</span>{' '}
-      <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
-        {status}
+      <span className="reservation-card-badges">
+        <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
+          {status}
+        </span>
+        {chooseDelivery && (
+          <>
+            <span className="manage-visually-hidden">·</span>
+            <span className="badge badge-warning reservation-card-choose">Elige otra entrega</span>
+          </>
+        )}
       </span>
     </>
   );
@@ -234,6 +243,7 @@ export function ReservationCard({
   selected = false,
   onSelect,
   deliveryOffer,
+  hideTrackLink = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -248,6 +258,8 @@ export function ReservationCard({
   onSelect?: () => void;
   // Línea de tiempo y aviso de «otra entrega» (US-05.04, #509), encima de los datos.
   deliveryOffer?: ReactNode;
+  // El resumen de «otra entrega» ya lleva su «Ver entrega» (US-05.05, #510).
+  hideTrackLink?: boolean;
 }) {
   const [expandedState, setExpanded] = useState(false);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
@@ -262,12 +274,19 @@ export function ReservationCard({
   const statusStyle = statusStyles[reservation.status as ReservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const requester = role === 'sent' ? reservation.owner.username : reservation.renter.username;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
+  const chooseDelivery =
+    role === 'sent' && Boolean(reservation.canChooseDelivery && reservation.deliveryOffer);
 
   return (
     <article className={`reservation-card card${selected ? ' is-selected' : ''}`}>
       {view === 'detail' ? (
         <div className="reservation-card-toggle reservation-card-heading">
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            chooseDelivery={chooseDelivery}
+          />
         </div>
       ) : (
         // El botón se lee «<objeto> · <fechas> · <estado>»: los puntos solo son para el lector.
@@ -279,7 +298,12 @@ export function ReservationCard({
           aria-pressed={view === 'row' ? selected : undefined}
           onClick={() => (view === 'row' ? onSelect?.() : setExpanded((isExpanded) => !isExpanded))}
         >
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            chooseDelivery={chooseDelivery}
+          />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
           </span>
@@ -342,7 +366,7 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
-              {TRACKABLE_STATUSES.includes(reservation.status) && (
+              {!hideTrackLink && TRACKABLE_STATUSES.includes(reservation.status) && (
                 <Link
                   to={`/entregas/${reservation.id}`}
                   className="button-secondary reservation-track"
