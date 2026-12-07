@@ -19,6 +19,7 @@ import {
   upsertDemoDemand,
   upsertDemoItems,
   upsertDemoModerations,
+  upsertDemoNotifications,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
@@ -26,6 +27,7 @@ import {
   upsertDemoRiderJobs,
 } from '../../prisma/demoSeed.js';
 import { prisma } from '../../src/repositories/prisma.js';
+import { notifyOwnersWithoutRider } from '../../src/services/noRiderService.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
 import { resetDb } from '../helpers/db.js';
@@ -241,6 +243,35 @@ describe('solicitudes de la demo', () => {
         }),
       ).toBeGreaterThan(0);
     }
+  });
+
+  // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+  it('crea los avisos de la campana de cada solicitud, sin leer y leídos, y al repetir no los duplica', async () => {
+    const userIds = await seedWithReservations();
+
+    const created = await upsertDemoNotifications(prisma, userIds, TODAY);
+    await upsertDemoNotifications(prisma, userIds, TODAY);
+
+    expect(await prisma.notification.count()).toBe(created);
+    expect(created).toBeGreaterThanOrEqual(DEMO_RESERVATIONS.length - 1);
+    const unread = await prisma.notification.count({ where: { read: false } });
+    expect(unread).toBeGreaterThan(0);
+    expect(unread).toBeLessThan(created);
+    const pending = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'pending', renterId: userIds[1] },
+      include: { item: { include: { owner: true } } },
+    });
+    expect(
+      await prisma.notification.findFirst({
+        where: { reservationId: pending.id },
+        select: { userId: true, type: true, message: true, read: true },
+      }),
+    ).toEqual({
+      userId: pending.item.ownerId,
+      type: 'request_received',
+      message: `${DEMO_USERS[1]!.username} te ha enviado una solicitud de ${pending.item.title}`,
+      read: false,
+    });
   });
 
   it('se puede repetir: no duplica y vuelve a dejar el estado del catálogo', async () => {
@@ -946,6 +977,57 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
 
     expect(await availableJobs()).toHaveLength(DEMO_RIDER_JOBS.length);
     expect(await prisma.reservation.count()).toBe(reservationCount);
+  });
+
+  // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 02/12/2026
+  it('empiezan mañana sin rider: el propietario recibe el aviso de «sin rider» (US-05.04, #479)', async () => {
+    const { ownerIds } = await seedJobs();
+    const coser = DEMO_RIDER_JOBS[0]!;
+    const owner = ownerIds[coser.item.owner]!;
+
+    expect(coser.startInDays).toBe(1);
+    await notifyOwnersWithoutRider(owner, TODAY);
+    await notifyOwnersWithoutRider(owner, TODAY);
+
+    const notices = await prisma.notification.findMany({
+      where: { userId: owner, type: 'delivery_no_rider' },
+    });
+    expect(notices.map(({ message }) => message)).toEqual([
+      `Ningún rider ha aceptado la entrega de ${coser.item.title}`,
+    ]);
+  });
+
+  it('repetir el seed borra la oferta y el aviso, y vuelve a salir (US-05.04, #479)', async () => {
+    const { ownerIds, neighbourIds } = await seedJobs();
+    const coser = DEMO_RIDER_JOBS[0]!;
+    const owner = ownerIds[coser.item.owner]!;
+    await notifyOwnersWithoutRider(owner, TODAY);
+    await prisma.delivery.updateMany({
+      where: { reservation: { item: { title: coser.item.title } } },
+      data: { offeredModes: ['home'], offeredAt: TODAY },
+    });
+
+    await upsertDemoRiderJobs(prisma, ownerIds, neighbourIds, TODAY);
+
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: { reservation: { item: { title: coser.item.title } } },
+    });
+    expect(delivery).toMatchObject({
+      offeredModes: [],
+      offeredAt: null,
+      noRiderNoticeAt: null,
+    });
+    expect(
+      await prisma.notification.count({
+        where: { userId: owner, type: 'delivery_no_rider' },
+      }),
+    ).toBe(0);
+    await notifyOwnersWithoutRider(owner, TODAY);
+    expect(
+      await prisma.notification.count({
+        where: { userId: owner, type: 'delivery_no_rider' },
+      }),
+    ).toBe(1);
   });
 
   it('falla con un mensaje claro si faltan los vecinos', async () => {

@@ -241,6 +241,9 @@ URL base en local: `http://localhost:3000/api`. Todas las peticiones y respuesta
 | `POST` | `/reservas/:id/rechazar` | Privado (propietario) | Rechaza una solicitud pendiente |
 | `POST` | `/objetos/:id/fotos/subida` | Privado (propietario) | Da una URL para subir una foto del objeto |
 | `POST` | `/objetos/:id/fotos` | Privado (propietario) | Confirma una foto subida y la guarda |
+| `POST` | `/reservas/:id/otra-entrega/ofrecer` | Privado (propietario) | Ofrece otra entrega (casa del propietario o punto de recogida) cuando ningún rider acepta ([detalle](docs/modelo-datos.md#otra-entrega-si-ningún-rider-acepta-sprint-3--us-0504--479)) |
+| `GET` | `/notificaciones` | Privado | Devuelve las notificaciones de la campana y cuántas hay sin leer ([detalle](docs/modelo-datos.md#tabla-notificacion-sprint-3--us-0603--71)) |
+| `PATCH` | `/notificaciones/:id/leida` | Privado | Marca una notificación propia como leída |
 
 ### `GET /health`
 
@@ -400,6 +403,20 @@ Respuesta `200`:
 ```
 
 `status` puede ser `pending`, `accepted`, `rejected`, `cancelled`, `paid`, `in_progress` o `finished`. `401` si el token falta, no es válido o ha caducado.
+
+Desde US-05.04 (#479), cada solicitud lleva también `deliveryOffer` (`{ "modes": ["home", "pickup_point"], "offeredAt": "…" }` si el propietario ha ofrecido otra entrega; `null` si no) y las de `received` añaden `noRider`, `canOfferDelivery` y `canOfferHome` (booleanos; ver [la sección de otra entrega](docs/modelo-datos.md#otra-entrega-si-ningún-rider-acepta-sprint-3--us-0504--479)). Al leer, si alguna solicitud del usuario cumple las condiciones de «sin rider», se crea su aviso en la campana.
+
+### `POST /reservas/:id/otra-entrega/ofrecer` (privado, solo el propietario)
+
+Ofrece al arrendatario otra entrega cuando ningún rider ha aceptado la entrega a menos de 24 h del inicio. Cuerpo: `{ "modes": ["home", "pickup_point"] }` (uno o los dos). Respuesta `200`: la solicitud como sale en `received`, con `deliveryOffer`.
+
+| Código | Cuándo | `field` |
+|---|---|---|
+| `400` | Sin modos, repetidos o con otro modo («Elige al menos un modo de entrega.»); o `home` con el objeto sin dirección («Añade tu dirección en "Editar" para ofrecer este modo.») | `modes` |
+| `401` | No hay sesión | — |
+| `403` | No eres el propietario | — |
+| `404` | La reserva no existe | — |
+| `409` | Un rider ya la ha aceptado («Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.»), ya se ofreció otra entrega, o la solicitud ya no lo necesita | — |
 
 ### `POST /reservas` (privado)
 
