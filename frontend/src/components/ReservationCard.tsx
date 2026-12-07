@@ -15,6 +15,7 @@ import {
 } from '../services/reservationService';
 import { TRACKABLE_STATUSES } from '../utils/deliveryChoice';
 import { getDeliveryOfferState } from '../utils/deliveryOffer';
+import { statusLabels, statusStyles, UNKNOWN_STATUS_STYLE } from '../utils/reservationStatus';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -40,32 +41,6 @@ const priceFormatter = new Intl.NumberFormat('es-ES', {
   style: 'currency',
   currency: 'EUR',
 });
-
-const statusLabels: Record<ReservationStatus, string> = {
-  pending: 'Pendiente',
-  accepted: 'Aceptada',
-  rejected: 'Rechazada',
-  cancelled: 'Cancelada',
-  expired: 'Caducada',
-  paid: 'Pagada',
-  in_progress: 'En curso',
-  finished: 'Finalizada',
-};
-
-type StatusStyle = { badge: string; icon: IconName };
-
-const statusStyles: Record<ReservationStatus, StatusStyle> = {
-  pending: { badge: 'badge-warning', icon: 'hourglass_top' },
-  accepted: { badge: 'badge-success', icon: 'check_circle' },
-  rejected: { badge: 'badge-error', icon: 'cancel' },
-  cancelled: { badge: 'badge-neutral', icon: 'do_not_disturb_on' },
-  expired: { badge: 'badge-neutral', icon: 'schedule' },
-  paid: { badge: 'badge-success', icon: 'payments' },
-  in_progress: { badge: 'badge-success', icon: 'swap_horiz' },
-  finished: { badge: 'badge-neutral', icon: 'task_alt' },
-};
-
-const UNKNOWN_STATUS_STYLE: StatusStyle = { badge: 'badge-neutral', icon: 'info' };
 
 function parseLocalDate(date: string): Date {
   const [year, month, day] = date.slice(0, 10).split('-').map(Number);
