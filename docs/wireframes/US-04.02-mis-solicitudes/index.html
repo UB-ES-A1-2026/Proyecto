@@ -179,14 +179,15 @@
               </div>
               <div>
                 <h4>Recibidas <span class="wf-chip">2</span><span class="wf-marca">4</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Altavoz Bluetooth JBL</strong><span class="wf-chip">Rechazada</span><span>▾</span></div>
-                  <p class="wf-ayuda">7–8 nov. 2026</p>
-                </div>
-                <p class="wf-texto"></p>
+                <p class="wf-texto"><strong>Tienes 1 solicitud por responder.</strong><span class="wf-marca">5</span></p>
                 <div class="wf-tarjeta">
                   <div class="wf-fila"><strong>Proyector Full HD</strong><span class="wf-chip">Pendiente</span><span>▾</span></div>
                   <p class="wf-ayuda">9 nov. 2026<span class="wf-marca">3</span></p>
+                </div>
+                <p class="wf-texto"></p>
+                <div class="wf-tarjeta">
+                  <div class="wf-fila"><strong>Altavoz Bluetooth JBL</strong><span class="wf-chip">Rechazada</span><span>▾</span></div>
+                  <p class="wf-ayuda">7–8 nov. 2026</p>
                 </div>
               </div>
             </div>
@@ -220,16 +221,17 @@
             <p class="wf-texto"></p>
             <div>
               <h4>Recibidas <span class="wf-chip">2</span></h4>
-              <div class="wf-tarjeta">
-                <strong>Altavoz Bluetooth JBL</strong>
-                <p class="wf-ayuda">7–8 nov. 2026</p>
-                <div class="wf-fila"><span class="wf-chip">Rechazada</span><span>▾</span></div>
-              </div>
-              <p class="wf-texto"></p>
+              <p class="wf-texto"><strong>Tienes 1 solicitud por responder.</strong></p>
               <div class="wf-tarjeta">
                 <strong>Proyector Full HD</strong>
                 <p class="wf-ayuda">9 nov. 2026</p>
                 <div class="wf-fila"><span class="wf-chip">Pendiente</span><span>▾</span></div>
+              </div>
+              <p class="wf-texto"></p>
+              <div class="wf-tarjeta">
+                <strong>Altavoz Bluetooth JBL</strong>
+                <p class="wf-ayuda">7–8 nov. 2026</p>
+                <div class="wf-fila"><span class="wf-chip">Rechazada</span><span>▾</span></div>
               </div>
             </div>
           </div>
@@ -240,7 +242,9 @@
         <li>Los datos vienen de <code>GET /api/usuarios/me/reservas</code> (#123). «Enviadas» son las que he pedido yo; el número es cuántas hay. En el móvil, una columna debajo de otra y el estado bajo las fechas.</li>
         <li>Los estados posibles son Pendiente, Aceptada, Rechazada, Cancelada, Pagada, En curso y Finalizada.</li>
         <li>Un rango de un solo día se ve con una sola fecha. Si no, «18–19 nov. 2026» o, entre meses, «30 nov. 2026–2 dic. 2026».</li>
-        <li>«Recibidas» son las de mis objetos. En las dos columnas salen de la más nueva a la más antigua.</li>
+        <li>«Enviadas» salen de la más nueva a la más antigua.</li>
+        <li>«Recibidas» son las de mis objetos (US-04.08, #534). Primero las pendientes, de la que caduca antes a la que caduca después; después las activas (aceptadas, pagadas, en curso) y por último las terminadas (finalizadas, rechazadas, canceladas, caducadas), cada grupo de la más nueva a la más antigua.</li>
+        <li>Encima de «Recibidas» se lee «Tienes {n} solicitudes por responder.» («Tienes 1 solicitud por responder.» si hay una). Sin pendientes no sale.</li>
       </ol>
     </section>
 
