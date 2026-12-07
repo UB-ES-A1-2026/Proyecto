@@ -24,6 +24,7 @@ export interface MyItem {
   title: string;
   dailyPrice: string;
   neighborhood: string;
+  category: { id: string; name: string };
   // Solo se devuelve en «Mis objetos», que ve únicamente su propietario (US-05.01, #281).
   address: string | null;
   status: ItemStatus;

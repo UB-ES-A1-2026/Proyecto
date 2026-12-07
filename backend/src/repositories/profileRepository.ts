@@ -22,6 +22,7 @@ export function findPublicProfile(userId: string) {
           title: true,
           dailyPrice: true,
           neighborhood: true,
+          category: { select: { id: true, name: true } },
         },
       },
     },

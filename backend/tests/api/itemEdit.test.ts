@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
-import { createTestItem } from '../helpers/items.js';
+import { createTestItem, getTestCategory } from '../helpers/items.js';
 import {
   createTestAdmin,
   createTestUser,
@@ -79,6 +79,7 @@ describe('GET /api/usuarios/me/objetos', () => {
     const { ana, token } = await setUp();
     await prisma.item.deleteMany();
     const item = await createTestItem(ana.id, { dailyPrice: 5.5 });
+    const category = await getTestCategory();
 
     const response = await getMyItems(token);
 
@@ -88,6 +89,7 @@ describe('GET /api/usuarios/me/objetos', () => {
         title: item.title,
         dailyPrice: '5.50',
         neighborhood: item.neighborhood,
+        category: { id: category.id, name: 'Herramientas y bricolaje' },
         address: null,
         status: 'published',
         photo: null,
