@@ -173,12 +173,11 @@ body:has(.chat-page) .app-footer {
 }
 
 @media (max-width: 480px) {
-  .chat-context-link {
-    flex-basis: 100%;
-    padding-left: calc(2.75rem + var(--space-md));
+  .chat-context-status {
+    margin-left: calc(2.75rem + var(--space-md));
   }
 
-  .chat-context-status {
+  .chat-context-link {
     margin-left: auto;
   }
 }
@@ -425,6 +424,11 @@ body:has(.chat-page) .app-footer {
   border: var(--border-width) solid var(--color-border);
   border-radius: 1.375rem;
   resize: none;
+}
+
+.chat-input:focus-visible {
+  border-color: var(--color-primary);
+  outline-offset: 0;
 }
 
 .chat-input::placeholder {

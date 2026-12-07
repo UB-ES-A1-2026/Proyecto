@@ -257,7 +257,8 @@ function ConversationView({ id }: { id: string }) {
     enabled: state.status !== 'not-found',
   });
 
-  // Baja hasta el último mensaje al cargar, al enviar y cuando la persona ya estaba abajo.
+  // Baja hasta el último mensaje al cargar, al enviar y cuando la persona ya estaba abajo. También al
+  // llegar la tarjeta del objeto o la reserva, que cambia la altura del listado.
   useLayoutEffect(() => {
     const log = logRef.current;
     if (!log || !stickToBottom.current) return;
@@ -270,7 +271,7 @@ function ConversationView({ id }: { id: string }) {
     } else {
       log.scrollTop = log.scrollHeight;
     }
-  }, [messages, state.status]);
+  }, [messages, state.status, extras]);
 
   useEffect(() => {
     if (state.status === 'not-found') headingRef.current?.focus();
