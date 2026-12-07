@@ -34,7 +34,6 @@ export type PublicProfile = {
     title: string;
     dailyPrice: string;
     neighborhood: string;
-    category: { id: string; name: string };
     photo: string | null;
   }[];
   // Solo es true si lo mira el propio usuario.

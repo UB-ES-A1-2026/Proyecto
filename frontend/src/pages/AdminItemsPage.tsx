@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminWithdrawItemDialog } from '../components/AdminWithdrawItemDialog';
 import { Icon } from '../components/Icon';
-import { ItemPhotoPlaceholder } from '../components/ItemPhotoPlaceholder';
 import { ApiError } from '../services/apiClient';
 import { getCategories, type Category } from '../services/categoryService';
 import { searchItems, type SearchItem, type SearchResponse } from '../services/searchService';
@@ -179,11 +178,7 @@ export function AdminItemsPage() {
                     <td data-label="Objeto">
                       <span className="admin-cell-object">
                         <span className="admin-row-thumb" aria-hidden="true">
-                          {item.photo ? (
-                            <img src={item.photo} alt="" />
-                          ) : (
-                            <ItemPhotoPlaceholder categoryName={item.category.name} />
-                          )}
+                          {item.photo ? <img src={item.photo} alt="" /> : <Icon name="image" />}
                         </span>
                         <span className="admin-cell-title">{item.title}</span>
                       </span>

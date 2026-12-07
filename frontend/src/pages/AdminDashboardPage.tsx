@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAdminData } from '../components/adminData';
 import { Icon, type IconName } from '../components/Icon';
-import { ItemPhotoPlaceholder } from '../components/ItemPhotoPlaceholder';
 import { searchItems, type SearchResponse } from '../services/searchService';
 import { VEHICLE_LABELS } from '../utils/riderLabels';
 
@@ -164,11 +163,7 @@ export function AdminDashboardPage() {
               {items.items.slice(0, RECENT_COUNT).map((item) => (
                 <li key={item.id} className="admin-row">
                   <span className="admin-row-thumb" aria-hidden="true">
-                    {item.photo ? (
-                      <img src={item.photo} alt="" />
-                    ) : (
-                      <ItemPhotoPlaceholder categoryName={item.category.name} />
-                    )}
+                    {item.photo ? <img src={item.photo} alt="" /> : <Icon name="image" />}
                   </span>
                   <span className="admin-row-main">
                     <Link to={`/objetos/${item.id}`} className="admin-row-title">

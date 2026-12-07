@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
-import { ItemPhotoPlaceholder } from '../components/ItemPhotoPlaceholder';
 import { RentalRequest } from '../components/RentalRequest';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { getItemDetail, type ItemDetail } from '../services/itemService';
+import { categoryIcon } from '../utils/categoryIcons';
 import { formatPrice } from '../utils/rental';
 import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
 
@@ -44,9 +44,10 @@ function ItemGallery({
 
   if (photos.length === 0) {
     return (
-      <ItemPhotoPlaceholder className="item-gallery-empty" categoryName={category.name} size="3rem">
+      <div className="item-gallery-empty">
+        <Icon name={categoryIcon(category.name)} size="3rem" />
         <p>Este objeto no tiene fotos.</p>
-      </ItemPhotoPlaceholder>
+      </div>
     );
   }
 

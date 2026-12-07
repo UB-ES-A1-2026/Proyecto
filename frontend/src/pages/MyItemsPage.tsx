@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { EditItemDialog } from '../components/EditItemDialog';
 import { Icon } from '../components/Icon';
-import { ItemPhotoPlaceholder } from '../components/ItemPhotoPlaceholder';
 import { WithdrawItemDialog } from '../components/WithdrawItemDialog';
 import { useAuth } from '../context/useAuth';
 import { WITHDRAW_REASONS } from '../services/adminItemService';
@@ -118,7 +117,6 @@ export function MyItemsPage() {
                 ...item,
                 title: saved.title,
                 dailyPrice: saved.dailyPrice,
-                category: saved.category,
                 status: saved.status,
                 photo: saved.photos[0]?.url ?? item.photo,
               }
@@ -310,11 +308,7 @@ export function MyItemsPage() {
                       className={`item-row card item-row-${item.status}${isSelected ? ' is-selected' : ''}`}
                     >
                       <div className="item-photo" aria-hidden="true">
-                        {item.photo ? (
-                          <img src={item.photo} alt="" />
-                        ) : (
-                          <ItemPhotoPlaceholder categoryName={item.category?.name} />
-                        )}
+                        {item.photo ? <img src={item.photo} alt="" /> : <Icon name="image" />}
                       </div>
                       <div className="item-info">
                         <div className="item-heading">
@@ -349,7 +343,7 @@ export function MyItemsPage() {
                   {selectedItem.photo ? (
                     <img src={selectedItem.photo} alt="" />
                   ) : (
-                    <ItemPhotoPlaceholder categoryName={selectedItem.category?.name} />
+                    <Icon name="image" />
                   )}
                 </div>
                 <div className="item-heading">
@@ -391,11 +385,7 @@ export function MyItemsPage() {
               {visibleItems.map((item) => (
                 <li key={item.id} className={`item-row card item-row-${item.status}`}>
                   <div className="item-photo" aria-hidden="true">
-                    {item.photo ? (
-                      <img src={item.photo} alt="" />
-                    ) : (
-                      <ItemPhotoPlaceholder categoryName={item.category?.name} />
-                    )}
+                    {item.photo ? <img src={item.photo} alt="" /> : <Icon name="image" />}
                   </div>
                   <div className="item-info">
                     <div className="item-heading">

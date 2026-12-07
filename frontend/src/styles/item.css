@@ -129,12 +129,17 @@
 
 /* Sin fotos el hueco es más bajo que la galería (3 / 2): ya no es un bloque vacío enorme. */
 .item-gallery-empty {
+  display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  align-items: center;
+  justify-content: center;
   aspect-ratio: 3 / 1;
   min-height: 9rem;
   padding: var(--space-lg);
+  color: var(--color-primary);
   text-align: center;
+  background: linear-gradient(135deg, var(--color-surface), var(--color-primary-soft));
   border-radius: var(--radius-large);
 }
 
