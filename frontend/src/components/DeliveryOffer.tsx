@@ -46,6 +46,9 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
   const pickupCheckboxRef = useRef<HTMLInputElement>(null);
   const waitingRef = useRef<HTMLDivElement>(null);
   const justOffered = useRef(false);
+  // Guarda síncrona: dos envíos en el mismo instante (Intro dos veces) solo mandan una petición.
+  const sending = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const hintId = useId();
   const errorId = useId();
@@ -85,6 +88,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (sending.current) return;
     const modes = (['home', 'pickup_point'] as const).filter(
       (mode) => selected[mode] && (mode !== 'home' || canOfferHome),
     );
@@ -94,6 +98,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
       return;
     }
 
+    sending.current = true;
     setSubmitting(true);
     setRequestError(null);
     setModesError(null);
@@ -103,6 +108,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
       setOpen(false);
       onOffered(updated);
     } catch (error: unknown) {
+      justOffered.current = false;
       if (error instanceof ApiError && error.status === 401) {
         clearSession();
         return;
@@ -119,8 +125,24 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
         setRequestError(UNEXPECTED_MESSAGE);
       }
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
+  }
+
+  // Al cerrar el aviso, el foco no se pierde: va al botón, al estado o, si ya no hay nada de eso
+  // (un rider aceptó), a la tarjeta.
+  function dismissError() {
+    // La tarjeta se busca antes: sin aviso ni estado, este bloque desaparece del DOM.
+    const card = rootRef.current?.closest<HTMLElement>('article');
+    setRequestError(null);
+    setTimeout(() => {
+      const target = offerButtonRef.current ?? waitingRef.current ?? card;
+      if (target && !target.hasAttribute('tabindex') && target.tagName !== 'BUTTON') {
+        target.tabIndex = -1;
+      }
+      target?.focus();
+    }, 0);
   }
 
   const errorNotice = requestError && (
@@ -131,19 +153,21 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
         type="button"
         className="delivery-offer-dismiss"
         aria-label="Cerrar aviso"
-        onClick={() => setRequestError(null)}
+        onClick={dismissError}
       >
         <Icon name="close" size="1rem" />
       </button>
     </p>
   );
 
-  if (state === null) return errorNotice || null;
+  if (state === null) {
+    return errorNotice ? <div ref={rootRef}>{errorNotice}</div> : null;
+  }
 
   const hoursLeft = state === 'notice' ? hoursUntilStart(reservation.startDate) : null;
 
   return (
-    <div className="delivery-offer">
+    <div ref={rootRef} className="delivery-offer">
       {errorNotice}
       {state === 'notice' && (
         <>
