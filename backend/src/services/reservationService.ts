@@ -1,5 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 03/11/2026
 import { Prisma, type ReservationStatus } from '@prisma/client';
+import { notify } from './notificationService.js';
+import { requestReceived } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import { findPickupPointById } from '../repositories/pickupPointRepository.js';
 import {
@@ -326,6 +328,7 @@ export async function createReservation(
     throw conflictError(result.outcome);
   }
 
+  await notify(requestReceived(result.reservation));
   return toReservationDetail(result.reservation, 'renter');
 }
 

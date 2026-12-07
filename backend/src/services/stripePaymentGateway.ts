@@ -151,7 +151,7 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // Idempotente: el reembolso se hace dentro de una transacción de BD y, si Stripe devuelve el
     // dinero pero falla el commit, el reintento no debe devolverlo otra vez. Dos defensas: una
     // clave de idempotencia determinista y, antes de crear, buscar un reembolso igual ya hecho.
-    async refund(reference, amountCents) {
+    async refund(reference, amountCents, kind) {
       try {
         const existing = await client.refunds.list({
           payment_intent: reference,
@@ -173,7 +173,15 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           ) {
             return;
           }
-        } else if (active.some((refund) => refund.amount === amountCents)) {
+        } else if (
+          // Solo cuenta un reembolso del mismo tipo: la tarifa del rider devuelta antes no es el
+          // reembolso del alquiler aunque tenga el mismo importe.
+          active.some(
+            (refund) =>
+              refund.amount === amountCents &&
+              (refund.metadata?.kind ?? undefined) === kind,
+          )
+        ) {
           return;
         }
 
@@ -181,8 +189,11 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           {
             payment_intent: reference,
             ...(amountCents === undefined ? {} : { amount: amountCents }),
+            ...(kind ? { metadata: { kind } } : {}),
           },
-          { idempotencyKey: `refund_${reference}_${amountCents ?? 'full'}` },
+          {
+            idempotencyKey: `refund_${reference}_${amountCents ?? 'full'}${kind ? `_${kind}` : ''}`,
+          },
         );
       } catch (error) {
         throw translateError(error);

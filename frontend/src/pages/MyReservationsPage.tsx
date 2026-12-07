@@ -1,6 +1,8 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
+import { DeliveryChoice } from '../components/DeliveryChoice';
+import { DeliveryOffer } from '../components/DeliveryOffer';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
 import { ReservationCard } from '../components/ReservationCard';
@@ -8,6 +10,7 @@ import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import { getDeliveryChoiceState } from '../utils/deliveryChoice';
 import type { DecidedReservation } from '../services/reservationDecisionService';
 import {
   getMyReservations,
@@ -57,11 +60,13 @@ function ReservationSection({
 function ReservationsMasterDetail({
   reservations,
   renderActions,
+  renderDeliveryOffer,
   justCancelledId,
   onSelect,
 }: {
   reservations: MyReservations;
   renderActions: (reservation: Reservation, role: 'sent' | 'received') => ReactNode;
+  renderDeliveryOffer: (reservation: Reservation, role: 'sent' | 'received') => ReactNode;
   justCancelledId: string | null;
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
@@ -125,6 +130,10 @@ function ReservationsMasterDetail({
             role={selected.role}
             view="detail"
             justCancelled={selected.reservation.id === justCancelledId}
+            deliveryOffer={renderDeliveryOffer(selected.reservation, selected.role)}
+            hideTrackLink={
+              selected.role === 'sent' && getDeliveryChoiceState(selected.reservation) === 'chosen'
+            }
           >
             {renderActions(selected.reservation, selected.role)}
           </ReservationCard>
@@ -157,6 +166,8 @@ export function MyReservationsPage() {
 
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
+  // Lo devuelto del rider al elegir otra entrega, por solicitud: sobrevive a plegar la tarjeta.
+  const [refundedById, setRefundedById] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!token) return;
@@ -216,6 +227,57 @@ export function MyReservationsPage() {
       .catch(() => undefined);
   }
 
+  // Ofrecer otra entrega (US-05.04, #509): al enviar, la solicitud pasa a «Esperando…» con lo que
+  // responde la API, sin volver a pedir la lista.
+  function handleOffered(updated: Reservation) {
+    setReservations(
+      (current) =>
+        current && {
+          ...current,
+          received: current.received.map((reservation) =>
+            reservation.id === updated.id ? updated : reservation,
+          ),
+        },
+    );
+  }
+
+  // Elegir otra entrega (US-05.05, #510): al confirmar, la solicitud pasa al resumen con lo que
+  // responde la API, sin volver a pedir la lista.
+  function handleChosen(updated: Reservation, refunded: number) {
+    setRefundedById((current) => ({ ...current, [updated.id]: refunded }));
+    setReservations(
+      (current) =>
+        current && {
+          ...current,
+          sent: current.sent.map((reservation) =>
+            reservation.id === updated.id ? updated : reservation,
+          ),
+        },
+    );
+  }
+
+  // La línea de tiempo y los avisos de «otra entrega»: el propietario ofrece en «Recibidas» y el
+  // arrendatario elige en «Enviadas».
+  function renderDeliveryOffer(reservation: Reservation, role: 'sent' | 'received') {
+    if (role === 'sent') {
+      return (
+        <DeliveryChoice
+          reservation={reservation}
+          onChosen={handleChosen}
+          refunded={refundedById[reservation.id] ?? null}
+          onOutdated={refreshReservations}
+        />
+      );
+    }
+    return (
+      <DeliveryOffer
+        reservation={reservation}
+        onOffered={handleOffered}
+        onOutdated={refreshReservations}
+      />
+    );
+  }
+
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
   // ancha: aceptar y rechazar en las recibidas, y cancelar en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
@@ -264,6 +326,7 @@ export function MyReservationsPage() {
         <ReservationsMasterDetail
           reservations={reservations}
           renderActions={renderActions}
+          renderDeliveryOffer={renderDeliveryOffer}
           justCancelledId={justCancelledId}
           onSelect={() => setJustCancelledId(null)}
         />
@@ -282,6 +345,8 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="sent"
                 justCancelled={reservation.id === justCancelledId}
+                deliveryOffer={renderDeliveryOffer(reservation, 'sent')}
+                hideTrackLink={getDeliveryChoiceState(reservation) === 'chosen'}
               >
                 {renderActions(reservation, 'sent')}
               </ReservationCard>
@@ -300,6 +365,7 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="received"
                 justCancelled={reservation.id === justCancelledId}
+                deliveryOffer={renderDeliveryOffer(reservation, 'received')}
               >
                 {renderActions(reservation, 'received')}
               </ReservationCard>

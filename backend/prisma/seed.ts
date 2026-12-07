@@ -9,12 +9,14 @@ import {
   DEV_USERS,
   upsertDemoItems,
   upsertDemoModerations,
+  upsertDemoNotifications,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
+  upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
 } from './demoSeed.js';
 
@@ -40,6 +42,8 @@ async function main(): Promise<void> {
     brunoId,
     anaId,
   ]);
+  // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
+  await upsertDemoNotifications(prisma, [anaId, brunoId, anaId]);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,
@@ -54,6 +58,12 @@ async function main(): Promise<void> {
     [anaId, brunoId, anaId],
     neighbourIds,
   );
+  // Una reserva con otra entrega ya ofrecida, de vecino4 a ana (US-05.05, #480).
+  const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+  );
 
   // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
   // Cuatro cuentas de rider (US-10.03, US-11.03 y US-10.01): carla pendiente, dani y oscar
@@ -63,7 +73,7 @@ async function main(): Promise<void> {
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
 
   console.info(
-    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs} solicitudes`,
+    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
   );
 }
 

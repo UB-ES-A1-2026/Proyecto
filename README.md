@@ -241,6 +241,10 @@ URL base en local: `http://localhost:3000/api`. Todas las peticiones y respuesta
 | `POST` | `/reservas/:id/rechazar` | Privado (propietario) | Rechaza una solicitud pendiente |
 | `POST` | `/objetos/:id/fotos/subida` | Privado (propietario) | Da una URL para subir una foto del objeto |
 | `POST` | `/objetos/:id/fotos` | Privado (propietario) | Confirma una foto subida y la guarda |
+| `POST` | `/reservas/:id/otra-entrega/ofrecer` | Privado (propietario) | Ofrece otra entrega (casa del propietario o punto de recogida) cuando ningún rider acepta ([detalle](docs/modelo-datos.md#otra-entrega-si-ningún-rider-acepta-sprint-3--us-0504--479)) |
+| `POST` | `/reservas/:id/otra-entrega/elegir` | Privado (arrendatario) | Elige una de las otras entregas que ha ofrecido el propietario y recupera la tarifa del rider ([detalle](docs/modelo-datos.md#elegir-la-otra-entrega-sprint-3--us-0505--480)) |
+| `GET` | `/notificaciones` | Privado | Devuelve las notificaciones de la campana y cuántas hay sin leer ([detalle](docs/modelo-datos.md#tabla-notificacion-sprint-3--us-0603--71)) |
+| `PATCH` | `/notificaciones/:id/leida` | Privado | Marca una notificación propia como leída |
 
 ### `GET /health`
 
@@ -400,6 +404,37 @@ Respuesta `200`:
 ```
 
 `status` puede ser `pending`, `accepted`, `rejected`, `cancelled`, `paid`, `in_progress` o `finished`. `401` si el token falta, no es válido o ha caducado.
+
+Desde US-05.04 (#479), cada solicitud lleva también `deliveryOffer` (`{ "modes": ["home", "pickup_point"], "offeredAt": "…" }` si el propietario ha ofrecido otra entrega; `null` si no) y las de `received` añaden `noRider`, `canOfferDelivery` y `canOfferHome` (booleanos; ver [la sección de otra entrega](docs/modelo-datos.md#otra-entrega-si-ningún-rider-acepta-sprint-3--us-0504--479)). Al leer, si alguna solicitud del usuario cumple las condiciones de «sin rider», se crea su aviso en la campana.
+
+### `POST /reservas/:id/otra-entrega/ofrecer` (privado, solo el propietario)
+
+Ofrece al arrendatario otra entrega cuando ningún rider ha aceptado la entrega a menos de 24 h del inicio. Cuerpo: `{ "modes": ["home", "pickup_point"] }` (uno o los dos). Respuesta `200`: la solicitud como sale en `received`, con `deliveryOffer`.
+
+| Código | Cuándo | `field` |
+|---|---|---|
+| `400` | Sin modos, repetidos o con otro modo («Elige al menos un modo de entrega.»); o `home` con el objeto sin dirección («Añade tu dirección en "Editar" para ofrecer este modo.») | `modes` |
+| `401` | No hay sesión | — |
+| `403` | No eres el propietario | — |
+| `404` | La reserva no existe | — |
+| `409` | Un rider ya la ha aceptado («Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.»), ya se ofreció otra entrega, o la solicitud ya no lo necesita | — |
+
+Desde US-05.05 (#480), cada solicitud lleva también `canChooseDelivery` (booleano): es el arrendatario, hay una oferta sin elegir y el alquiler aún no ha empezado (enseña «Elegir entrega»). Al leer, las solicitudes con la oferta sin elegir cuyo inicio ya ha pasado se cancelan solas, con todo devuelto (`status: "cancelled"`, `cancellationReason: "delivery_not_chosen"`).
+
+### `POST /reservas/:id/otra-entrega/elegir` (privado, solo el arrendatario)
+
+Elige una de las otras entregas que ha ofrecido el propietario. Cuerpo: `{ "mode": "home" | "pickup_point", "pickupPointId": "…" }` (`pickupPointId` solo con `pickup_point`). Respuesta `200`: la solicitud como sale en `sent` (con `deliveryOffer` conservado, `canChooseDelivery: false`, `deliveryAmount: "0.00"`) y `refundedAmount`, la tarifa del rider devuelta (`"5.00"`; `"0.00"` si no había pago).
+
+| Código | Cuándo | `field` |
+|---|---|---|
+| `400` | Sin modo («Elige un modo de entrega.») | `mode` |
+| `400` | Un modo que el propietario no ha ofrecido | `mode` |
+| `400` | `pickup_point` sin punto o con un punto que no existe («Elige un punto de recogida.») | `pickupPointId` |
+| `401` | No hay sesión | — |
+| `403` | No eres el arrendatario | — |
+| `404` | La reserva no existe | — |
+| `409` | No hay otra entrega pendiente de elegir (o ya se eligió), la reserva ya ha empezado o está cancelada | — |
+| `502` | La pasarela no ha podido devolver la tarifa (no cambia nada; se puede reintentar) | — |
 
 ### `POST /reservas` (privado)
 

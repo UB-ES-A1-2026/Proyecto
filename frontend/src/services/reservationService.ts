@@ -1,6 +1,7 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { apiRequest } from './apiClient';
 import type { ReservationDelivery } from './deliveryService';
+import type { OfferableMode } from './deliveryOfferService';
 
 // «expired» (Caducada): el propietario no respondió a tiempo y se liberó el importe bloqueado
 // (pago al solicitar, US-07.01 #286).
@@ -51,6 +52,28 @@ export type Reservation = {
   receivedRating: Rating | null;
   // Solo en las canceladas (US-04.05, #309). Opcional hasta que el backend (#308) lo envíe.
   cancellation?: Cancellation | null;
+  // Por qué se canceló sin que lo pidiera nadie: «item_withdrawn» (objeto retirado) o, en US-05.04,
+  // «delivery_not_chosen» (el arrendatario no eligió otra entrega a tiempo).
+  cancellationReason?: CancellationReason | null;
+  // Solo en «Recibidas» (US-05.04, #479): lo que necesita el propietario para ofrecer otra entrega.
+  // Aceptada o pagada, por rider, sin rider, sin oferta y a menos de 24 h del inicio.
+  noRider?: boolean;
+  // Es el propietario y noRider: enseña «Ofrecer otra entrega».
+  canOfferDelivery?: boolean;
+  // El objeto tiene dirección: «Recoger en casa del propietario» se puede marcar.
+  canOfferHome?: boolean;
+  // Otra entrega que ofrece el propietario, o null si no ha ofrecido nada.
+  deliveryOffer?: DeliveryOffer | null;
+  // Solo en «Enviadas» (US-05.05, #480): es el arrendatario, hay una oferta sin elegir y la
+  // reserva aún no ha empezado: enseña «Elegir otra entrega».
+  canChooseDelivery?: boolean;
+};
+
+export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
+
+export type DeliveryOffer = {
+  modes: OfferableMode[];
+  offeredAt: string;
 };
 
 export type Rating = {

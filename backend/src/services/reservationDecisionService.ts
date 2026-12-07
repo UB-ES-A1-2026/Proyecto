@@ -1,5 +1,7 @@
 // Aceptar y rechazar solicitudes (US-04.03 y US-04.04, #125). El contrato está en el issue.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 02/11/2026; cobro y liberación (#343) revisado por Alex Matos, 17/11/2026
+import { notify } from './notificationService.js';
+import { requestAccepted, requestRejected } from './reservationNotices.js';
 import type { ReservationStatus } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
@@ -98,7 +100,12 @@ export async function acceptReservation(
     throw new AppError(409, EXPIRED_MESSAGE);
   }
 
-  return toReservationDetail(await findReservationDetail(id), 'owner');
+  const detail = await findReservationDetail(id);
+  await notify([
+    ...requestAccepted(detail),
+    ...requestRejected(result.rejected, detail.item.title),
+  ]);
+  return toReservationDetail(detail, 'owner');
 }
 
 export async function rejectReservation(
@@ -119,5 +126,7 @@ export async function rejectReservation(
     throw new AppError(409, NOT_PENDING_MESSAGE);
   }
 
-  return toReservationDetail(await findReservationDetail(id), 'owner');
+  const detail = await findReservationDetail(id);
+  await notify(requestRejected([detail], detail.item.title));
+  return toReservationDetail(detail, 'owner');
 }

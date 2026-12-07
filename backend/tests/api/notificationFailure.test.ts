@@ -1,0 +1,63 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../../src/app.js';
+import { prisma } from '../../src/repositories/prisma.js';
+import { resetDb } from '../helpers/db.js';
+import { createTestItem } from '../helpers/items.js';
+import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
+
+// Si no se puede guardar el aviso de la campana (US-06.03, #71), la acción que lo provoca se
+// completa igual: el aviso es secundario.
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+
+vi.mock(
+  '../../src/repositories/notificationRepository.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../src/repositories/notificationRepository.js')
+      >();
+    return {
+      ...actual,
+      insertNotifications: vi.fn().mockRejectedValue(new Error('BD caída')),
+    };
+  },
+);
+
+beforeEach(async () => {
+  await resetDb();
+});
+
+describe('si guardar el aviso falla', () => {
+  it('la solicitud se crea igual y se registra en el log', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const owner = await createTestUser();
+    await createTestUser({ username: 'bruno', email: 'bruno@rentit.test' });
+    const item = await createTestItem(owner.id, { homeDelivery: true });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'bruno@rentit.test', password: TEST_PASSWORD });
+
+    const response = await request(app)
+      .post('/api/reservas')
+      .set('Authorization', `Bearer ${login.body.token as string}`)
+      .send({
+        itemId: item.id,
+        startDate: '2027-03-10',
+        endDate: '2027-03-12',
+        confirmationTokenId: 'ctoken_ok',
+        deliveryMode: 'home',
+      });
+
+    expect(response.status).toBe(201);
+    expect(await prisma.reservation.count()).toBe(1);
+    expect(await prisma.notification.count()).toBe(0);
+    expect(consoleError).toHaveBeenCalledWith(
+      'No se han podido crear las notificaciones:',
+      'BD caída',
+    );
+    consoleError.mockRestore();
+  });
+});

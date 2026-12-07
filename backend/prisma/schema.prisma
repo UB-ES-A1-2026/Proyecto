@@ -50,6 +50,7 @@ model User {
   reviewedRiderApplications RiderApplication[] @relation("RiderReviewer")
   // Objetos que ha retirado este usuario (si es admin, US-11.03).
   moderatedItems            ItemModeration[]   @relation("ItemModerator")
+  notifications             Notification[]
 
   @@map("usuario")
 }
@@ -168,7 +169,9 @@ enum DeliveryStatus {
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
 enum CancellationReason {
-  item_withdrawn @map("objeto_retirado")
+  item_withdrawn      @map("objeto_retirado")
+  // US-05.05 (#480): el propietario ofreció otra entrega y el arrendatario no eligió antes del inicio.
+  delivery_not_chosen @map("entrega_sin_elegir")
 
   @@map("motivo_cancelacion")
 }
@@ -206,6 +209,7 @@ model Reservation {
   payment            Payment?
   ratings            Rating[]
   cancellation       Cancellation?
+  notifications      Notification[]
 
   @@index([itemId, status])
   @@index([renterId])
@@ -366,6 +370,13 @@ model Delivery {
   deliveredAt          DateTime?      @map("entregada_en")
   // «He devuelto el objeto»: la reserva pasa a «Finalizada».
   returnedAt           DateTime?      @map("devuelta_en")
+  // Otra entrega (US-05.04, #479). Modos que el propietario ofrece en lugar del rider (`home` o
+  // `pickup_point`); vacío = no hay oferta. US-05.05 (#446) deja elegir uno al arrendatario.
+  offeredModes         DeliveryMode[] @default([]) @map("modos_ofrecidos")
+  // Cuándo los ofreció. No nulo = espera a que el arrendatario elija; el trabajo sale de «Trabajos».
+  offeredAt            DateTime?      @map("oferta_en")
+  // Cuándo se avisó al propietario de que ningún rider aceptó (una sola vez por entrega).
+  noRiderNoticeAt      DateTime?      @map("aviso_sin_rider_en")
   createdAt            DateTime       @default(now()) @map("creada_en")
   // Restrict: las reservas son historial y no se borran; un punto de recogida en uso tampoco.
   reservation          Reservation    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
@@ -454,4 +465,40 @@ model Cancellation {
 
   @@index([cancelledById])
   @@map("cancelacion")
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+// Qué ha pasado: decide el texto y la pantalla a la que lleva la notificación (US-06.03, #71).
+enum NotificationType {
+  request_received    @map("solicitud_recibida") // al propietario
+  request_accepted    @map("solicitud_aceptada") // al arrendatario
+  request_rejected    @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
+  request_cancelled   @map("solicitud_cancelada") // a la otra parte
+  delivery_status     @map("estado_entrega") // la entrega cambia de estado
+  rating_received     @map("valoracion_recibida") // a quien valoran
+  delivery_no_rider   @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
+  delivery_offered    @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
+  delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
+  delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
+
+  @@map("tipo_notificacion")
+}
+
+// Avisos de la campana (US-06.03, #71). La pantalla a la que lleva no se guarda: la calcula la
+// API a partir del tipo y de la reserva, para no guardar rutas del frontend en la BD.
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @map("usuario_id") @db.Uuid
+  type          NotificationType @map("tipo")
+  message       String           @map("mensaje") @db.VarChar(300)
+  reservationId String?          @map("reserva_id") @db.Uuid
+  read          Boolean          @default(false) @map("leida")
+  createdAt     DateTime         @default(now()) @map("creada_en")
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservation   Reservation?     @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  // La lista de cada usuario, de la más reciente a la más antigua.
+  @@index([userId, createdAt])
+  @@index([reservationId])
+  @@map("notificacion")
 }

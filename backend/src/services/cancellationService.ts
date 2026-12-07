@@ -1,6 +1,8 @@
 // Cancelar una reserva con penalización (US-04.05, #308). Contrato propuesto en el issue y aceptado
 // por Alex: vista previa (GET) y cancelación (POST), con el mismo cálculo.
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 17/11/2026
+import { notify } from './notificationService.js';
+import { requestCancelled } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import {
   cancelIfAllowed,
@@ -106,7 +108,12 @@ async function callGateway(call: GatewayCall): Promise<void> {
 }
 
 async function moveMoney(plan: CancellationPlan): Promise<void> {
-  for (const call of plan.gatewayCalls) {
+  await runGatewayCalls(plan.gatewayCalls);
+}
+
+// También la usa la cancelación automática de US-05.05.
+export async function runGatewayCalls(calls: GatewayCall[]): Promise<void> {
+  for (const call of calls) {
     try {
       await callGateway(call);
     } catch (error) {
@@ -143,6 +150,7 @@ export async function cancelReservation(
 
   const detail = await findReservationDetail(id);
   notifyCancelled(detail, now);
+  await notify(requestCancelled(detail, userId));
   return toReservationDetail(detail, role);
 }
 
