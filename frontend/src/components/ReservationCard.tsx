@@ -7,6 +7,7 @@ import {
   type ReservationDelivery,
 } from '../services/deliveryService';
 import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
+import { getDeliveryOfferState } from '../utils/deliveryOffer';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -203,10 +204,13 @@ function ReservationSummary({
   reservation,
   status,
   badge,
+  actionChip,
 }: {
   reservation: Reservation;
   status: string;
   badge: string;
+  // Algo que hacer en la solicitud (US-05.04): «Sin rider» o «Esperando elección».
+  actionChip?: { label: string; tone: 'accent' | 'neutral' } | null;
 }) {
   return (
     <>
@@ -218,8 +222,17 @@ function ReservationSummary({
         </span>
       </span>{' '}
       <span className="manage-visually-hidden">·</span>{' '}
-      <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
-        {status}
+      <span className="reservation-card-badges">
+        <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
+          {status}
+        </span>
+        {actionChip && (
+          <>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className={`badge delivery-chip is-${actionChip.tone}`}>{actionChip.label}</span>
+          </>
+        )}
       </span>
     </>
   );
@@ -261,6 +274,13 @@ export function ReservationCard({
     statusLabels[reservation.status as ReservationStatus] ?? String(reservation.status);
   const statusStyle = statusStyles[reservation.status as ReservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const requester = role === 'sent' ? reservation.owner.username : reservation.renter.username;
+  const offerState = role === 'received' ? getDeliveryOfferState(reservation) : null;
+  const actionChip =
+    offerState === 'notice'
+      ? ({ label: 'Sin rider', tone: 'accent' } as const)
+      : offerState === 'waiting'
+        ? ({ label: 'Esperando elección', tone: 'neutral' } as const)
+        : null;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
 
   return (
@@ -279,7 +299,12 @@ export function ReservationCard({
           aria-pressed={view === 'row' ? selected : undefined}
           onClick={() => (view === 'row' ? onSelect?.() : setExpanded((isExpanded) => !isExpanded))}
         >
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            actionChip={actionChip}
+          />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
           </span>

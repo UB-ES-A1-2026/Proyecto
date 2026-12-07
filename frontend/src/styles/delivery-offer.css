@@ -510,3 +510,95 @@
     animation: none;
   }
 }
+
+/* Estado y aviso de acción juntos en la cabecera de la tarjeta (también para US-05.05) */
+.reservation-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: status;
+  gap: var(--space-xs);
+  justify-self: start;
+}
+
+.reservation-card-badges .reservation-card-status {
+  grid-area: auto;
+}
+
+.delivery-chip {
+  white-space: nowrap;
+}
+
+.delivery-chip.is-accent {
+  color: var(--color-text);
+  background-color: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.delivery-chip.is-neutral {
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+/* Colores forzados (alto contraste): lo que se dibuja con fondos y bordes se mantiene a la vista. */
+@media (forced-colors: active) {
+  .delivery-step-dot {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background-color: Canvas;
+    border-color: CanvasText;
+  }
+
+  .delivery-step.is-done .delivery-step-dot,
+  .delivery-step.is-final .delivery-step-dot {
+    color: HighlightText;
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .delivery-step.is-current .delivery-step-dot {
+    color: Canvas;
+    background-color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: 0 0 0 3px Highlight;
+  }
+
+  .delivery-step.is-failed .delivery-step-dot {
+    color: Canvas;
+    background-color: LinkText;
+    border-color: LinkText;
+  }
+
+  .delivery-step::before,
+  .delivery-step::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  .offer-row input[type='checkbox'] {
+    forced-color-adjust: none;
+    background-color: Field;
+    border-color: ButtonText;
+  }
+
+  .offer-row input[type='checkbox']:checked {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .offer-row input[type='checkbox']::after {
+    border-color: HighlightText;
+  }
+
+  .offer-row input[type='checkbox']:disabled {
+    border-color: GrayText;
+  }
+
+  .offer-row:has(input:checked),
+  .offer-row:has(input:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+
+  .delivery-chip {
+    border: 1px solid CanvasText;
+  }
+}
