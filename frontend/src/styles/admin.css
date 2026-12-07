@@ -664,6 +664,25 @@ a.admin-row-title:hover {
   }
 }
 
+/* Móvil (US-11.05, #540): las secciones del menú en rejilla, todas a la vista y con su contador. */
+@media (max-width: 760px) {
+  .admin-sidebar {
+    /* Con la rejilla la barra ocupa varias filas: que se vaya al desplazarse, no tape el contenido. */
+    position: static;
+  }
+
+  .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+
+  .admin-nav-link {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 760px) {
   .admin-table thead {
     position: absolute;
