@@ -4,8 +4,9 @@
 // y los eventos son solo avisos. Los services de dominio llaman a `publish` DESPUÉS de guardar.
 import { randomBytes } from 'node:crypto';
 
-// 'notificacion.nueva': la campana (US-06.03, #71). Falta 'mensaje.nuevo' (US-06.01, S3).
-export type RealtimeEventType = 'entrega.estado' | 'notificacion.nueva';
+// 'notificacion.nueva': la campana (US-06.03, #71). 'mensaje.nuevo': el chat (US-06.01, #69).
+export type RealtimeEventType =
+  'entrega.estado' | 'notificacion.nueva' | 'mensaje.nuevo';
 
 export interface RealtimeMessage {
   id: string;

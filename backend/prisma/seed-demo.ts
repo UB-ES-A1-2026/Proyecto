@@ -20,6 +20,7 @@ import {
   assignDemoRider,
   upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
+  upsertDemoConversation,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
   const reservations = await upsertDemoReservations(prisma, ownerIds);
   // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
   await upsertDemoNotifications(prisma, ownerIds);
+  // El segundo usuario de la demo pregunta al primero por el taladro (US-06.01).
+  await upsertDemoConversation(prisma, ownerIds);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,

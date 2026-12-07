@@ -32,6 +32,7 @@ import {
   DEMO_RIDER_JOBS,
   type DemoDelivery,
   type DemoReservation,
+  DEMO_CONVERSATION,
 } from './demoData.js';
 
 // Contraseña de las cuentas del seed de desarrollo: está en el repo, que es público.
@@ -1009,4 +1010,48 @@ function demoNotices(
     case 'cancelled':
       return cancelledBy ? requestCancelled(reservation, cancelledBy) : [];
   }
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 04/12/2026
+// Crea la conversación de DEMO_CONVERSATION (US-06.01) con sus mensajes. Repetir el seed borra
+// los mensajes que se hayan escrito al probar y vuelve a dejar los de la demo, con las horas
+// contadas desde ahora.
+export async function upsertDemoConversation(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const { item: demoItem, requester, messages } = DEMO_CONVERSATION;
+  const ownerId = userIds[demoItem.owner];
+  const requesterId = userIds[requester];
+  const item = ownerId
+    ? await prisma.item.findFirst({
+        where: { ownerId, title: demoItem.title },
+        select: { id: true },
+      })
+    : null;
+  if (!item || !ownerId || !requesterId) {
+    throw new Error(
+      `No existe «${demoItem.title}»: crea antes los objetos (upsertDemoItems)`,
+    );
+  }
+
+  const conversation = await prisma.conversation.upsert({
+    where: { itemId_requesterId: { itemId: item.id, requesterId } },
+    update: {},
+    create: { itemId: item.id, requesterId },
+    select: { id: true },
+  });
+  await prisma.$transaction([
+    prisma.message.deleteMany({ where: { conversationId: conversation.id } }),
+    prisma.message.createMany({
+      data: messages.map(({ fromRequester, text, minutesAgo }) => ({
+        conversationId: conversation.id,
+        authorId: fromRequester ? requesterId : ownerId,
+        text,
+        sentAt: new Date(now.getTime() - minutesAgo * 60 * 1000),
+      })),
+    }),
+  ]);
+  return messages.length;
 }
