@@ -6,6 +6,7 @@ import { ApprovedRiderRoute, GuestOnlyRoute, RenterOnlyRoute } from '../componen
 import { AuthProvider } from '../context/AuthContext';
 import { BecomeRiderPage } from '../pages/BecomeRiderPage';
 import { ConfirmRentalPage } from '../pages/ConfirmRentalPage';
+import { ConversationPage } from '../pages/ConversationPage';
 import { DeliveryTrackingPage } from '../pages/DeliveryTrackingPage';
 import { HelpPage } from '../pages/HelpPage';
 import { HomePage } from '../pages/HomePage';
@@ -61,6 +62,8 @@ export const routes: RouteObject[] = [
               { path: 'mis-objetos', element: <MyItemsPage /> },
               { path: 'mis-solicitudes', element: <MyReservationsPage /> },
               { path: 'mis-solicitudes/:id/valorar', element: <RateReservationPage /> },
+              // Conversación sobre un objeto (US-06.01): solo la ven las dos personas.
+              { path: 'mensajes/:id', element: <ConversationPage /> },
               { path: 'objetos/nuevo', element: <PublishItemPage /> },
               // «Confirmar y pagar» (US-07.01): el resumen y el pago, con las fechas en la dirección.
               { path: 'objetos/:id/solicitar', element: <ConfirmRentalPage /> },

@@ -16,6 +16,7 @@
 @import './styles/jobs.css';
 @import './styles/delivery-offer.css';
 @import './styles/delivery-choice.css';
+@import './styles/chat.css';
 
 @font-face {
   font-family: 'Inter';

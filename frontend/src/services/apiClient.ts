@@ -20,6 +20,8 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string;
+  // Para cortar la petición (p. ej. con AbortSignal.timeout): al abortarse, falla como un corte de red.
+  signal?: AbortSignal;
 };
 
 function isErrorBody(value: unknown): value is { error: string; field?: string } {
@@ -43,6 +45,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method: options.method ?? 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
     });
   } catch {
     throw new ApiError(0, 'No se puede conectar con el servidor. Inténtalo más tarde.');
