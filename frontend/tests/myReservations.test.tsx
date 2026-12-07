@@ -557,3 +557,71 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
     expect(screen.queryByRole('region', { name: 'Solicitud elegida' })).toBeNull();
   });
 });
+
+describe('Recibidas: pendientes primero (US-04.08, #539)', () => {
+  const titles = (region: HTMLElement) =>
+    within(region)
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '');
+
+  function received() {
+    return [
+      reservation({
+        id: 'fin',
+        item: { id: 'i1', title: 'Objeto terminado' },
+        status: 'finished',
+        createdAt: '2026-12-06T10:00:00Z',
+      }),
+      reservation({
+        id: 'late',
+        item: { id: 'i2', title: 'Pendiente tardia' },
+        expiresAt: '2099-01-03T10:00:00Z',
+      }),
+      reservation({
+        id: 'paid',
+        item: { id: 'i3', title: 'Objeto pagado' },
+        status: 'paid',
+      }),
+      reservation({
+        id: 'soon',
+        item: { id: 'i4', title: 'Pendiente urgente' },
+        expiresAt: '2099-01-02T10:00:00Z',
+      }),
+    ];
+  }
+
+  it('ordena Recibidas y muestra el aviso en plural', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received() });
+    renderRoute('/mis-solicitudes');
+
+    const region = await screen.findByRole('region', { name: 'Recibidas' });
+    const order = titles(region).map((text) =>
+      ['Pendiente urgente', 'Pendiente tardia', 'Objeto pagado', 'Objeto terminado'].findIndex(
+        (title) => text.includes(title),
+      ),
+    );
+    expect(order).toEqual([0, 1, 2, 3]);
+    expect(within(region).getByText('Tienes 2 solicitudes por responder.')).toBeInTheDocument();
+  });
+
+  it('con una pendiente, el aviso va en singular', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received().filter((item) => item.id !== 'late') });
+    renderRoute('/mis-solicitudes');
+
+    expect(await screen.findByText('Tienes 1 solicitud por responder.')).toBeInTheDocument();
+  });
+
+  it('sin pendientes no sale el aviso y Enviadas no lo lleva', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      sent: [reservation({ id: 's', item: { id: 'x', title: 'Enviada pendiente' } })],
+      received: received().filter((item) => item.status !== 'pending'),
+    });
+    renderRoute('/mis-solicitudes');
+
+    await screen.findByRole('region', { name: 'Recibidas' });
+    expect(screen.queryByText(/por responder/)).not.toBeInTheDocument();
+  });
+});
