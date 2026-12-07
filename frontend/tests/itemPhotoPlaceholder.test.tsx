@@ -112,7 +112,14 @@ describe('objeto sin foto en cada pantalla (US-03.07)', () => {
       memberSince: '2026-10-18T10:00:00.000Z',
       rating: { average: null, count: 0 },
       items: [
-        { id: 'o1', title: 'Taladro', dailyPrice: '6.00', neighborhood: 'Gràcia', photo: null },
+        {
+          id: 'o1',
+          title: 'Taladro',
+          dailyPrice: '6.00',
+          neighborhood: 'Gràcia',
+          category: { id: 'c1', name: TOOLS },
+          photo: null,
+        },
       ],
       isOwnProfile: false,
     }));
@@ -121,14 +128,23 @@ describe('objeto sin foto en cada pantalla (US-03.07)', () => {
 
     const card = (await screen.findByRole('link', { name: 'Taladro' })).closest('li')!;
     expect(card.querySelector('.item-photo-placeholder')).not.toBeNull();
-    // La API no manda la categoría en el perfil: icono genérico de imagen.
-    expect(iconOf(card)).toBe(iconUrl('image'));
+    expect(iconOf(card)).toBe(iconUrl('build'));
+    // La categoría solo sirve para el icono: el texto de la tarjeta no cambia.
+    expect(within(card).queryByText(/Gràcia · /)).toBeNull();
+    expect(within(card).getByText('Gràcia')).toBeInTheDocument();
   });
 
   it('«Mis objetos»: la fila sin foto usa el mismo marcador y la que tiene foto, no', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     mockApi(() => [
-      { id: 'o1', title: 'Taladro', dailyPrice: '5', neighborhood: 'Gràcia', status: 'published' },
+      {
+        id: 'o1',
+        title: 'Taladro',
+        dailyPrice: '5',
+        neighborhood: 'Gràcia',
+        category: { id: 'c1', name: TOOLS },
+        status: 'published',
+      },
       {
         id: 'o2',
         title: 'Escalera',
@@ -142,7 +158,9 @@ describe('objeto sin foto en cada pantalla (US-03.07)', () => {
     renderRoute('/mis-objetos');
 
     const rows = await screen.findAllByRole('listitem');
-    expect(rows[0].querySelector('.item-photo .item-photo-placeholder')).not.toBeNull();
+    const placeholder = rows[0].querySelector('.item-photo .item-photo-placeholder')!;
+    expect(placeholder).not.toBeNull();
+    expect(iconOf(placeholder)).toBe(iconUrl('build'));
     expect(rows[1].querySelector('.item-photo-placeholder')).toBeNull();
     expect(rows[1].querySelector('.item-photo img')).toHaveAttribute(
       'src',
