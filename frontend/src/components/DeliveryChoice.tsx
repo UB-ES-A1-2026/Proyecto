@@ -36,7 +36,11 @@ type DeliveryChoiceProps = {
   reservation: Reservation;
   // La API devuelve la solicitud ya con la entrega elegida: la tarjeta pasa al resumen sin pedir
   // la lista.
-  onChosen: (updated: Reservation) => void;
+  // `refunded` es lo devuelto del rider según la respuesta: la página lo guarda para que no se
+  // pierda al plegar la tarjeta.
+  onChosen: (updated: Reservation, refunded: number) => void;
+  // Lo devuelto en esta sesión, si se sabe (tras recargar, la API ya no lo guarda).
+  refunded?: number | null;
   // Ya no se puede elegir (409): hay que volver a pedir la solicitud.
   onOutdated?: () => void;
 };
@@ -48,7 +52,12 @@ function amountOf(value: string | undefined): number {
 
 // Línea de tiempo, formulario, resumen y cancelación automática de «otra entrega» en una solicitud
 // enviada (US-05.05, #510). Solo sale cuando la API dice que la solicitud va por ese camino.
-export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryChoiceProps) {
+export function DeliveryChoice({
+  reservation,
+  onChosen,
+  onOutdated,
+  refunded = null,
+}: DeliveryChoiceProps) {
   const { session, clearSession } = useAuth();
   const state = getDeliveryChoiceState(reservation);
   const owner = reservation.owner.username;
@@ -69,11 +78,12 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
   // Se acaba de elegir aquí: el resumen se anima y se lleva el foco; lo devuelto solo lo sabe la
   // respuesta (al recargar, la API ya no guarda la tarifa del rider).
   const [fresh, setFresh] = useState(false);
-  const [refunded, setRefunded] = useState<number | null>(null);
 
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const firstModeRef = useRef<HTMLInputElement>(null);
   const firstPointRef = useRef<HTMLInputElement>(null);
+  const pointsRef = useRef<HTMLFieldSetElement>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   const hintId = useId();
@@ -100,6 +110,9 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
       ignore = true;
     };
   }, [wantsPoints, itemId, startDate, attempt]);
+
+  // El foco diferido de «Cancelar» no debe dispararse con la tarjeta ya desmontada.
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
 
   // Al abrir el formulario, el foco va al primer modo.
   useEffect(() => {
@@ -133,7 +146,8 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
     setPointError(null);
     setRequestError(null);
     // El botón vuelve a aparecer: se le devuelve el foco una vez pintado.
-    setTimeout(() => openButtonRef.current?.focus(), 0);
+    clearTimeout(focusTimer.current);
+    focusTimer.current = setTimeout(() => openButtonRef.current?.focus(), 0);
   }
 
   function retryPoints() {
@@ -141,16 +155,25 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
     setAttempt((current) => current + 1);
   }
 
+  // El foco va al primer punto o, si aún no hay lista (cargando o fallida), a su grupo.
+  function focusPoints() {
+    (firstPointRef.current ?? pointsRef.current)?.focus();
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting) return;
     if (mode === '') {
       setModeError(NO_MODE_MESSAGE);
       firstModeRef.current?.focus();
       return;
     }
     if (mode === 'pickup_point' && !pointId) {
-      setPointError(NO_POINT_MESSAGE);
-      firstPointRef.current?.focus();
+      // Con la lista vacía ya se dice que no hay puntos: no se añade un error que lo contradiga.
+      if (!(points && 'points' in points && points.points.length === 0)) {
+        setPointError(NO_POINT_MESSAGE);
+      }
+      focusPoints();
       return;
     }
 
@@ -164,10 +187,9 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
         reservation.id,
         mode === 'home' ? { mode } : { mode, pickupPointId: pointId },
       );
-      setRefunded(amountOf(refundedAmount));
       setFresh(true);
       setOpen(false);
-      onChosen(updated);
+      onChosen(updated, amountOf(refundedAmount));
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         clearSession();
@@ -182,7 +204,7 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
         error.field === 'pickupPointId'
       ) {
         setPointError(error.message);
-        firstPointRef.current?.focus();
+        focusPoints();
       } else if (error instanceof ApiError) {
         setRequestError(error.message);
         // 409: ya no hay nada que elegir aquí. 502: el formulario se queda para reintentar.
@@ -275,6 +297,8 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
                     </label>
                     {offered === 'pickup_point' && mode === 'pickup_point' && (
                       <fieldset
+                        ref={pointsRef}
+                        tabIndex={-1}
                         className="delivery-choice-points"
                         aria-describedby={pointError ? pointErrorId : undefined}
                       >
@@ -329,7 +353,11 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
                           </label>
                         ))}
                         {pointError && (
-                          <p id={pointErrorId} className="field-error delivery-offer-field-error">
+                          <p
+                            id={pointErrorId}
+                            role="alert"
+                            className="field-error delivery-offer-field-error"
+                          >
                             <Icon name="error" size="1rem" />
                             {pointError}
                           </p>
