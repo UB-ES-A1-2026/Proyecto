@@ -7,6 +7,7 @@ import {
   type ReservationDelivery,
 } from '../services/deliveryService';
 import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
+import { statusLabels, statusStyles, UNKNOWN_STATUS_STYLE } from '../utils/reservationStatus';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -33,34 +34,8 @@ const priceFormatter = new Intl.NumberFormat('es-ES', {
   currency: 'EUR',
 });
 
-const statusLabels: Record<ReservationStatus, string> = {
-  pending: 'Pendiente',
-  accepted: 'Aceptada',
-  rejected: 'Rechazada',
-  cancelled: 'Cancelada',
-  expired: 'Caducada',
-  paid: 'Pagada',
-  in_progress: 'En curso',
-  finished: 'Finalizada',
-};
-
-type StatusStyle = { badge: string; icon: IconName };
-
-const statusStyles: Record<ReservationStatus, StatusStyle> = {
-  pending: { badge: 'badge-warning', icon: 'hourglass_top' },
-  accepted: { badge: 'badge-success', icon: 'check_circle' },
-  rejected: { badge: 'badge-error', icon: 'cancel' },
-  cancelled: { badge: 'badge-neutral', icon: 'do_not_disturb_on' },
-  expired: { badge: 'badge-neutral', icon: 'schedule' },
-  paid: { badge: 'badge-success', icon: 'payments' },
-  in_progress: { badge: 'badge-success', icon: 'swap_horiz' },
-  finished: { badge: 'badge-neutral', icon: 'task_alt' },
-};
-
 // «Ver entrega» (US-05.02): solo con el alquiler pagado, en curso o finalizado.
 const TRACKABLE_STATUSES: ReservationStatus[] = ['paid', 'in_progress', 'finished'];
-
-const UNKNOWN_STATUS_STYLE: StatusStyle = { badge: 'badge-neutral', icon: 'info' };
 
 function parseLocalDate(date: string): Date {
   const [year, month, day] = date.slice(0, 10).split('-').map(Number);
@@ -233,6 +208,7 @@ export function ReservationCard({
   view = 'toggle',
   selected = false,
   onSelect,
+  defaultExpanded = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -245,8 +221,10 @@ export function ReservationCard({
   view?: 'toggle' | 'row' | 'detail';
   selected?: boolean;
   onSelect?: () => void;
+  // Desplegada al abrirse la lista: «Ver solicitud» de la conversación (US-06.01).
+  defaultExpanded?: boolean;
 }) {
-  const [expandedState, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(defaultExpanded);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
   const cancellationRef = useRef<HTMLParagraphElement>(null);
 

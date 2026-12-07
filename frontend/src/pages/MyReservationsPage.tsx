@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
@@ -54,6 +55,13 @@ function ReservationSection({
 // Lista y detalle (decisión de Kai, 20/11): las dos listas a la izquierda y la solicitud elegida,
 // entera, a la derecha. Al entrar se elige la primera. Generado con asistencia de IA (Claude).
 // El detalle lleva las mismas acciones que la tarjeta desplegable (aceptar, rechazar y cancelar).
+// La reserva que pide «Ver solicitud» de la conversación (US-06.01), en el estado de la navegación.
+function linkedReservationId(state: unknown): string | null {
+  return typeof state === 'object' && state !== null && 'reservationId' in state
+    ? String(state.reservationId)
+    : null;
+}
+
 function ReservationsMasterDetail({
   reservations,
   renderActions,
@@ -66,7 +74,11 @@ function ReservationsMasterDetail({
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // «Ver solicitud» de la conversación (US-06.01) llega con la reserva que hay que enseñar.
+  const location = useLocation();
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    linkedReservationId(location.state),
+  );
   function select(id: string) {
     setSelectedId(id);
     onSelect();
@@ -155,6 +167,9 @@ export function MyReservationsPage() {
     if (notice) void navigate('.', { replace: true, state: null });
   }, [notice, navigate]);
 
+  // En la lista estrecha, esa misma tarjeta sale desplegada.
+  const [linkedId] = useState<string | null>(() => linkedReservationId(location.state));
+
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
 
@@ -219,8 +234,17 @@ export function MyReservationsPage() {
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
   // ancha: aceptar y rechazar en las recibidas, y cancelar en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
+    const other = role === 'sent' ? reservation.owner.username : reservation.renter.username;
     return (
       <>
+        {/* «Enviar mensaje» a la otra persona de la reserva (US-06.01, #525): las dos partes. */}
+        <div className="reservation-message">
+          <OpenConversationButton
+            target={{ reservationId: reservation.id }}
+            returnTo="/mis-solicitudes"
+            label={`Enviar mensaje a ${other}`}
+          />
+        </div>
         {role === 'received' && (
           <ReservationDecision
             reservationId={reservation.id}
@@ -282,6 +306,7 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="sent"
                 justCancelled={reservation.id === justCancelledId}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'sent')}
               </ReservationCard>
@@ -300,6 +325,7 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="received"
                 justCancelled={reservation.id === justCancelledId}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'received')}
               </ReservationCard>
