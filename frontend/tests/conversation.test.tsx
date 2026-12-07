@@ -524,6 +524,8 @@ describe('Conversación (US-06.01, #525): tiempo real', () => {
     const stream = sseResponse();
     const fetchMock = mockApi({ stream: () => stream.response });
     await openConversation();
+    // Al abrirse el canal se vuelve a pedir la conversación (una vez).
+    await waitFor(() => expect(gets(fetchMock)).toHaveLength(2));
     const incoming = msg('m4', ANA, 'Te dejo el juego completo.', '2026-12-01T18:15:00');
 
     stream.send(event('b-1', 'c1', incoming));
@@ -535,7 +537,7 @@ describe('Conversación (US-06.01, #525): tiempo real', () => {
     await screen.findByText('Sigo aquí.');
     expect(screen.getAllByText('Te dejo el juego completo.')).toHaveLength(1);
     // Sin recargar por REST.
-    expect(gets(fetchMock)).toHaveLength(1);
+    expect(gets(fetchMock)).toHaveLength(2);
   });
 
   it('ignora los mensajes de otras conversaciones y los datos mal formados', async () => {
@@ -563,13 +565,14 @@ describe('Conversación (US-06.01, #525): tiempo real', () => {
       send: () => new Promise<Response>((resolve) => (finish = resolve)),
     });
     await openConversation();
+    await waitFor(() => expect(gets(fetchMock)).toHaveLength(2));
     await userEvent.type(screen.getByRole('textbox', { name: 'Mensaje' }), 'Pendiente{Enter}');
     messages = [...messages, msg('m9', ANA, 'Llegó mientras tanto', '2026-12-01T18:30:00')];
 
     stream.send('event: resync\ndata: {}\n\n');
 
     await screen.findByText('Llegó mientras tanto');
-    expect(gets(fetchMock)).toHaveLength(2);
+    expect(gets(fetchMock)).toHaveLength(3);
     expect(screen.getByText('Pendiente')).toBeInTheDocument();
     expect(screen.getByText('Enviando…')).toBeInTheDocument();
     finish(Response.json(msg('m-new', BRUNO, 'Pendiente', '2026-12-01T18:31:00'), { status: 201 }));
@@ -613,6 +616,120 @@ describe('Conversación (US-06.01, #525): tiempo real', () => {
     const before = gets(fetchMock).length;
     await vi.advanceTimersByTimeAsync(5100);
     expect(gets(fetchMock).length).toBeGreaterThan(before);
+  });
+});
+
+describe('Conversación (US-06.01, #525): revisión', () => {
+  it('lo que llegó antes de abrirse el canal se recupera al abrirse', async () => {
+    const stream = sseResponse();
+    let messages = CONVERSATION.messages;
+    // La primera carga no lo trae; cuando el canal abre, ya está en el servidor.
+    const fetchMock = mockApi({
+      stream: () => {
+        messages = [...messages, msg('m7', ANA, 'Llegó antes del canal', '2026-12-01T18:40:00')];
+        return stream.response;
+      },
+      conversation: () => Response.json({ ...CONVERSATION, messages }),
+    });
+
+    await openConversation();
+
+    expect(await screen.findByText('Llegó antes del canal')).toBeInTheDocument();
+    expect(gets(fetchMock).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('al reconectar el canal vuelve a pedir la conversación', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let opens = 0;
+    const fetchMock = mockApi({
+      stream: () => {
+        opens += 1;
+        // La primera conexión se corta enseguida; la segunda se mantiene.
+        return opens === 1
+          ? new Response('retry: 100\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+          : sseResponse().response;
+      },
+    });
+
+    renderRoute('/mensajes/c1');
+    await screen.findByRole('log');
+    await vi.advanceTimersByTimeAsync(2000);
+
+    await waitFor(() => expect(opens).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(gets(fetchMock).length).toBeGreaterThanOrEqual(3));
+  });
+
+  it('un mensaje enviado no se anuncia dos veces: el listado solo anuncia lo que se añade', async () => {
+    mockApi();
+    await openConversation();
+
+    expect(screen.getByRole('log')).toHaveAttribute('aria-relevant', 'additions');
+  });
+
+  it('un aviso mal formado recarga por REST como red de seguridad', async () => {
+    const stream = sseResponse();
+    let messages = CONVERSATION.messages;
+    const fetchMock = mockApi({
+      stream: () => stream.response,
+      conversation: () => Response.json({ ...CONVERSATION, messages }),
+    });
+    await openConversation();
+    await waitFor(() => expect(gets(fetchMock)).toHaveLength(2));
+    messages = [...messages, msg('m8', ANA, 'Está en el servidor', '2026-12-01T18:50:00')];
+
+    stream.send('id: b-1\nevent: mensaje.nuevo\ndata: {"basura":true}\n\n');
+
+    expect(await screen.findByText('Está en el servidor')).toBeInTheDocument();
+    expect(gets(fetchMock)).toHaveLength(3);
+  });
+
+  it('el envío se corta a los 15 s: pasa a «Sin enviar» y el texto se conserva', async () => {
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+    const fetchMock = mockApi();
+    await openConversation();
+    // La respuesta del envío no llega nunca: solo acaba cuando se aborta la petición.
+    fetchMock.mockImplementation(
+      (input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          if (String(input).endsWith('/mensajes')) {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('t', 'TimeoutError')),
+            );
+          } else {
+            reject(new TypeError('Failed to fetch'));
+          }
+        }),
+    );
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mensaje' }), 'Hola{Enter}');
+    expect(screen.getByText('Enviando…')).toBeInTheDocument();
+    expect(timeoutSpy).toHaveBeenCalledWith(15_000);
+    act(() => timeout.abort());
+
+    expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Mensaje' })).toHaveValue('Hola');
+    expect(screen.getByRole('alert')).toHaveTextContent('No hemos podido enviar el mensaje');
+  });
+
+  it('si la respuesta del envío se perdió pero el servidor lo guardó, la recarga no lo duplica', async () => {
+    const stream = sseResponse();
+    let messages = CONVERSATION.messages;
+    const fetchMock = mockApi({
+      stream: () => stream.response,
+      conversation: () => Response.json({ ...CONVERSATION, messages }),
+      send: () => Response.json({ error: 'Error.' }, { status: 500 }),
+    });
+    await openConversation();
+    await waitFor(() => expect(gets(fetchMock)).toHaveLength(2));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Mensaje' }), 'Hola{Enter}');
+    await screen.findByText('Sin enviar');
+    messages = [...messages, msg('m-ok', BRUNO, 'Hola', new Date(Date.now() + 1000).toISOString())];
+
+    stream.send('event: resync\ndata: {}\n\n');
+
+    await waitFor(() => expect(screen.queryByText('Sin enviar')).not.toBeInTheDocument());
+    expect(within(screen.getByRole('log')).getAllByText('Hola')).toHaveLength(1);
   });
 });
 
@@ -685,5 +802,30 @@ describe('Conversación (US-06.01, #525): desplazamiento', () => {
     await screen.findByText('Hola');
 
     expect(log.scrollTop).toBe(1000);
+  });
+
+  it('baja siempre de golpe (sin animación): el desplazamiento propio no se confunde con leer arriba', async () => {
+    const stream = sseResponse();
+    mockApi({ stream: () => stream.response });
+    await openConversation();
+    const log = screen.getByRole('log');
+    const behaviors: string[] = [];
+    let top = 0;
+    Object.defineProperty(log, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        behaviors.push(log.style.scrollBehavior);
+        top = value;
+      },
+    });
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 });
+
+    stream.send(event('b-1', 'c1', msg('m4', ANA, 'Nuevo', '2026-12-01T18:15:00')));
+    await screen.findByText('Nuevo');
+
+    expect(behaviors.length).toBeGreaterThan(0);
+    expect(behaviors.every((behavior) => behavior === 'auto')).toBe(true);
+    expect(log.style.scrollBehavior).toBe('');
   });
 });

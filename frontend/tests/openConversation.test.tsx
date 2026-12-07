@@ -258,4 +258,24 @@ describe('«Ver solicitud» desde la conversación (US-06.01, #525)', () => {
     expect(within(detail).queryByText(/Bicicleta de paseo/)).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it('en la lista estrecha, «Mis solicitudes» despliega la reserva del enlace', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const other = { ...RESERVATION, id: 'r0', item: { id: 'i9', title: 'Bicicleta de paseo' } };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input).endsWith('/usuarios/me/reservas')) {
+        return Response.json({ sent: [other, RESERVATION], received: [] });
+      }
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+
+    renderRoute({ pathname: '/mis-solicitudes', state: { reservationId: 'r1' } });
+
+    const linked = await screen.findByRole('button', { name: /Taladro percutor Bosch/ });
+    expect(linked).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
 });

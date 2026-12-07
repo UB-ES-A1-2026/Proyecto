@@ -101,6 +101,56 @@ describe('mezclar mensajes', () => {
     expect(merged[0].key).toBe('local-1');
   });
 
+  it('quita el envío fallido o pendiente que el servidor ya guardó (misma persona, mismo texto, a la hora o después)', () => {
+    const local = (key: string, status: 'failed' | 'sending', text = 'Hola') =>
+      message(key, {
+        id: undefined,
+        status,
+        text,
+        authorId: 'u2',
+        sentAt: '2026-12-01T18:00:00.000Z',
+      });
+    const saved = message('m9', {
+      text: 'Hola',
+      authorId: 'u2',
+      sentAt: '2026-12-01T18:00:01.000Z',
+    });
+
+    const merged = mergeMessages(
+      [saved],
+      [
+        local('a', 'failed'),
+        local('b', 'sending'),
+        // Otro texto: sigue pendiente.
+        local('c', 'failed', 'Otra cosa'),
+      ],
+    );
+
+    expect(merged.map((m) => m.key)).toEqual(['m9', 'c']);
+  });
+
+  it('no quita un envío pendiente si el mensaje del servidor es anterior o de otra persona', () => {
+    const pending = message('p', {
+      id: undefined,
+      status: 'sending',
+      text: 'Hola',
+      authorId: 'u2',
+      sentAt: '2026-12-01T18:05:00.000Z',
+    });
+    const older = message('m1', {
+      text: 'Hola',
+      authorId: 'u2',
+      sentAt: '2026-12-01T18:00:00.000Z',
+    });
+    const theirs = message('m2', {
+      text: 'Hola',
+      authorId: 'u1',
+      sentAt: '2026-12-01T18:06:00.000Z',
+    });
+
+    expect(mergeMessages([older, theirs], [pending]).map((m) => m.key)).toEqual(['m1', 'm2', 'p']);
+  });
+
   it('appendUnique no añade dos veces el mismo id', () => {
     const list = [message('m1')];
 
