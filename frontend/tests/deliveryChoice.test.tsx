@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MODE_MESSAGE, NO_POINT_MESSAGE } from '../src/components/DeliveryChoice';
@@ -637,6 +637,130 @@ describe('Elegir otra entrega (US-05.05, #510): confirmar', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
 
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
+  });
+});
+
+describe('Elegir otra entrega (US-05.05, #510): puntos sin lista', () => {
+  async function confirmWithPickup(points: Post | typeof POINTS) {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const fetchMock = mockApi([[sent()]], { points });
+    const user = await openForm();
+    await user.click(radio(/Punto de recogida/));
+    await user.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+    return fetchMock;
+  }
+
+  it('mientras cargan: el error se anuncia y el foco va al grupo de puntos', async () => {
+    const fetchMock = await confirmWithPickup(() => new Promise<Response>(() => undefined));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(NO_POINT_MESSAGE);
+    expect(screen.getByRole('group', { name: 'Puntos cercanos' })).toHaveFocus();
+    expect(postCalls(fetchMock)).toHaveLength(0);
+  });
+
+  it('si la carga falló: el foco va al grupo de puntos', async () => {
+    await confirmWithPickup(() => Response.json({ error: 'Error' }, { status: 500 }));
+
+    expect(await screen.findByText(NO_POINT_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Puntos cercanos' })).toHaveFocus();
+  });
+
+  it('con la lista vacía: solo el aviso de que no hay puntos, sin error contradictorio', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[sent()]], { points: [] });
+    const user = await openForm();
+    await user.click(radio(/Punto de recogida/));
+    await screen.findByText('Ahora mismo no hay puntos de recogida disponibles.');
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+
+    expect(screen.queryByText(NO_POINT_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Puntos cercanos' })).toHaveFocus();
+  });
+});
+
+describe('Elegir otra entrega (US-05.05, #510): envío', () => {
+  it('un segundo envío mientras el primero sigue en curso no llama dos veces a la API', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const fetchMock = mockApi([[sent()]], { post: () => new Promise<Response>(() => undefined) });
+    const user = await openForm();
+    await user.click(radio(/Recoger en casa del propietario/));
+    const form = screen.getByRole('button', { name: 'Confirmar entrega' }).closest('form')!;
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(postCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('«Cancelar» y desmontar enseguida no deja un foco pendiente', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[sent()]]);
+    const user = userEvent.setup();
+    const { unmount } = renderRoute('/mis-solicitudes');
+    await user.click(await screen.findByRole('button', { name: /Taladro percutor Bosch/ }));
+    await user.click(screen.getByRole('button', { name: 'Elegir otra entrega' }));
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    unmount();
+
+    expect(clearSpy).toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+});
+
+describe('Elegir otra entrega (US-05.05, #510): lista y detalle, más casos', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  function wide() {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+  }
+
+  it('el propietario conserva «Ver entrega» en una recibida ya elegida por el arrendatario', async () => {
+    wide();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ sent: [], received: [chosenPoint()] }),
+    );
+
+    renderRoute('/mis-solicitudes');
+
+    const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+    expect(await within(detail).findByRole('link', { name: 'Ver entrega' })).toHaveAttribute(
+      'href',
+      '/entregas/r1',
+    );
+  });
+
+  it('el reembolso sigue ahí al cambiar de solicitud y volver', async () => {
+    wide();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const other = sent({ id: 'r2', item: { id: 'item-2', title: 'Escalera de aluminio' } });
+    mockApi([[sent(), other]], {
+      post: () => Response.json({ ...chosenPoint(), refundedAmount: '5.00' }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+    const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+    await user.click(within(detail).getByRole('button', { name: 'Elegir otra entrega' }));
+    await user.click(within(detail).getByRole('radio', { name: /Recoger en casa/ }));
+    await user.click(within(detail).getByRole('button', { name: 'Confirmar entrega' }));
+    await within(detail).findByText('Entrega confirmada');
+
+    await user.click(screen.getByRole('button', { name: /Escalera de aluminio/ }));
+    await user.click(screen.getByRole('button', { name: /Taladro percutor Bosch/ }));
+
+    expect(within(detail).getByText('Reembolso:').nextElementSibling).toHaveTextContent(
+      'Te hemos devuelto 5,00 € de la entrega por rider.',
+    );
   });
 });
 
