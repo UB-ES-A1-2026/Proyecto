@@ -64,6 +64,9 @@ export type Reservation = {
   canOfferHome?: boolean;
   // Otra entrega que ofrece el propietario, o null si no ha ofrecido nada.
   deliveryOffer?: DeliveryOffer | null;
+  // Solo en «Enviadas» (US-05.05, #480): es el arrendatario, hay una oferta sin elegir y la
+  // reserva aún no ha empezado: enseña «Elegir otra entrega».
+  canChooseDelivery?: boolean;
 };
 
 export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
