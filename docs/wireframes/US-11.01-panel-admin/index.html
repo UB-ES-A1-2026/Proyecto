@@ -21,6 +21,9 @@
         más. Sustituye a la versión con pestañas del 03/11. Objetos y su ventana «Retirar anuncio» ya están programados en
         US-11.03; lo demás es propuesta.
       </p>
+      <p class="wf-meta">
+        Actualizado el 07/12/2026 (US-11.05, #535): en el móvil las secciones del menú pasan a una rejilla (pantalla 12).
+      </p>
     </header>
     <section class="wf-pantalla" data-captura="1-entrada">
       <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión de admin <code>/</code></h2>
@@ -106,7 +109,7 @@
       </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 1: cada listado es una sección del menú, con el número de lo que espera revisión. En el móvil, el menú pasa arriba y las secciones se deslizan en horizontal.</li>
+        <li>Criterio 1: cada listado es una sección del menú, con el número de lo que espera revisión. En el móvil, el menú pasa arriba y las secciones se ven todas en una rejilla (pantalla 12).</li>
         <li>Propuesta: el resumen añade las incidencias abiertas (y su lista) a lo que ya hay en US-11.03.</li>
       </ol>
     </section>
@@ -503,6 +506,40 @@
       <ol class="wf-notas">
         <li>Mensaje de confirmación (texto propuesto). Al resolver: «Se ha resuelto la incidencia del Taladro percutor Bosch.»; al retirar, el de US-11.03.</li>
         <li>La fila queda en su estado nuevo: Bloqueado, Retirado o Resuelta. Propuesta: poder desbloquear, con la misma ventana.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si abre el panel desde el móvil (menos de 760 px de ancho)</p>
+
+    <section class="wf-pantalla" data-captura="12-movil">
+      <h2><span class="wf-paso">12</span>Panel en el móvil: todas las secciones a la vista <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-movil">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <div class="wf-admin-pie"><span class="wf-enlace">Ver la web</span><span class="wf-enlace">Cerrar sesión</span></div>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion wf-activo"><span>Resumen</span><span class="wf-marca">2</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span><span class="wf-marca">1</span></span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Resumen</h3>
+            <div class="wf-tarjeta"><span class="wf-ayuda">Objetos publicados</span><span class="wf-cifra">11</span></div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Las demás cifras y listas, una debajo de otra</div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 1: las seis secciones en una rejilla de dos columnas, sin desplazar en horizontal, cada una con su contador (por ejemplo, las solicitudes pendientes). Al añadir secciones, la rejilla crece hacia abajo.</li>
+        <li>Criterio 2: la sección actual va marcada. Pulsar otra lleva a esa sección, que pasa a ser la actual. En el ordenador el menú no cambia.</li>
       </ol>
     </section>
   </body>

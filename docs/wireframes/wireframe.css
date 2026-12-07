@@ -701,12 +701,11 @@ body {
   border: none;
 }
 
+/* Las secciones, en rejilla de dos columnas: se ven todas, con su contador, sin desplazar (US-11.05). */
 .wf-movil .wf-admin-secciones {
-  display: flex;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   flex-basis: 100%;
   gap: 4px;
-  overflow: hidden;
-  white-space: nowrap;
 }
 
 .wf-movil .wf-admin-contenido {
