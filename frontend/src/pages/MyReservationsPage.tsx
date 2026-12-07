@@ -1,5 +1,5 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
@@ -14,6 +14,7 @@ import {
   type MyReservations,
   type Reservation,
 } from '../services/reservationService';
+import { pendingCount, pendingNotice, sortReceived } from '../utils/receivedOrder';
 
 type ReservationSectionProps = {
   headingId: string;
@@ -21,6 +22,8 @@ type ReservationSectionProps = {
   icon: IconName;
   count: number;
   emptyMessage: string;
+  // Aviso sobre la lista, como «Tienes 1 solicitud por responder.» (US-04.08).
+  notice?: string | null;
   children: ReactNode;
 };
 
@@ -31,6 +34,7 @@ function ReservationSection({
   icon,
   count,
   emptyMessage,
+  notice,
   children,
 }: ReservationSectionProps) {
   return (
@@ -39,6 +43,7 @@ function ReservationSection({
         <h2 id={headingId}>{title}</h2>
         <span className="reservation-section-count">{count}</span>
       </div>
+      {notice && <p className="reservation-pending-notice">{notice}</p>}
       {count > 0 ? (
         <div className="reservation-list stagger">{children}</div>
       ) : (
@@ -104,6 +109,7 @@ function ReservationsMasterDetail({
           icon="mail"
           count={reservations.received.length}
           emptyMessage="Todavía no has recibido solicitudes."
+          notice={pendingNotice(pendingCount(reservations.received))}
         >
           {reservations.received.map((reservation) => (
             <ReservationCard
@@ -154,6 +160,12 @@ export function MyReservationsPage() {
   useEffect(() => {
     if (notice) void navigate('.', { replace: true, state: null });
   }, [notice, navigate]);
+
+  // «Recibidas» ordenadas al pintar (US-04.08): al responder una, baja sola a su grupo.
+  const ordered = useMemo(
+    () => reservations && { ...reservations, received: sortReceived(reservations.received) },
+    [reservations],
+  );
 
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
@@ -260,23 +272,23 @@ export function MyReservationsPage() {
           <Icon name="error" />
           {error}
         </p>
-      ) : reservations && wide ? (
+      ) : ordered && wide ? (
         <ReservationsMasterDetail
-          reservations={reservations}
+          reservations={ordered}
           renderActions={renderActions}
           justCancelledId={justCancelledId}
           onSelect={() => setJustCancelledId(null)}
         />
-      ) : reservations ? (
+      ) : ordered ? (
         <div className="reservation-sections">
           <ReservationSection
             headingId="sent-reservations-heading"
             title="Enviadas"
             icon="arrow_forward"
-            count={reservations.sent.length}
+            count={ordered.sent.length}
             emptyMessage="No tienes solicitudes abiertas"
           >
-            {reservations.sent.map((reservation) => (
+            {ordered.sent.map((reservation) => (
               <ReservationCard
                 key={reservation.id}
                 reservation={reservation}
@@ -291,10 +303,11 @@ export function MyReservationsPage() {
             headingId="received-reservations-heading"
             title="Recibidas"
             icon="mail"
-            count={reservations.received.length}
+            count={ordered.received.length}
             emptyMessage="Todavía no has recibido solicitudes."
+            notice={pendingNotice(pendingCount(ordered.received))}
           >
-            {reservations.received.map((reservation) => (
+            {ordered.received.map((reservation) => (
               <ReservationCard
                 key={reservation.id}
                 reservation={reservation}
