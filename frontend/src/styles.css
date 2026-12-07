@@ -12,6 +12,7 @@
 @import './styles/admin.css';
 @import './styles/cancel.css';
 @import './styles/jobs.css';
+@import './styles/chat.css';
 
 @font-face {
   font-family: 'Inter';
