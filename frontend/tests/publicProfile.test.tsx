@@ -39,6 +39,7 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
         title: 'Taladro percutor',
         dailyPrice: '6.00',
         neighborhood: 'Gràcia',
+        category: { id: 'c1', name: 'Herramientas y bricolaje' },
         photo: null,
       },
       {
@@ -46,6 +47,7 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
         title: 'Tienda de campaña',
         dailyPrice: '12.00',
         neighborhood: 'Sants',
+        category: { id: 'c2', name: 'Camping y viajes' },
         photo: null,
       },
     ],

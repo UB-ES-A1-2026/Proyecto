@@ -226,7 +226,7 @@ function PublicProfileView({ id }: { id: string }) {
           ) : (
             <ul className="item-grid stagger">
               {profile.items.map((item) => (
-                <ItemCard key={item.id} item={item} headingLevel="h3" />
+                <ItemCard key={item.id} item={item} headingLevel="h3" showCategory={false} />
               ))}
             </ul>
           )}

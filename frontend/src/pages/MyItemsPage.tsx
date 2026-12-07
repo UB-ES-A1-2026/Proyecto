@@ -118,6 +118,7 @@ export function MyItemsPage() {
                 ...item,
                 title: saved.title,
                 dailyPrice: saved.dailyPrice,
+                category: saved.category,
                 status: saved.status,
                 photo: saved.photos[0]?.url ?? item.photo,
               }
@@ -309,7 +310,11 @@ export function MyItemsPage() {
                       className={`item-row card item-row-${item.status}${isSelected ? ' is-selected' : ''}`}
                     >
                       <div className="item-photo" aria-hidden="true">
-                        {item.photo ? <img src={item.photo} alt="" /> : <ItemPhotoPlaceholder />}
+                        {item.photo ? (
+                          <img src={item.photo} alt="" />
+                        ) : (
+                          <ItemPhotoPlaceholder categoryName={item.category?.name} />
+                        )}
                       </div>
                       <div className="item-info">
                         <div className="item-heading">
@@ -344,7 +349,7 @@ export function MyItemsPage() {
                   {selectedItem.photo ? (
                     <img src={selectedItem.photo} alt="" />
                   ) : (
-                    <ItemPhotoPlaceholder />
+                    <ItemPhotoPlaceholder categoryName={selectedItem.category?.name} />
                   )}
                 </div>
                 <div className="item-heading">
@@ -386,7 +391,11 @@ export function MyItemsPage() {
               {visibleItems.map((item) => (
                 <li key={item.id} className={`item-row card item-row-${item.status}`}>
                   <div className="item-photo" aria-hidden="true">
-                    {item.photo ? <img src={item.photo} alt="" /> : <ItemPhotoPlaceholder />}
+                    {item.photo ? (
+                      <img src={item.photo} alt="" />
+                    ) : (
+                      <ItemPhotoPlaceholder categoryName={item.category?.name} />
+                    )}
                   </div>
                   <div className="item-info">
                     <div className="item-heading">

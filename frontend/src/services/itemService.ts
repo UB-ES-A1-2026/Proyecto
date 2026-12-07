@@ -46,6 +46,8 @@ export type MyItem = {
   title: string;
   dailyPrice: string;
   neighborhood: string;
+  // Sin ella (respuestas de pausar, reanudar y retirar) la lista conserva la que ya tenía.
+  category?: { id: string; name: string };
   status: ItemStatus;
   // URL de la primera foto. Pausar, reanudar y retirar no la devuelven.
   photo?: string | null;

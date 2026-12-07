@@ -11,11 +11,17 @@ type CardItem = Omit<SearchItem, 'category'> & { category?: SearchItem['category
 type ItemCardProps = {
   item: CardItem;
   headingLevel?: 'h2' | 'h3';
+  // El perfil público no repite la categoría junto al barrio (US-03.07: solo la usa para el icono).
+  showCategory?: boolean;
 };
 
 // Tarjeta de objeto del inicio y de la búsqueda. El enlace está en el título y se estira por CSS
 // a toda la tarjeta, para que su nombre accesible siga siendo solo el título del objeto.
-export function ItemCard({ item, headingLevel: Heading = 'h2' }: ItemCardProps) {
+export function ItemCard({
+  item,
+  headingLevel: Heading = 'h2',
+  showCategory = true,
+}: ItemCardProps) {
   return (
     <li className="search-result-card card card-hover item-card">
       <div className="item-card-media">
@@ -35,7 +41,9 @@ export function ItemCard({ item, headingLevel: Heading = 'h2' }: ItemCardProps) 
         <p className="item-card-meta">
           <Icon name="location_on" size="1rem" />
           <span>
-            {item.category ? `${item.neighborhood} · ${item.category.name}` : item.neighborhood}
+            {item.category && showCategory
+              ? `${item.neighborhood} · ${item.category.name}`
+              : item.neighborhood}
           </span>
         </p>
       </div>
