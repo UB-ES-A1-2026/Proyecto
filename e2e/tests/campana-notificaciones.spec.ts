@@ -95,7 +95,14 @@ async function requestItem(
   renterToken: string,
   title: string,
 ): Promise<string> {
-  const id = await itemId(request, title);
+  return requestItemById(request, renterToken, await itemId(request, title));
+}
+
+async function requestItemById(
+  request: APIRequestContext,
+  renterToken: string,
+  id: string,
+): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const date = futureDate();
     const options = await request.get(`${API_URL}/objetos/${id}/entrega`, {
@@ -118,16 +125,48 @@ async function requestItem(
     if (created.status() === 201) return (await created.json()).id;
     expect([400, 409], `Crear la solicitud: ${await created.text()}`).toContain(created.status());
   }
-  throw new Error(`No se pudo pedir «${title}»`);
+  throw new Error(`No se pudo pedir el objeto ${id}`);
+}
+
+// Un propietario nuevo publica un objeto propio (sin fotos), que solo usa el test y se retira al
+// acabar. Precio alto y categoría «Otros» para no cruzarse con los filtros de otros e2e.
+async function publishOwnItem(request: APIRequestContext, ownerToken: string, title: string) {
+  const categories: { id: string; name: string }[] = await (
+    await request.get(`${API_URL}/categorias`)
+  ).json();
+  const created = await request.post(`${API_URL}/objetos`, {
+    headers: auth(ownerToken),
+    data: {
+      title,
+      description: 'Objeto de prueba para el e2e de la campana de notificaciones.',
+      categoryId: categories.find((category) => category.name === 'Otros')?.id,
+      dailyPrice: 95,
+      neighborhood: 'Sants',
+      homeDelivery: false,
+      riderDelivery: false,
+      pickupPointDelivery: true,
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  return (await created.json()).id as string;
+}
+
+async function withdrawAsAdmin(request: APIRequestContext, itemId: string) {
+  const response = await request.post(`${API_URL}/admin/objetos/${itemId}/retirar`, {
+    headers: auth(await apiToken(request, ADMIN)),
+    data: { reason: 'other', details: 'Limpieza del e2e de la campana.' },
+  });
+  expect(response.status(), await response.text()).toBeLessThan(300);
 }
 
 async function ownerDecides(
   request: APIRequestContext,
   action: 'aceptar' | 'rechazar',
   reservationId: string,
+  ownerToken?: string,
 ) {
   const response = await request.post(`${API_URL}/reservas/${reservationId}/${action}`, {
-    headers: auth(await apiToken(request, ANA)),
+    headers: auth(ownerToken ?? (await apiToken(request, ANA))),
   });
   expect(response.status(), `${action}: ${await response.text()}`).toBe(200);
 }
@@ -433,6 +472,74 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
       `${renter.username} ha cancelado la solicitud de ${PADDLE}`,
     );
   });
+
+  // Criterio 5
+  test('al arrendatario le llega «… ha cancelado la solicitud de …» cuando el propietario cancela', async ({
+    page,
+    request,
+  }) => {
+    const owner = await newAccount(request);
+    const ownerToken = await apiToken(request, owner);
+    const renter = await newAccount(request);
+    const renterToken = await apiToken(request, renter);
+    const title = `Mesa plegable e2e ${owner.username}`;
+    const itemId = await publishOwnItem(request, ownerToken, title);
+    try {
+      // El propietario solo puede cancelar una solicitud ya aceptada (si está pendiente, la rechaza)
+      const reservationId = await requestItemById(request, renterToken, itemId);
+      await ownerDecides(request, 'aceptar', reservationId, ownerToken);
+      await loginLive(page, renter);
+      // Ya tiene el aviso de la aceptación; el de la cancelación es el siguiente
+      await expect(bell(page)).toHaveAccessibleName(unreadName(1));
+
+      const cancelled = await request.post(`${API_URL}/reservas/${reservationId}/cancelar`, {
+        headers: auth(ownerToken),
+      });
+      expect(cancelled.status(), await cancelled.text()).toBe(200);
+
+      await expect(bell(page)).toHaveAccessibleName(unreadName(2), { timeout: 15_000 });
+      const panel = await openBell(page);
+      await expect(section(panel, 'Nuevas').getByRole('listitem').first()).toHaveText(
+        new RegExp(`^${owner.username} ha cancelado la solicitud de ${title}`),
+      );
+      await panel.getByRole('link', { name: /ha cancelado la solicitud/ }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/mis-solicitudes\\?pestana=enviadas&solicitud=${reservationId}$`),
+      );
+    } finally {
+      await withdrawAsAdmin(request, itemId);
+    }
+  });
+
+  // Criterio 5
+  test('al arrendatario le llega «Se ha retirado … y tu solicitud se ha cancelado.» cuando el admin retira el objeto', async ({
+    page,
+    request,
+  }) => {
+    const owner = await newAccount(request);
+    const ownerToken = await apiToken(request, owner);
+    const renter = await newAccount(request);
+    const renterToken = await apiToken(request, renter);
+    const title = `Mesa plegable e2e ${renter.username}`;
+    const itemId = await publishOwnItem(request, ownerToken, title);
+    // La solicitud sigue pendiente (activa) cuando el admin retira el objeto
+    await requestItemById(request, renterToken, itemId);
+    await loginLive(page, renter);
+    await expect(bell(page)).toHaveAccessibleName('Notificaciones');
+
+    await withdrawAsAdmin(request, itemId);
+
+    await expect(bell(page)).toHaveAccessibleName(unreadName(1), { timeout: 15_000 });
+    const panel = await openBell(page);
+    await expect(section(panel, 'Nuevas').getByRole('listitem')).toHaveText(
+      new RegExp(`^Se ha retirado ${title} y tu solicitud se ha cancelado\\.`),
+    );
+  });
+
+  // Criterio 5 (resto): los avisos de los cambios de la entrega (US-05.02) y de las valoraciones
+  // (US-08.01 y US-08.02) no se repiten aquí porque necesitan un alquiler completo con rider. Los
+  // cubren los tests de API backend/tests/api/notificationTriggers.test.ts (entrega y valoraciones),
+  // backend/tests/api/deliveryTracking.test.ts y backend/tests/api/ratings.test.ts.
 
   // Errores y casos límite de #71: «Cada usuario solo ve sus notificaciones»
   test('cada usuario solo ve sus notificaciones', async ({ page, request }) => {
