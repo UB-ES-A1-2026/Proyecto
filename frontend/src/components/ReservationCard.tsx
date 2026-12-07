@@ -233,6 +233,7 @@ export function ReservationCard({
   view = 'toggle',
   selected = false,
   onSelect,
+  deliveryOffer,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -245,6 +246,8 @@ export function ReservationCard({
   view?: 'toggle' | 'row' | 'detail';
   selected?: boolean;
   onSelect?: () => void;
+  // Línea de tiempo y aviso de «otra entrega» (US-05.04, #509), encima de los datos.
+  deliveryOffer?: ReactNode;
 }) {
   const [expandedState, setExpanded] = useState(false);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
@@ -286,6 +289,7 @@ export function ReservationCard({
         <div id={detailId} className="reservation-card-detail" hidden={!expanded}>
           <div className="reservation-card-clip">
             <div className="reservation-card-body">
+              {deliveryOffer}
               <div className="reservation-facts">
                 <ReservationFact icon="inventory_2">
                   Objeto:{' '}

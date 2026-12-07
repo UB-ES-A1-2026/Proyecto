@@ -1,0 +1,512 @@
+/*
+ * Generado con asistencia de IA (Claude) – revisado por Max Nicolau, 04/12/2026
+ * Ofrecer otra entrega (US-05.04, #509): línea de tiempo de la entrega (también para US-05.05),
+ * aviso, formulario de modos y estados de la solicitud. Solo usa los tokens de :root de styles.css.
+ */
+
+@keyframes delivery-step-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--color-accent);
+  }
+
+  to {
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
+  }
+}
+
+/* Línea de tiempo */
+.delivery-timeline {
+  display: flex;
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.delivery-step {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: center;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-align: center;
+  transition: color var(--duration) var(--ease-out);
+}
+
+/* Tramo que llega al paso desde el anterior: la pista gris y, encima, el relleno que se anima. */
+.delivery-step:not(:first-child)::before,
+.delivery-step:not(:first-child)::after {
+  position: absolute;
+  top: calc(0.6875rem - 1px);
+  right: 50%;
+  z-index: 0;
+  width: 100%;
+  height: 2px;
+  content: '';
+  background-color: var(--color-border-soft);
+}
+
+.delivery-step:not(:first-child)::after {
+  background-color: var(--color-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    background-color var(--duration) var(--ease-out);
+}
+
+.delivery-step.is-done:not(:first-child)::after,
+.delivery-step.is-current:not(:first-child)::after,
+.delivery-step.is-final:not(:first-child)::after,
+.delivery-step.is-failed:not(:first-child)::after {
+  transform: scaleX(1);
+}
+
+.delivery-step.is-final:not(:first-child)::after {
+  background-color: var(--color-success);
+}
+
+.delivery-step.is-failed:not(:first-child)::after {
+  background-color: var(--color-error);
+}
+
+.delivery-step-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-muted);
+  background-color: var(--color-background);
+  border: 2px solid var(--color-border-soft);
+  border-radius: 50%;
+  transition:
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    color var(--duration) var(--ease-out);
+}
+
+.delivery-step.is-done .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.delivery-step.is-current .delivery-step-dot {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+  animation: delivery-step-pulse var(--duration-slow) var(--ease-out);
+}
+
+.delivery-step.is-final .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-success);
+  border-color: var(--color-success);
+  box-shadow: 0 0 0 4px var(--color-success-background);
+}
+
+.delivery-step.is-failed .delivery-step-dot {
+  color: var(--color-on-primary);
+  background-color: var(--color-error);
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 4px var(--color-error-background);
+}
+
+.delivery-step.is-current,
+.delivery-step.is-final,
+.delivery-step.is-failed {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.delivery-step.is-failed {
+  color: var(--color-error);
+}
+
+.delivery-step-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+.delivery-step-short {
+  display: none;
+}
+
+.delivery-step-hours {
+  margin-left: 0.3em;
+}
+
+/* Estrecho (móvil o detalle pequeño): etiquetas cortas y las horas debajo de «Sin rider». */
+@container (max-width: 25rem) {
+  .delivery-step {
+    font-size: 0.6875rem;
+  }
+
+  .delivery-step-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .delivery-step-short {
+    display: inline;
+  }
+
+  .delivery-step-hours {
+    flex-basis: 100%;
+    margin-left: 0;
+    font-weight: var(--font-weight-bold);
+  }
+
+  .delivery-step-hours [aria-hidden='true'] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-step,
+  .delivery-step::after,
+  .delivery-step-dot {
+    transition: none;
+  }
+
+  .delivery-step.is-current .delivery-step-dot {
+    animation: none;
+  }
+}
+
+/* Aviso, formulario y estados dentro de la tarjeta */
+.delivery-offer {
+  display: grid;
+  margin-bottom: var(--space-md);
+  animation: fade-down var(--duration) var(--ease-out);
+}
+
+.delivery-offer-error {
+  position: relative;
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+  padding-right: 2.5rem;
+  font-size: var(--font-size-small);
+}
+
+.delivery-offer-error > span {
+  flex: 1;
+}
+
+.delivery-offer-dismiss {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--color-error);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+}
+
+.delivery-offer-dismiss:hover {
+  background-color: var(--color-error-background);
+}
+
+.delivery-offer-panel {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  padding: var(--space-md);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  background-color: var(--color-surface);
+  border-radius: var(--radius);
+  animation: fade-down var(--duration) var(--ease-out);
+}
+
+.delivery-offer-panel p {
+  margin: 0;
+}
+
+.delivery-offer-panel:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.delivery-offer-title {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  font-size: 1rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.delivery-offer-panel.is-notice {
+  border-left: 4px solid var(--color-accent);
+}
+
+.delivery-offer-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-warning);
+  background-color: var(--color-accent-soft);
+  border-radius: 50%;
+}
+
+.delivery-offer-panel.is-notice .button-primary {
+  width: auto;
+  margin-top: var(--space-xs);
+}
+
+.delivery-offer-panel.is-waiting {
+  border-left: 4px solid var(--color-primary);
+}
+
+.delivery-offer-panel.is-chosen {
+  color: var(--color-text);
+  background-color: var(--color-success-background);
+  border: var(--border-width) solid color-mix(in srgb, var(--color-success) 30%, transparent);
+}
+
+.delivery-offer-panel.is-chosen .delivery-offer-title {
+  color: var(--color-success);
+}
+
+.delivery-offer-panel.is-failed {
+  color: var(--color-text);
+  background-color: var(--color-error-background);
+  border: var(--border-width) solid color-mix(in srgb, var(--color-error) 30%, transparent);
+}
+
+.delivery-offer-panel.is-failed .delivery-offer-title {
+  color: var(--color-error);
+}
+
+/* Modos ofrecidos */
+.delivery-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-pill {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: 999px;
+}
+
+.delivery-pill .icon {
+  color: var(--color-primary);
+}
+
+/* Formulario: una fila por modo, con icono, nombre, explicación y casilla */
+.delivery-offer-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.delivery-offer-form legend {
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.delivery-offer-hint {
+  margin: var(--space-xs) 0 var(--space-sm);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.offer-row {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  margin-bottom: var(--space-sm);
+  padding: 0.65rem var(--space-md);
+  cursor: pointer;
+  background-color: var(--color-background);
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.offer-row:hover:not(.is-disabled) {
+  border-color: var(--color-primary);
+}
+
+.offer-row:has(input:checked) {
+  background-color: color-mix(in srgb, var(--color-primary-soft) 45%, var(--color-background));
+  border-color: var(--color-primary);
+}
+
+.offer-row:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.offer-row:has(input[aria-invalid='true']) {
+  border-color: var(--color-error);
+}
+
+.offer-row.is-disabled {
+  cursor: not-allowed;
+  background-color: var(--color-surface);
+}
+
+.offer-row.is-disabled .offer-row-icon,
+.offer-row.is-disabled .offer-row-name,
+.offer-row.is-disabled small:not(.offer-row-hint) {
+  opacity: 0.55;
+}
+
+.offer-row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  border-radius: var(--radius-large);
+}
+
+.offer-row-text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: var(--font-size-small);
+}
+
+.offer-row-name {
+  font-weight: var(--font-weight-medium);
+}
+
+.offer-row-text small {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.offer-row-text .offer-row-hint {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-warning);
+}
+
+.offer-row input[type='checkbox'] {
+  position: relative;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  cursor: inherit;
+  appearance: none;
+  background-color: var(--color-background);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-small);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.offer-row input[type='checkbox']::after {
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  width: 5px;
+  height: 10px;
+  content: '';
+  border: solid var(--color-on-primary);
+  border-width: 0 2px 2px 0;
+  opacity: 0;
+  transform: rotate(45deg) scale(0.6);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.offer-row input[type='checkbox']:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.offer-row input[type='checkbox']:checked::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+.offer-row input[type='checkbox'][aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.offer-row input[type='checkbox']:disabled {
+  background-color: var(--color-surface);
+  border-color: var(--color-border-soft);
+}
+
+.offer-row input[type='checkbox']:focus-visible {
+  outline: none;
+}
+
+.delivery-offer-field-error {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  margin-top: var(--space-xs);
+}
+
+.delivery-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.delivery-offer-actions button {
+  flex: 1 1 8rem;
+  width: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-offer,
+  .delivery-offer-panel,
+  .offer-row,
+  .offer-row input[type='checkbox'],
+  .offer-row input[type='checkbox']::after {
+    transition: none;
+    animation: none;
+  }
+}
