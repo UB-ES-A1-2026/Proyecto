@@ -229,6 +229,7 @@ export function ReservationCard({
   deliveryOffer,
   hideTrackLink = false,
   requested = false,
+  defaultExpanded = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -247,8 +248,10 @@ export function ReservationCard({
   hideTrackLink?: boolean;
   // La del aviso de la campana (US-06.03, #481): sale desplegada y a la vista.
   requested?: boolean;
+  // Desplegada al abrirse la lista: «Ver solicitud» de la conversación (US-06.01).
+  defaultExpanded?: boolean;
 }) {
-  const [expandedState, setExpanded] = useState(requested);
+  const [expandedState, setExpanded] = useState(requested || defaultExpanded);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
   const cancellationRef = useRef<HTMLParagraphElement>(null);
   const cardRef = useRef<HTMLElement>(null);

@@ -66,6 +66,13 @@ function ReservationSection({
 // Lista y detalle (decisión de Kai, 20/11): las dos listas a la izquierda y la solicitud elegida,
 // entera, a la derecha. Al entrar se elige la primera. Generado con asistencia de IA (Claude).
 // El detalle lleva las mismas acciones que la tarjeta desplegable (aceptar, rechazar y cancelar).
+// La reserva que pide «Ver solicitud» de la conversación (US-06.01), en el estado de la navegación.
+function linkedReservationId(state: unknown): string | null {
+  return typeof state === 'object' && state !== null && 'reservationId' in state
+    ? String(state.reservationId)
+    : null;
+}
+
 function ReservationsMasterDetail({
   reservations,
   renderActions,
@@ -85,12 +92,7 @@ function ReservationsMasterDetail({
 }) {
   // «Ver solicitud» de la conversación (US-06.01) llega con la reserva que hay que enseñar.
   const location = useLocation();
-  const state: unknown = location.state;
-  const linkedId =
-    typeof state === 'object' && state !== null && 'reservationId' in state
-      ? String(state.reservationId)
-      : null;
-
+  const linkedId = linkedReservationId(location.state);
   const entries = [
     ...reservations.sent.map((reservation) => ({ reservation, role: 'sent' as const })),
     ...reservations.received.map((reservation) => ({ reservation, role: 'received' as const })),
@@ -200,6 +202,8 @@ export function MyReservationsPage() {
     () => reservations && { ...reservations, received: sortReceived(reservations.received) },
     [reservations],
   );
+  // En la lista estrecha, esa misma tarjeta sale desplegada.
+  const [linkedId] = useState<string | null>(() => linkedReservationId(location.state));
 
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
@@ -451,6 +455,7 @@ export function MyReservationsPage() {
                 justCancelled={reservation.id === justCancelledId}
                 deliveryOffer={renderDeliveryOffer(reservation, 'sent')}
                 hideTrackLink={getDeliveryChoiceState(reservation) === 'chosen'}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'sent')}
               </ReservationCard>
@@ -472,6 +477,7 @@ export function MyReservationsPage() {
                 requested={reservation.id === requestedId}
                 justCancelled={reservation.id === justCancelledId}
                 deliveryOffer={renderDeliveryOffer(reservation, 'received')}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'received')}
               </ReservationCard>
