@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
@@ -66,7 +67,14 @@ function ReservationsMasterDetail({
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // «Ver solicitud» de la conversación (US-06.01) llega con la reserva que hay que enseñar.
+  const location = useLocation();
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const state: unknown = location.state;
+    return typeof state === 'object' && state !== null && 'reservationId' in state
+      ? String(state.reservationId)
+      : null;
+  });
   function select(id: string) {
     setSelectedId(id);
     onSelect();
@@ -219,8 +227,17 @@ export function MyReservationsPage() {
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
   // ancha: aceptar y rechazar en las recibidas, y cancelar en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
+    const other = role === 'sent' ? reservation.owner.username : reservation.renter.username;
     return (
       <>
+        {/* «Enviar mensaje» a la otra persona de la reserva (US-06.01, #525): las dos partes. */}
+        <div className="reservation-message">
+          <OpenConversationButton
+            target={{ reservationId: reservation.id }}
+            returnTo="/mis-solicitudes"
+            label={`Enviar mensaje a ${other}`}
+          />
+        </div>
         {role === 'received' && (
           <ReservationDecision
             reservationId={reservation.id}
