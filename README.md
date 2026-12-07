@@ -339,14 +339,13 @@ Respuesta `200`:
     "title": "Taladro percutor",
     "dailyPrice": "5.50",
     "neighborhood": "Gràcia",
-    "category": { "id": "3c1f…", "name": "Herramientas y bricolaje" },
     "status": "published",
     "photo": null
   }
 ]
 ```
 
-`category` es la categoría del objeto (la usa la web para el icono de los objetos sin foto, US-03.07). `status` puede ser `published`, `paused` o `withdrawn`. `photo` es la URL de la primera foto, o `null` si no tiene. `401` si el token falta, no es válido o ha caducado.
+`status` puede ser `published`, `paused` o `withdrawn`. `photo` es la URL de la primera foto, o `null` si no tiene. `401` si el token falta, no es válido o ha caducado.
 
 ### `PATCH /objetos/:id` (privado)
 

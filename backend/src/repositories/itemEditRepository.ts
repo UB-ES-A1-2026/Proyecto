@@ -12,7 +12,6 @@ export function findItemsByOwner(ownerId: string) {
       title: true,
       dailyPrice: true,
       neighborhood: true,
-      category: { select: { id: true, name: true } },
       address: true,
       status: true,
       // Solo existe si lo retiró un admin (US-11.03); sin el admin, que no se muestra.

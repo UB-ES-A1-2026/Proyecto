@@ -28,7 +28,6 @@ export interface PublicProfile {
     title: string;
     dailyPrice: string;
     neighborhood: string;
-    category: { id: string; name: string };
     photo: string | null;
   }[];
   isOwnProfile: boolean;
@@ -63,7 +62,6 @@ export async function getPublicProfile(
       title: item.title,
       dailyPrice: item.dailyPrice.toFixed(2),
       neighborhood: item.neighborhood,
-      category: item.category,
       photo: itemPhotos.get(item.id) ?? null,
     })),
     isOwnProfile: viewerId === user.id,

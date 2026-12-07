@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
-import { createTestItem, getTestCategory } from '../helpers/items.js';
+import { createTestItem } from '../helpers/items.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 import { createTestReservation } from '../helpers/reservations.js';
 
@@ -127,8 +127,6 @@ describe('GET /api/usuarios/:id', () => {
 
   it('lista solo los objetos publicados, el más nuevo primero, con su primera foto', async () => {
     const { ana, bruno } = await twoUsers();
-    const tools = await getTestCategory();
-    const garden = await getTestCategory('Hogar y jardín');
     const old = await createTestItem(ana.id, {
       title: 'Taladro',
       dailyPrice: 5,
@@ -137,7 +135,6 @@ describe('GET /api/usuarios/:id', () => {
       title: 'Escalera',
       dailyPrice: 7.5,
       neighborhood: 'Sants',
-      categoryId: garden.id,
     });
     await createTestItem(ana.id, { title: 'Pausado', status: 'paused' });
     await createTestItem(ana.id, { title: 'Retirado', status: 'withdrawn' });
@@ -161,7 +158,6 @@ describe('GET /api/usuarios/:id', () => {
         title: 'Escalera',
         dailyPrice: '7.50',
         neighborhood: 'Sants',
-        category: { id: garden.id, name: 'Hogar y jardín' },
         photo: `https://s3.test/ver/objetos/${recent.id}/1.png`,
       },
       {
@@ -169,7 +165,6 @@ describe('GET /api/usuarios/:id', () => {
         title: 'Taladro',
         dailyPrice: '5.00',
         neighborhood: 'Gràcia',
-        category: { id: tools.id, name: 'Herramientas y bricolaje' },
         photo: null,
       },
     ]);
