@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { SearchItem } from '../services/searchService';
-import { categoryIcon } from '../utils/categoryIcons';
 import { Icon } from './Icon';
+import { ItemPhotoPlaceholder } from './ItemPhotoPlaceholder';
 
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
@@ -22,9 +22,7 @@ export function ItemCard({ item, headingLevel: Heading = 'h2' }: ItemCardProps) 
         {item.photo ? (
           <img src={item.photo} alt={item.title} loading="lazy" />
         ) : (
-          <div className="item-card-no-photo" role="img" aria-label="Sin foto">
-            <Icon name={item.category ? categoryIcon(item.category.name) : 'image'} size="3rem" />
-          </div>
+          <ItemPhotoPlaceholder categoryName={item.category?.name} size="3rem" />
         )}
       </div>
       <div className="item-card-body">
