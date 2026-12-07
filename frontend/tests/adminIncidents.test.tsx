@@ -29,8 +29,16 @@ function detail(overrides: Partial<IncidentDetail> = {}): IncidentDetail {
     ...summary(),
     description: 'El taladro se ha devuelto con el portabrocas roto.',
     photos: {
-      delivery: [{ url: 'https://fotos.test/entrega.jpg', createdAt: '2026-12-08T10:15:00.000Z' }],
-      return: [{ url: 'https://fotos.test/devolucion.jpg', createdAt: '2026-12-10T19:40:00.000Z' }],
+      delivery: [
+        { id: 'f1', url: 'https://fotos.test/entrega.jpg', createdAt: '2026-12-08T10:15:00.000Z' },
+      ],
+      return: [
+        {
+          id: 'f2',
+          url: 'https://fotos.test/devolucion.jpg',
+          createdAt: '2026-12-10T19:40:00.000Z',
+        },
+      ],
     },
     resolution: null,
     ...overrides,
@@ -233,6 +241,27 @@ describe('sección «Incidencias» del panel (US-11.04, #471)', () => {
 
     expect(screen.getByText('Sin foto de la entrega.')).toBeInTheDocument();
     expect(screen.getByText('Sin foto de la devolución.')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('una foto sin URL dice «Foto no disponible» en vez de pintar una imagen rota (#506)', async () => {
+    signIn();
+    mockApi({
+      detailBody: detail({
+        photos: {
+          delivery: [
+            { id: 'f1', url: null, createdAt: '2026-12-08T10:15:00.000Z' },
+            { id: 'f3', url: null, createdAt: '2026-12-08T10:16:00.000Z' },
+          ],
+          return: [],
+        },
+      }),
+    });
+    const user = userEvent.setup();
+
+    await openFirst(user);
+
+    expect(screen.getAllByText('Foto no disponible')).toHaveLength(2);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
