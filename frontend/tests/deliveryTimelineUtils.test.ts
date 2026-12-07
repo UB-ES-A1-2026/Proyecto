@@ -12,12 +12,18 @@ describe('hoursUntilStart', () => {
     expect(hoursUntilStart('2026-07-08', new Date('2026-07-07T12:00:00Z'))).toBe(10);
   });
 
-  it('redondea hacia arriba y acepta una fecha con hora', () => {
-    expect(hoursUntilStart('2026-12-08T00:00:00.000Z', new Date('2026-12-07T05:30:00Z'))).toBe(18);
+  it('redondea hacia abajo y acepta una fecha con hora', () => {
+    // Faltan 17,5 h: se dice 17 h, nunca 18 h.
+    expect(hoursUntilStart('2026-12-08T00:00:00.000Z', new Date('2026-12-07T05:30:00Z'))).toBe(17);
   });
 
-  it('da 1 h cuando falta menos de una hora', () => {
-    expect(hoursUntilStart('2026-12-08', new Date('2026-12-07T22:30:00Z'))).toBe(1);
+  it('nunca da 24 h si falta menos de un día', () => {
+    expect(hoursUntilStart('2026-12-08', new Date('2026-12-06T23:00:01Z'))).toBe(23);
+  });
+
+  it('devuelve null cuando falta menos de una hora', () => {
+    expect(hoursUntilStart('2026-12-08', new Date('2026-12-07T22:30:00Z'))).toBeNull();
+    expect(hoursUntilStart('2026-12-08', new Date('2026-12-07T22:00:00Z'))).toBe(1);
   });
 
   it('respeta el cambio de hora: el día del cambio (29 mar) empieza a las 23:00 UTC del 28', () => {

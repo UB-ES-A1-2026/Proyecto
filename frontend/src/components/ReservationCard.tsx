@@ -8,6 +8,7 @@ import {
 } from '../services/deliveryService';
 import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
 import { TRACKABLE_STATUSES } from '../utils/deliveryChoice';
+import { getDeliveryOfferState } from '../utils/deliveryOffer';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -201,13 +202,14 @@ function ReservationSummary({
   reservation,
   status,
   badge,
-  chooseDelivery = false,
+  actionChip,
 }: {
   reservation: Reservation;
   status: string;
   badge: string;
-  // Hay otra entrega que elegir (US-05.05, #510): una marca junto al estado.
-  chooseDelivery?: boolean;
+  // Algo que hacer en la solicitud: «Sin rider» o «Esperando elección» (US-05.04) y «Elige otra
+  // entrega» (US-05.05).
+  actionChip?: { label: string; tone: 'accent' | 'neutral' } | null;
 }) {
   return (
     <>
@@ -223,10 +225,11 @@ function ReservationSummary({
         <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
           {status}
         </span>
-        {chooseDelivery && (
+        {actionChip && (
           <>
-            <span className="manage-visually-hidden">·</span>
-            <span className="badge badge-warning reservation-card-choose">Elige otra entrega</span>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className={`badge delivery-chip is-${actionChip.tone}`}>{actionChip.label}</span>
           </>
         )}
       </span>
@@ -273,9 +276,19 @@ export function ReservationCard({
     statusLabels[reservation.status as ReservationStatus] ?? String(reservation.status);
   const statusStyle = statusStyles[reservation.status as ReservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const requester = role === 'sent' ? reservation.owner.username : reservation.renter.username;
-  const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
-  const chooseDelivery =
+  const offerState = role === 'received' ? getDeliveryOfferState(reservation) : null;
+  // El arrendatario tiene que elegir otra entrega (US-05.05, #510).
+  const mustChoose =
     role === 'sent' && Boolean(reservation.canChooseDelivery && reservation.deliveryOffer);
+  const actionChip =
+    offerState === 'notice'
+      ? ({ label: 'Sin rider', tone: 'accent' } as const)
+      : offerState === 'waiting'
+        ? ({ label: 'Esperando elección', tone: 'neutral' } as const)
+        : mustChoose
+          ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
+          : null;
+  const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
 
   return (
     <article className={`reservation-card card${selected ? ' is-selected' : ''}`}>
@@ -285,7 +298,7 @@ export function ReservationCard({
             reservation={reservation}
             status={status}
             badge={statusStyle.badge}
-            chooseDelivery={chooseDelivery}
+            actionChip={actionChip}
           />
         </div>
       ) : (
@@ -302,7 +315,7 @@ export function ReservationCard({
             reservation={reservation}
             status={status}
             badge={statusStyle.badge}
-            chooseDelivery={chooseDelivery}
+            actionChip={actionChip}
           />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
