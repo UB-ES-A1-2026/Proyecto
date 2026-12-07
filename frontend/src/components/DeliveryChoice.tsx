@@ -406,14 +406,14 @@ export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryCh
             Entrega confirmada
           </p>
           <dl className="delivery-choice-facts">
-            <dt>Entrega</dt>
+            <dt>Entrega:</dt>
             <dd>
               {chosen && DELIVERY_MODE_LABELS[chosen.mode]}
               {pickupPoint && ` · ${pickupPoint.name} · ${pickupPoint.address}`}
             </dd>
             {refunded !== null && refunded > 0 && (
               <>
-                <dt>Reembolso</dt>
+                <dt>Reembolso:</dt>
                 <dd className="delivery-choice-refund">
                   Te hemos devuelto {formatPrice(refunded)} de la entrega por rider.
                 </dd>
