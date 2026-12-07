@@ -208,6 +208,7 @@ export function ReservationCard({
   view = 'toggle',
   selected = false,
   onSelect,
+  defaultExpanded = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -220,8 +221,10 @@ export function ReservationCard({
   view?: 'toggle' | 'row' | 'detail';
   selected?: boolean;
   onSelect?: () => void;
+  // Desplegada al abrirse la lista: «Ver solicitud» de la conversación (US-06.01).
+  defaultExpanded?: boolean;
 }) {
-  const [expandedState, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(defaultExpanded);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
   const cancellationRef = useRef<HTMLParagraphElement>(null);
 

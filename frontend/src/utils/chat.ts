@@ -98,7 +98,18 @@ export function mergeMessages(server: ChatMessage[], current: ChatMessage[]): Ch
     const existing = currentById.get(message.id ?? '');
     return existing ? { ...message, key: existing.key, fresh: existing.fresh } : message;
   });
-  const local = current.filter((message) => message.status !== 'sent' && !ids.has(message.id));
+  // Un envío cuya respuesta se perdió pero que el servidor sí guardó (mismo autor y texto, a la hora
+  // del intento o después) ya no está pendiente ni fallido.
+  const savedByServer = (local: ChatMessage) =>
+    server.some(
+      (message) =>
+        message.authorId === local.authorId &&
+        message.text === local.text &&
+        new Date(message.sentAt).getTime() >= new Date(local.sentAt).getTime(),
+    );
+  const local = current.filter(
+    (message) => message.status !== 'sent' && !ids.has(message.id) && !savedByServer(message),
+  );
   // Los llegados por el canal un instante antes de la recarga y que ésta aún no trae se conservan.
   const extra = current.filter(
     (message) => message.status === 'sent' && message.id && !ids.has(message.id),

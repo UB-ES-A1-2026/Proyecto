@@ -55,6 +55,13 @@ function ReservationSection({
 // Lista y detalle (decisión de Kai, 20/11): las dos listas a la izquierda y la solicitud elegida,
 // entera, a la derecha. Al entrar se elige la primera. Generado con asistencia de IA (Claude).
 // El detalle lleva las mismas acciones que la tarjeta desplegable (aceptar, rechazar y cancelar).
+// La reserva que pide «Ver solicitud» de la conversación (US-06.01), en el estado de la navegación.
+function linkedReservationId(state: unknown): string | null {
+  return typeof state === 'object' && state !== null && 'reservationId' in state
+    ? String(state.reservationId)
+    : null;
+}
+
 function ReservationsMasterDetail({
   reservations,
   renderActions,
@@ -69,12 +76,9 @@ function ReservationsMasterDetail({
 }) {
   // «Ver solicitud» de la conversación (US-06.01) llega con la reserva que hay que enseñar.
   const location = useLocation();
-  const [selectedId, setSelectedId] = useState<string | null>(() => {
-    const state: unknown = location.state;
-    return typeof state === 'object' && state !== null && 'reservationId' in state
-      ? String(state.reservationId)
-      : null;
-  });
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    linkedReservationId(location.state),
+  );
   function select(id: string) {
     setSelectedId(id);
     onSelect();
@@ -162,6 +166,9 @@ export function MyReservationsPage() {
   useEffect(() => {
     if (notice) void navigate('.', { replace: true, state: null });
   }, [notice, navigate]);
+
+  // En la lista estrecha, esa misma tarjeta sale desplegada.
+  const [linkedId] = useState<string | null>(() => linkedReservationId(location.state));
 
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
@@ -299,6 +306,7 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="sent"
                 justCancelled={reservation.id === justCancelledId}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'sent')}
               </ReservationCard>
@@ -317,6 +325,7 @@ export function MyReservationsPage() {
                 reservation={reservation}
                 role="received"
                 justCancelled={reservation.id === justCancelledId}
+                defaultExpanded={reservation.id === linkedId}
               >
                 {renderActions(reservation, 'received')}
               </ReservationCard>

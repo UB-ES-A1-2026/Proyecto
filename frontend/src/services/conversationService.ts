@@ -7,6 +7,9 @@ import { apiRequest } from './apiClient';
 // Un mensaje puede tener como máximo 1000 caracteres (sin contar los espacios de los extremos).
 export const MESSAGE_MAX_LENGTH = 1000;
 
+// Si el servidor no responde en este tiempo, el envío se da por fallido (y se puede reintentar).
+export const SEND_TIMEOUT_MS = 15_000;
+
 export type ChatPerson = { id: string; username: string };
 
 export type ConversationMessage = {
@@ -47,7 +50,7 @@ export function sendMessage(
 ): Promise<ConversationMessage> {
   return apiRequest<ConversationMessage>(
     `/conversaciones/${encodeURIComponent(conversationId)}/mensajes`,
-    { method: 'POST', body: { text }, token },
+    { method: 'POST', body: { text }, token, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
   );
 }
 

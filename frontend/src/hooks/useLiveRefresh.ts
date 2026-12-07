@@ -16,6 +16,8 @@ type LiveRefreshOptions = {
   // Si un evento del canal afecta a lo que se está mirando.
   isRelevant: (event: StreamEvent) => boolean;
   onUnauthorized: () => void;
+  // El canal se ha abierto, también al reconectar: lo ocurrido antes de abrirse no llega por él.
+  onConnect?: () => void;
   // Para dejar de escuchar cuando ya no puede cambiar nada (p. ej. alquiler finalizado).
   enabled?: boolean;
 };
@@ -27,19 +29,23 @@ export function useLiveRefresh({
   refresh,
   isRelevant,
   onUnauthorized,
+  onConnect,
   enabled = true,
 }: LiveRefreshOptions): LiveStatus {
   const [status, setStatus] = useState<LiveStatus>('connecting');
   // Las funciones cambian en cada render; el canal no se tiene que reabrir por eso.
-  const callbacks = useRef({ refresh, isRelevant, onUnauthorized });
+  const callbacks = useRef({ refresh, isRelevant, onUnauthorized, onConnect });
   useEffect(() => {
-    callbacks.current = { refresh, isRelevant, onUnauthorized };
+    callbacks.current = { refresh, isRelevant, onUnauthorized, onConnect };
   });
 
   useEffect(() => {
     if (!token || !enabled) return;
     const close = openEventStream(token, {
-      onOpen: () => setStatus('live'),
+      onOpen: () => {
+        setStatus('live');
+        callbacks.current.onConnect?.();
+      },
       onFailure: (failures) => {
         if (failures >= MAX_STREAM_FAILURES) setStatus('polling');
       },

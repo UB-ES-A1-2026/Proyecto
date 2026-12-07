@@ -53,6 +53,14 @@ type Extras = {
   reservation: Reservation | null;
 };
 
+// Baja de golpe, sin animación: con la animación del CSS pasaría por posiciones intermedias que
+// parecerían a la persona estar leyendo arriba (y sacarían el aviso «Mensajes nuevos» sin motivo).
+function jumpToBottom(log: HTMLElement) {
+  log.style.scrollBehavior = 'auto';
+  log.scrollTop = log.scrollHeight;
+  log.style.scrollBehavior = '';
+}
+
 function toChatMessage(message: ConversationMessage, fresh = false): ChatMessage {
   return {
     key: message.id,
@@ -154,7 +162,6 @@ function ConversationView({ id }: { id: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Si la persona está abajo del todo: solo entonces se baja sola con cada mensaje.
   const stickToBottom = useRef(true);
-  const firstScroll = useRef(true);
   const lastRequest = useRef(0);
   const localCounter = useRef(0);
 
@@ -243,7 +250,9 @@ function ConversationView({ id }: { id: string }) {
     (event: StreamEvent) => {
       if (event.type !== 'mensaje.nuevo') return false;
       const parsed = parseNewMessageEvent(event.data);
-      if (parsed && parsed.conversationId === id) appendIncoming(parsed.message);
+      // Un aviso que no se entiende: se recarga por REST por si acaso.
+      if (!parsed) return true;
+      if (parsed.conversationId === id) appendIncoming(parsed.message);
       return false;
     },
     [id, appendIncoming],
@@ -254,6 +263,9 @@ function ConversationView({ id }: { id: string }) {
     refresh: load,
     isRelevant: handleEvent,
     onUnauthorized: clearSession,
+    // Lo que llegó entre la primera carga y la apertura del canal (o durante un corte) no llega por
+    // él: al abrirse se vuelve a pedir. `load` descarta la respuesta de la petición anterior.
+    onConnect: load,
     enabled: state.status !== 'not-found',
   });
 
@@ -262,15 +274,7 @@ function ConversationView({ id }: { id: string }) {
   useLayoutEffect(() => {
     const log = logRef.current;
     if (!log || !stickToBottom.current) return;
-    if (firstScroll.current) {
-      // La primera vez, sin animación: se abre ya abajo.
-      log.style.scrollBehavior = 'auto';
-      log.scrollTop = log.scrollHeight;
-      log.style.scrollBehavior = '';
-      firstScroll.current = false;
-    } else {
-      log.scrollTop = log.scrollHeight;
-    }
+    jumpToBottom(log);
   }, [messages, state.status, extras]);
 
   useEffect(() => {
@@ -289,7 +293,7 @@ function ConversationView({ id }: { id: string }) {
     const log = logRef.current;
     stickToBottom.current = true;
     setShowNewPill(false);
-    if (log) log.scrollTop = log.scrollHeight;
+    if (log) jumpToBottom(log);
   }
 
   function send(text: string, retryKey?: string) {
@@ -429,7 +433,7 @@ function ConversationView({ id }: { id: string }) {
           className="chat-log"
           role="log"
           aria-live="polite"
-          aria-relevant="additions text"
+          aria-relevant="additions"
           aria-label={`Mensajes con ${other.username}`}
           tabIndex={0}
           onScroll={handleScroll}
