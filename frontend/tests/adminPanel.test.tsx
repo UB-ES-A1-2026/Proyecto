@@ -89,6 +89,7 @@ describe('panel de administración (US-11.03)', () => {
     const menu = within(screen.getByRole('navigation', { name: 'Administración' }));
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/admin',
+      '/admin/usuarios',
       '/admin/objetos',
       '/admin/riders',
       '/admin/solicitudes',
