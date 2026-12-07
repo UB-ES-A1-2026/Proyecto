@@ -528,14 +528,16 @@ describe('Elegir otra entrega (US-05.05, #510): confirmar', () => {
     expect(postCalls(fetchMock)[0][1]?.body).toBe(JSON.stringify({ mode: 'home' }));
   });
 
-  it('al recargar, el resumen sigue ahí sin la línea del reembolso (la API ya no guarda la tarifa)', async () => {
+  it('al recargar, el resumen sigue ahí y el reembolso se dice sin importe', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     mockApi([[chosenPoint()]]);
 
     await openDetail();
 
     expect(screen.getByText('Entrega confirmada')).toBeVisible();
-    expect(screen.queryByText(/Reembolso/)).not.toBeInTheDocument();
+    expect(screen.getByText('Reembolso:').nextElementSibling).toHaveTextContent(
+      /^Te hemos devuelto la tarifa de la entrega por rider\.$/,
+    );
     expect(screen.getAllByRole('link', { name: 'Ver entrega' })).toHaveLength(1);
   });
 
