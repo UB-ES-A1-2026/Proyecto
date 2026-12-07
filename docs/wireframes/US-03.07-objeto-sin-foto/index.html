@@ -2,137 +2,137 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>US-03.07 Ver igual un objeto sin foto en toda la app · wireframe</title>
+    <title>
+      US-03.07 Ver la ficha de un objeto sin foto sin un hueco vacío · wireframe
+    </title>
     <link rel="stylesheet" href="../wireframe.css" />
   </head>
   <body>
     <header class="wf-doc">
-      <h1>US-03.07 Ver igual un objeto sin foto en toda la app</h1>
+      <h1>US-03.07 Ver la ficha de un objeto sin foto sin un hueco vacío</h1>
       <p class="wf-historia">
-        Como <strong>usuario</strong>, quiero <strong>que un objeto sin foto se vea igual y cuidado en toda la app</strong>
-        para <strong>reconocerlo por su categoría y no ver huecos vacíos</strong>.
+        Como <strong>usuario</strong>, quiero
+        <strong
+          >que la ficha de un objeto sin foto no muestre un hueco enorme y
+          vacío</strong
+        >
+        para
+        <strong
+          >ver enseguida de qué tipo de objeto se trata y llegar antes a la
+          descripción y al calendario</strong
+        >.
       </p>
       <p class="wf-meta">
-        Issue #533 · Tarea #538 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Alex Matos,
-        07/12/2026
+        Issue #533 · Tarea #538 · Wireframe de baja fidelidad · Generado con
+        asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
       </p>
       <p class="wf-meta">
-        Dónde ocurre: en todas las pantallas que enseñan un objeto sin foto: tarjetas de la portada y de la búsqueda, perfil
-        público (US-01.4), «Mis objetos», panel de admin y ficha del objeto (<code>/objetos/:id</code>, US-03.03).
+        Dónde ocurre: en la ficha del objeto (<code>/objetos/:id</code>,
+        US-03.03) cuando el objeto no tiene fotos. Se llega desde la portada, la
+        búsqueda o un enlace.
       </p>
     </header>
 
-    <section class="wf-pantalla" data-captura="1-tarjetas">
-      <h2><span class="wf-paso">1</span>Tarjetas de la portada y de la búsqueda <code>/</code> · <code>/buscar</code></h2>
+    <section class="wf-pantalla" data-captura="1-resultado-de-busqueda">
+      <h2>
+        <span class="wf-paso">1</span>Resultado de la búsqueda
+        <code>/buscar</code>
+      </h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=taladro">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Iniciar sesión</span><span class="wf-enlace">Crear cuenta</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Iniciar sesión</span
+              ><span class="wf-enlace">Crear cuenta</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
           </nav>
           <div class="wf-contenido">
-            <h4>Novedades</h4>
+            <h4>Resultados para «taladro»</h4>
             <div class="wf-rejilla">
               <div class="wf-tarjeta">
-                <div class="wf-caja" style="text-align:center;min-height:110px">[icono de Herramientas]<span class="wf-marca">1</span></div>
-                <p class="wf-texto"><strong>Taladro percutor</strong></p>
+                <div
+                  class="wf-caja"
+                  style="text-align: center; min-height: 110px"
+                >
+                  [icono de Herramientas]
+                </div>
+                <p class="wf-texto">
+                  <strong>Taladro percutor</strong>
+                  <span class="wf-marca">1</span>
+                </p>
                 <p class="wf-texto">5,00 € / día</p>
                 <p class="wf-texto">Gràcia · Herramientas y bricolaje</p>
               </div>
-              <div class="wf-tarjeta">
-                <div class="wf-imagen"></div>
-                <p class="wf-texto"><strong>Escalera de tijera</strong> <span class="wf-marca">2</span></p>
-                <p class="wf-texto">3,00 € / día</p>
-                <p class="wf-texto">Sant Andreu · Hogar y jardín</p>
-              </div>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Objeto sin foto: el icono de su categoría sobre un fondo suave del color de la app. Es el marcador que se repite en todas las pantallas siguientes.</li>
-        <li>Objeto con foto: se ve exactamente igual que ahora.</li>
+        <li>
+          Clic en un objeto sin foto: abre su ficha. Las tarjetas de la búsqueda
+          no cambian en esta historia.
+        </li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Se repite en perfil público, «Mis objetos» y panel de admin</p>
+    <p class="wf-flecha">Clic en el objeto</p>
 
-    <section class="wf-pantalla" data-captura="2-perfil-mis-objetos-admin">
-      <h2><span class="wf-paso">2</span>Perfil público, «Mis objetos» y panel de admin <code>/usuarios/:id</code> · <code>/mis-objetos</code> · <code>/admin/objetos</code></h2>
+    <section class="wf-pantalla" data-captura="2-ficha-sin-foto-y-con-foto">
+      <h2>
+        <span class="wf-paso">2</span>Ficha del objeto, sin foto y con foto
+        <code>/objetos/:id</code>
+      </h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/usuarios/8c1d…">
-          <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
-          <div class="wf-contenido">
-            <h4>Perfil público · objetos de ana</h4>
-            <div class="wf-rejilla">
-              <div class="wf-tarjeta">
-                <div class="wf-caja" style="text-align:center;min-height:90px">[icono de la categoría]<span class="wf-marca">1</span></div>
-                <p class="wf-texto"><strong>Taladro percutor</strong></p>
-                <p class="wf-texto">5,00 € / día</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="wf-escritorio" data-url="rentit.app/mis-objetos">
-          <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
-          <div class="wf-contenido">
-            <h4>Mis objetos</h4>
-            <div class="wf-tarjeta wf-fila">
-              <div class="wf-caja" style="text-align:center;width:90px;min-height:60px">[icono]<span class="wf-marca">2</span></div>
-              <p class="wf-texto"><strong>Taladro percutor</strong><br />5,00 € / día · Disponible</p>
-            </div>
-          </div>
-        </div>
-        <div class="wf-escritorio" data-url="rentit.app/admin/objetos">
-          <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
-          <div class="wf-contenido">
-            <h4>Panel de admin · Objetos</h4>
-            <table class="wf-tabla">
-              <tr><th>Objeto</th><th>Categoría</th></tr>
-              <tr><td><span class="wf-caja" style="display:inline-block;min-height:0;padding:2px 6px">[icono]</span><span class="wf-marca">3</span> Taladro percutor</td><td>Herramientas y bricolaje</td></tr>
-            </table>
-          </div>
-        </div>
-      </div>
-      <ol class="wf-notas">
-        <li>Mismo marcador que en la portada, en la tarjeta del perfil.</li>
-        <li>Mismo marcador en la miniatura de cada fila (y en el detalle del objeto elegido).</li>
-        <li>Mismo marcador en la miniatura de la tabla y del resumen del panel. Si no se conoce la categoría del objeto, se usa el icono genérico de imagen.</li>
-      </ol>
-    </section>
-
-    <p class="wf-flecha">Clic en un objeto</p>
-
-    <section class="wf-pantalla" data-captura="3-ficha-sin-foto-y-con-foto">
-      <h2><span class="wf-paso">3</span>Ficha del objeto, sin foto y con foto <code>/objetos/:id</code></h2>
-      <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a… (sin fotos)">
+        <div
+          class="wf-escritorio"
+          data-url="rentit.app/objetos/3f2a… (sin fotos)"
+        >
           <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
           <div class="wf-contenido">
             <div class="wf-columnas">
               <div>
-                <div class="wf-caja" style="text-align:center;min-height:70px"><span>[icono de la categoría]<br /><strong>Este objeto no tiene fotos.</strong></span><span class="wf-marca">1</span></div>
+                <div
+                  class="wf-caja"
+                  style="text-align: center; min-height: 70px"
+                >
+                  <span
+                    >[icono de la categoría]<br /><strong
+                      >Este objeto no tiene fotos.</strong
+                    ></span
+                  ><span class="wf-marca">1</span>
+                </div>
                 <h3 class="wf-h1">Taladro percutor</h3>
                 <p class="wf-texto">Gràcia · Herramientas y bricolaje</p>
               </div>
               <div class="wf-tarjeta">
-                <p class="wf-texto"><strong>5,00 € / día</strong> · Disponible</p>
+                <p class="wf-texto">
+                  <strong>5,00 € / día</strong> · Disponible
+                </p>
                 <span class="wf-boton wf-ancho">Alquilar</span>
               </div>
             </div>
           </div>
         </div>
-        <div class="wf-escritorio" data-url="rentit.app/objetos/9b7c… (con fotos)">
+        <div
+          class="wf-escritorio"
+          data-url="rentit.app/objetos/9b7c… (con fotos)"
+        >
           <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
           <div class="wf-contenido">
             <div class="wf-columnas">
               <div>
-                <div class="wf-imagen" style="min-height:150px"></div>
+                <div class="wf-imagen" style="min-height: 150px"></div>
                 <h3 class="wf-h1">Escalera de tijera</h3>
-                <p class="wf-texto">Sant Andreu · Hogar y jardín<span class="wf-marca">2</span></p>
+                <p class="wf-texto">
+                  Sant Andreu · Hogar y jardín<span class="wf-marca">2</span>
+                </p>
               </div>
               <div class="wf-tarjeta">
-                <p class="wf-texto"><strong>3,00 € / día</strong> · Disponible</p>
+                <p class="wf-texto">
+                  <strong>3,00 € / día</strong> · Disponible
+                </p>
                 <span class="wf-boton wf-ancho">Alquilar</span>
               </div>
             </div>
@@ -140,7 +140,11 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Sin fotos, el hueco es más bajo que con foto y lleva el mismo icono de la categoría, con el texto «Este objeto no tiene fotos.».</li>
+        <li>
+          Sin fotos, el hueco es más bajo que con foto y lleva el icono de la
+          categoría del objeto sobre un fondo suave, con el texto «Este objeto
+          no tiene fotos.». Si la categoría no se conoce, icono genérico.
+        </li>
         <li>Con fotos, la galería se ve exactamente igual que ahora.</li>
       </ol>
     </section>
