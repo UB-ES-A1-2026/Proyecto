@@ -7,6 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
 import { MarkGoodCondition } from '../components/MarkGoodCondition';
 import { OpenIncident } from '../components/OpenIncident';
+import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
@@ -82,6 +83,14 @@ function ReservationsMasterDetail({
   // La del aviso de la campana (US-06.03, #481): se elige esa en lugar de la primera.
   requestedId: string | null;
 }) {
+  // «Ver solicitud» de la conversación (US-06.01) llega con la reserva que hay que enseñar.
+  const location = useLocation();
+  const state: unknown = location.state;
+  const linkedId =
+    typeof state === 'object' && state !== null && 'reservationId' in state
+      ? String(state.reservationId)
+      : null;
+
   const entries = [
     ...reservations.sent.map((reservation) => ({ reservation, role: 'sent' as const })),
     ...reservations.received.map((reservation) => ({ reservation, role: 'received' as const })),
@@ -89,7 +98,7 @@ function ReservationsMasterDetail({
   // Se fija al montar la del aviso o, si no hay, la primera (US-04.08): si la lista se reordena al
   // responder una, el detalle sigue en la misma solicitud en vez de saltar a la que pase a ser la primera.
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => requestedId ?? entries[0]?.reservation.id ?? null,
+    () => requestedId ?? linkedId ?? entries[0]?.reservation.id ?? null,
   );
   function select(id: string) {
     setSelectedId(id);
@@ -350,8 +359,17 @@ export function MyReservationsPage() {
   // ancha: aceptar y rechazar en las recibidas, abrir una incidencia (US-09.01) o decir que ha vuelto en buen estado (US-09.05) en las recibidas y cancelar
   // en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
+    const other = role === 'sent' ? reservation.owner.username : reservation.renter.username;
     return (
       <>
+        {/* «Enviar mensaje» a la otra persona de la reserva (US-06.01, #525): las dos partes. */}
+        <div className="reservation-message">
+          <OpenConversationButton
+            target={{ reservationId: reservation.id }}
+            returnTo="/mis-solicitudes"
+            label={`Enviar mensaje a ${other}`}
+          />
+        </div>
         {role === 'received' && (
           <ReservationDecision
             reservationId={reservation.id}
