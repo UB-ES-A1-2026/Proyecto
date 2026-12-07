@@ -285,6 +285,13 @@ describe('GET /api/trabajos', () => {
   });
 });
 
+// Solo los avisos del seguimiento: desde US-06.03 (#71) también sale «notificacion.nueva».
+function deliveryEvents() {
+  return vi
+    .mocked(publish)
+    .mock.calls.filter(([, type]) => type === 'entrega.estado');
+}
+
 describe('POST /api/trabajos/:id/aceptar', () => {
   it('asigna el trabajo al rider y lo devuelve con las direcciones', async () => {
     const { owner, renter, item, rita, ritaToken } = await setUp();
@@ -373,7 +380,7 @@ describe('POST /api/trabajos/:id/aceptar', () => {
       where: { reservationId: job.id },
     });
     expect(delivery.riderId).toBe(winner);
-    expect(publish).toHaveBeenCalledTimes(1);
+    expect(deliveryEvents()).toHaveLength(1);
   });
 
   it('aceptar otra vez un trabajo propio no falla ni cambia la hora', async () => {
