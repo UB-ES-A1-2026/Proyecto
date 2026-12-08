@@ -15,6 +15,7 @@ import {
   type DepositMove,
 } from '../repositories/adminIncidentRepository.js';
 import { assertAdmin } from './adminService.js';
+import { notify } from './notificationService.js';
 import {
   authorizeDeposit,
   capture,
@@ -22,6 +23,7 @@ import {
   release,
   toCents,
 } from './paymentGateway.js';
+import { incidentResolved } from './reservationNotices.js';
 import { getIncidentPhotos, type IncidentPhotos } from './statePhotoService.js';
 
 export const ADMIN_ONLY_INCIDENTS_MESSAGE =
@@ -195,5 +197,7 @@ export async function resolveIncident(
   if (!resolved) {
     throw new AppError(409, ALREADY_RESOLVED_MESSAGE);
   }
+  // Ya está resuelta y la fianza movida: el aviso va después y, si falla, no la deshace.
+  await notify(incidentResolved(incident.reservation, decision, comment));
   return toDetail(await loadIncident(id));
 }

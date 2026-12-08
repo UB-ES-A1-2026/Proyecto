@@ -476,6 +476,7 @@ enum NotificationType {
   delivery_status   @map("estado_entrega") // la entrega cambia de estado
   rating_received   @map("valoracion_recibida") // a quien valoran
   incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
+  incident_resolved @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
 
   @@map("tipo_notificacion")
 }

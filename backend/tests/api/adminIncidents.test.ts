@@ -584,6 +584,116 @@ describe('POST /api/admin/incidencias/:id/resolver', () => {
   });
 });
 
+describe('aviso de la campana al resolver (US-06.03)', () => {
+  // Los avisos de esa reserva, de cada persona, como los ve en la campana.
+  async function notices(reservationId: string) {
+    return prisma.notification.findMany({
+      where: { reservationId },
+      orderBy: { userId: 'asc' },
+    });
+  }
+
+  async function bell(email: string) {
+    const response = await request(app)
+      .get('/api/notificaciones')
+      .set('Authorization', `Bearer ${await loginAs(email)}`);
+    return response.body as {
+      unreadCount: number;
+      notifications: { type: string; message: string; link: string }[];
+    };
+  }
+
+  it('si se devuelve la fianza, avisa a las dos personas con la decisión y el comentario', async () => {
+    const { id, reservationId, token, owner, renter, admin, item } =
+      await setUp();
+
+    expect((await resolve(id, token, REFUND)).status).toBe(200);
+
+    const sent = await notices(reservationId);
+    expect(sent).toHaveLength(2);
+    expect(sent.map(({ userId }) => userId).sort()).toEqual(
+      [owner.id, renter.id].sort(),
+    );
+    expect(sent.some(({ userId }) => userId === admin.id)).toBe(false);
+
+    const ownerBell = await bell('ana@rentit.test');
+    expect(ownerBell.unreadCount).toBe(1);
+    expect(ownerBell.notifications[0]).toMatchObject({
+      type: 'incident_resolved',
+      message: `Incidencia de ${item.title} resuelta: la fianza se devuelve a bruno. «No se ven daños.»`,
+      link: `/mis-solicitudes?pestana=recibidas&solicitud=${reservationId}`,
+    });
+    const renterBell = await bell('bruno@rentit.test');
+    expect(renterBell.notifications[0]).toMatchObject({
+      type: 'incident_resolved',
+      message: `Incidencia de ${item.title} resuelta: te devolvemos la fianza. «No se ven daños.»`,
+      link: `/mis-solicitudes?pestana=enviadas&solicitud=${reservationId}`,
+    });
+  });
+
+  it('si la fianza es para el propietario, cada uno lo lee desde su lado', async () => {
+    const { id, reservationId, token, owner, renter, item } = await setUp();
+
+    expect((await resolve(id, token, PAY)).status).toBe(200);
+
+    const sent = await notices(reservationId);
+    const byUser = Object.fromEntries(
+      sent.map(({ userId, message }) => [userId, message]),
+    );
+    expect(byUser[owner.id]).toBe(
+      `Incidencia de ${item.title} resuelta: la fianza es para ti. «El cable está cortado.»`,
+    );
+    expect(byUser[renter.id]).toBe(
+      `Incidencia de ${item.title} resuelta: la fianza es para ana. «El cable está cortado.»`,
+    );
+  });
+
+  it('no avisa a nadie si falla la pasarela, y avisa una sola vez al reintentar', async () => {
+    const { id, reservationId, token } = await setUp();
+    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+
+    expect((await resolve(id, token, REFUND)).status).toBe(502);
+    expect(await notices(reservationId)).toHaveLength(0);
+
+    expect((await resolve(id, token, REFUND)).status).toBe(200);
+    expect(await notices(reservationId)).toHaveLength(2);
+  });
+
+  it('una incidencia ya resuelta (409) no vuelve a avisar', async () => {
+    const { id, reservationId, token } = await setUp();
+    await resolve(id, token, REFUND);
+
+    expect((await resolve(id, token, PAY)).status).toBe(409);
+    expect(await notices(reservationId)).toHaveLength(2);
+  });
+
+  it('si dos admins la resuelven a la vez, solo avisa la que gana', async () => {
+    const { id, reservationId, token } = await setUp();
+
+    await Promise.all([resolve(id, token, REFUND), resolve(id, token, PAY)]);
+
+    expect(await notices(reservationId)).toHaveLength(2);
+  });
+
+  it('un comentario largo se recorta con «…» para caber en el aviso', async () => {
+    const { id, reservationId, token, item } = await setUp();
+    // Casi 1000, con emojis al principio: en el aviso cuentan como un carácter y no se parten.
+    const comment = '😀'.repeat(10) + 'a'.repeat(975);
+
+    expect((await resolve(id, token, { ...REFUND, comment })).status).toBe(200);
+
+    for (const { message } of await notices(reservationId)) {
+      const chars = Array.from(message);
+      expect(chars).toHaveLength(300);
+      expect(message.startsWith(`Incidencia de ${item.title} resuelta: `)).toBe(
+        true,
+      );
+      expect(message).toContain('«😀😀😀😀😀😀😀😀😀😀a');
+      expect(message.endsWith('a…»')).toBe(true);
+    }
+  });
+});
+
 describe('reglas de la base de datos', () => {
   it('una resuelta necesita los cuatro datos de la resolución', async () => {
     const { id } = await setUp();
