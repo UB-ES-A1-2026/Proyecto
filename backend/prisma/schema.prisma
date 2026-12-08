@@ -473,6 +473,7 @@ enum NotificationType {
   request_cancelled @map("solicitud_cancelada") // a la otra parte
   delivery_status   @map("estado_entrega") // la entrega cambia de estado
   rating_received   @map("valoracion_recibida") // a quien valoran
+  incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
 
   @@map("tipo_notificacion")
 }
