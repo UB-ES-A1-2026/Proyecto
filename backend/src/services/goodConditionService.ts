@@ -1,12 +1,15 @@
 // «Ha vuelto en buen estado» (US-09.05, #460, tarea #477): el propietario libera la fianza sin esperar
 // a las 48 h. Contrato en el issue y en docs/modelo-datos.md. Es la alternativa a abrir una
 // incidencia (US-09.01): las dos bloquean la misma fila de `pago`, así que no se pueden cruzar.
-// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 02/12/2026
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 02/12/2026 (aviso: 08/12/2026)
 import type { DepositStatus } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
+import { findGoodConditionNotice } from '../repositories/goodConditionRepository.js';
 import { findReservationForIncident } from '../repositories/incidentRepository.js';
 import { releaseFinishedDeposit } from './depositService.js';
 import { canOpenIncident } from './incidentService.js';
+import { notify } from './notificationService.js';
+import { depositReleased } from './reservationNotices.js';
 
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado este alquiler.';
 export const NOT_OWNER_MESSAGE =
@@ -73,5 +76,24 @@ export async function markGoodCondition(
   // Otra petición se ha adelantado: ya está liberada o se acaba de abrir una incidencia.
   if (!released) {
     throw new AppError(409, NOT_POSSIBLE_MESSAGE);
+  }
+
+  // Aviso al arrendatario (US-06.03), después de liberar: si no se guarda, la fianza sigue liberada.
+  await notifyRenter(reservationId);
+}
+
+// Se lee la fianza ya liberada: «devuelta» si estaba cobrada y se ha reembolsado, «liberada» si no.
+async function notifyRenter(reservationId: string): Promise<void> {
+  try {
+    const notice = await findGoodConditionNotice(reservationId);
+    if (notice) {
+      const refunded = notice.payment?.depositStatus === 'returned';
+      await notify(depositReleased(notice, refunded));
+    }
+  } catch (error) {
+    console.error(
+      'No se ha podido avisar al arrendatario de que la fianza está liberada:',
+      error instanceof Error ? error.message : 'error desconocido',
+    );
   }
 }

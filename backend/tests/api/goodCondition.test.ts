@@ -304,3 +304,83 @@ describe('canMarkGoodCondition en «Mis solicitudes» (US-09.05)', () => {
     });
   });
 });
+
+// Aviso al arrendatario en la campana (US-06.03) al marcarlo. Generado con asistencia de IA (Claude)
+// – revisado por Marc Sanz, 08/12/2026
+describe('aviso al arrendatario de «Ha vuelto en buen estado» (US-09.05)', () => {
+  function avisos() {
+    return prisma.notification.findMany({
+      where: { type: 'deposit_released' },
+      include: { user: { select: { username: true } } },
+    });
+  }
+
+  async function bell(token: string) {
+    const response = await request(app)
+      .get('/api/notificaciones')
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    return response.body as {
+      unreadCount: number;
+      notifications: { type: string; message: string; link: string }[];
+    };
+  }
+
+  it('avisa solo al arrendatario, una vez, con el texto y la solicitud en «Enviadas»', async () => {
+    const { id, ownerToken, renterToken, strangerToken } = await setUp();
+
+    expect((await markGood(id, ownerToken)).status).toBe(200);
+
+    const sent = await avisos();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      reservationId: id,
+      read: false,
+      message:
+        'ana ha confirmado que Taladro percutor ha vuelto en buen estado. Tu fianza está liberada.',
+      user: { username: 'bruno' },
+    });
+    const { notifications } = await bell(renterToken);
+    expect(notifications[0]).toMatchObject({
+      type: 'deposit_released',
+      link: `/mis-solicitudes?pestana=enviadas&solicitud=${id}`,
+    });
+    expect((await bell(ownerToken)).notifications).toHaveLength(0);
+    expect((await bell(strangerToken)).notifications).toHaveLength(0);
+  });
+
+  it('con la fianza cobrada dice que se le ha devuelto', async () => {
+    const { id, ownerToken } = await setUp({ depositStatus: 'collected' });
+
+    expect((await markGood(id, ownerToken)).status).toBe(200);
+
+    expect((await avisos())[0]?.message).toBe(
+      'ana ha confirmado que Taladro percutor ha vuelto en buen estado. Te hemos devuelto la fianza.',
+    );
+  });
+
+  it('con un doble clic solo llega un aviso', async () => {
+    const { id, ownerToken } = await setUp();
+
+    await Promise.all([markGood(id, ownerToken), markGood(id, ownerToken)]);
+
+    expect(await avisos()).toHaveLength(1);
+  });
+
+  it('no avisa si responde 409 o si Stripe falla', async () => {
+    const withIncident = await setUp();
+    expect(
+      (await openIncident(withIncident.id, withIncident.ownerToken)).status,
+    ).toBe(201);
+    expect(
+      (await markGood(withIncident.id, withIncident.ownerToken)).status,
+    ).toBe(409);
+    expect(await avisos()).toHaveLength(0);
+
+    await resetDb();
+    const { id, ownerToken } = await setUp();
+    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    expect((await markGood(id, ownerToken)).status).toBe(502);
+    expect(await avisos()).toHaveLength(0);
+  });
+});

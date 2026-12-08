@@ -155,4 +155,59 @@ describe('si guardar el aviso falla', () => {
     );
     consoleError.mockRestore();
   });
+  // «Ha vuelto en buen estado» (US-09.05): la fianza queda liberada aunque no se guarde el aviso.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+  it('«Ha vuelto en buen estado» libera la fianza igual', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const owner = await createTestUser();
+    const renter = await createTestUser({
+      username: 'bruno',
+      email: 'bruno@rentit.test',
+    });
+    const item = await createTestItem(owner.id, { homeDelivery: true });
+    const { id } = await createTestReservation(item.id, renter.id, {
+      status: 'finished',
+    });
+    await prisma.reservation.update({
+      where: { id },
+      data: {
+        deliveryMode: 'home',
+        delivery: {
+          create: {
+            status: 'delivered',
+            deliveredAt: new Date(Date.now() - 72 * 60 * 60 * 1000),
+            returnedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+          },
+        },
+        payment: {
+          create: {
+            rentalAmount: 15,
+            depositAmount: 30,
+            status: 'paid',
+            depositStatus: 'pending',
+          },
+        },
+      },
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: owner.email, password: TEST_PASSWORD });
+
+    const response = await request(app)
+      .post(`/api/reservas/${id}/buen-estado`)
+      .set('Authorization', `Bearer ${login.body.token as string}`);
+
+    expect(response.status).toBe(200);
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: id },
+    });
+    expect(payment.depositStatus).toBe('released');
+    expect(consoleError).toHaveBeenCalledWith(
+      'No se han podido crear las notificaciones:',
+      'BD caída',
+    );
+    consoleError.mockRestore();
+  });
 });
