@@ -555,7 +555,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `fianza_liberada` (US-09.05) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -573,6 +573,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
 | Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
 | Abrir una incidencia (US-09.01) | Arrendatario | «{propietario} ha abierto una incidencia en el alquiler de {objeto}» |
+| «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
@@ -639,7 +640,7 @@ Migración `incidencias`. El propietario abre una incidencia desde «Mis solicit
 
 En Prisma es `Incident` (`reservationId`, `openedById`, `type`, `description`, `status`, `createdAt`) con los enums `IncidentType` (`damage`, `late_return`, `no_return`) e `IncidentStatus` (`open`, `resolved`).
 
-**Fianza (cambio del 28/11, decidido por Marc):** «He devuelto el objeto» ya no libera la fianza. Se queda como esté (`retenida`, `cobrada` o `pendiente`) 48 h, el plazo para abrir una incidencia. Pasadas las 48 h sin incidencia abierta, al leer «Mis solicitudes» se libera o se devuelve (`releaseReturnedDeposits`), como la retención del día antes. Con una incidencia abierta no se libera. Con «Ha vuelto en buen estado» (US-09.05, #477) el propietario la libera antes: `POST /api/reservas/:id/buen-estado`, sin cuerpo, con el alquiler `finalizada` hace menos de 48 h, sin incidencia y con la fianza `pendiente`, `retenida` o `cobrada`. Responde 200 con la solicitud como en «Mis solicitudes»; **403** a quien no es el propietario, **404**, **409** si ya no se puede y **502** si falla Stripe (no cambia nada). «Mis solicitudes» lleva `canMarkGoodCondition`, con la misma regla. Ver el ADR 0003.
+**Fianza (cambio del 28/11, decidido por Marc):** «He devuelto el objeto» ya no libera la fianza. Se queda como esté (`retenida`, `cobrada` o `pendiente`) 48 h, el plazo para abrir una incidencia. Pasadas las 48 h sin incidencia abierta, al leer «Mis solicitudes» se libera o se devuelve (`releaseReturnedDeposits`), como la retención del día antes. Con una incidencia abierta no se libera. Con «Ha vuelto en buen estado» (US-09.05, #477) el propietario la libera antes: `POST /api/reservas/:id/buen-estado`, sin cuerpo, con el alquiler `finalizada` hace menos de 48 h, sin incidencia y con la fianza `pendiente`, `retenida` o `cobrada`. Responde 200 con la solicitud como en «Mis solicitudes»; **403** a quien no es el propietario, **404**, **409** si ya no se puede y **502** si falla Stripe (no cambia nada). «Mis solicitudes» lleva `canMarkGoodCondition`, con la misma regla. Después de liberarla avisa al arrendatario en la campana (tipo `fianza_liberada`, migración `aviso_buen_estado`); si el aviso no se guarda, la fianza sigue liberada. Ver el ADR 0003.
 
 **API** (con sesión; `:id` es el de la reserva):
 - `POST /api/reservas/:id/incidencia` con `{ type: "damage" | "late_return" | "no_return", description }`: `201` con `{ id, type, description, status, createdAt }`.
