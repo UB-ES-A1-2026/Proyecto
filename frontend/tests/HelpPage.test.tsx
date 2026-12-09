@@ -112,6 +112,18 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // US-09.02 (#464): las fotos del estado son obligatorias antes de entregar.
+  it('«Seguir la entrega» explica las fotos de la entrega del propietario', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('los pasos enlazan a las pantallas que nombran', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/ayuda');
