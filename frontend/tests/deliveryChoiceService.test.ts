@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/services/apiClient';
-import { chooseDelivery } from '../src/services/deliveryChoiceService';
+import { chooseDelivery, getOfferPickupPoints } from '../src/services/deliveryChoiceService';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -57,5 +57,54 @@ describe('chooseDelivery', () => {
       field,
     });
     await expect(chooseDelivery('t', 'r1', { mode: 'home' })).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('getOfferPickupPoints', () => {
+  it('pide los puntos de la oferta con el token y devuelve la lista', async () => {
+    const body = {
+      pickupPoints: [
+        {
+          id: 'p1',
+          name: 'Biblioteca',
+          address: 'Pl. Lesseps',
+          neighborhood: 'Gràcia',
+          distanceKm: 1.1,
+        },
+      ],
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body));
+
+    await expect(getOfferPickupPoints('token-de-prueba', 'r1')).resolves.toEqual(body);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/api/reservas/r1/otra-entrega/puntos');
+    expect(init?.method ?? 'GET').toBe('GET');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+  });
+
+  it('codifica el id en la ruta', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ pickupPoints: [] }));
+
+    await getOfferPickupPoints('t', 'a/b');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://localhost:3000/api/reservas/a%2Fb/otra-entrega/puntos',
+    );
+  });
+
+  it.each([
+    [401, 'Sesión caducada'],
+    [403, 'Solo el arrendatario puede elegir la entrega de esta reserva.'],
+    [404, 'No hemos encontrado esta reserva.'],
+    [409, 'El propietario no te ofrece un punto de recogida en esta reserva.'],
+    [409, 'Esta reserva no tiene otra entrega pendiente de elegir.'],
+  ])('lanza un ApiError con el %s de la API: %s', async (status, error) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error }, { status }));
+
+    await expect(getOfferPickupPoints('t', 'r1')).rejects.toMatchObject({ status, message: error });
+    await expect(getOfferPickupPoints('t', 'r1')).rejects.toBeInstanceOf(ApiError);
   });
 });

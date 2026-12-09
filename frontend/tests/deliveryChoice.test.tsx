@@ -88,6 +88,11 @@ const chosenPoint = (overrides: Partial<Reservation> = {}): Reservation =>
   sent({
     canChooseDelivery: false,
     deliveryAmount: '0.00',
+    deliveryOffer: {
+      modes: ['home', 'pickup_point'],
+      offeredAt: '2026-12-04T10:00:00.000Z',
+      refundedDeliveryAmount: '5.00',
+    },
     delivery: {
       mode: 'pickup_point',
       slot: null,
@@ -111,13 +116,18 @@ function mockApi(
   let reads = 0;
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     if (init?.method === 'POST') return post ? post() : Response.json({});
+    // El objeto no tiene activado «Punto de recogida»: GET /objetos/:id/entrega no devuelve
+    // ninguno, y solo el endpoint de la oferta los da.
     if (String(url).includes('/entrega?')) {
-      if (typeof points === 'function') return points();
       return Response.json({
-        modes: { home: true, rider: true, pickupPoint: true },
-        pickupPoints: points,
+        modes: { home: true, rider: true, pickupPoint: false },
+        pickupPoints: [],
         slots: [],
       });
+    }
+    if (String(url).endsWith('/reservas/r1/otra-entrega/puntos')) {
+      if (typeof points === 'function') return points();
+      return Response.json({ pickupPoints: points });
     }
     const list = lists[Math.min(reads, lists.length - 1)];
     reads += 1;
@@ -299,9 +309,10 @@ describe('Elegir otra entrega (US-05.05, #510): formulario', () => {
     ]);
     expect(
       fetchMock.mock.calls.some(([url]) =>
-        String(url).endsWith('/objetos/item-1/entrega?startDate=2099-12-08'),
+        String(url).endsWith('/reservas/r1/otra-entrega/puntos'),
       ),
     ).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/objetos/'))).toBe(false);
 
     await user.click(
       within(group).getByRole('button', { name: 'Y 2 más, de más cerca a más lejos' }),
@@ -341,11 +352,7 @@ describe('Elegir otra entrega (US-05.05, #510): formulario', () => {
         attempts += 1;
         return attempts === 1
           ? Response.json({ error: 'Error' }, { status: 500 })
-          : Response.json({
-              modes: { home: true, rider: true, pickupPoint: true },
-              pickupPoints: POINTS,
-              slots: [],
-            });
+          : Response.json({ pickupPoints: POINTS });
       },
     });
     const user = await openForm();
@@ -500,6 +507,11 @@ describe('Elegir otra entrega (US-05.05, #510): confirmar', () => {
       post: () =>
         Response.json({
           ...chosenPoint({
+            deliveryOffer: {
+              modes: ['home', 'pickup_point'],
+              offeredAt: '2026-12-04T10:00:00.000Z',
+              refundedDeliveryAmount: null,
+            },
             delivery: {
               mode: 'home',
               slot: null,
@@ -528,7 +540,7 @@ describe('Elegir otra entrega (US-05.05, #510): confirmar', () => {
     expect(postCalls(fetchMock)[0][1]?.body).toBe(JSON.stringify({ mode: 'home' }));
   });
 
-  it('al recargar, el resumen sigue ahí y el reembolso se dice sin importe', async () => {
+  it('al recargar, el resumen sigue ahí con el importe exacto que guarda la API', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     mockApi([[chosenPoint()]]);
 
@@ -536,9 +548,29 @@ describe('Elegir otra entrega (US-05.05, #510): confirmar', () => {
 
     expect(screen.getByText('Entrega confirmada')).toBeVisible();
     expect(screen.getByText('Reembolso:').nextElementSibling).toHaveTextContent(
-      /^Te hemos devuelto la tarifa de la entrega por rider\.$/,
+      'Te hemos devuelto 5,00 € de la entrega por rider.',
     );
     expect(screen.getAllByRole('link', { name: 'Ver entrega' })).toHaveLength(1);
+  });
+
+  it('al recargar, sin importe devuelto (null) no hay línea de reembolso', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([
+      [
+        chosenPoint({
+          deliveryOffer: {
+            modes: ['home', 'pickup_point'],
+            offeredAt: '2026-12-04T10:00:00.000Z',
+            refundedDeliveryAmount: null,
+          },
+        }),
+      ],
+    ]);
+
+    await openDetail();
+
+    expect(screen.getByText('Entrega confirmada')).toBeVisible();
+    expect(screen.queryByText(/Reembolso/)).not.toBeInTheDocument();
   });
 
   it('con la reserva solo aceptada no hay «Ver entrega» (aún no se puede seguir)', async () => {
@@ -703,6 +735,7 @@ describe('Elegir otra entrega (US-05.05, #510): envío', () => {
     const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    clearSpy.mockClear();
     unmount();
 
     expect(clearSpy).toHaveBeenCalled();
@@ -764,6 +797,71 @@ describe('Elegir otra entrega (US-05.05, #510): lista y detalle, más casos', ()
   });
 });
 
+describe('Elegir otra entrega (US-05.05, #510): puntos de la oferta', () => {
+  it('409 al pedir los puntos: enseña el mensaje, cierra el formulario y vuelve a pedir la lista', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const message = 'El propietario no te ofrece un punto de recogida en esta reserva.';
+    const fetchMock = mockApi([[sent()], [chosenPoint()]], {
+      points: () => Response.json({ error: message }, { status: 409 }),
+    });
+    const user = await openDetail();
+
+    // Los puntos se piden al abrir el formulario: el 409 lo cierra y enseña el mensaje.
+    await user.click(screen.getByRole('button', { name: 'Elegir otra entrega' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByRole('radio', { name: /Punto de recogida/ })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(
+          ([url, init]) => String(url).endsWith('/usuarios/me/reservas') && init?.method !== 'POST',
+        ),
+      ).toHaveLength(2),
+    );
+  });
+
+  it('un objeto sin modo «punto de recogida» con la oferta incluida: los puntos salen del endpoint de la oferta', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const fetchMock = mockApi([[sent()]]);
+    const user = await openForm();
+
+    await user.click(radio(/Punto de recogida/));
+
+    expect(await screen.findByRole('radio', { name: /Biblioteca Jaume Fuster/ })).toBeVisible();
+    const [url, init] = fetchMock.mock.calls.find(([address]) =>
+      String(address).endsWith('/otra-entrega/puntos'),
+    )!;
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(String(url)).toBe('http://localhost:3000/api/reservas/r1/otra-entrega/puntos');
+  });
+});
+
+describe('Elegir otra entrega (US-05.05, #510): etiqueta en la lista', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('en la vista ancha, «Elige otra entrega» sale en la fila y no se repite en la cabecera del detalle', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[sent()]]);
+
+    renderRoute('/mis-solicitudes');
+
+    const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+    const row = screen.getByRole('button', { name: /Taladro percutor Bosch/ });
+    expect(row).toHaveTextContent('Elige otra entrega');
+    expect(detail.querySelectorAll('.delivery-chip')).toHaveLength(0);
+    expect(document.querySelectorAll('.delivery-chip')).toHaveLength(1);
+  });
+});
+
 describe('Elegir otra entrega (US-05.05, #510): cancelada sola', () => {
   const cancelled = (overrides: Partial<Reservation> = {}) =>
     sent({
@@ -786,11 +884,15 @@ describe('Elegir otra entrega (US-05.05, #510): cancelada sola', () => {
     expect(panel).toHaveTextContent(
       'Se ha cancelado porque no se eligió ninguna entrega antes del inicio',
     );
-    expect(panel).toHaveTextContent('Te hemos devuelto todo, sin penalización:');
+    expect(panel).toHaveTextContent('Te devolvemos lo pagado, sin penalización:');
     const items = within(panel as HTMLElement)
       .getAllByRole('listitem')
       .map((item) => item.textContent?.replace(/\u00a0/g, ' '));
-    expect(items).toEqual(['Alquiler 18,00 €', 'Entrega por rider 5,00 €', 'Fianza liberada']);
+    expect(items).toEqual([
+      'Alquiler 18,00 €',
+      'Entrega por rider 5,00 €',
+      'La fianza no se cobra',
+    ]);
     expect(screen.queryByRole('button', { name: 'Elegir otra entrega' })).not.toBeInTheDocument();
   });
 

@@ -359,7 +359,7 @@ describe('POST /reservas/:id/otra-entrega/elegir: errores', () => {
 });
 
 describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
-  it('recogida en casa: cambia el modo, borra la oferta, devuelve la tarifa y avisa al propietario', async () => {
+  it('recogida en casa: cambia el modo, conserva la oferta, devuelve la tarifa y avisa al propietario', async () => {
     const { item, renter, owner, renterToken } = await setUp();
     const reservation = await createOffered(item.id, renter.id);
 
@@ -373,9 +373,12 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
       status: 'paid',
       refundedAmount: '5.00',
       deliveryAmount: '0.00',
-      deliveryOffer: { modes: ['home', 'pickup_point'] },
+      deliveryOffer: {
+        modes: ['home', 'pickup_point'],
+        refundedDeliveryAmount: '5.00',
+      },
       canChooseDelivery: false,
-      delivery: { mode: 'home' },
+      delivery: { mode: 'home', fee: null },
     });
     expect(vi.mocked(refund).mock.calls).toEqual([
       ['alquiler_ref', 500, 'delivery_fee'],
@@ -389,10 +392,11 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
       slot: null,
       deliveryAddress: null,
       deliveryNeighborhood: null,
-      fee: null,
       deliveryCode: null,
       riderId: null,
     });
+    // La tarifa devuelta se conserva para saber cuánto se devolvió (nunca sale como tarifa).
+    expect(row.delivery?.fee?.toFixed(2)).toBe('5.00');
     // La oferta se conserva: oferta y modo ≠ rider = ya elegida.
     expect(row.delivery?.offeredModes).toEqual(['home', 'pickup_point']);
     expect(row.delivery?.offeredAt).not.toBeNull();
@@ -432,7 +436,7 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
     expect(row.deliveryMode).toBe('pickup_point');
     expect(row.delivery?.pickupPointId).toBe(point.id);
     expect((await noticesOf(owner.id))[0].message).toBe(
-      'bruno ha elegido punto de recogida para Taladro percutor Bosch.',
+      `bruno ha elegido el punto de recogida ${point.name} para Taladro percutor Bosch.`,
     );
   });
 
@@ -462,6 +466,7 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.refundedAmount).toBe('0.00');
+    expect(response.body.deliveryOffer.refundedDeliveryAmount).toBeNull();
     expect(refund).not.toHaveBeenCalled();
   });
 
@@ -523,6 +528,111 @@ describe('POST /reservas/:id/otra-entrega/elegir: elegir', () => {
   });
 });
 
+describe('GET /reservas/:id/otra-entrega/puntos', () => {
+  function points(id: string, token?: string) {
+    const call = request(app).get(`/api/reservas/${id}/otra-entrega/puntos`);
+    return token ? call.set('Authorization', `Bearer ${token}`) : call;
+  }
+
+  it('un objeto sin ese modo activado, con la oferta «punto de recogida»: devuelve los puntos y se puede elegir el primero', async () => {
+    const { item, renter, renterToken } = await setUp();
+    expect(item.pickupPointDelivery).toBe(false);
+    const reservation = await createOffered(item.id, renter.id, {
+      modes: ['pickup_point'],
+    });
+
+    const response = await points(reservation.id, renterToken);
+
+    expect(response.status).toBe(200);
+    const list = response.body.pickupPoints as {
+      id: string;
+      name: string;
+      address: string;
+      neighborhood: string;
+      distanceKm: number | null;
+    }[];
+    expect(list.length).toBeGreaterThan(0);
+    expect(list[0]).toEqual({
+      id: expect.any(String),
+      name: expect.any(String),
+      address: expect.any(String),
+      neighborhood: expect.any(String),
+      distanceKm: expect.anything(),
+    });
+    // Del más cercano al más lejano, como en US-05.01.
+    const distances = list.map(({ distanceKm }) => distanceKm ?? 0);
+    expect(distances).toEqual([...distances].sort((a, b) => a - b));
+
+    const chosen = await choose(reservation.id, renterToken, {
+      mode: 'pickup_point',
+      pickupPointId: list[0]!.id,
+    });
+    expect(chosen.status).toBe(200);
+    expect(chosen.body.delivery.pickupPoint.id).toBe(list[0]!.id);
+  });
+
+  it('es la misma lista y el mismo orden que las opciones del objeto con el modo activado (US-05.01)', async () => {
+    const { owner, renter, renterToken } = await setUp();
+    const withPoints = await createTestItem(owner.id, {
+      title: 'Sierra circular',
+      pickupPointDelivery: true,
+    });
+    const reservation = await createOffered(withPoints.id, renter.id);
+
+    const options = await request(app).get(
+      `/api/objetos/${withPoints.id}/entrega`,
+    );
+    const response = await points(reservation.id, renterToken);
+
+    expect(response.body.pickupPoints).toEqual(options.body.pickupPoints);
+  });
+
+  it('errores: 401, 404, 403 y 409', async () => {
+    const { item, renter, renterToken, ownerToken, carlaToken } = await setUp();
+    const reservation = await createOffered(item.id, renter.id, {
+      modes: ['pickup_point'],
+    });
+
+    expect((await points(reservation.id)).status).toBe(401);
+    expect((await points('no-es-uuid', renterToken)).status).toBe(404);
+    expect(
+      (await points('00000000-0000-4000-8000-000000000000', renterToken))
+        .status,
+    ).toBe(404);
+    for (const token of [ownerToken, carlaToken]) {
+      const forbidden = await points(reservation.id, token);
+      expect(forbidden.status).toBe(403);
+      expect(forbidden.body.error).toBe(
+        'Solo el arrendatario puede elegir la entrega de esta reserva.',
+      );
+    }
+
+    const noPickup = await createOffered(item.id, renter.id, {
+      startDate: day(5),
+      modes: ['home'],
+    });
+    const refused = await points(noPickup.id, renterToken);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe(
+      'El propietario no te ofrece un punto de recogida en esta reserva.',
+    );
+
+    const noOffer = await createOffered(item.id, renter.id, {
+      startDate: day(6),
+      offered: false,
+    });
+    const none = await points(noOffer.id, renterToken);
+    expect(none.status).toBe(409);
+    expect(none.body.error).toBe(NO_OFFER);
+
+    await choose(reservation.id, renterToken, {
+      mode: 'pickup_point',
+      pickupPointId: (await prisma.pickupPoint.findFirstOrThrow()).id,
+    });
+    expect((await points(reservation.id, renterToken)).status).toBe(409);
+  });
+});
+
 describe('GET /usuarios/me/reservas: lo de elegir la entrega', () => {
   it('el arrendatario ve la oferta y canChooseDelivery', async () => {
     const { item, renter, renterToken } = await setUp();
@@ -536,6 +646,7 @@ describe('GET /usuarios/me/reservas: lo de elegir la entrega', () => {
       ({ id }: { id: string }) => id === reservation.id,
     );
     expect(sent.deliveryOffer.modes).toEqual(['pickup_point']);
+    expect(sent.deliveryOffer.refundedDeliveryAmount).toBeNull();
     expect(typeof sent.deliveryOffer.offeredAt).toBe('string');
     expect(sent.canChooseDelivery).toBe(true);
   });
@@ -571,6 +682,8 @@ describe('GET /usuarios/me/reservas: lo de elegir la entrega', () => {
       ({ id }: { id: string }) => id === chosen.id,
     );
     expect(mine.deliveryOffer.modes).toEqual(['home', 'pickup_point']);
+    // También al recargar se sabe cuánto se devolvió.
+    expect(mine.deliveryOffer.refundedDeliveryAmount).toBe('5.00');
     expect(mine.delivery.mode).toBe('home');
     const received = await get('/usuarios/me/reservas', ownerToken);
     const seen = received.body.received.find(
@@ -729,6 +842,23 @@ describe('cancelación automática si no se elige antes del inicio', () => {
       depositStatus: 'released',
       depositReference: null,
     });
+  });
+
+  it('sin pago el aviso no dice que se ha devuelto nada', async () => {
+    const { item, renter, owner, renterToken } = await setUp();
+    await createOffered(item.id, renter.id, {
+      ...PAST,
+      status: 'accepted',
+      payment: false,
+    });
+
+    await get('/usuarios/me/reservas', renterToken);
+
+    const [notice] = await noticesOf(renter.id);
+    expect(notice!.message).toBe(
+      'Se ha cancelado tu solicitud de Taladro percutor Bosch porque no elegiste la entrega.',
+    );
+    expect(await noticesOf(owner.id)).toHaveLength(1);
   });
 
   it('sin pago (flujo antiguo) cancela sin mover dinero', async () => {

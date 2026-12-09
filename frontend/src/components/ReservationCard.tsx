@@ -294,12 +294,7 @@ export function ReservationCard({
     <article className={`reservation-card card${selected ? ' is-selected' : ''}`}>
       {view === 'detail' ? (
         <div className="reservation-card-toggle reservation-card-heading">
-          <ReservationSummary
-            reservation={reservation}
-            status={status}
-            badge={statusStyle.badge}
-            actionChip={actionChip}
-          />
+          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
         </div>
       ) : (
         // El botón se lee «<objeto> · <fechas> · <estado>»: los puntos solo son para el lector.

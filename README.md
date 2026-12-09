@@ -242,6 +242,7 @@ URL base en local: `http://localhost:3000/api`. Todas las peticiones y respuesta
 | `POST` | `/objetos/:id/fotos/subida` | Privado (propietario) | Da una URL para subir una foto del objeto |
 | `POST` | `/objetos/:id/fotos` | Privado (propietario) | Confirma una foto subida y la guarda |
 | `POST` | `/reservas/:id/otra-entrega/ofrecer` | Privado (propietario) | Ofrece otra entrega (casa del propietario o punto de recogida) cuando ningún rider acepta ([detalle](docs/modelo-datos.md#otra-entrega-si-ningún-rider-acepta-sprint-3--us-0504--479)) |
+| `GET` | `/reservas/:id/otra-entrega/puntos` | Privado (arrendatario) | Los puntos de recogida entre los que elegir una otra entrega, aunque el objeto no tenga activado ese modo ([detalle](#get-reservasidotra-entregapuntos-privado-solo-el-arrendatario)) |
 | `POST` | `/reservas/:id/otra-entrega/elegir` | Privado (arrendatario) | Elige una de las otras entregas que ha ofrecido el propietario y recupera la tarifa del rider ([detalle](docs/modelo-datos.md#elegir-la-otra-entrega-sprint-3--us-0505--480)) |
 | `GET` | `/notificaciones` | Privado | Devuelve las notificaciones de la campana y cuántas hay sin leer ([detalle](docs/modelo-datos.md#tabla-notificacion-sprint-3--us-0603--71)) |
 | `PATCH` | `/notificaciones/:id/leida` | Privado | Marca una notificación propia como leída |
@@ -421,9 +422,20 @@ Ofrece al arrendatario otra entrega cuando ningún rider ha aceptado la entrega 
 
 Desde US-05.05 (#480), cada solicitud lleva también `canChooseDelivery` (booleano): es el arrendatario, hay una oferta sin elegir y el alquiler aún no ha empezado (enseña «Elegir entrega»). Al leer, las solicitudes con la oferta sin elegir cuyo inicio ya ha pasado se cancelan solas, con todo devuelto (`status: "cancelled"`, `cancellationReason: "delivery_not_chosen"`).
 
+### `GET /reservas/:id/otra-entrega/puntos` (privado, solo el arrendatario)
+
+Lista los puntos de recogida entre los que elegir cuando el propietario ofrece «punto de recogida». Hace falta porque se puede ofrecer en cualquier objeto, aunque no tenga activado ese modo, y entonces `GET /objetos/:id/entrega` (US-05.01) devuelve la lista vacía. Respuesta `200`: `{ "pickupPoints": [{ "id", "name", "address", "neighborhood", "distanceKm" }] }`, con la misma forma y el mismo orden que en US-05.01 (del más cercano al barrio del objeto al más lejano; `distanceKm` es `null` si el barrio no se conoce).
+
+| Código | Cuándo |
+|---|---|
+| `401` | No hay sesión |
+| `403` | No eres el arrendatario: «Solo el arrendatario puede elegir la entrega de esta reserva.» |
+| `404` | La reserva no existe o el id no es válido: «No hemos encontrado esta reserva.» |
+| `409` | No hay otra entrega pendiente de elegir, ya empezó o está cancelada (los mismos textos que al elegir), o la oferta no incluye punto de recogida: «El propietario no te ofrece un punto de recogida en esta reserva.» |
+
 ### `POST /reservas/:id/otra-entrega/elegir` (privado, solo el arrendatario)
 
-Elige una de las otras entregas que ha ofrecido el propietario. Cuerpo: `{ "mode": "home" | "pickup_point", "pickupPointId": "…" }` (`pickupPointId` solo con `pickup_point`). Respuesta `200`: la solicitud como sale en `sent` (con `deliveryOffer` conservado, `canChooseDelivery: false`, `deliveryAmount: "0.00"`) y `refundedAmount`, la tarifa del rider devuelta (`"5.00"`; `"0.00"` si no había pago).
+Elige una de las otras entregas que ha ofrecido el propietario. Cuerpo: `{ "mode": "home" | "pickup_point", "pickupPointId": "…" }` (`pickupPointId` solo con `pickup_point`). Respuesta `200`: la solicitud como sale en `sent` (con `deliveryOffer` conservado, `canChooseDelivery: false`, `deliveryAmount: "0.00"`) y `refundedAmount`, la tarifa del rider devuelta (al recargar, `deliveryOffer.refundedDeliveryAmount`, `null` si aún no se ha elegido o no había nada que devolver) (`"5.00"`; `"0.00"` si no había pago).
 
 | Código | Cuándo | `field` |
 |---|---|---|
