@@ -58,12 +58,11 @@ describe('menú del panel de admin en el móvil (US-11.05)', () => {
       await menu.findByRole('link', { name: /Solicitudes\s*1\s*pendientes/ }),
     ).toBeInTheDocument();
     const links = menu.getAllByRole('link');
-    expect(links.map((link) => link.querySelector('.admin-nav-label')?.textContent)).toEqual([
-      'Resumen',
-      'Objetos',
-      'Riders activos',
-      'Solicitudes',
-    ]);
+    const labels = links.map((link) => link.querySelector('.admin-nav-label')?.textContent);
+    // Sin lista exacta: otras historias del panel (Usuarios, Incidencias) añaden secciones.
+    expect(labels).toEqual(
+      expect.arrayContaining(['Resumen', 'Objetos', 'Riders activos', 'Solicitudes']),
+    );
 
     const current = links.filter((link) => link.getAttribute('aria-current') === 'page');
     expect(current).toHaveLength(1);
