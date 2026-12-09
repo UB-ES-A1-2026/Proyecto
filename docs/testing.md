@@ -449,6 +449,18 @@ Los trabajos del seed solo se leen (CP-TRA-02 y CP-TRA-06): ningún caso los ace
 | CP-TRA-07 | (Error) Falla la carga | La primera carga de `GET /api/trabajos` simulada con un error `500` | 1. dani inicia sesión 2. «Reintentar» | «No se han podido cargar los trabajos.» con «Reintentar»; al pulsarlo se cargan los trabajos | `trabajos-rider.spec.ts` · falla la carga |
 | CP-TRA-08 | Sin trabajos | Las dos listas simuladas vacías (en el seed siempre hay trabajos) | 1. dani inicia sesión 2. «Mis trabajos» | «Disponibles (0)» y «No hay trabajos disponibles ahora mismo.»; en «Mis trabajos (0)», «Todavía no has aceptado ningún trabajo.» | `trabajos-rider.spec.ts` · sin trabajos |
 
+### US-09.03 Fotos del estado al recibir el objeto devuelto (#448) · S3-T27 (#514)
+
+Datos del seed: la «Máquina de palomitas» es de bruno, está alquilada por ana, finalizada y tiene confirmadas las fotos de entrega y devolución; el «Cortacésped eléctrico» es de ana, está alquilado por bruno, pagado y todavía no devuelto. Los tests 1, 2 y la pantalla del 4 simulan la API de las fotos y el bucket; las comprobaciones reales usan la API sin cambiar la devolución.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-FDE-01 | 1, 2 y 3 | Bruno propietario; palomitas finalizada; API y bucket simulados | 1. Abrir `/entregas/<id>` 2. Comprobar los dos bloques 3. Subir dos PNG 4. Quitar la primera 5. Confirmar la restante | Sale «Fotos de la devolución» con `0 de 5`, la fecha límite, «Subir fotos» y «Fotos de la entrega» confirmada al lado. Tras subir son `2 de 5`, luego `1 de 5` al quitar. Las peticiones POST son `subida, foto, subida, foto`; el DELETE se hace aparte. «Confirmar fotos» abre «¿Confirmas esta foto? Después ya no se pueden cambiar» y al confirmar sale «Fotos confirmadas.» y `Confirmadas el …`, sin controles | `fotos-devolucion.spec.ts` · criterios 1, 2 y 3 |
+| CP-FDE-02 | (Error) | Bruno propietario; devolución editable y vacía; API y bucket simulados | 1. Pulsar «Confirmar fotos» sin fotos 2. Elegir `vuelta.gif` | Sale «Sube al menos una foto.» sin diálogo. Luego sale ««vuelta.gif»: Solo se pueden subir fotos JPG, PNG o WebP.». Solo hubo peticiones `GET` | `fotos-devolucion.spec.ts` · error |
+| CP-FDE-03 | 4 | Palomitas real confirmada | 1. Bruno abre el seguimiento y intenta subir 2. Ana abre otro contexto y consulta la API | Bruno ve «Confirmadas el …», `Foto 1`, hora y ningún control de edición. La subida responde 409 con «Las fotos ya están confirmadas y no se pueden cambiar.». Ana ve «Confirmadas por bruno el …» en devolución y entrega, sin subir; la API devuelve una foto, confirmación y `canEdit: false`. Su subida responde 403 | `fotos-devolucion.spec.ts` · criterio 4 |
+| CP-FDE-04 | 5 | Ana; cortacésped no devuelto; pantalla simulada fuera de plazo | 1. Ana pide la subida por API 2. Bruno abre la pantalla simulada a 72 h de `returnedAt` | La API responde 409 «Las fotos de la devolución se suben en las 48 h siguientes a la devolución.». La pantalla muestra «El plazo para subir las fotos terminó el dd/mm/aaaa, hh:mm.» sin «Subir fotos» ni «Confirmar fotos» | `fotos-devolucion.spec.ts` · criterio 5 |
+| CP-FDE-05 | 5 | — | Pasan las 48 h desde una devolución real | La API no deja subir. | **Cubierto por** `backend/tests/api/returnPhotos.test.ts` (el seed no tiene ninguna devolución de hace más de 48 h). |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
