@@ -47,3 +47,11 @@ export function findReservationsByItemOwner(ownerId: string) {
     },
   });
 }
+
+// Una solicitud con la misma forma que las listas de arriba (la respuesta de ofrecer otra entrega).
+export function findMyReservation(id: string) {
+  return prisma.reservation.findUniqueOrThrow({
+    where: { id },
+    include: { ...reservationDetailInclude, ratings: RATINGS },
+  });
+}
