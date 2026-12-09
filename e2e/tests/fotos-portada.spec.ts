@@ -62,7 +62,10 @@ test.describe("Fotos de objetos en la portada (US-03.06)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // Bloquea la foto 3 (en sus dos densidades) antes de abrir la portada
-    await page.route(/\/hero-3(@2x)?-[^/]*\.webp/, (route) => route.abort());
+    await page.route(/\/hero-3(@2x)?(-[^/]*)?\.webp/, (route) =>
+      // En dev, Vite también sirve la foto como módulo JS (`?import`): solo se corta la imagen
+      route.request().resourceType() === "image" ? route.abort() : route.continue(),
+    );
     await openHome(page);
 
     const fallback = page.locator(`${TILES}.is-fallback`);

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { HeroMosaic } from '../src/components/HeroMosaic';
 
 describe('mosaico de la portada (US-03.06, #532)', () => {
-  it('es decorativo: contenedor aria-hidden y seis fotos con alt vacío y srcset 1x/2x', () => {
+  it('es decorativo: contenedor aria-hidden y seis fotos con alt vacío y srcset por anchura', () => {
     const { container } = render(<HeroMosaic />);
     const art = container.querySelector('.home-hero-art');
     const images = container.querySelectorAll('img');
@@ -15,7 +15,8 @@ describe('mosaico de la portada (US-03.06, #532)', () => {
     expect(images).toHaveLength(6);
     images.forEach((image) => {
       expect(image).toHaveAttribute('alt', '');
-      expect(image.getAttribute('srcset')).toMatch(/ 1x, .+ 2x$/);
+      expect(image.getAttribute('srcset')).toMatch(/ 480w, .+ 960w$/);
+      expect(image).toHaveAttribute('sizes', '(max-width: 900px) 30vw, 160px');
       expect(image).toHaveAttribute('width', '480');
       expect(image).toHaveAttribute('height', '480');
     });
@@ -40,7 +41,9 @@ describe('mosaico de la portada (US-03.06, #532)', () => {
     expect(fallback!.querySelector('svg, span, img, i')).not.toBeNull();
   });
 
-  it('las seis fotos de 1x pesan menos de 200 KB en total', () => {
+  it('lo que se descarga (la de 480 px de cada foto) pesa menos de 200 KB en total', () => {
+    // Con `sizes`, el navegador elige la de 480 px aunque la pantalla sea de alta densidad:
+    // un cuadro mide unos 155 px en el ordenador y unos 90 px en el móvil.
     const dir = join(import.meta.dirname, '../src/assets/hero');
     const files = readdirSync(dir).filter((name) => /^hero-\d\.webp$/.test(name));
     const total = files.reduce((sum, name) => sum + statSync(join(dir, name)).size, 0);
