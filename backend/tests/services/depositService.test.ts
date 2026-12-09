@@ -80,8 +80,8 @@ beforeEach(async () => {
 });
 
 describe('settleDueDeposits', () => {
-  it('bloquea la fianza el día antes si el alquiler dura hasta 6 días', async () => {
-    const { renter, payment } = await setUp('2026-12-11', '2026-12-16');
+  it('bloquea la fianza el día antes si el alquiler dura 1 día', async () => {
+    const { renter, payment } = await setUp('2026-12-11', '2026-12-11');
 
     await settleDueDeposits(renter.id, NOW);
 
@@ -95,8 +95,8 @@ describe('settleDueDeposits', () => {
     expect(saved.depositReference).toBe('pi_dep');
   });
 
-  it('cobra la fianza si el alquiler dura más de 6 días', async () => {
-    const { renter, payment } = await setUp('2026-12-11', '2026-12-17');
+  it('cobra la fianza si el alquiler dura 2 días o más', async () => {
+    const { renter, payment } = await setUp('2026-12-11', '2026-12-12');
 
     await settleDueDeposits(renter.id, NOW);
 
@@ -201,7 +201,7 @@ describe('settleDueDeposits', () => {
     }
 
     it('suelta el bloqueo que acaba de crear y deja el que ya estaba', async () => {
-      const { renter, payment } = await setUp('2026-12-11', '2026-12-16');
+      const { renter, payment } = await setUp('2026-12-11', '2026-12-11');
       savedMeanwhile(payment.id, 'held');
 
       await settleDueDeposits(renter.id, NOW);
@@ -215,8 +215,8 @@ describe('settleDueDeposits', () => {
       expect(saved.depositReference).toBe('pi_dep_otro');
     });
 
-    it('devuelve la fianza que acaba de cobrar en un alquiler de más de 6 días', async () => {
-      const { renter, payment } = await setUp('2026-12-11', '2026-12-17');
+    it('devuelve la fianza que acaba de cobrar en un alquiler de 2 días o más', async () => {
+      const { renter, payment } = await setUp('2026-12-11', '2026-12-12');
       savedMeanwhile(payment.id, 'collected');
 
       await settleDueDeposits(renter.id, NOW);
@@ -226,7 +226,7 @@ describe('settleDueDeposits', () => {
     });
 
     it('si Stripe falla al soltarlo, no lanza y solo registra el mensaje', async () => {
-      const { renter, payment } = await setUp('2026-12-11', '2026-12-16');
+      const { renter, payment } = await setUp('2026-12-11', '2026-12-11');
       savedMeanwhile(payment.id, 'held');
       releaseMock.mockRejectedValue(new Error('Stripe caído'));
       const spy = vi
@@ -242,7 +242,7 @@ describe('settleDueDeposits', () => {
     // Con Stripe, la clave de idempotencia devuelve el mismo PaymentIntent a las dos lecturas: el
     // que queda guardado no se puede soltar.
     it('si Stripe devuelve el mismo bloqueo que ya está guardado, no lo suelta', async () => {
-      const { renter, payment } = await setUp('2026-12-11', '2026-12-16');
+      const { renter, payment } = await setUp('2026-12-11', '2026-12-11');
       authorizeDepositMock.mockImplementation(async () => {
         await prisma.payment.update({
           where: { id: payment.id },
@@ -260,7 +260,7 @@ describe('settleDueDeposits', () => {
     it('con el propietario y el arrendatario leyendo a la vez, solo queda un bloqueo en Stripe', async () => {
       const { renter, owner, payment } = await setUp(
         '2026-12-11',
-        '2026-12-16',
+        '2026-12-11',
       );
       // Las dos lecturas llegan a Stripe antes de que ninguna guarde nada.
       let calls = 0;

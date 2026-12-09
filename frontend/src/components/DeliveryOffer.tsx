@@ -6,12 +6,14 @@ import { DELIVERY_MODE_LABELS } from '../services/deliveryService';
 import { offerDelivery, type OfferableMode } from '../services/deliveryOfferService';
 import type { Reservation } from '../services/reservationService';
 import { getDeliveryOfferState } from '../utils/deliveryOffer';
-import { hoursUntilStart } from '../utils/deliveryTimeline';
+import { hasStarted, hoursUntilStart } from '../utils/deliveryTimeline';
 import { DeliveryTimeline } from './DeliveryTimeline';
 import { Icon, type IconName } from './Icon';
 
 export const NO_MODES_MESSAGE = 'Elige al menos un modo de entrega.';
 export const NO_ADDRESS_HINT = 'Añade tu dirección en "Editar" para ofrecer este modo.';
+// Errores tras los que la solicitud ya no admite otra entrega: el formulario se cierra.
+const CLOSING_STATUSES = [403, 404, 409];
 const UNEXPECTED_MESSAGE = 'Ha ocurrido un error inesperado.';
 
 const MODE_ICONS: Record<OfferableMode, IconName> = { home: 'home', pickup_point: 'pin_drop' };
@@ -49,6 +51,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
   // Guarda síncrona: dos envíos en el mismo instante (Intro dos veces) solo mandan una petición.
   const sending = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   const hintId = useId();
   const errorId = useId();
@@ -58,6 +61,11 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
   useEffect(() => {
     if (open) (canOfferHome ? firstCheckboxRef : pickupCheckboxRef).current?.focus();
   }, [open, canOfferHome]);
+
+  // Con un error de la API el botón de enviar se desactiva o se quita: el foco va al aviso.
+  useEffect(() => {
+    if (requestError) errorRef.current?.focus();
+  }, [requestError]);
 
   // Tras enviar, el foco va al estado nuevo: el botón que se pulsó ya no está.
   useEffect(() => {
@@ -118,8 +126,9 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
         focusFirstCheckbox();
       } else if (error instanceof ApiError) {
         setRequestError(error.message);
-        // Ya no hay nada que ofrecer aquí (otra sesión se adelantó o la solicitud cambió).
-        setOpen(false);
+        // Con 403, 404 o 409 ya no hay nada que ofrecer aquí (otra sesión se adelantó o la solicitud
+        // cambió). Con un fallo de red o un 500 el formulario sigue abierto para reintentar.
+        if (CLOSING_STATUSES.includes(error.status)) setOpen(false);
         if (error.status === 409) onOutdated?.();
       } else {
         setRequestError(UNEXPECTED_MESSAGE);
@@ -146,7 +155,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
   }
 
   const errorNotice = requestError && (
-    <p className="delivery-offer-error form-error" role="alert">
+    <p ref={errorRef} tabIndex={-1} className="delivery-offer-error form-error" role="alert">
       <Icon name="error" />
       <span>{requestError}</span>
       <button
@@ -165,6 +174,14 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
   }
 
   const hoursLeft = state === 'notice' ? hoursUntilStart(reservation.startDate) : null;
+  // «Faltan menos de 24 h» no vale si el alquiler empieza hoy (el backend cuenta «sin rider» hasta
+  // el propio día de inicio) ni cuando falta menos de una hora.
+  const noRiderReason =
+    hoursLeft !== null
+      ? 'Faltan menos de 24 h y ningún rider la ha aceptado.'
+      : hasStarted(reservation.startDate)
+        ? 'El alquiler empieza hoy y ningún rider ha aceptado la entrega.'
+        : 'Falta menos de 1 h para el inicio y ningún rider la ha aceptado.';
 
   return (
     <div ref={rootRef} className="delivery-offer">
@@ -262,8 +279,7 @@ export function DeliveryOffer({ reservation, onOffered, onOutdated }: DeliveryOf
                 Ningún rider ha aceptado la entrega
               </p>
               <p>
-                Faltan menos de 24 h y ningún rider la ha aceptado. Ofrece a {renter} otra forma de
-                recibir el objeto.
+                {noRiderReason} Ofrece a {renter} otra forma de recibir el objeto.
               </p>
               <button
                 ref={offerButtonRef}

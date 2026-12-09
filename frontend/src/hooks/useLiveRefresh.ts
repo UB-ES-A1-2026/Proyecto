@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useEffect, useRef, useState } from 'react';
-import { openEventStream, type StreamEvent } from '../services/eventStreamService';
+import type { StreamEvent } from '../services/eventStreamService';
+import { subscribeToEvents } from '../services/sharedEventStream';
 
 // Cómo llegan los cambios: al momento por el canal, o consultando cada 5 s si el canal falla.
 export type LiveStatus = 'connecting' | 'live' | 'polling';
@@ -38,7 +39,7 @@ export function useLiveRefresh({
 
   useEffect(() => {
     if (!token || !enabled) return;
-    const close = openEventStream(token, {
+    const close = subscribeToEvents(token, {
       onOpen: () => setStatus('live'),
       onFailure: (failures) => {
         if (failures >= MAX_STREAM_FAILURES) setStatus('polling');
