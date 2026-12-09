@@ -166,8 +166,6 @@ export function MyReservationsPage() {
 
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
-  // Lo devuelto del rider al elegir otra entrega, por solicitud: sobrevive a plegar la tarjeta.
-  const [refundedById, setRefundedById] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!token) return;
@@ -243,8 +241,7 @@ export function MyReservationsPage() {
 
   // Elegir otra entrega (US-05.05, #510): al confirmar, la solicitud pasa al resumen con lo que
   // responde la API, sin volver a pedir la lista.
-  function handleChosen(updated: Reservation, refunded: number) {
-    setRefundedById((current) => ({ ...current, [updated.id]: refunded }));
+  function handleChosen(updated: Reservation) {
     setReservations(
       (current) =>
         current && {
@@ -264,7 +261,6 @@ export function MyReservationsPage() {
         <DeliveryChoice
           reservation={reservation}
           onChosen={handleChosen}
-          refunded={refundedById[reservation.id] ?? null}
           onOutdated={refreshReservations}
         />
       );

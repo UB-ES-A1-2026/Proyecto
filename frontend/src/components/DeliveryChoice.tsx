@@ -3,12 +3,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import { chooseDelivery } from '../services/deliveryChoiceService';
+import { chooseDelivery, getOfferPickupPoints } from '../services/deliveryChoiceService';
 import type { OfferableMode } from '../services/deliveryOfferService';
 import {
   DELIVERY_MODE_LABELS,
   formatDistance,
-  getDeliveryOptions,
   type PickupPoint,
 } from '../services/deliveryService';
 import type { Reservation } from '../services/reservationService';
@@ -36,11 +35,7 @@ type DeliveryChoiceProps = {
   reservation: Reservation;
   // La API devuelve la solicitud ya con la entrega elegida: la tarjeta pasa al resumen sin pedir
   // la lista.
-  // `refunded` es lo devuelto del rider según la respuesta: la página lo guarda para que no se
-  // pierda al plegar la tarjeta.
-  onChosen: (updated: Reservation, refunded: number) => void;
-  // Lo devuelto en esta sesión, si se sabe (tras recargar, la API ya no lo guarda).
-  refunded?: number | null;
+  onChosen: (updated: Reservation) => void;
   // Ya no se puede elegir (409): hay que volver a pedir la solicitud.
   onOutdated?: () => void;
 };
@@ -52,12 +47,7 @@ function amountOf(value: string | undefined): number {
 
 // Línea de tiempo, formulario, resumen y cancelación automática de «otra entrega» en una solicitud
 // enviada (US-05.05, #510). Solo sale cuando la API dice que la solicitud va por ese camino.
-export function DeliveryChoice({
-  reservation,
-  onChosen,
-  onOutdated,
-  refunded = null,
-}: DeliveryChoiceProps) {
+export function DeliveryChoice({ reservation, onChosen, onOutdated }: DeliveryChoiceProps) {
   const { session, clearSession } = useAuth();
   const state = getDeliveryChoiceState(reservation);
   const owner = reservation.owner.username;
@@ -83,33 +73,51 @@ export function DeliveryChoice({
   const firstModeRef = useRef<HTMLInputElement>(null);
   const firstPointRef = useRef<HTMLInputElement>(null);
   const pointsRef = useRef<HTMLFieldSetElement>(null);
+  // La página crea `onOutdated` en cada render: se guarda en una ref para no repetir la petición.
+  const onOutdatedRef = useRef(onOutdated);
   const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const summaryRef = useRef<HTMLDivElement>(null);
+
+  const token = session?.token;
+  const reservationId = reservation.id;
 
   const hintId = useId();
   const modeErrorId = useId();
   const pointErrorId = useId();
   const requestErrorId = useId();
 
-  const itemId = reservation.item.id;
-  const startDate = reservation.startDate;
   const wantsPoints = open && offeredModes.includes('pickup_point');
 
-  // Los puntos de recogida del objeto, ya de más cerca a más lejos (los mismos que US-05.01).
   useEffect(() => {
-    if (!wantsPoints) return;
+    onOutdatedRef.current = onOutdated;
+  });
+
+  // Los puntos de recogida de esta oferta, de más cerca a más lejos (como en US-05.01). Salen de
+  // la propia reserva porque el objeto puede no tener ese modo activado.
+  useEffect(() => {
+    if (!wantsPoints || !token) return;
     let ignore = false;
-    getDeliveryOptions(itemId, startDate)
-      .then((options) => {
-        if (!ignore) setPoints({ points: options.pickupPoints });
+    getOfferPickupPoints(token, reservationId)
+      .then((result) => {
+        if (!ignore) setPoints({ points: result.pickupPoints });
       })
-      .catch(() => {
-        if (!ignore) setPoints({ error: true });
+      .catch((error: unknown) => {
+        if (ignore) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+        } else if (error instanceof ApiError && error.status === 409) {
+          // Ya no hay nada que elegir (o ese modo no se ofrece): se avisa y se vuelve a pedir.
+          setRequestError(error.message);
+          setOpen(false);
+          onOutdatedRef.current?.();
+        } else {
+          setPoints({ error: true });
+        }
       });
     return () => {
       ignore = true;
     };
-  }, [wantsPoints, itemId, startDate, attempt]);
+  }, [wantsPoints, token, reservationId, attempt, clearSession]);
 
   // El foco diferido de «Cancelar» no debe dispararse con la tarjeta ya desmontada.
   useEffect(() => () => clearTimeout(focusTimer.current), []);
@@ -124,8 +132,8 @@ export function DeliveryChoice({
     if (state === 'chosen' && fresh) summaryRef.current?.focus();
   }, [state, fresh]);
 
-  if (!session) return null;
-  const token = session.token;
+  if (!session || !token) return null;
+  const authToken = token;
 
   function selectMode(next: OfferableMode) {
     setMode(next);
@@ -182,14 +190,14 @@ export function DeliveryChoice({
     setModeError(null);
     setPointError(null);
     try {
-      const { refundedAmount, ...updated } = await chooseDelivery(
-        token,
+      const updated = await chooseDelivery(
+        authToken,
         reservation.id,
         mode === 'home' ? { mode } : { mode, pickupPointId: pointId },
       );
       setFresh(true);
       setOpen(false);
-      onChosen(updated, amountOf(refundedAmount));
+      onChosen(updated);
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         clearSession();
@@ -238,6 +246,8 @@ export function DeliveryChoice({
   if (state === null) return errorNotice || null;
 
   const riderFee = amountOf(reservation.deliveryAmount);
+  // Lo devuelto del rider al elegir: lo guarda la API, así que sale igual tras recargar.
+  const refunded = amountOf(reservation.deliveryOffer?.refundedDeliveryAmount ?? undefined);
   const chosen = reservation.delivery;
   const pickupPoint = chosen?.pickupPoint;
   const trackable = TRACKABLE_STATUSES.includes(reservation.status);
@@ -439,13 +449,11 @@ export function DeliveryChoice({
               {chosen && DELIVERY_MODE_LABELS[chosen.mode]}
               {pickupPoint && ` · ${pickupPoint.name} · ${pickupPoint.address}`}
             </dd>
-            {(refunded === null || refunded > 0) && (
+            {refunded > 0 && (
               <>
                 <dt>Reembolso:</dt>
                 <dd className="delivery-choice-refund">
-                  {refunded === null
-                    ? 'Te hemos devuelto la tarifa de la entrega por rider.'
-                    : `Te hemos devuelto ${formatPrice(refunded)} de la entrega por rider.`}
+                  Te hemos devuelto {formatPrice(refunded)} de la entrega por rider.
                 </dd>
               </>
             )}
@@ -465,11 +473,11 @@ export function DeliveryChoice({
             Cancelada
           </p>
           <p>Se ha cancelado porque no se eligió ninguna entrega antes del inicio</p>
-          <p>Te hemos devuelto todo, sin penalización:</p>
+          <p>Te devolvemos lo pagado, sin penalización:</p>
           <ul className="delivery-choice-refunds">
             <li>Alquiler {formatPrice(amountOf(reservation.totalPrice))}</li>
             {riderFee > 0 && <li>Entrega por rider {formatPrice(riderFee)}</li>}
-            {deposit > 0 && <li>Fianza liberada</li>}
+            {deposit > 0 && <li>La fianza no se cobra</li>}
           </ul>
         </div>
       )}

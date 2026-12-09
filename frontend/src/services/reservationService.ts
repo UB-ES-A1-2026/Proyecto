@@ -74,6 +74,9 @@ export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
 export type DeliveryOffer = {
   modes: OfferableMode[];
   offeredAt: string;
+  // Tarifa del rider devuelta al elegir (texto con 2 decimales); null si aún no se ha elegido o no
+  // había nada que devolver.
+  refundedDeliveryAmount?: string | null;
 };
 
 export type Rating = {
