@@ -84,7 +84,8 @@ async function login(page: Page, user: Credentials) {
   await page.getByLabel('Correo electrónico').fill(user.email);
   await page.getByLabel('Contraseña', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await expect(page.getByRole('link', { name: 'Mi perfil' })).toBeVisible();
+  // Con margen: el primer login puede pillar la web todavía arrancando
+  await expect(page.getByRole('link', { name: 'Mi perfil' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function apiToken(request: APIRequestContext, user: Credentials): Promise<string> {
@@ -106,11 +107,13 @@ async function newAccount(request: APIRequestContext, prefix: string): Promise<A
   return user;
 }
 
-// El propietario publica un objeto propio con entrega por rider, en su casa y por punto de recogida
+// El propietario publica un objeto propio con entrega por rider y en su casa; con o sin el modo
+// «Punto de recogida» activado en el objeto
 async function publishItem(
   request: APIRequestContext,
   ownerToken: string,
   title: string,
+  pickupPointDelivery: boolean,
 ): Promise<string> {
   const categories: { id: string; name: string }[] = await (
     await request.get(`${API_URL}/categorias`)
@@ -126,7 +129,7 @@ async function publishItem(
       address: 'Carrer de Sants, 140, 2º 1ª',
       homeDelivery: true,
       riderDelivery: true,
-      pickupPointDelivery: true,
+      pickupPointDelivery,
     },
   });
   expect(created.status(), await created.text()).toBe(201);
@@ -136,46 +139,58 @@ async function publishItem(
 // Una solicitud pagada, con entrega por rider (5,00 €), para mañana y sin rider, en la que el
 // propietario ya ha ofrecido los modos indicados: la que ve el arrendatario con «Elige otra
 // entrega»
-async function setupOffered(request: APIRequestContext, modes: Mode[]): Promise<Setup> {
+async function setupOffered(
+  request: APIRequestContext,
+  modes: Mode[],
+  pickupPointDelivery = true,
+): Promise<Setup> {
   const owner = await newAccount(request, 'prop');
   const ownerToken = await apiToken(request, owner);
   const renter = await newAccount(request, 'arr');
   const renterToken = await apiToken(request, renter);
   const title = `Proyector e2e ${owner.username}`;
-  const itemId = await publishItem(request, ownerToken, title);
+  const itemId = await publishItem(request, ownerToken, title, pickupPointDelivery);
+  // Si la preparación falla a medias, el objeto ya publicado se retira igualmente
+  try {
+    const startDate = addDays(todayInSpain(), 1);
+    const created = await request.post(`${API_URL}/reservas`, {
+      headers: auth(renterToken),
+      data: {
+        itemId,
+        startDate,
+        endDate: startDate,
+        deliveryMode: 'rider',
+        slot: '17:00-19:00',
+        deliveryAddress: `Carrer de la Prova e2e, ${uniqueId()}`,
+        deliveryNeighborhood: 'Gràcia',
+        confirmationTokenId: 'ctoken_simulado',
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const reservationId: string = (await created.json()).id;
+    const accepted = await request.post(`${API_URL}/reservas/${reservationId}/aceptar`, {
+      headers: auth(ownerToken),
+    });
+    expect(accepted.status(), await accepted.text()).toBe(200);
+    expect((await accepted.json()).status).toBe('paid');
 
-  const startDate = addDays(todayInSpain(), 1);
-  const created = await request.post(`${API_URL}/reservas`, {
-    headers: auth(renterToken),
-    data: {
-      itemId,
-      startDate,
-      endDate: startDate,
-      deliveryMode: 'rider',
-      slot: '17:00-19:00',
-      deliveryAddress: `Carrer de la Prova e2e, ${uniqueId()}`,
-      deliveryNeighborhood: 'Gràcia',
-      confirmationTokenId: 'ctoken_simulado',
-    },
-  });
-  expect(created.status(), await created.text()).toBe(201);
-  const reservationId: string = (await created.json()).id;
-  const accepted = await request.post(`${API_URL}/reservas/${reservationId}/aceptar`, {
-    headers: auth(ownerToken),
-  });
-  expect(accepted.status(), await accepted.text()).toBe(200);
-  expect((await accepted.json()).status).toBe('paid');
-
-  const offered = await request.post(`${API_URL}/reservas/${reservationId}/otra-entrega/ofrecer`, {
-    headers: auth(ownerToken),
-    data: { modes },
-  });
-  expect(offered.status(), await offered.text()).toBe(200);
-  return { owner, ownerToken, renter, renterToken, title, itemId, reservationId };
+    const offered = await request.post(
+      `${API_URL}/reservas/${reservationId}/otra-entrega/ofrecer`,
+      {
+        headers: auth(ownerToken),
+        data: { modes },
+      },
+    );
+    expect(offered.status(), await offered.text()).toBe(200);
+    return { owner, ownerToken, renter, renterToken, title, itemId, reservationId };
+  } catch (error) {
+    await cleanUp(request, { itemId }).catch(() => undefined);
+    throw error;
+  }
 }
 
 // Limpieza: el admin retira el objeto y la solicitud se cancela
-async function cleanUp(request: APIRequestContext, setup: Setup) {
+async function cleanUp(request: APIRequestContext, setup: Pick<Setup, 'itemId'>) {
   const response = await request.post(`${API_URL}/admin/objetos/${setup.itemId}/retirar`, {
     headers: auth(await apiToken(request, ADMIN)),
     data: { reason: 'other', details: 'Limpieza del e2e de elegir otra entrega.' },
@@ -187,9 +202,10 @@ async function cleanUp(request: APIRequestContext, setup: Setup) {
 function withSetup(
   modes: Mode[],
   body: (args: { page: Page; request: APIRequestContext; setup: Setup }) => Promise<void>,
+  options: { pickupPointDelivery?: boolean } = {},
 ) {
   return async ({ page, request }: { page: Page; request: APIRequestContext }) => {
-    const setup = await setupOffered(request, modes);
+    const setup = await setupOffered(request, modes, options.pickupPointDelivery);
     try {
       await body({ page, request, setup });
     } finally {
@@ -491,18 +507,74 @@ test.describe('US-05.05 Elegir la otra entrega que ofrece el propietario', () =>
     }),
   );
 
+  // Criterio 4 (objeto sin el modo «Punto de recogida» activado, como el «Proyector Epson» de la demo)
+  test(
+    'con un objeto sin «Punto de recogida» activado, si el propietario lo ofrece, el arrendatario ve puntos y puede confirmar',
+    withSetup(
+      ['pickup_point'],
+      async ({ page, request, setup }) => {
+        const card = await openChoiceForm(page, setup);
+        const points = card.getByRole('group', { name: 'Puntos cercanos' });
+        await expect(points).toBeVisible();
+        await expect(points.getByRole('radio').first()).toBeVisible();
+        // Los puntos vienen de la oferta (GET /reservas/:id/otra-entrega/puntos), no del objeto
+        const list = await request.get(
+          `${API_URL}/reservas/${setup.reservationId}/otra-entrega/puntos`,
+          { headers: auth(setup.renterToken) },
+        );
+        expect(list.status(), await list.text()).toBe(200);
+
+        const pointLabel = (await card.locator('label.delivery-point').first().innerText()).split(
+          '\n',
+        )[0];
+        await points.getByRole('radio').first().check();
+        await confirmButton(card).click();
+
+        const done = summary(card);
+        await expect(done).toContainText(`${PICKUP} · ${pointLabel}`);
+        await expect(done).toContainText(REFUND);
+        const mine = await myReservation(request, setup.renterToken, 'sent', setup.reservationId);
+        expect(mine.delivery?.mode).toBe('pickup_point');
+        expect(pointLabel).toContain(mine.delivery?.pickupPoint?.name ?? '');
+
+        // Al recargar, el reembolso exacto sale de la API
+        const reloaded = await openCard(page, 'Enviadas', setup.title);
+        await expect(summary(reloaded)).toContainText(`${PICKUP} · ${pointLabel}`);
+        await expect(summary(reloaded)).toContainText(REFUND);
+      },
+      { pickupPointDelivery: false },
+    ),
+  );
+
+  // Criterio 4
+  test(
+    'al recargar tras confirmar, el resumen sigue diciendo el reembolso exacto',
+    withSetup(['home', 'pickup_point'], async ({ page, setup }) => {
+      const card = await openChoiceForm(page, setup);
+      await modeRadio(card, HOME).check();
+      await confirmButton(card).click();
+      await expect(summary(card)).toContainText(REFUND);
+
+      const reloaded = await openCard(page, 'Enviadas', setup.title);
+      await expect(summary(reloaded)).toContainText(REFUND);
+    }),
+  );
+
   // Criterio 5
   test(
     'el propietario ve «… ha elegido …» en «Recibidas» y recibe la notificación con el modo elegido',
     withSetup(['home', 'pickup_point'], async ({ page, request, setup }) => {
-      expect(await noticeMessages(request, setup.ownerToken)).not.toContain(
-        `${setup.renter.username} ha elegido punto de recogida para ${setup.title}.`,
-      );
+      expect(
+        (await noticeMessages(request, setup.ownerToken)).filter((m) => m.includes('ha elegido')),
+      ).toEqual([]);
 
       await login(page, setup.renter);
       const renterCard = await openCard(page, 'Enviadas', setup.title);
       await renterCard.getByRole('button', { name: 'Elegir otra entrega' }).click();
       await modeRadio(renterCard, PICKUP).check();
+      const pointName = (await renterCard.locator('label.delivery-point').first().innerText())
+        .split('\n')[0]
+        .split(' · ')[0];
       await renterCard
         .getByRole('group', { name: 'Puntos cercanos' })
         .getByRole('radio')
@@ -513,7 +585,7 @@ test.describe('US-05.05 Elegir la otra entrega que ofrece el propietario', () =>
 
       // Notificación al propietario
       expect(await noticeMessages(request, setup.ownerToken)).toContain(
-        `${setup.renter.username} ha elegido punto de recogida para ${setup.title}.`,
+        `${setup.renter.username} ha elegido el punto de recogida ${pointName} para ${setup.title}.`,
       );
 
       // Y su solicitud en «Recibidas»
@@ -580,4 +652,35 @@ test.describe('US-05.05 Elegir la otra entrega que ofrece el propietario', () =>
       ).toBe('rider');
     }),
   );
+
+  // Pantalla ancha: «Mis solicitudes» es lista y detalle
+  test.describe('en pantalla ancha', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test(
+      'el arrendatario elige la entrega desde el detalle de la solicitud',
+      withSetup(['home', 'pickup_point'], async ({ page, request, setup }) => {
+        await login(page, setup.renter);
+        await page.goto('/mis-solicitudes');
+        const row = page
+          .getByRole('region', { name: 'Enviadas' })
+          .locator('.reservation-card')
+          .filter({ hasText: setup.title });
+        // La etiqueta sale una sola vez, en la fila de la lista
+        await expect(page.locator('.delivery-chip')).toHaveCount(1);
+        await row.locator('button.reservation-card-toggle').click();
+
+        const detail = page.getByRole('region', { name: 'Solicitud elegida' });
+        await detail.getByRole('button', { name: 'Elegir otra entrega' }).click();
+        await modeRadio(detail, HOME).check();
+        await confirmButton(detail).click();
+
+        await expect(summary(detail)).toContainText(REFUND);
+        expect(
+          (await myReservation(request, setup.renterToken, 'sent', setup.reservationId)).delivery
+            ?.mode,
+        ).toBe('home');
+      }),
+    );
+  });
 });
