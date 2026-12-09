@@ -177,13 +177,18 @@ const CHOSEN_MODE_LABEL = {
 export function deliveryChosen(
   reservation: NoticeReservation,
   mode: keyof typeof CHOSEN_MODE_LABEL,
+  pointName?: string,
 ): NewNotification[] {
   const { id, item, renter } = reservation;
+  const chosen =
+    mode === 'pickup_point' && pointName
+      ? `el punto de recogida ${pointName}`
+      : CHOSEN_MODE_LABEL[mode];
   return [
     {
       userId: item.owner.id,
       type: 'delivery_chosen',
-      message: `${renter.username} ha elegido ${CHOSEN_MODE_LABEL[mode]} para ${item.title}.`,
+      message: `${renter.username} ha elegido ${chosen} para ${item.title}.`,
       reservationId: id,
     },
   ];
@@ -193,13 +198,14 @@ export function deliveryChosen(
 // del inicio, y se le devuelve todo (US-05.05, #446).
 export function deliveryNotChosen(
   reservation: NoticeReservation,
+  refunded: boolean,
 ): NewNotification[] {
   const { id, item, renter } = reservation;
   return [
     {
       userId: renter.id,
       type: 'delivery_not_chosen',
-      message: `Se ha cancelado tu solicitud de ${item.title} porque no elegiste la entrega. Te hemos devuelto todo.`,
+      message: `Se ha cancelado tu solicitud de ${item.title} porque no elegiste la entrega.${refunded ? ' Te hemos devuelto todo.' : ''}`,
       reservationId: id,
     },
     {

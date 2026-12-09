@@ -38,6 +38,9 @@ export type MyReservation = ReservationDetail & {
 export interface DeliveryOffer {
   modes: DeliveryMode[];
   offeredAt: Date;
+  // Tarifa del rider devuelta al elegir (US-05.05), con 2 decimales; null si aún no se ha elegido o
+  // no había nada que devolver.
+  refundedDeliveryAmount: string | null;
 }
 
 // Solo en «Recibidas» (US-05.04): lo que necesita el propietario para ofrecer otra entrega.
@@ -73,7 +76,15 @@ function toDeliveryOffer(
 ): DeliveryOffer | null {
   const { delivery } = reservation;
   if (!delivery?.offeredAt) return null;
-  return { modes: delivery.offeredModes, offeredAt: delivery.offeredAt };
+  return {
+    modes: delivery.offeredModes,
+    offeredAt: delivery.offeredAt,
+    // Elegida (oferta y modo distinto de rider): la tarifa se conserva solo si se devolvió.
+    refundedDeliveryAmount:
+      reservation.deliveryMode !== 'rider' && delivery.fee
+        ? delivery.fee.toFixed(2)
+        : null,
+  };
 }
 
 // El rol decide qué dirección de entrega se ve (US-05.01): la del arrendatario o la del propietario.

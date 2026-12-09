@@ -15,3 +15,17 @@ export const chooseDelivery: RequestHandler<{ id: string }> = async (
 
   response.status(200).json(result);
 };
+
+// GET /api/reservas/:id/otra-entrega/puntos (US-05.05, #480): los puntos de recogida entre los que
+// elegir, aunque el objeto no tenga activado ese modo.
+export const listChoicePickupPoints: RequestHandler<{ id: string }> = async (
+  request,
+  response,
+) => {
+  const points = await deliveryChoiceService.listChoicePickupPoints(
+    request.auth!.userId,
+    request.params.id,
+  );
+
+  response.status(200).json(points);
+};

@@ -24,6 +24,7 @@ const choiceSelect = {
   item: {
     select: {
       title: true,
+      neighborhood: true,
       owner: { select: { id: true, username: true } },
     },
   },
@@ -104,6 +105,11 @@ export function chooseIfPending(
         where: { id },
         data: { deliveryMode: chosen.mode },
       });
+      const { payment } = current;
+      const fee = payment?.deliveryAmount;
+      const refunds = Boolean(
+        payment && fee && payment.status === 'paid' && fee.gt(0),
+      );
       await transaction.delivery.update({
         where: { reservationId: id },
         data: {
@@ -111,15 +117,15 @@ export function chooseIfPending(
           slot: null,
           deliveryAddress: null,
           deliveryNeighborhood: null,
-          fee: null,
+          // Con la tarifa devuelta se conserva (solo se ve en la oferta, nunca como tarifa de la
+          // entrega): así «Mis solicitudes» sabe cuánto se devolvió también al recargar.
+          fee: refunds ? undefined : null,
           deliveryCode: null,
           codeAttempts: 0,
         },
       });
 
-      const { payment } = current;
-      const fee = payment?.deliveryAmount;
-      if (payment && fee && payment.status === 'paid' && fee.gt(0)) {
+      if (payment && fee && refunds) {
         await transaction.payment.update({
           where: { reservationId: id },
           data: { deliveryAmount: 0 },
