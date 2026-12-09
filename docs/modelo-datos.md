@@ -220,8 +220,9 @@ erDiagram
   NOTIFICACION {
     id id PK
     id usuario_id FK
-    texto tipo
+    enum tipo
     texto mensaje
+    id reserva_id FK "opcional"
     booleano leida
     fecha_hora creada_en
   }
@@ -545,6 +546,47 @@ Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los
 | Sin direcciones hasta aceptar | Lo dice la historia (#78): hasta entonces, solo los barrios. |
 
 **Datos de demo:** dos trabajos disponibles (`DEMO_RIDER_JOBS`) sobre objetos que no usa ningún otro e2e: la «Máquina de coser Singer» (Sants → Gràcia, «Lo antes posible», mañana) y la «Barbacoa de carbón portátil» (Les Corts → Poblenou, 17:00-19:00, pasado mañana), de ana en local (marta en producción), solicitadas por vecino5 y vecino6. Hay un segundo rider aceptado para el caso de dos riders con el mismo trabajo: oscar en local (con dani) y ona en producción (con pau). Repetir el seed los deja otra vez sin rider.
+
+## Tabla `notificacion` (Sprint 3 · US-06.03 · #71)
+
+Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea S3-T7 #466). Una fila por aviso de la campana.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | |
+| `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida` | Qué ha pasado; decide a qué pantalla lleva |
+| `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
+| `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
+| `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
+| `creada_en` | `timestamp` | sí | por defecto ahora; índice con `usuario_id` | Orden de la lista |
+
+**Qué genera una notificación** (lo dice la historia; nadie recibe aviso de lo que acaba de hacer él mismo):
+
+| Acción | Recibe | Texto |
+|---|---|---|
+| Solicitar (`POST /api/reservas`) | Propietario | «{arrendatario} te ha enviado una solicitud de {objeto}» |
+| Aceptar | Arrendatario | «Han aceptado tu solicitud de {objeto}» |
+| Rechazar, o aceptar otra con fechas solapadas | Arrendatario | «Han rechazado tu solicitud de {objeto}» |
+| Cancelar | La otra parte | «{quien cancela} ha cancelado la solicitud de {objeto}» |
+| El rider acepta, recoge, va de camino o entrega | Los dos | «Un rider ha aceptado la entrega de…», «El rider ha recogido…», «… va de camino», «Se ha entregado…» |
+| «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
+| Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
+
+Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
+
+**API** (con sesión; cada usuario solo ve y toca las suyas):
+- `GET /api/notificaciones`: `{ unreadCount, notifications: [{ id, type, message, read, createdAt, reservationId, link }] }`, de la más reciente a la más antigua, como mucho las 50 últimas. `unreadCount` cuenta todas las no leídas. `link` es la pantalla a la que lleva: `/entregas/:id` si es de la entrega; `/mis-solicitudes?pestana=enviadas|recibidas&solicitud=:id` (la pestaña de quien la recibe) si es de una solicitud; `/mis-solicitudes` si no tiene reserva.
+- `PATCH /api/notificaciones/:id/leida`, sin cuerpo: **204**, también si ya estaba leída. **404** «No existe esa notificación.» si no existe, es de otro usuario o el id no es válido.
+- Tiempo real (ADR 0004): al crearse, se publica `notificacion.nueva` con `{ unreadCount, notification }` (el mismo formato que la lista) solo a quien la recibe, por `GET /api/eventos/stream`.
+
+| Decisión | Por qué |
+|---|---|
+| `link` no se guarda: lo calcula la API con `tipo` y `reserva_id` | Así la BD no guarda rutas del frontend; si cambian, solo cambia `notificationService`. |
+| Se crean después de guardar la acción y si fallan no la hacen fallar | El aviso es secundario: aceptar, cancelar o valorar no puede fallar porque no se guarde la notificación (se registra en el log). Lo mismo pedirá US-06.04 para los correos. |
+| El mensaje se guarda ya montado | Es el texto del momento: si el objeto cambia de nombre después, el aviso sigue diciendo lo que pasó. |
+
+**Datos de demo:** `upsertDemoNotifications` crea los avisos de las solicitudes de `DEMO_RESERVATIONS`, con los mismos textos que la API: las pendientes y aceptadas sin leer, y el resto leídas. Repetir el seed los vuelve a dejar igual.
 
 ## Qué tablas entran en cada sprint
 

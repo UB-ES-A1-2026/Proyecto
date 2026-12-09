@@ -1,0 +1,153 @@
+// Qué avisos de la campana genera cada cambio de una solicitud (US-06.03, #71, «Qué genera una
+// notificación»). Solo arma los textos y los destinatarios; los guarda notificationService.
+// Nadie recibe aviso de lo que acaba de hacer él mismo (decisión del 01/12 en la tarea #466).
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+import type { NewNotification } from './notificationService.js';
+
+// Lo mínimo de una reserva para avisar: quién la pide, de quién es el objeto y cuál.
+export interface NoticeReservation {
+  id: string;
+  item: { title: string; owner: { id: string; username: string } };
+  renter: { id: string; username: string };
+}
+
+// Al propietario: le llega una solicitud nueva.
+export function requestReceived(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: item.owner.id,
+      type: 'request_received',
+      message: `${renter.username} te ha enviado una solicitud de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: aceptan su solicitud.
+export function requestAccepted(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  return [
+    {
+      userId: reservation.renter.id,
+      type: 'request_accepted',
+      message: `Han aceptado tu solicitud de ${reservation.item.title}`,
+      reservationId: reservation.id,
+    },
+  ];
+}
+
+// Al arrendatario: rechazan su solicitud, también cuando se cierra al aceptar otra con las mismas
+// fechas.
+export function requestRejected(
+  reservations: { id: string; renterId: string }[],
+  itemTitle: string,
+): NewNotification[] {
+  return reservations.map(({ id, renterId }) => ({
+    userId: renterId,
+    type: 'request_rejected',
+    message: `Han rechazado tu solicitud de ${itemTitle}`,
+    reservationId: id,
+  }));
+}
+
+// A la otra parte: quien no ha cancelado.
+export function requestCancelled(
+  reservation: NoticeReservation,
+  cancelledById: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const byRenter = cancelledById === renter.id;
+  const actor = byRenter ? renter.username : item.owner.username;
+  return [
+    {
+      userId: byRenter ? item.owner.id : renter.id,
+      type: 'request_cancelled',
+      message: `${actor} ha cancelado la solicitud de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: el admin retira el objeto y su solicitud se cancela (US-11.03). No se avisa al
+// propietario: ve el motivo de la retirada en «Mis objetos».
+export function requestCancelledByWithdrawal(
+  reservations: { id: string; renterId: string }[],
+  itemTitle: string,
+): NewNotification[] {
+  return reservations.map(({ id, renterId }) => ({
+    userId: renterId,
+    type: 'request_cancelled',
+    message: `Se ha retirado ${itemTitle} y tu solicitud se ha cancelado.`,
+    reservationId: id,
+  }));
+}
+
+// Cambios de la entrega (US-05.02). Los del rider llegan a los dos; «Ya tengo el objeto» y «He
+// devuelto el objeto» los marca el arrendatario, así que solo avisan al propietario, con los
+// mismos textos que los correos de US-06.04 (#447).
+export type DeliveryNotice =
+  | 'assigned'
+  | 'picked_up'
+  | 'on_the_way'
+  | 'delivered'
+  | 'received'
+  | 'returned';
+
+export function deliveryChanged(
+  reservation: NoticeReservation,
+  change: DeliveryNotice,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const toBoth = (message: string): NewNotification[] =>
+    [renter.id, item.owner.id].map((userId) => ({
+      userId,
+      type: 'delivery_status',
+      message,
+      reservationId: id,
+    }));
+  const toOwner = (message: string): NewNotification[] => [
+    {
+      userId: item.owner.id,
+      type: 'delivery_status',
+      message,
+      reservationId: id,
+    },
+  ];
+
+  switch (change) {
+    case 'assigned':
+      return toBoth(`Un rider ha aceptado la entrega de ${item.title}`);
+    case 'picked_up':
+      return toBoth(`El rider ha recogido ${item.title}`);
+    case 'on_the_way':
+      return toBoth(`${item.title} va de camino`);
+    case 'delivered':
+      return toBoth(`Se ha entregado ${item.title}`);
+    case 'received':
+      return toOwner(`${renter.username} ya tiene tu ${item.title}`);
+    case 'returned':
+      return toOwner(`${renter.username} ha devuelto tu ${item.title}`);
+  }
+}
+
+// A quien valoran (US-08.01 y US-08.02).
+export function ratingReceived(
+  reservation: NoticeReservation,
+  authorId: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const byRenter = authorId === renter.id;
+  const author = byRenter ? renter.username : item.owner.username;
+  return [
+    {
+      userId: byRenter ? item.owner.id : renter.id,
+      type: 'rating_received',
+      message: `${author} te ha valorado por el alquiler de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}

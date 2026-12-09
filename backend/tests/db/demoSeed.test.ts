@@ -19,6 +19,7 @@ import {
   upsertDemoDemand,
   upsertDemoItems,
   upsertDemoModerations,
+  upsertDemoNotifications,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
@@ -241,6 +242,35 @@ describe('solicitudes de la demo', () => {
         }),
       ).toBeGreaterThan(0);
     }
+  });
+
+  // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+  it('crea los avisos de la campana de cada solicitud, sin leer y leídos, y al repetir no los duplica', async () => {
+    const userIds = await seedWithReservations();
+
+    const created = await upsertDemoNotifications(prisma, userIds, TODAY);
+    await upsertDemoNotifications(prisma, userIds, TODAY);
+
+    expect(await prisma.notification.count()).toBe(created);
+    expect(created).toBeGreaterThanOrEqual(DEMO_RESERVATIONS.length - 1);
+    const unread = await prisma.notification.count({ where: { read: false } });
+    expect(unread).toBeGreaterThan(0);
+    expect(unread).toBeLessThan(created);
+    const pending = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'pending', renterId: userIds[1] },
+      include: { item: { include: { owner: true } } },
+    });
+    expect(
+      await prisma.notification.findFirst({
+        where: { reservationId: pending.id },
+        select: { userId: true, type: true, message: true, read: true },
+      }),
+    ).toEqual({
+      userId: pending.item.ownerId,
+      type: 'request_received',
+      message: `${DEMO_USERS[1]!.username} te ha enviado una solicitud de ${pending.item.title}`,
+      read: false,
+    });
   });
 
   it('se puede repetir: no duplica y vuelve a dejar el estado del catálogo', async () => {

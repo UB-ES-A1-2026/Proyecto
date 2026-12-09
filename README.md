@@ -241,6 +241,8 @@ URL base en local: `http://localhost:3000/api`. Todas las peticiones y respuesta
 | `POST` | `/reservas/:id/rechazar` | Privado (propietario) | Rechaza una solicitud pendiente |
 | `POST` | `/objetos/:id/fotos/subida` | Privado (propietario) | Da una URL para subir una foto del objeto |
 | `POST` | `/objetos/:id/fotos` | Privado (propietario) | Confirma una foto subida y la guarda |
+| `GET` | `/notificaciones` | Privado | Devuelve las notificaciones de la campana y cuántas hay sin leer ([detalle](docs/modelo-datos.md#tabla-notificacion-sprint-3--us-0603--71)) |
+| `PATCH` | `/notificaciones/:id/leida` | Privado | Marca una notificación propia como leída |
 
 ### `GET /health`
 
