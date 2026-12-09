@@ -2,6 +2,7 @@
 import { apiRequest } from './apiClient';
 import type { ReservationDelivery } from './deliveryService';
 import type { OfferableMode } from './deliveryOfferService';
+import type { Incident } from './incidentService';
 
 // «expired» (Caducada): el propietario no respondió a tiempo y se liberó el importe bloqueado
 // (pago al solicitar, US-07.01 #286).
@@ -23,6 +24,19 @@ export type Cancellation = {
   penaltyPercent: number;
   penaltyAmount: string;
   refundAmount: string;
+};
+
+// Estado de la fianza que envía la API en «Mis solicitudes» (US-09.01, #456).
+export type DepositStatus = 'pending' | 'held' | 'released' | 'charged' | 'collected' | 'returned';
+
+export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
+  pending: 'Pendiente',
+  held: 'Retenida',
+  released: 'Liberada',
+  charged: 'Ejecutada',
+  // ADR 0003: para el usuario, la fianza cobrada de un alquiler largo también está «Retenida».
+  collected: 'Retenida',
+  returned: 'Devuelta',
 };
 
 export type Reservation = {
@@ -67,6 +81,12 @@ export type Reservation = {
   // Solo en «Enviadas» (US-05.05, #480): es el arrendatario, hay una oferta sin elegir y la
   // reserva aún no ha empezado: enseña «Elegir otra entrega».
   canChooseDelivery?: boolean;
+  // US-09.01 (#456). Opcionales hasta que el backend (PR #461) los envíe. La incidencia del
+  // alquiler o null; si quien mira puede pulsar «Abrir incidencia» (solo el propietario); y la
+  // fianza (null sin pago o sin fianza).
+  incident?: Incident | null;
+  canOpenIncident?: boolean;
+  depositStatus?: DepositStatus | null;
 };
 
 export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';

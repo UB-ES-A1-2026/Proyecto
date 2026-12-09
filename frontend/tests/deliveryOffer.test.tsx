@@ -1,6 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { ReservationCard } from '../src/components/ReservationCard';
 import { NO_ADDRESS_HINT } from '../src/components/DeliveryOffer';
 import type { Reservation } from '../src/services/reservationService';
 import { getDeliveryOfferState } from '../src/utils/deliveryOffer';
@@ -370,18 +372,81 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
     expect(screen.getByRole('checkbox', { name: 'Recoger en casa del propietario' })).toHaveFocus();
   });
 
-  it('un fallo de red enseña un aviso y deja reintentar', async () => {
+  it.each([
+    ['un fallo de red', () => Promise.reject(new TypeError('network'))],
+    [
+      'un 500',
+      () => Promise.resolve(Response.json({ error: 'Error del servidor.' }, { status: 500 })),
+    ],
+  ])('%s: enseña el aviso, mantiene el formulario abierto y deja reintentar', async (_, fail) => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    mockApi([[reservation()]], () => {
-      throw new TypeError('network');
+    let calls = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      if (init?.method !== 'POST') return Response.json({ sent: [], received: [reservation()] });
+      calls += 1;
+      return calls === 1 ? fail() : Response.json(reservation(offered(['home', 'pickup_point'])));
     });
     const user = await openForm();
 
     await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No se puede conectar con el servidor. Inténtalo más tarde.',
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/No se puede conectar|Error del servidor/);
+    expect(alert).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Punto de recogida' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+
+    await screen.findByText('Esperando a que bruno elija la entrega.');
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2);
+  });
+
+  it('con 403 el foco va al aviso, porque el formulario se cierra', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockApi([[reservation()]], () =>
+      Response.json({ error: 'Solo el propietario puede ofrecer otra entrega.' }, { status: 403 }),
     );
+    const user = await openForm();
+
+    await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
+
+    expect(await screen.findByRole('alert')).toHaveFocus();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('si el alquiler empieza hoy, el aviso no dice «Faltan menos de 24 h»', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    mockApi([[reservation({ startDate: today, endDate: today })]]);
+
+    await openDetail();
+
+    expect(
+      screen.getByText(
+        /El alquiler empieza hoy y ningún rider ha aceptado la entrega\. Ofrece a bruno/,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Faltan menos de 24 h/)).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+      /Sin rider: paso actual$/,
+    );
+    expect(screen.getByRole('listitem', { current: 'step' })).not.toHaveTextContent(/\d+ h/);
+  });
+
+  it('la cabecera del detalle no repite la etiqueta de la fila', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <ReservationCard reservation={reservation()} role="received" view="row" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Sin rider')).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <ReservationCard reservation={reservation()} role="received" view="detail" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Sin rider', { selector: '.delivery-chip' })).not.toBeInTheDocument();
   });
 
   it('401: cierra la sesión', async () => {

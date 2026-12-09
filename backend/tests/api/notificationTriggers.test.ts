@@ -5,6 +5,7 @@ import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
 import { createTestReservation } from '../helpers/reservations.js';
+import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import {
   createTestRider,
   createTestUser,
@@ -286,6 +287,8 @@ describe('entrega', () => {
       endDate: END,
       status: 'paid',
     });
+    // Sin las fotos de la entrega confirmadas la entrega no avanza (US-09.02).
+    await confirmDeliveryPhotos(reservation.id, owner.id);
     await withDelivery(reservation.id, 'rider', {
       status: 'assigned',
       riderId: rider.id,
@@ -323,6 +326,8 @@ describe('entrega', () => {
       endDate: END,
       status: 'paid',
     });
+    // Sin las fotos de la entrega confirmadas la entrega no avanza (US-09.02).
+    await confirmDeliveryPhotos(reservation.id, owner.id);
     await withDelivery(reservation.id, 'rider', {
       status: 'assigned',
       riderId: rider.id,
@@ -361,6 +366,8 @@ describe('entrega', () => {
       endDate: END,
       status: 'paid',
     });
+    // Sin las fotos de la entrega confirmadas la entrega no avanza (US-09.02).
+    await confirmDeliveryPhotos(reservation.id, owner.id);
     await withDelivery(reservation.id, 'home', { status: 'pending' });
 
     const response = await post(

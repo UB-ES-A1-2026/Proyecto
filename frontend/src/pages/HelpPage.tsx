@@ -133,7 +133,7 @@ const SECTIONS: HelpSection[] = [
       'En «Confirmar y pagar», revisa «Tu solicitud» (fechas, entrega e importe), escribe los datos de la tarjeta y pulsa «Confirmar y enviar solicitud».',
       'Irás a «Mis solicitudes», donde verás tu solicitud como «Pendiente» hasta que responda el propietario.',
     ],
-    note: 'El importe se bloquea en tu tarjeta, pero solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza se bloquea el día antes de empezar y se libera al terminar; si el alquiler dura más de 6 días, se cobra el día antes y se devuelve al terminar. Es un pago de prueba: usa la tarjeta 4242 4242 4242 4242 (se acepta) o 4000 0000 0000 0002 (se rechaza). Con «Volver» puedes cambiar la entrega o las fechas antes de pagar. No puedes alquilar un objeto que has publicado tú.',
+    note: 'El importe se bloquea en tu tarjeta, pero solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza se bloquea el día antes de empezar y se libera al terminar; si el alquiler dura más de 1 día, se cobra el día antes y se devuelve al terminar. Es un pago de prueba: usa la tarjeta 4242 4242 4242 4242 (se acepta) o 4000 0000 0000 0002 (se rechaza). Con «Volver» puedes cambiar la entrega o las fechas antes de pagar. No puedes alquilar un objeto que has publicado tú.',
   },
   {
     id: 'mis-solicitudes',
@@ -166,10 +166,24 @@ const SECTIONS: HelpSection[] = [
       'En «Mis solicitudes», abre una reserva pagada y pulsa «Ver entrega». La ven el arrendatario, el propietario y el rider.',
       'Verás los pasos de la entrega con su fecha y hora. Con rider: «Asignada», «Recogida», «En camino» y «Entregada». Sin rider: «Pendiente de entrega» y «Entregada». Después siguen «En curso» y «Finalizada». La pantalla se actualiza sola cuando cambia algo.',
       'Con rider, si eres quien alquila, verás «Tu código de entrega». Enséñaselo al rider cuando te dé el objeto: lo necesita para marcar «Entregada».',
+      // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
+      'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
       'Cuando lo devuelvas, pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada».',
     ],
     note: 'El rider marca cada paso en orden con «Marcar como…»; no se puede saltar ninguno ni volver atrás. Si el rider escribe mal el código 5 veces, se bloquea: quien alquila pulsa «Generar un código nuevo» y el anterior deja de valer.',
+  },
+  // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
+  // de revisión
+  {
+    id: 'notificaciones',
+    title: 'Ver tus notificaciones',
+    steps: [
+      'Con la sesión iniciada, en la cabecera verás una campana. El número es cuántas notificaciones tienes sin leer; sin número, ninguna. Cambia sin recargar.',
+      'Pulsa la campana: verás primero, en «Nuevas», las que no has leído y debajo, en «Leídas», las demás, de la más reciente a la más antigua.',
+      'Pulsa una notificación: se marca como leída y te lleva a su pantalla, por ejemplo «Ver entrega» o la solicitud en «Mis solicitudes».',
+    ],
+    note: 'Te avisamos cuando te llega, te aceptan, te rechazan o se cancela una solicitud, cuando la entrega cambia de estado y cuando te valoran.',
   },
   // Valorar un alquiler (US-08.01, #296): generado con asistencia de IA (Claude)
   {
