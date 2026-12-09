@@ -210,10 +210,10 @@ test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', ()
     // Se piden A, B y C, por este orden. B se acepta (con la tarjeta simulada queda «Pagada», activa)
     // y C se rechaza (terminada).
     const { owner, titles, itemIds, reservationIds } = await scenario(request, 3);
-    await ownerDecides(request, owner, 'aceptar', reservationIds[1]);
-    await ownerDecides(request, owner, 'rechazar', reservationIds[2]);
-
     try {
+      await ownerDecides(request, owner, 'aceptar', reservationIds[1]);
+      await ownerDecides(request, owner, 'rechazar', reservationIds[2]);
+
       const received = await openReceived(page, owner);
 
       await expect(received.getByText('Tienes 1 solicitud por responder.')).toBeVisible();
@@ -236,9 +236,9 @@ test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', ()
   // Criterio 2 (sin pendientes)
   test('sin pendientes no sale el aviso', async ({ page, request }) => {
     const { owner, titles, itemIds, reservationIds } = await scenario(request, 1);
-    await ownerDecides(request, owner, 'rechazar', reservationIds[0]);
-
     try {
+      await ownerDecides(request, owner, 'rechazar', reservationIds[0]);
+
       const received = await openReceived(page, owner);
 
       expectOrder(await rows(received), titles);
