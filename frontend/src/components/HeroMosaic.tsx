@@ -51,7 +51,8 @@ function Tile({ tile }: { tile: HeroTile }) {
           <img
             className="home-hero-photo"
             src={tile.src}
-            srcSet={`${tile.src} 1x, ${tile.src2x} 2x`}
+            srcSet={`${tile.src} 480w, ${tile.src2x} 960w`}
+            sizes="(max-width: 900px) 30vw, 160px"
             alt=""
             width={480}
             height={480}
