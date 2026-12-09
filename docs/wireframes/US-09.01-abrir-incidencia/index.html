@@ -2,227 +2,305 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>US-09.01 Abrir una incidencia · wireframe</title>
+    <title>US-09.01 Abrir una incidencia como propietario · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
   </head>
   <body>
     <header class="wf-doc">
-      <h1>US-09.01 Abrir una incidencia</h1>
+      <h1>US-09.01 Abrir una incidencia como propietario</h1>
       <p class="wf-historia">
-        Como <strong>usuario</strong>, quiero <strong>abrir una incidencia (daño, retraso, no devolución)</strong> para
-        <strong>que la plataforma medie</strong>.
+        Como <strong>propietario</strong>, quiero <strong>abrir una incidencia cuando mi objeto vuelve dañado, vuelve tarde o
+        no vuelve</strong>, para <strong>que la plataforma medie y retenga la fianza</strong>.
       </p>
       <p class="wf-meta">
-        Issue #76 · Flujo propuesto: se confirma en el Sprint Planning · Wireframe de baja fidelidad · Generado con
-        asistencia de IA (Claude) – pendiente de revisar por el equipo en el Sprint Planning
+        Issue #76 · Tarea de frontend #468 (backend: #456, PR #461) · Wireframe de baja fidelidad · Solo la pestaña
+        «Recibidas» (lado del propietario); la incidencia del arrendatario es US-09.04 (#449) y «Ha vuelto en buen estado»,
+        US-09.05 (#460)
       </p>
-      <p class="wf-meta">Actualizado con asistencia de IA (Claude) tras el rediseño (#258), pendiente de revisar por el equipo</p>
+      <p class="wf-meta">
+        Actualizado el 01/12/2026 con asistencia de IA (Claude): revisado para el Sprint 3, pendiente de revisar por el equipo
+      </p>
     </header>
 
     <section class="wf-pantalla" data-captura="1-entrada">
-      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión <code>/</code></h2>
-      <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/">
-          <nav class="wf-nav">
-            <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span><span class="wf-marca">1</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
-          </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">Hola, bruno</h3>
-            <p class="wf-texto">Alquila objetos a tus vecinos.</p>
-            <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
-          </div>
-        </div>
-      </div>
-      <ol class="wf-notas">
-        <li>Arrendatario o propietario: pulsa «Mis solicitudes» y llega a <code>/mis-solicitudes</code> (US-04.02).</li>
-      </ol>
-    </section>
-
-    <p class="wf-flecha">Clic en «Mis solicitudes» y clic en su reserva para desplegarla</p>
-
-    <section class="wf-pantalla" data-captura="2-reserva">
-      <h2><span class="wf-paso">2</span>Reserva desplegada <code>/mis-solicitudes</code></h2>
+      <h2><span class="wf-paso">1</span>Punto de entrada: Mis solicitudes → «Recibidas», alquiler «En curso» elegido <code>/mis-solicitudes</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-marca">1</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
             <h3 class="wf-h1">Mis solicitudes</h3>
-            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
-            <div class="wf-columnas wf-iguales">
+            <div class="wf-columnas wf-panel-izquierda">
               <div>
-                <h4>Enviadas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">En curso</span><span>▴</span></div>
-                  <p class="wf-ayuda">8–10 dic. 2026</p>
-                  <p class="wf-texto"></p>
-                  <div class="wf-rejilla">
-                    <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
-                    <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
-                    <p class="wf-texto">Importe total: 18,00 €</p>
-                    <p class="wf-texto">Estado: En curso</p>
-                    <p class="wf-texto">Propietario: ana</p>
-                    <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
-                  </div>
-                  <p class="wf-texto"></p>
-                  <span class="wf-boton wf-secundario">Abrir incidencia</span><span class="wf-marca">1</span>
-                </div>
+                <p class="wf-texto"><strong>Enviadas</strong> 2</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 3</p>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>▸ Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Cortacésped eléctrico · 26–27 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Bicicleta de montaña · 20–21 dic <span class="wf-chip">Pendiente</span></p></div>
               </div>
-              <div>
-                <h4>Recibidas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Proyector Full HD</strong><span class="wf-chip">Pendiente</span><span>▾</span></div>
-                  <p class="wf-ayuda">9 nov. 2026</p>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: En curso</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
                 </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                  <p class="wf-texto"></p>
+                  <span class="wf-boton wf-secundario">Abrir incidencia</span><span class="wf-marca">2</span>
               </div>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Solo las personas de esa reserva lo pueden abrir, tanto en «Enviadas» como en «Recibidas». Si la reserva ya tiene una incidencia abierta, no aparece el botón y la API lo rechaza.</li>
+        <li>Desde cualquier página con sesión: «Mis solicitudes» lleva a <code>/mis-solicitudes</code> (US-04.02). En escritorio (1360 px o más) las listas «Enviadas» y «Recibidas» van a la izquierda y la solicitud elegida, a la derecha. El propietario elige el alquiler en «Recibidas» y su detalle sale a la derecha. Por debajo de 1360 px y en el móvil es la tarjeta desplegable de siempre, con las mismas acciones.</li>
+        <li>
+          «Abrir incidencia» solo sale con <code>canOpenIncident</code> de «Mis solicitudes» (API de #456): alquiler «En curso»
+          o «Finalizada» con la devolución hace menos de 48 h, sin incidencia, y solo en «Recibidas» (soy el propietario).
+          Sin <code>canOpenIncident</code> no aparece el botón: si ya hay una incidencia (<code>incident</code>) o han pasado
+          más de 48 h. En el wireframe, «Cortacésped eléctrico» (devuelto hace 20 h) la mostraría también al elegirlo. «Enviadas» no lleva ninguna acción de incidencias (el arrendatario es US-09.04).
+        </li>
       </ol>
     </section>
 
     <p class="wf-flecha">Clic en «Abrir incidencia»</p>
 
-    <section class="wf-pantalla" data-captura="3-formulario">
-      <h2><span class="wf-paso">3</span>Formulario de incidencia <code>/reservas/:id/incidencia</code></h2>
+    <section class="wf-pantalla" data-captura="2-formulario">
+      <h2><span class="wf-paso">2</span>Formulario de incidencia, en el detalle de la solicitud elegida <code>/mis-solicitudes</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/reservas/:id/incidencia">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
-            <div class="wf-centrado wf-tarjeta">
-              <h3 class="wf-h1">Abrir incidencia</h3>
-              <p class="wf-texto">Taladro percutor Bosch · Del 8 al 10 de diciembre de 2026</p>
-              <div class="wf-campo">
-                <label>Tipo <span class="wf-marca">1</span></label>
-                <div class="wf-fila">
-                  <span class="wf-boton">Daño</span>
-                  <span class="wf-boton wf-secundario">Retraso</span>
-                  <span class="wf-boton wf-secundario">No devolución</span>
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 2</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 3</p>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>▸ Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Cortacésped eléctrico · 26–27 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Bicicleta de montaña · 20–21 dic <span class="wf-chip">Pendiente</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: En curso</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
                 </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                <p class="wf-texto"></p>
+                <h4>Abrir incidencia</h4>
+                  <div class="wf-campo">
+                    <label>Tipo <span class="wf-marca">1</span></label>
+                    <div class="wf-opcion wf-activo"><span>Daño</span></div>
+                    <div class="wf-opcion"><span>Retraso en la devolución</span></div>
+                    <div class="wf-opcion"><span>No devolución</span></div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Descripción <span class="wf-marca">2</span></label>
+                    <div class="wf-input">El portabrocas llegó roto: no sujeta las brocas.<br /><br /></div>
+                    <p class="wf-ayuda">De 1 a 2000 caracteres.</p>
+                  </div>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">Cancelar</span>
+                    <span class="wf-boton">Abrir incidencia</span><span class="wf-marca">3</span>
+                  </div>
               </div>
-              <div class="wf-campo">
-                <label>Describe lo ocurrido</label>
-                <div class="wf-input">El taladro se ha entregado con el portabrocas roto.</div>
-              </div>
-              <span class="wf-boton wf-ancho">Abrir incidencia</span>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>El tipo y la descripción son obligatorios. Se elige un solo tipo: daño, retraso o no devolución.</li>
-      </ol>
-    </section>
-
-    <p class="wf-flecha">Clic en «Abrir incidencia» con campos vacíos</p>
-
-    <section class="wf-pantalla" data-captura="4-errores">
-      <h2><span class="wf-paso">4</span>Errores: campos obligatorios vacíos <code>/reservas/:id/incidencia</code></h2>
-      <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/reservas/:id/incidencia">
-          <nav class="wf-nav">
-            <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
-          </nav>
-          <div class="wf-contenido">
-            <div class="wf-centrado wf-tarjeta">
-              <h3 class="wf-h1">Abrir incidencia</h3>
-              <p class="wf-texto">Taladro percutor Bosch · Del 8 al 10 de diciembre de 2026</p>
-              <div class="wf-campo">
-                <label>Tipo</label>
-                <div class="wf-fila">
-                  <span class="wf-boton wf-secundario">Daño</span>
-                  <span class="wf-boton wf-secundario">Retraso</span>
-                  <span class="wf-boton wf-secundario">No devolución</span>
-                </div>
-                <p class="wf-error">Elige el tipo de incidencia. <span class="wf-marca">1</span></p>
-              </div>
-              <div class="wf-campo">
-                <label>Describe lo ocurrido</label>
-                <div class="wf-input wf-con-error"></div>
-                <p class="wf-error">Describe lo ocurrido.</p>
-              </div>
-              <span class="wf-boton wf-ancho">Abrir incidencia</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <ol class="wf-notas">
-        <li>No se abre la incidencia y el error sale en cada campo. Textos propuestos.</li>
+        <li>
+          Tipo, obligatorio y uno solo: «Daño», «Retraso en la devolución» o «No devolución». La API recibe
+          <code>type</code>: <code>damage</code>, <code>late_return</code> o <code>no_return</code>.
+        </li>
+        <li>«Descripción», obligatoria, de 1 a 2000 caracteres; la API la recorta (<code>description</code>).</li>
+        <li>
+          «Abrir incidencia» no envía nada todavía: abre la ventana de confirmación. «Cancelar» cierra el formulario y deja
+          el alquiler como estaba.
+        </li>
       </ol>
     </section>
 
     <p class="wf-flecha">Clic en «Abrir incidencia» con el formulario correcto</p>
 
-    <section class="wf-pantalla" data-captura="5-destino">
-      <h2><span class="wf-paso">5</span>Destino: la reserva con la incidencia abierta <code>/mis-solicitudes</code></h2>
+    <section class="wf-pantalla" data-captura="3-confirmar">
+      <h2><span class="wf-paso">3</span>Ventana de confirmación <code>/mis-solicitudes</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
-            <h3 class="wf-h1">Mis solicitudes</h3>
-            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
-            <div class="wf-columnas wf-iguales">
-              <div>
-                <h4>Enviadas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">En curso</span><span>▴</span></div>
-                  <p class="wf-ayuda">8–10 dic. 2026</p>
-                  <p class="wf-texto"></p>
-                  <div class="wf-rejilla">
-                    <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
-                    <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
-                    <p class="wf-texto">Importe total: 18,00 €</p>
-                    <p class="wf-texto">Estado: En curso</p>
-                    <p class="wf-texto">Propietario: ana</p>
-                    <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
-                  </div>
-                  <p class="wf-texto"></p>
-                  <p class="wf-aviso">Incidencia abierta · Daño <span class="wf-marca">1</span></p>
-                  <p class="wf-texto">Fianza: Retenida <span class="wf-marca">2</span></p>
-                </div>
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">¿Abrir una incidencia?</h3>
+                <span class="wf-boton wf-secundario">×</span>
               </div>
-              <div>
-                <h4>Recibidas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Proyector Full HD</strong><span class="wf-chip">Pendiente</span><span>▾</span></div>
-                  <p class="wf-ayuda">9 nov. 2026</p>
-                </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · del 8 al 10 de diciembre · solicitada por bruno</p>
+                <p class="wf-texto">Tipo: <strong>Daño</strong></p>
+                <p class="wf-texto">«El portabrocas llegó roto: no sujeta las brocas.»</p>
+                <p class="wf-aviso">⚠ La plataforma mediará y la fianza de bruno seguirá retenida hasta que el admin resuelva la incidencia. <span class="wf-marca">1</span></p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario">Volver</span>
+                <span class="wf-boton">Abrir incidencia</span><span class="wf-marca">2</span>
               </div>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Vuelve a la reserva. «Abrir incidencia» ya no aparece: una incidencia abierta por reserva como máximo. La otra persona de la reserva también la ve.</li>
-        <li>Criterio 1: al abrirla, la fianza pasa a Retenida. Criterio 2: la incidencia aparece en el panel del admin con las fotos de check-in y check-out (dibujado en US-11.01).</li>
+        <li>Resumen de lo que se va a enviar, para confirmarlo antes de abrir la incidencia.</li>
+        <li>
+          Confirma y envía <code>POST /api/reservas/:id/incidencia</code> con <code>{ type, description }</code>. Mientras se
+          procesa, los botones están desactivados. «Volver», «×» o Esc cierran sin abrir nada y se conserva lo escrito.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Abrir incidencia» con campos vacíos o incorrectos</p>
+
+    <section class="wf-pantalla" data-captura="4-errores">
+      <h2><span class="wf-paso">4</span>Errores: tipo y descripción <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 2</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 3</p>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>▸ Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Cortacésped eléctrico · 26–27 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Bicicleta de montaña · 20–21 dic <span class="wf-chip">Pendiente</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: En curso</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
+                </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                <p class="wf-texto"></p>
+                <h4>Abrir incidencia</h4>
+                  <div class="wf-campo">
+                    <label>Tipo </label>
+                    <div class="wf-opcion"><span>Daño</span></div>
+                    <div class="wf-opcion"><span>Retraso en la devolución</span></div>
+                    <div class="wf-opcion"><span>No devolución</span></div>
+                    <p class="wf-error">Elige el tipo de incidencia. <span class="wf-marca">1</span></p>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Descripción </label>
+                    <div class="wf-input wf-con-error"><br /><br /></div>
+                    <p class="wf-ayuda">De 1 a 2000 caracteres.</p>
+                    <p class="wf-error">El campo "descripción" no es correcto, revísalo. <span class="wf-marca">2</span></p>
+                  </div>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">Cancelar</span>
+                    <span class="wf-boton">Abrir incidencia</span>
+                  </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Sin tipo: «Elige el tipo de incidencia.» (400 de la API, campo <code>type</code>).</li>
+        <li>Sin descripción, o de más de 2000 caracteres: «El campo "descripción" no es correcto, revísalo.» (400, campo <code>description</code>).</li>
+        <li>
+          Con errores no se abre la ventana de confirmación. Si al confirmar la API responde 409 («Este alquiler ya tiene una
+          incidencia.» o fuera de plazo) o 403, la ventana enseña el mensaje de la API y no se abre nada.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Abrir incidencia» en la ventana de confirmación</p>
+
+    <section class="wf-pantalla" data-captura="5-destino">
+      <h2><span class="wf-paso">5</span>Destino: el detalle del alquiler con la incidencia abierta <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <p class="wf-texto"><strong>Enviadas</strong> 2</p>
+                <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Pendiente</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Aceptada</span></p></div>
+                <p class="wf-texto"><strong>Recibidas</strong> 3</p>
+                <div class="wf-tarjeta"><p class="wf-texto"><strong>▸ Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Cortacésped eléctrico · 26–27 nov <span class="wf-chip">Finalizada</span></p></div>
+                <div class="wf-tarjeta"><p class="wf-texto">Bicicleta de montaña · 20–21 dic <span class="wf-chip">Pendiente</span></p></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> · 8–10 dic <span class="wf-chip">En curso</span></p>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Importe total: 18,00 €</p>
+                  <p class="wf-texto">Estado: En curso</p>
+                  <p class="wf-texto">Solicitada por: bruno</p>
+                  <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
+                </div>
+                <span class="wf-boton wf-secundario">Ver entrega</span>
+                  <p class="wf-texto"></p>
+                  <p class="wf-aviso">Incidencia abierta · Daño <span class="wf-marca">1</span></p>
+                  <p class="wf-texto">Fianza: Retenida <span class="wf-marca">2</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          La API devuelve <code>incident</code> en esa solicitud: el alquiler muestra «Incidencia abierta» con el tipo. Como ya
+          hay incidencia, <code>canOpenIncident</code> pasa a falso y el botón «Abrir incidencia» no vuelve a salir.
+        </li>
+        <li>
+          <code>depositStatus</code> de «Mis solicitudes»: la fianza se enseña como «Retenida» y se queda así hasta que el admin
+          resuelva la incidencia (US-11.04).
+        </li>
+        <li>Fuera de esta pantalla: el arrendatario recibe una notificación (US-06.03) y el admin ve la incidencia en «Incidencias» (US-11.04).</li>
       </ol>
     </section>
   </body>

@@ -14,6 +14,8 @@ const SESSION = {
 
 type Reply = () => Response | Promise<Response>;
 
+const NO_PHOTOS = { photos: [], confirmedAt: null, canEdit: false };
+
 // Simula la API: el GET del seguimiento, las acciones y el canal de tiempo real.
 function mockApi({
   get,
@@ -31,6 +33,8 @@ function mockApi({
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/eventos/stream')) return stream();
+    // Las fotos del estado (US-09.02) se prueban en deliveryPhotos.test.tsx: aquí, ninguna.
+    if (url.includes('/fotos')) return Response.json({ delivery: NO_PHOTOS });
     // Las acciones de la API de T13 (#288): el rider con «/estado», el arrendatario con «/recibida»
     // (las dos cambian la entrega) y «/devuelta».
     if (init?.method === 'POST' && /\/(estado|recibida)$/.test(url) && patch) return patch();
@@ -44,7 +48,7 @@ function mockApi({
 function calls(fetchMock: ReturnType<typeof mockApi>, kind: 'GET' | 'CAMBIO' | 'DEVUELTA') {
   return fetchMock.mock.calls.filter(([url, init]) => {
     const path = String(url);
-    if (path.endsWith('/eventos/stream')) return false;
+    if (path.endsWith('/eventos/stream') || path.includes('/fotos')) return false;
     if (kind === 'GET') return (init?.method ?? 'GET') === 'GET';
     if (kind === 'CAMBIO') return /\/(estado|recibida)$/.test(path);
     return path.endsWith('/devuelta');

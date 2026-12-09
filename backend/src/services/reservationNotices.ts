@@ -72,6 +72,20 @@ export function requestCancelled(
   ];
 }
 
+// Al arrendatario: el admin retira el objeto y su solicitud se cancela (US-11.03). No se avisa al
+// propietario: ve el motivo de la retirada en «Mis objetos».
+export function requestCancelledByWithdrawal(
+  reservations: { id: string; renterId: string }[],
+  itemTitle: string,
+): NewNotification[] {
+  return reservations.map(({ id, renterId }) => ({
+    userId: renterId,
+    type: 'request_cancelled',
+    message: `Se ha retirado ${itemTitle} y tu solicitud se ha cancelado.`,
+    reservationId: id,
+  }));
+}
+
 // Cambios de la entrega (US-05.02). Los del rider llegan a los dos; «Ya tengo el objeto» y «He
 // devuelto el objeto» los marca el arrendatario, así que solo avisan al propietario, con los
 // mismos textos que los correos de US-06.04 (#447).
@@ -133,6 +147,24 @@ export function ratingReceived(
       userId: byRenter ? item.owner.id : renter.id,
       type: 'rating_received',
       message: `${author} te ha valorado por el alquiler de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: el propietario abre una incidencia en su alquiler (US-09.01, #76).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+export function incidentOpened(reservation: {
+  id: string;
+  renterId: string;
+  item: { title: string; owner: { username: string } };
+}): NewNotification[] {
+  const { id, renterId, item } = reservation;
+  return [
+    {
+      userId: renterId,
+      type: 'incident_opened',
+      message: `${item.owner.username} ha abierto una incidencia en el alquiler de ${item.title}`,
       reservationId: id,
     },
   ];

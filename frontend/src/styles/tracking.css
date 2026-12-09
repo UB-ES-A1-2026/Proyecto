@@ -73,6 +73,7 @@
 
 .tracking-code,
 .tracking-address,
+.tracking-waiting,
 .tracking-finished {
   display: flex;
   gap: var(--space-sm);
@@ -127,4 +128,126 @@
     align-self: stretch;
     width: 100%;
   }
+}
+
+/* Fotos del estado antes de entregar (US-09.02, #464). Generado con asistencia de IA (Claude) –
+   pendiente de revisión. */
+.tracking-waiting {
+  color: var(--color-text);
+}
+
+.tracking-photos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.tracking-photos p {
+  margin: 0;
+}
+
+.tracking-photos-header {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.tracking-photos-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tracking-photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-md);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tracking-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.tracking-photo img,
+.tracking-photo-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: var(--space-xs);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+}
+
+.tracking-photo img {
+  padding: 0;
+  background-color: var(--color-background);
+}
+
+.tracking-photo-time {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking-photo .button-secondary,
+.tracking-photos-actions .button-primary,
+.tracking-photos-actions .button-secondary {
+  width: auto;
+}
+
+.tracking-photo .button-secondary {
+  padding: 0.3rem 0.6rem;
+  font-size: var(--font-size-small);
+}
+
+.tracking-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.tracking-photos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* «Subir fotos»: una etiqueta con el aspecto del botón y el selector de archivos invisible encima. */
+.tracking-photos-picker {
+  position: relative;
+}
+
+.tracking-photos-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tracking-photos-picker:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tracking-photos-picker.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.tracking-photos-picker.is-disabled input {
+  cursor: not-allowed;
 }

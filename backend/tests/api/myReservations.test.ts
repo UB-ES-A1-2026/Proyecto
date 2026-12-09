@@ -94,6 +94,11 @@ describe('GET /api/usuarios/me/reservas', () => {
           deliveryOffer: null,
           canChooseDelivery: false,
           cancellation: null,
+          // US-09.01 (#456): sin incidencia, el arrendatario no la puede abrir y sin pago no hay
+          // fianza.
+          incident: null,
+          canOpenIncident: false,
+          depositStatus: null,
         },
       ],
       received: [],

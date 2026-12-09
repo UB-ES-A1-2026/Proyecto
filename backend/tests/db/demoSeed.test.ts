@@ -31,6 +31,8 @@ import {
 import { prisma } from '../../src/repositories/prisma.js';
 import { notifyOwnersWithoutRider } from '../../src/services/noRiderService.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
+import { MAX_HOLD_RENTAL_DAYS } from '../../src/services/depositService.js';
+import { canOpenIncident } from '../../src/services/incidentService.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestAdmin } from '../helpers/users.js';
@@ -274,6 +276,23 @@ describe('solicitudes de la demo', () => {
       message: `${DEMO_USERS[1]!.username} te ha enviado una solicitud de ${pending.item.title}`,
       read: false,
     });
+    // El alquiler «En curso» (US-09.01): el propietario sabe que el arrendatario ya lo tiene.
+    const inProgress = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress' },
+      include: { item: true, renter: true },
+    });
+    expect(
+      await prisma.notification.findMany({
+        where: { reservationId: inProgress.id },
+        select: { userId: true, type: true, message: true },
+      }),
+    ).toEqual([
+      {
+        userId: inProgress.item.ownerId,
+        type: 'delivery_status',
+        message: `${inProgress.renter.username} ya tiene tu ${inProgress.item.title}`,
+      },
+    ]);
   });
 
   it('se puede repetir: no duplica y vuelve a dejar el estado del catálogo', async () => {
@@ -312,6 +331,82 @@ describe('solicitudes de la demo', () => {
     await upsertDemoReservations(prisma, userIds, TODAY);
 
     expect(await prisma.rating.count()).toBe(0);
+  });
+
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+  it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
+    const userIds = await seedWithReservations();
+
+    const inProgress = await prisma.reservation.findMany({
+      where: { status: 'in_progress' },
+      include: { item: true, delivery: true, payment: true, incident: true },
+    });
+    expect(inProgress).toHaveLength(1);
+    const [rental] = inProgress;
+    // Empezó ayer y aún no ha acabado.
+    expect(rental.startDate.getTime()).toBeLessThan(TODAY.getTime());
+    expect(rental.endDate.getTime()).toBeGreaterThan(TODAY.getTime());
+    expect(rental.item.ownerId).toBe(userIds[2]);
+    expect(rental.renterId).toBe(userIds[1]);
+    // El arrendatario ya marcó «Ya tengo el objeto».
+    expect(rental.delivery?.status).toBe('delivered');
+    expect(rental.delivery?.deliveredAt?.getTime()).toBeLessThan(
+      TODAY.getTime(),
+    );
+    expect(rental.delivery?.returnedAt).toBeNull();
+    // Más de MAX_HOLD_RENTAL_DAYS días: la fianza se cobró, como hace settleDueDeposits.
+    expect(
+      Math.round(
+        (rental.endDate.getTime() - rental.startDate.getTime()) / 86_400_000,
+      ) + 1,
+    ).toBeGreaterThan(MAX_HOLD_RENTAL_DAYS);
+    expect(rental.payment).toMatchObject({
+      status: 'paid',
+      depositStatus: 'collected',
+      rentalReference: null,
+      depositReference: null,
+    });
+    expect(canOpenIncident(rental, TODAY)).toBe(true);
+  });
+
+  it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {
+    const userIds = await seedWithReservations();
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress' },
+      include: { item: true },
+    });
+    // El propietario abre una incidencia y el arrendatario lo devuelve al probar…
+    await prisma.incident.create({
+      data: {
+        reservationId: rental.id,
+        openedById: rental.item.ownerId,
+        type: 'damage',
+        description: 'Una de las patas llegó doblada.',
+      },
+    });
+    await prisma.reservation.update({
+      where: { id: rental.id },
+      data: { status: 'finished' },
+    });
+    await prisma.delivery.update({
+      where: { reservationId: rental.id },
+      data: { returnedAt: TODAY },
+    });
+
+    // …y repetir el seed lo deja como en el catálogo.
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const again = await prisma.reservation.findUniqueOrThrow({
+      where: { id: rental.id },
+      include: { delivery: true, payment: true, incident: true },
+    });
+    expect(again.status).toBe('in_progress');
+    expect(again.incident).toBeNull();
+    expect(again.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: null,
+    });
+    expect(canOpenIncident(again, TODAY)).toBe(true);
   });
 
   it('hay una reserva pagada de cada modo, con la entrega pendiente, y repetir el seed reinicia el seguimiento', async () => {
@@ -366,6 +461,51 @@ describe('solicitudes de la demo', () => {
       returnedAt: null,
       codeAttempts: 0,
     });
+  });
+
+  it('las tres pagadas del seguimiento tienen confirmadas las fotos de la entrega y la tabla de paddle no (US-09.02)', async () => {
+    const userIds = await seedWithReservations();
+    const photosOf = async (title: string) => {
+      const reservation = await prisma.reservation.findFirstOrThrow({
+        where: { status: 'paid', item: { title } },
+        include: { statePhotos: true },
+      });
+      return { id: reservation.id, photos: reservation.statePhotos };
+    };
+
+    for (const title of [
+      'Bicicleta de montaña talla M',
+      'Cortacésped eléctrico',
+      'Hidrolimpiadora Kärcher',
+    ]) {
+      const { photos } = await photosOf(title);
+      expect(photos.length, title).toBeGreaterThan(0);
+      for (const photo of photos) {
+        expect(photo.phase).toBe('delivery');
+        expect(photo.confirmedAt).not.toBeNull();
+      }
+    }
+    const paddle = await photosOf('Tabla de paddle surf hinchable');
+    expect(paddle.photos).toEqual([]);
+
+    // Marta sube una foto a la tabla de paddle al probar la demo…
+    await prisma.statePhoto.create({
+      data: {
+        reservationId: paddle.id,
+        uploadedById: userIds[2]!,
+        phase: 'delivery',
+        key: `reservas/${paddle.id}/entrega/probando.jpg`,
+        order: 1,
+      },
+    });
+    // …y repetir el seed la quita y deja igual las demás.
+    await upsertDemoReservations(prisma, userIds, TODAY);
+    expect((await photosOf('Tabla de paddle surf hinchable')).photos).toEqual(
+      [],
+    );
+    expect(
+      (await photosOf('Cortacésped eléctrico')).photos.length,
+    ).toBeGreaterThan(0);
   });
 
   it('las entregas con rider tienen su código de 6 cifras', async () => {
@@ -423,7 +563,7 @@ describe('solicitudes de la demo', () => {
   });
 
   // Pagos (US-07.01, #284) – revisado por Francesc Curto, 11/11/2026
-  it('las pendientes tienen el importe bloqueado y 48 h para responder, la pagada y la cancelada su pago y las demás ninguno', async () => {
+  it('las pendientes tienen el importe bloqueado y 48 h para responder, la pagada, la que está en curso y la cancelada su pago y las demás ninguno', async () => {
     await seedWithReservations();
 
     const reservations = await prisma.reservation.findMany({
@@ -437,23 +577,29 @@ describe('solicitudes de la demo', () => {
       if (
         reservation.status === 'pending' ||
         reservation.status === 'paid' ||
+        reservation.status === 'in_progress' ||
         reservation.status === 'cancelled'
       ) {
         expect(payment?.status).toBe(
-          { pending: 'authorized', paid: 'paid', cancelled: 'refunded' }[
-            reservation.status
-          ],
+          {
+            pending: 'authorized',
+            paid: 'paid',
+            in_progress: 'paid',
+            cancelled: 'refunded',
+          }[reservation.status],
         );
         expect(payment?.rentalAmount.toFixed(2)).toBe(
           reservation.totalPrice.toFixed(2),
         );
         expect(payment?.depositAmount.toFixed(2)).toBe(item.deposit.toFixed(2));
-        // Sin fianza (el carro, 0 €) no hay estado de fianza.
+        // Sin fianza (el carro, 0 €) no hay estado de fianza. La del alquiler en curso ya se cobró.
         expect(payment?.depositStatus).toBe(
           item.deposit.gte(0.5)
             ? reservation.status === 'cancelled'
               ? 'released'
-              : 'pending'
+              : reservation.status === 'in_progress'
+                ? 'collected'
+                : 'pending'
             : null,
         );
         // Pagos sin pasarela: la T10 no debe llamar a Stripe con ellos.
