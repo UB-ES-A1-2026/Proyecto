@@ -864,6 +864,9 @@ function demoNotices(
         [{ id: reservation.id, renterId: reservation.renter.id }],
         reservation.item.title,
       );
+    // En curso (US-09.01): el arrendatario ya ha marcado «Ya tengo el objeto».
+    case 'in_progress':
+      return deliveryChanged(reservation, 'received');
     case 'finished':
       return deliveryChanged(reservation, 'returned');
     case 'cancelled':

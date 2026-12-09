@@ -273,6 +273,23 @@ describe('solicitudes de la demo', () => {
       message: `${DEMO_USERS[1]!.username} te ha enviado una solicitud de ${pending.item.title}`,
       read: false,
     });
+    // El alquiler «En curso» (US-09.01): el propietario sabe que el arrendatario ya lo tiene.
+    const inProgress = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress' },
+      include: { item: true, renter: true },
+    });
+    expect(
+      await prisma.notification.findMany({
+        where: { reservationId: inProgress.id },
+        select: { userId: true, type: true, message: true },
+      }),
+    ).toEqual([
+      {
+        userId: inProgress.item.ownerId,
+        type: 'delivery_status',
+        message: `${inProgress.renter.username} ya tiene tu ${inProgress.item.title}`,
+      },
+    ]);
   });
 
   it('se puede repetir: no duplica y vuelve a dejar el estado del catálogo', async () => {
