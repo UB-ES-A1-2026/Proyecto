@@ -173,7 +173,11 @@
   outline-offset: 1px;
 }
 
-/* Hoy: un punto pequeño, que toma el color del texto. */
+/*
+ * Hoy: una raya corta bajo el número, que toma el color del texto. Es una raya y no un punto para
+ * que los puntos signifiquen solo demanda (US-04.09, #541). Va con borde, no con fondo, para que
+ * se vea también con los colores forzados.
+ */
 .calendar-day.is-today {
   font-weight: var(--font-weight-medium);
 }
@@ -182,11 +186,10 @@
   position: absolute;
   bottom: 0.25rem;
   left: 50%;
-  width: 0.25rem;
-  height: 0.25rem;
+  width: 0.875rem;
+  height: 0;
   content: '';
-  background-color: currentcolor;
-  border-radius: var(--radius-small);
+  border-bottom: 2px solid currentcolor;
   transform: translateX(-50%);
 }
 
@@ -297,6 +300,14 @@
   height: 0.25rem;
   background-color: currentcolor;
   border-radius: 50%;
+}
+
+/* Con los colores forzados (alto contraste) el navegador quita los fondos: los puntos se mantienen. */
+@media (forced-colors: active) {
+  .calendar-dot {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 /* Rejilla de una o dos columnas: nunca más de dos, así las filas quedan alineadas. */
