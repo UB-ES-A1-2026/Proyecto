@@ -247,6 +247,7 @@ export function ReservationCard({
   selected = false,
   onSelect,
   deliveryOffer,
+  requested = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -261,10 +262,17 @@ export function ReservationCard({
   onSelect?: () => void;
   // Línea de tiempo y aviso de «otra entrega» (US-05.04, #509), encima de los datos.
   deliveryOffer?: ReactNode;
+  // La del aviso de la campana (US-06.03, #481): sale desplegada y a la vista.
+  requested?: boolean;
 }) {
-  const [expandedState, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(requested);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
   const cancellationRef = useRef<HTMLParagraphElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (requested) cardRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [requested]);
 
   useEffect(() => {
     if (justCancelled) cancellationRef.current?.focus();
@@ -284,7 +292,7 @@ export function ReservationCard({
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
 
   return (
-    <article className={`reservation-card card${selected ? ' is-selected' : ''}`}>
+    <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>
       {view === 'detail' ? (
         <div className="reservation-card-toggle reservation-card-heading">
           <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />

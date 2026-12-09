@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatHoursLeft, hoursUntilStart } from '../src/utils/deliveryTimeline';
+import { formatHoursLeft, hasStarted, hoursUntilStart } from '../src/utils/deliveryTimeline';
 
 describe('hoursUntilStart', () => {
   it('cuenta hasta las 00:00 del día de inicio en Madrid (invierno, UTC+1)', () => {
@@ -48,5 +48,16 @@ describe('hoursUntilStart', () => {
 describe('formatHoursLeft', () => {
   it('escribe las horas con su unidad', () => {
     expect(formatHoursLeft(18)).toBe('18 h');
+  });
+});
+
+describe('hasStarted', () => {
+  it('es cierto desde las 00:00 de Madrid del día de inicio', () => {
+    expect(hasStarted('2026-12-08', new Date('2026-12-07T23:00:00Z'))).toBe(true);
+    expect(hasStarted('2026-12-08', new Date('2026-12-07T22:59:59Z'))).toBe(false);
+  });
+
+  it('es falso si la fecha no es válida', () => {
+    expect(hasStarted('pronto')).toBe(false);
   });
 });
