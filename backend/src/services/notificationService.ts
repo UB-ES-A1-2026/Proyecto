@@ -107,10 +107,12 @@ function errorText(error: unknown): string {
 }
 
 // Guarda los avisos y los publica en el canal de tiempo real (ADR 0004) para que la campana
-// cambie sin recargar. Se llama DESPUÉS de guardar la acción y nunca la hace fallar: si algo va
+// cambie sin recargar. Devuelve si se han guardado (false = no se han podido guardar). Se llama DESPUÉS de guardar la acción y nunca la hace fallar: si algo va
 // mal, se registra en el log y la acción sigue (el aviso es secundario).
-export async function notify(notifications: NewNotification[]): Promise<void> {
-  if (notifications.length === 0) return;
+export async function notify(
+  notifications: NewNotification[],
+): Promise<boolean> {
+  if (notifications.length === 0) return true;
   let created: Awaited<ReturnType<typeof insertNotifications>>;
   try {
     created = await insertNotifications(
@@ -126,7 +128,7 @@ export async function notify(notifications: NewNotification[]): Promise<void> {
       'No se han podido crear las notificaciones:',
       errorText(error),
     );
-    return;
+    return false;
   }
 
   // Ya están guardadas: si falla el aviso de uno, los demás lo reciben igual y lo ven al recargar.
@@ -144,4 +146,5 @@ export async function notify(notifications: NewNotification[]): Promise<void> {
       );
     }
   }
+  return true;
 }

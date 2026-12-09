@@ -242,6 +242,62 @@ describe('capture, release y refund', () => {
     );
   });
 
+  it('la tarifa del rider (kind) lleva su metadata y su clave de idempotencia', async () => {
+    const { client, gateway } = fakeClient();
+
+    await gateway.refund('pi_1', 500, 'delivery_fee');
+
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      {
+        payment_intent: 'pi_1',
+        amount: 500,
+        metadata: { kind: 'delivery_fee' },
+      },
+      { idempotencyKey: 'refund_' + 'pi_1_500_delivery_fee' },
+    );
+  });
+
+  it('dos reembolsos parciales del mismo importe y distinto tipo no se confunden', async () => {
+    const { client, gateway } = fakeClient();
+    // Ya se devolvió la tarifa (500, delivery_fee): el reembolso del alquiler de 500 sigue haciéndose…
+    client.refunds.list.mockResolvedValue({
+      data: [
+        {
+          amount: 500,
+          status: 'succeeded',
+          metadata: { kind: 'delivery_fee' },
+        },
+      ],
+    });
+    await gateway.refund('pi_1', 500);
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      { payment_intent: 'pi_1', amount: 500 },
+      { idempotencyKey: 'refund_' + 'pi_1_500' },
+    );
+
+    // …y al revés: uno normal de 500 no cuenta como la tarifa.
+    client.refunds.create.mockClear();
+    client.refunds.list.mockResolvedValue({
+      data: [{ amount: 500, status: 'succeeded', metadata: {} }],
+    });
+    await gateway.refund('pi_1', 500, 'delivery_fee');
+    expect(client.refunds.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('reintentar el mismo tipo sigue deduplicado', async () => {
+    const { client, gateway } = fakeClient();
+    client.refunds.list.mockResolvedValue({
+      data: [
+        { amount: 500, status: 'pending', metadata: { kind: 'delivery_fee' } },
+      ],
+    });
+
+    await expect(
+      gateway.refund('pi_1', 500, 'delivery_fee'),
+    ).resolves.toBeUndefined();
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
   it('un reembolso fallido o de otro importe no impide devolver', async () => {
     const { client, gateway } = fakeClient();
     client.refunds.list.mockResolvedValue({

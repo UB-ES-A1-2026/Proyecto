@@ -18,6 +18,7 @@ import {
   upsertDemoRiders,
   upsertUsers,
   assignDemoRider,
+  upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
 } from './demoSeed.js';
 
@@ -46,6 +47,12 @@ async function main(): Promise<void> {
   const demand = await upsertDemoDemand(prisma, ownerIds, neighbourIds);
   // Dos trabajos de rider disponibles, de vecino5 y vecino6 a marta (US-10.01, #292).
   const riderJobs = await upsertDemoRiderJobs(prisma, ownerIds, neighbourIds);
+  // Una reserva con otra entrega ya ofrecida, de vecino4 a marta (US-05.05, #480).
+  const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    ownerIds,
+    neighbourIds,
+  );
 
   // El admin revisa los riders de la demo: se crea antes que ellos.
   await upsertUsers(prisma, [DEMO_ADMIN], password, rounds);
@@ -64,7 +71,7 @@ async function main(): Promise<void> {
 
   // Nunca se escribe la contraseña en el log.
   console.info(
-    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs} solicitudes`,
+    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
   );
 }
 

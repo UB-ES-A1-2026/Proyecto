@@ -25,6 +25,8 @@ import { isApprovedRider } from './riderService.js';
 export const NOT_APPROVED_RIDER_MESSAGE =
   'Solo los riders aceptados pueden ver los trabajos.';
 export const ALREADY_TAKEN_MESSAGE = 'Ya asignado a otro rider.';
+export const OFFERED_MESSAGE =
+  'El propietario ha ofrecido otra entrega. Este trabajo ya no está disponible.';
 export const JOB_NOT_FOUND_MESSAGE = 'No hemos encontrado este trabajo.';
 
 const UUID_PATTERN =
@@ -122,6 +124,8 @@ export async function acceptJob(
   if (!claimed) {
     // Aceptarlo otra vez (un doble clic) no es un error: ya es suyo.
     if (current?.delivery?.riderId === userId) return toMyJob(current);
+    // El propietario ofreció otra entrega (US-05.04) antes de que un rider lo aceptara.
+    if (current?.delivery?.offeredAt) throw new AppError(409, OFFERED_MESSAGE);
     throw new AppError(409, ALREADY_TAKEN_MESSAGE);
   }
 

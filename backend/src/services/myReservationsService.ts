@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
+import type { DeliveryMode } from '@prisma/client';
 import type { ReservationWithDetail } from '../repositories/detailIncludes.js';
 import {
   findReservationsByItemOwner,
@@ -7,7 +8,12 @@ import {
 import { settleDueDeposits } from './depositService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
+import { choiceRefusal } from './deliveryChoice.js';
+import { isNoRider } from './noRider.js';
+import { notifyOwnersWithoutRider } from './noRiderService.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
+import { todayInSpain } from './reservationService.js';
+import { cancelUnchosenOffers } from './unchosenOfferService.js';
 
 // Una valoración de este alquiler tal como sale en «Mis solicitudes».
 export interface RatingSummary {
@@ -21,14 +27,38 @@ export interface RatingSummary {
 export type MyReservation = ReservationDetail & {
   myRating: RatingSummary | null;
   receivedRating: RatingSummary | null;
+  // Otra entrega que ofrece el propietario en lugar del rider (US-05.04, #306); null si no ha
+  // ofrecido nada. El arrendatario elige uno con POST /reservas/:id/otra-entrega/elegir (US-05.05).
+  deliveryOffer: DeliveryOffer | null;
+  // Es el arrendatario, hay una oferta sin elegir y la reserva aún no ha empezado (US-05.05): enseña
+  // «Elegir entrega».
+  canChooseDelivery: boolean;
+};
+
+export interface DeliveryOffer {
+  modes: DeliveryMode[];
+  offeredAt: Date;
+  // Tarifa del rider devuelta al elegir (US-05.05), con 2 decimales; null si aún no se ha elegido o
+  // no había nada que devolver.
+  refundedDeliveryAmount: string | null;
+}
+
+// Solo en «Recibidas» (US-05.04): lo que necesita el propietario para ofrecer otra entrega.
+export type ReceivedReservation = MyReservation & {
+  // Aceptada o pagada, por rider, sin rider, sin oferta y a menos de 24 h del inicio.
+  noRider: boolean;
+  // Es el propietario y noRider: enseña «Ofrecer otra entrega».
+  canOfferDelivery: boolean;
+  // El objeto tiene dirección: «Recoger en casa del propietario» se puede marcar.
+  canOfferHome: boolean;
 };
 
 export interface MyReservations {
   sent: MyReservation[];
-  received: MyReservation[];
+  received: ReceivedReservation[];
 }
 
-type ReservationWithRatings = ReservationWithDetail & {
+export type ReservationWithRatings = ReservationWithDetail & {
   ratings: (RatingSummary & { authorId: string })[];
 };
 
@@ -41,19 +71,56 @@ function toSummary(
   return { score, comment, createdAt };
 }
 
+function toDeliveryOffer(
+  reservation: ReservationWithDetail,
+): DeliveryOffer | null {
+  const { delivery } = reservation;
+  if (!delivery?.offeredAt) return null;
+  return {
+    modes: delivery.offeredModes,
+    offeredAt: delivery.offeredAt,
+    // Elegida (oferta y modo distinto de rider): la tarifa se conserva solo si se devolvió.
+    refundedDeliveryAmount:
+      reservation.deliveryMode !== 'rider' && delivery.fee
+        ? delivery.fee.toFixed(2)
+        : null,
+  };
+}
+
 // El rol decide qué dirección de entrega se ve (US-05.01): la del arrendatario o la del propietario.
-function toMyReservation(
+export function toMyReservation(
   userId: string,
   reservation: ReservationWithRatings,
   viewer: DeliveryViewer,
+  now: Date = new Date(),
 ): MyReservation {
   const { ratings } = reservation;
+  const today = new Date(`${todayInSpain(now)}T00:00:00.000Z`);
   return {
     ...toReservationDetail(reservation, viewer),
     myRating: toSummary(ratings.find(({ authorId }) => authorId === userId)),
     receivedRating: toSummary(
       ratings.find(({ authorId }) => authorId !== userId),
     ),
+    deliveryOffer: toDeliveryOffer(reservation),
+    canChooseDelivery:
+      reservation.renter.id === userId &&
+      choiceRefusal(reservation, today) === null,
+  };
+}
+
+// La solicitud como la ve su propietario en «Recibidas», con lo de US-05.04.
+export function toReceivedReservation(
+  userId: string,
+  reservation: ReservationWithRatings,
+  now: Date,
+): ReceivedReservation {
+  const noRider = isNoRider(reservation, now);
+  return {
+    ...toMyReservation(userId, reservation, 'owner', now),
+    noRider,
+    canOfferDelivery: noRider && reservation.item.owner.id === userId,
+    canOfferHome: Boolean(reservation.item.address?.trim()),
   };
 }
 
@@ -64,8 +131,13 @@ export async function getMyReservations(
 ): Promise<MyReservations> {
   // Antes de leer, se caducan las solicitudes vencidas de este usuario (#343).
   await expireOverdueReservations(userId, now);
+  // Cancelación de lo que nadie ha elegido a tiempo (US-05.05), antes de retener fianzas: así no se retiene ni se cobra la de una reserva que
+  // se cancela enseguida: de mejor esfuerzo, nunca lanza.
+  await cancelUnchosenOffers(userId, now);
   // Fianza el día antes de empezar (T10, #285): de mejor esfuerzo, no hace fallar la lectura.
   await settleDueDeposits(userId);
+  // Aviso de «sin rider» del propietario (US-05.04): de mejor esfuerzo, nunca lanza.
+  await notifyOwnersWithoutRider(userId, now);
 
   const [sent, received] = await Promise.all([
     findReservationsByRenter(userId),
@@ -74,10 +146,10 @@ export async function getMyReservations(
 
   return {
     sent: sent.map((reservation) =>
-      toMyReservation(userId, reservation, 'renter'),
+      toMyReservation(userId, reservation, 'renter', now),
     ),
     received: received.map((reservation) =>
-      toMyReservation(userId, reservation, 'owner'),
+      toReceivedReservation(userId, reservation, now),
     ),
   };
 }
