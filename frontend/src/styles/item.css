@@ -134,6 +134,8 @@
   gap: var(--space-sm);
   align-items: center;
   justify-content: center;
+  /* width: 100% evita que min-height × aspect-ratio ensanche el hueco más que la pantalla (432 px). */
+  width: 100%;
   aspect-ratio: 3 / 1;
   min-height: 9rem;
   padding: var(--space-lg);
