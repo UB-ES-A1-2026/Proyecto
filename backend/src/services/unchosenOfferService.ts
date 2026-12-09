@@ -43,7 +43,9 @@ export async function cancelUnchosenOffers(
             at: now.toISOString(),
           },
         );
-        await notify(deliveryNotChosen(reservation));
+        await notify(
+          deliveryNotChosen(reservation, cancelled.refundAmount.gt(0)),
+        );
       } catch (error) {
         console.error(
           'No se ha podido cancelar una reserva sin entrega elegida:',

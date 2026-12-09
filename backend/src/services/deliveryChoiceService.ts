@@ -6,6 +6,7 @@ import { AppError } from '../errors/appError.js';
 import {
   chooseIfPending,
   findReservationForChoice,
+  type ReservationForChoice,
 } from '../repositories/deliveryChoiceRepository.js';
 import { findMyReservation } from '../repositories/myReservationsRepository.js';
 import { findPickupPointById } from '../repositories/pickupPointRepository.js';
@@ -21,6 +22,10 @@ import {
   toMyReservation,
   type MyReservation,
 } from './myReservationsService.js';
+import {
+  nearbyPickupPoints,
+  type NearbyPickupPoint,
+} from './itemDeliveryService.js';
 import { notify } from './notificationService.js';
 import { refund, toCents } from './paymentGateway.js';
 import { deliveryChosen } from './reservationNotices.js';
@@ -35,6 +40,8 @@ export const STARTED_MESSAGE =
   'Esta reserva ya ha empezado y no se puede cambiar la entrega.';
 export const CANCELLED_MESSAGE =
   'Esta reserva está cancelada y ya no se puede elegir la entrega.';
+export const NO_PICKUP_OFFER_MESSAGE =
+  'El propietario no te ofrece un punto de recogida en esta reserva.';
 export const REFUND_FAILED_MESSAGE =
   'No se ha podido devolver la entrega por rider. Inténtalo de nuevo.';
 
@@ -56,13 +63,12 @@ function refusalError(reason: ChoiceRefusal): AppError {
   }
 }
 
-// POST /api/reservas/:id/otra-entrega/elegir
-export async function chooseDelivery(
+// La reserva de la que el arrendatario puede elegir la entrega: 404 si no existe, 403 si no es el
+// arrendatario. El estado (409) lo comprueba cada llamada con `choiceRefusal`.
+async function findChoosableReservation(
   userId: string,
   reservationId: string,
-  body: unknown,
-  now: Date = new Date(),
-): Promise<DeliveryChoiceResult> {
+): Promise<ReservationForChoice> {
   const reservation = UUID_PATTERN.test(reservationId)
     ? await findReservationForChoice(reservationId)
     : null;
@@ -70,9 +76,44 @@ export async function chooseDelivery(
   if (reservation.renterId !== userId) {
     throw new AppError(403, NOT_RENTER_MESSAGE);
   }
+  return reservation;
+}
+
+function todayOf(now: Date): Date {
+  return new Date(`${todayInSpain(now)}T00:00:00.000Z`);
+}
+
+// GET /api/reservas/:id/otra-entrega/puntos: los puntos de recogida entre los que elegir, con la
+// misma forma y orden que en US-05.01 (del más cercano al barrio del objeto al más lejano). Hace
+// falta porque el propietario puede ofrecer «punto de recogida» aunque el objeto no lo tenga
+// activado, y entonces GET /objetos/:id/entrega no devuelve ninguno.
+export async function listChoicePickupPoints(
+  userId: string,
+  reservationId: string,
+  now: Date = new Date(),
+): Promise<{ pickupPoints: NearbyPickupPoint[] }> {
+  const reservation = await findChoosableReservation(userId, reservationId);
+  const refusal = choiceRefusal(reservation, todayOf(now));
+  if (refusal) throw refusalError(refusal);
+  if (!reservation.delivery?.offeredModes.includes('pickup_point')) {
+    throw new AppError(409, NO_PICKUP_OFFER_MESSAGE);
+  }
+  return {
+    pickupPoints: await nearbyPickupPoints(reservation.item.neighborhood),
+  };
+}
+
+// POST /api/reservas/:id/otra-entrega/elegir
+export async function chooseDelivery(
+  userId: string,
+  reservationId: string,
+  body: unknown,
+  now: Date = new Date(),
+): Promise<DeliveryChoiceResult> {
+  const reservation = await findChoosableReservation(userId, reservationId);
 
   const { mode, pickupPointId } = readChoiceBody(body);
-  const today = new Date(`${todayInSpain(now)}T00:00:00.000Z`);
+  const today = todayOf(now);
   // El estado, antes que lo que se ha elegido: sin oferta no hay modos entre los que elegir.
   const refusal = choiceRefusal(reservation, today);
   if (refusal) throw refusalError(refusal);
@@ -84,15 +125,17 @@ export async function chooseDelivery(
   if (!offered.includes(mode as DeliveryMode)) {
     throw new AppError(400, MODE_NOT_OFFERED_MESSAGE, 'mode');
   }
+  let pointName: string | undefined;
   if (mode === 'pickup_point') {
     // Como al solicitar (US-05.01): el punto tiene que existir.
-    if (
-      !pickupPointId ||
-      !UUID_PATTERN.test(pickupPointId) ||
-      !(await findPickupPointById(pickupPointId))
-    ) {
+    const point =
+      pickupPointId && UUID_PATTERN.test(pickupPointId)
+        ? await findPickupPointById(pickupPointId)
+        : null;
+    if (!point) {
       throw new AppError(400, NO_PICKUP_POINT_MESSAGE, 'pickupPointId');
     }
+    pointName = point.name;
   }
 
   const result = await chooseIfPending(
@@ -114,7 +157,7 @@ export async function chooseDelivery(
   if (result.outcome === 'refused') throw refusalError(result.reason);
 
   const detail = await findReservationDetail(reservationId);
-  await notify(deliveryChosen(detail, mode));
+  await notify(deliveryChosen(detail, mode, pointName));
   return {
     ...toMyReservation(
       userId,
