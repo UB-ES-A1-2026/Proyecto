@@ -610,7 +610,7 @@ body {
 /* ---------- Panel de administración (US-11.03) ---------- */
 
 /* Zona aparte de la web: menú lateral a la izquierda y contenido; sin la cabecera de la web.
-   En el móvil, el menú pasa arriba y sus secciones quedan en una fila. */
+   En el móvil, el menú pasa arriba y sus secciones quedan en una rejilla de dos columnas. */
 .wf-admin {
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr);
