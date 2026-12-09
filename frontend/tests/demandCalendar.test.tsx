@@ -312,6 +312,28 @@ describe('demanda sin depender del color (US-04.09, #541)', () => {
     expect(day('26 de noviembre')).toBeDisabled();
   });
 
+  it('con los colores forzados los puntos se siguen viendo (alto contraste)', () => {
+    const css = readFileSync('src/styles/calendar.css', 'utf8');
+    const media = css.slice(css.indexOf('@media (forced-colors: active)'));
+    const rule = media.slice(0, media.indexOf('\n}\n'));
+
+    expect(rule).toContain('.calendar-dot');
+    expect(rule).toContain('background-color: CanvasText');
+    expect(rule).toContain('forced-color-adjust: none');
+  });
+
+  it('hoy se marca con una raya y no con un punto, para que los puntos solo signifiquen demanda', async () => {
+    await renderWithDemand();
+
+    expect(day('13 de noviembre')).toHaveClass('is-today');
+    expect(dots(day('13 de noviembre'))).toBe(0);
+    const css = readFileSync('src/styles/calendar.css', 'utf8');
+    const start = css.indexOf('.calendar-day.is-today::after');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('border-bottom');
+    expect(rule).not.toMatch(/border-radius|background-color/);
+  });
+
   it('la leyenda es una rejilla de una o dos columnas (criterio 1)', () => {
     const css = readFileSync('src/styles/calendar.css', 'utf8');
     const legendRule = css.slice(css.indexOf('.calendar-legend {'));
