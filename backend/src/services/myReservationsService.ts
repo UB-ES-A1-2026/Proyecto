@@ -1,11 +1,20 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
-import type { DeliveryMode } from '@prisma/client';
+import type {
+  DeliveryMode,
+  DepositStatus,
+  IncidentStatus,
+  IncidentType,
+} from '@prisma/client';
 import type { ReservationWithDetail } from '../repositories/detailIncludes.js';
 import {
   findReservationsByItemOwner,
   findReservationsByRenter,
 } from '../repositories/myReservationsRepository.js';
-import { settleDueDeposits } from './depositService.js';
+import {
+  releaseReturnedDeposits,
+  settleDueDeposits,
+} from './depositService.js';
+import { canOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
 import { isNoRider } from './noRider.js';
@@ -24,6 +33,18 @@ export interface RatingSummary {
 export type MyReservation = ReservationDetail & {
   myRating: RatingSummary | null;
   receivedRating: RatingSummary | null;
+  // La incidencia del alquiler, o null (US-09.01, #456).
+  incident: {
+    id: string;
+    type: IncidentType;
+    status: IncidentStatus;
+    createdAt: Date;
+  } | null;
+  // Si quien mira puede pulsar «Abrir incidencia» ahora: el propietario, sin incidencia, con el
+  // alquiler en curso o devuelto hace menos de 48 h y la fianza sin liberar.
+  canOpenIncident: boolean;
+  // Estado de la fianza (null sin pago o sin fianza): «held» es «Retenida».
+  depositStatus: DepositStatus | null;
   // Otra entrega que ofrece el propietario en lugar del rider (US-05.04, #306); null si no ha
   // ofrecido nada. US-05.05 (#446) deja elegir uno de estos modos al arrendatario.
   deliveryOffer: DeliveryOffer | null;
@@ -51,6 +72,8 @@ export interface MyReservations {
 
 export type ReservationWithRatings = ReservationWithDetail & {
   ratings: (RatingSummary & { authorId: string })[];
+  incident: MyReservation['incident'];
+  payment: { depositStatus: DepositStatus | null } | null;
 };
 
 // Sin authorId: quién la ha escrito ya se sabe por si es la propia o la recibida.
@@ -75,14 +98,18 @@ export function toMyReservation(
   userId: string,
   reservation: ReservationWithRatings,
   viewer: DeliveryViewer,
+  now: Date,
 ): MyReservation {
-  const { ratings } = reservation;
+  const { ratings, incident } = reservation;
   return {
     ...toReservationDetail(reservation, viewer),
     myRating: toSummary(ratings.find(({ authorId }) => authorId === userId)),
     receivedRating: toSummary(
       ratings.find(({ authorId }) => authorId !== userId),
     ),
+    incident,
+    canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
+    depositStatus: reservation.payment?.depositStatus ?? null,
     deliveryOffer: toDeliveryOffer(reservation),
   };
 }
@@ -95,7 +122,7 @@ export function toReceivedReservation(
 ): ReceivedReservation {
   const noRider = isNoRider(reservation, now);
   return {
-    ...toMyReservation(userId, reservation, 'owner'),
+    ...toMyReservation(userId, reservation, 'owner', now),
     noRider,
     canOfferDelivery: noRider && reservation.item.owner.id === userId,
     canOfferHome: Boolean(reservation.item.address?.trim()),
@@ -111,6 +138,8 @@ export async function getMyReservations(
   await expireOverdueReservations(userId, now);
   // Fianza el día antes de empezar (T10, #285): de mejor esfuerzo, no hace fallar la lectura.
   await settleDueDeposits(userId);
+  // Y se libera la de las devueltas hace más de 48 h sin incidencia (US-09.01, #456).
+  await releaseReturnedDeposits(userId, now);
   // Aviso de «sin rider» del propietario (US-05.04): de mejor esfuerzo, nunca lanza.
   await notifyOwnersWithoutRider(userId, now);
 
@@ -121,7 +150,7 @@ export async function getMyReservations(
 
   return {
     sent: sent.map((reservation) =>
-      toMyReservation(userId, reservation, 'renter'),
+      toMyReservation(userId, reservation, 'renter', now),
     ),
     received: received.map((reservation) =>
       toReceivedReservation(userId, reservation, now),

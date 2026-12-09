@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: 'solicitar', title: 'Solicitar un alquiler' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
+  { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
@@ -109,6 +110,18 @@ describe('página de ayuda (#89)', () => {
         `#${section.id}`,
       );
     }
+  });
+
+  // US-09.02 (#464): las fotos del estado son obligatorias antes de entregar.
+  it('«Seguir la entrega» explica las fotos de la entrega del propietario', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {

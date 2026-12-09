@@ -15,10 +15,9 @@ import {
   moveDelivery,
   recordFailedCodeAttempt,
   renewDeliveryCode,
-  type DepositToSettle,
 } from '../repositories/deliveryTrackingRepository.js';
+import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
-import { refund, release } from './paymentGateway.js';
 import { publish } from './realtimeService.js';
 
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
@@ -35,13 +34,22 @@ export const NOT_RENTER_MESSAGE =
   'Solo el arrendatario puede marcar este paso.';
 export const RIDER_DELIVERY_MESSAGE =
   'Con rider, la entrega la marca el rider con tu código.';
-export const DEPOSIT_FAILED_MESSAGE =
-  'No se ha podido liberar la fianza. Inténtalo de nuevo.';
 export const NOT_IN_PROGRESS_MESSAGE =
   'Solo puedes marcar «He devuelto el objeto» con el alquiler en curso.';
 export const NO_CODE_MESSAGE = 'Solo hay código de entrega con rider.';
 export const ALREADY_DELIVERED_MESSAGE =
   'La entrega ya está hecha: el código ya no hace falta.';
+// US-09.02 (#454): el objeto no sale de manos del propietario sin las fotos de su estado.
+export const NO_STATE_PHOTOS_MESSAGE =
+  'El propietario todavía no ha subido las fotos del estado.';
+
+async function assertStatePhotosConfirmed(
+  reservationId: string,
+): Promise<void> {
+  if (!(await hasConfirmedStatePhotos(reservationId, 'delivery'))) {
+    throw new AppError(409, NO_STATE_PHOTOS_MESSAGE);
+  }
+}
 
 // «El código no es correcto. Te quedan 3 intentos.»
 export function wrongCodeMessage(attemptsLeft: number): string {
@@ -85,6 +93,9 @@ export type DeliveryTracking = {
   returnedAt: Date | null;
   rider: { id: string; username: string } | null;
   deliveryCode: string | null;
+  // Si el propietario ya ha confirmado las fotos de la entrega (US-09.02, #454). Lo ven las tres
+  // personas: sin ellas, ni «Ya tengo el objeto» ni la recogida del rider funcionan.
+  deliveryPhotosConfirmed: boolean;
 };
 
 type TrackedReservation = NonNullable<
@@ -129,12 +140,15 @@ function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function toTracking({
-  reservation,
-  delivery,
-  mode,
-  viewer,
-}: Awaited<ReturnType<typeof loadTracking>>): DeliveryTracking {
+function toTracking(
+  {
+    reservation,
+    delivery,
+    mode,
+    viewer,
+  }: Awaited<ReturnType<typeof loadTracking>>,
+  deliveryPhotosConfirmed: boolean,
+): DeliveryTracking {
   const steps = mode === 'rider' ? RIDER_STEPS : DIRECT_STEPS;
   const isRenter = viewer === 'renter';
   // El código solo lo ve el arrendatario, con rider y mientras no se haya usado.
@@ -165,6 +179,7 @@ function toTracking({
     returnedAt: delivery.returnedAt,
     rider: delivery.rider,
     deliveryCode: showsCode ? delivery.deliveryCode : null,
+    deliveryPhotosConfirmed,
   };
 }
 
@@ -173,7 +188,11 @@ export async function getDeliveryTracking(
   userId: string,
   reservationId: string,
 ): Promise<DeliveryTracking> {
-  return toTracking(await loadTracking(userId, reservationId));
+  const loaded = await loadTracking(userId, reservationId);
+  return toTracking(
+    loaded,
+    await hasConfirmedStatePhotos(reservationId, 'delivery'),
+  );
 }
 
 // El estado siguiente de cada uno con rider (#67): no se puede saltar ni volver atrás.
@@ -223,6 +242,11 @@ export async function advanceDelivery(
     throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
   }
 
+  // El rider recoge el objeto del propietario: antes tienen que estar sus fotos (US-09.02).
+  if (status === 'picked_up') {
+    await assertStatePhotosConfirmed(reservationId);
+  }
+
   let changed: boolean;
   if (status === 'delivered') {
     if (delivery.codeAttempts >= MAX_CODE_ATTEMPTS) {
@@ -270,6 +294,9 @@ export async function confirmReceived(
   if (reservation.status !== 'paid') {
     throw new AppError(409, NOT_PAID_MESSAGE);
   }
+  if (delivery.status === 'pending') {
+    await assertStatePhotosConfirmed(reservationId);
+  }
   if (
     delivery.status !== 'pending' ||
     !(await markDelivered(reservationId, 'pending', now))
@@ -282,25 +309,9 @@ export async function confirmReceived(
   return getDeliveryTracking(userId, reservationId);
 }
 
-// Suelta o devuelve la fianza en Stripe al finalizar (#402). Si falla, 502 y la transacción se
-// deshace: la reserva sigue «En curso» y el arrendatario puede volver a intentarlo.
-async function settleDepositOrFail({
-  reference,
-  action,
-}: DepositToSettle): Promise<void> {
-  try {
-    await (action === 'refund' ? refund(reference) : release(reference));
-  } catch (error) {
-    console.error(
-      'La pasarela no ha podido liberar la fianza:',
-      error instanceof Error ? error.message : 'error desconocido',
-    );
-    throw new AppError(502, DEPOSIT_FAILED_MESSAGE);
-  }
-}
-
 // POST /api/entregas/:id/devuelta: «He devuelto el objeto». La reserva pasa a «Finalizada» y las
-// dos personas ya pueden valorarla (US-08.01 y US-08.02).
+// dos personas ya pueden valorarla (US-08.01 y US-08.02). La fianza se libera 48 h después, o
+// antes si el propietario dice que ha vuelto bien (US-09.01, #456).
 export async function confirmReturned(
   userId: string,
   reservationId: string,
@@ -314,7 +325,7 @@ export async function confirmReturned(
   }
   if (
     reservation.status !== 'in_progress' ||
-    !(await markReturned(reservationId, now, settleDepositOrFail))
+    !(await markReturned(reservationId, now))
   ) {
     throw new AppError(409, NOT_IN_PROGRESS_MESSAGE);
   }

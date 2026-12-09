@@ -11,6 +11,7 @@
 @import './styles/rating.css';
 @import './styles/admin.css';
 @import './styles/cancel.css';
+@import './styles/incident.css';
 @import './styles/jobs.css';
 @import './styles/delivery-offer.css';
 
@@ -474,6 +475,7 @@ img {
 
 .form-field input[aria-invalid='true'],
 .form-field textarea[aria-invalid='true'],
+.form-field select[aria-invalid='true'],
 .publish-item-field textarea[aria-invalid='true'] {
   border-color: var(--color-error);
 }
