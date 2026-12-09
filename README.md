@@ -33,12 +33,12 @@ Aplicación web para **alquilar objetos de uso puntual** que no compensa comprar
 
 | Miembro | Rol en S0 | Rol en S1 | Rol en S2 | Rol en S3 |
 |---|---|---|---|---|
-| Danyal | BE | FE | QA+FE | BE |
+| Danyal | BE | FE | QA+FE | QA |
 | Marc | BE | DevOps+BE | FE | BE |
 | Max | FE | BE | DevOps+BE | FE |
 | Alex | FE | QA+FE | BE | DevOps+BE |
 | Kai | DevOps | BE | FE | FE |
-| Francesc | QA | FE | BE | QA |
+| Francesc | QA | FE | BE | BE |
 
 ---
 

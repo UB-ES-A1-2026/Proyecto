@@ -74,3 +74,18 @@ describe('nombre de la cabecera (texto grande, #158)', () => {
     expect(contrast('color-accent', 'color-primary')).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('campos con error (#527)', () => {
+  // Vitest no calcula estilos: se comprueba que la regla del borde de error cubre cada tipo de campo.
+  const errorRule = /([^{}]*aria-invalid[^{}]*)\{([^}]*)\}/.exec(
+    styles.slice(styles.indexOf('.form-field textarea {')),
+  );
+
+  it.each(['input', 'textarea', 'select'])(
+    'el %s con aria-invalid lleva el borde de error',
+    (tag) => {
+      expect(errorRule?.[1]).toContain(`.form-field ${tag}[aria-invalid='true']`);
+      expect(errorRule?.[2]).toContain('border-color: var(--color-error)');
+    },
+  );
+});
