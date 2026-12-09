@@ -13,6 +13,7 @@
 @import './styles/cancel.css';
 @import './styles/incident.css';
 @import './styles/jobs.css';
+@import './styles/delivery-offer.css';
 
 @font-face {
   font-family: 'Inter';
