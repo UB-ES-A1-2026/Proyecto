@@ -178,8 +178,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PAYMENT_STATUS = {
   pending: 'authorized',
   paid: 'paid',
+  in_progress: 'paid',
   cancelled: 'refunded',
 } as const;
+
+// Fianza de un alquiler ya empezado (US-09.01, #456): como hace settleDueDeposits el día antes, un
+// alquiler de 1 día la retiene y uno más largo la cobra (MAX_HOLD_RENTAL_DAYS en depositService; no
+// se importa para no cargar la pasarela de pago en el seed). Sin referencia: pagos sin pasarela.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+function startedDepositStatus(days: number): 'held' | 'collected' {
+  return days > 1 ? 'collected' : 'held';
+}
 
 // Fecha (sin hora) a N días de `today`, a medianoche UTC, como guarda Prisma las columnas DATE.
 function daysFrom(today: Date, days: number): Date {
@@ -336,11 +345,21 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
-  const delivery = await demoDeliveryData(
-    prisma,
-    reservation.delivery,
-    item.neighborhood,
-  );
+  const delivery = {
+    ...(await demoDeliveryData(
+      prisma,
+      reservation.delivery,
+      item.neighborhood,
+    )),
+    // En curso (US-09.01, #456): el arrendatario ya marcó «Ya tengo el objeto» el día de inicio.
+    ...(reservation.status === 'in_progress' && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+    }),
+  };
+  // Repetir el seed vuelve a dejar abrible la incidencia del alquiler en curso (e2e de #512). La
+  // incidencia no se borra con la reserva (onDelete: Restrict), así que se borra aquí antes.
+  await prisma.incident.deleteMany({ where: { reservationId: id } });
   await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
@@ -385,6 +404,7 @@ async function upsertDemoReservation(
   const hasPayment =
     reservation.status === 'pending' ||
     reservation.status === 'paid' ||
+    reservation.status === 'in_progress' ||
     reservation.status === 'cancelled';
   if (hasPayment) {
     await prisma.payment.create({
@@ -396,11 +416,14 @@ async function upsertDemoReservation(
         depositAmount: item.deposit,
         status: PAYMENT_STATUS[reservation.status],
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
-        // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada.
+        // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
+        // está en curso (US-09.01) ya se retuvo o se cobró.
         depositStatus: item.deposit.gte(0.5)
           ? reservation.status === 'cancelled'
             ? 'released'
-            : 'pending'
+            : reservation.status === 'in_progress'
+              ? startedDepositStatus(reservation.days)
+              : 'pending'
           : null,
       },
     });
