@@ -555,7 +555,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida` | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -572,6 +572,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El rider acepta, recoge, va de camino o entrega | Los dos | «Un rider ha aceptado la entrega de…», «El rider ha recogido…», «… va de camino», «Se ha entregado…» |
 | «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
 | Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
+| Abrir una incidencia (US-09.01) | Arrendatario | «{propietario} ha abierto una incidencia en el alquiler de {objeto}» |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
@@ -651,7 +652,7 @@ Errores: **400** sin tipo o con uno desconocido («Elige el tipo de incidencia.�
 | Liberar la fianza y abrir una incidencia bloquean la misma fila de `pago` (`SELECT … FOR UPDATE`) | Si las dos cosas pasan a la vez, una espera a la otra: nunca se libera una fianza con una incidencia recién abierta, ni se abre una incidencia sobre una fianza ya liberada. |
 | Sin tarea programada | Como la retención del día antes: se comprueba al leer «Mis solicitudes» (de cualquiera de las dos personas). |
 
-**Pendiente:** avisar al arrendatario con una notificación cuando exista la campana (US-06.03). **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas».
+**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas».
 
 ## Qué tablas entran en cada sprint
 

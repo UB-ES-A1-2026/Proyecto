@@ -314,3 +314,64 @@ describe('«Mis solicitudes» con incidencias (US-09.01)', () => {
     expect(owner.received[0]!.canOpenIncident).toBe(false);
   });
 });
+
+// Aviso al arrendatario en la campana (US-06.03) al abrir la incidencia (criterio 4 de #76).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+describe('aviso al arrendatario al abrir una incidencia (US-09.01)', () => {
+  function notificationsOf(token: string) {
+    return request(app)
+      .get('/api/notificaciones')
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  it('the renter gets one notification that opens the rental in «Enviadas»', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+
+    expect((await open(id, ownerToken)).status).toBe(201);
+
+    const response = await notificationsOf(renterToken);
+    expect(response.status).toBe(200);
+    expect(response.body.unreadCount).toBe(1);
+    expect(response.body.notifications).toEqual([
+      expect.objectContaining({
+        type: 'incident_opened',
+        message:
+          'ana ha abierto una incidencia en el alquiler de Taladro percutor',
+        read: false,
+        reservationId: id,
+        link: `/mis-solicitudes?pestana=enviadas&solicitud=${id}`,
+      }),
+    ]);
+  });
+
+  it('nobody else is notified: not the owner who opens it, not a stranger', async () => {
+    const { id, ownerToken, strangerToken } = await setUp();
+
+    await open(id, ownerToken);
+
+    expect((await notificationsOf(ownerToken)).body.notifications).toEqual([]);
+    expect((await notificationsOf(strangerToken)).body.notifications).toEqual(
+      [],
+    );
+  });
+
+  it('a rejected attempt does not notify again', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+    await open(id, ownerToken);
+
+    expect((await open(id, ownerToken)).status).toBe(409);
+    expect((await open(id, renterToken)).status).toBe(403);
+    expect((await open(id, ownerToken, { type: 'otro' })).status).toBe(409);
+
+    expect(
+      await prisma.notification.count({ where: { type: 'incident_opened' } }),
+    ).toBe(1);
+  });
+
+  it('out of time, no incident and no notification', async () => {
+    const { id, ownerToken } = await setUp({ returnedHoursAgo: 49 });
+
+    expect((await open(id, ownerToken)).status).toBe(409);
+    expect(await prisma.notification.count()).toBe(0);
+  });
+});

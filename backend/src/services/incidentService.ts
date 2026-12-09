@@ -17,6 +17,8 @@ import {
   isDepositReleased,
 } from '../repositories/incidentRepository.js';
 import { RETURN_REVIEW_HOURS } from './depositService.js';
+import { notify } from './notificationService.js';
+import { incidentOpened } from './reservationNotices.js';
 
 export const INCIDENT_TYPES: readonly IncidentType[] = [
   'damage',
@@ -116,15 +118,14 @@ export async function openIncident(
   }
   const { type, description } = validate(body);
 
+  let incident: Awaited<ReturnType<typeof createIncident>>;
   try {
-    const incident = await createIncident({
+    incident = await createIncident({
       reservationId,
       openedById: userId,
       type,
       description,
     });
-    const { id, status, createdAt } = incident;
-    return { id, type, description, status, createdAt };
   } catch (error) {
     // Dos incidencias a la vez: el índice único de reserva_id para a la segunda.
     if (
@@ -139,4 +140,9 @@ export async function openIncident(
     }
     throw error;
   }
+
+  // Ya está abierta: el aviso al arrendatario (US-06.03) va después y nunca la hace fallar.
+  await notify(incidentOpened(reservation));
+  const { id, status, createdAt } = incident;
+  return { id, type, description, status, createdAt };
 }
