@@ -79,15 +79,15 @@ describe('ficha de un objeto sin foto (US-03.07)', () => {
     expect(screen.queryByText('Este objeto no tiene fotos.')).toBeNull();
   });
 
-  it('el hueco sin fotos es más bajo que la galería con fotos', () => {
+  it('el hueco sin fotos mide 3 / 1, al menos 9rem de alto y nunca más ancho que la pantalla', () => {
     const css = readFileSync('src/styles/item.css', 'utf8');
-    const ratio = (selector: string) => {
-      const block = css.split(`${selector} {`)[1].split('}')[0];
-      const [w, h] = /aspect-ratio:\s*(\d+)\s*\/\s*(\d+)/.exec(block)!.slice(1).map(Number);
-      return w / h;
-    };
+    const block = (selector: string) => css.split(`${selector} {`)[1].split('}')[0];
+    const empty = block('.item-gallery-empty');
 
-    // Más ancho que alto a igual anchura = más bajo.
-    expect(ratio('.item-gallery-empty')).toBeGreaterThan(ratio('.item-gallery-main'));
+    // Más bajo que la galería (3 / 2). Sin width: 100%, min-height × aspect-ratio desborda en móvil.
+    expect(empty).toMatch(/aspect-ratio:\s*3 \/ 1;/);
+    expect(empty).toMatch(/min-height:\s*9rem;/);
+    expect(empty).toMatch(/width:\s*100%;/);
+    expect(block('.item-gallery-main')).toMatch(/aspect-ratio:\s*3 \/ 2;/);
   });
 });
