@@ -51,3 +51,8 @@ export function hoursUntilStart(startDate: string, now: Date = new Date()): numb
 export function formatHoursLeft(hours: number): string {
   return `${hours} h`;
 }
+
+// ¿Ya es el día de inicio (00:00 de Madrid) o ha pasado?
+export function hasStarted(startDate: string, now: Date = new Date()): boolean {
+  return /^\d{4}-\d{2}-\d{2}/.test(startDate) && startOfDayInMadrid(startDate) <= now.getTime();
+}
