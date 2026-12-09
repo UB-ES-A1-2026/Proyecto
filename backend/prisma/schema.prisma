@@ -173,7 +173,9 @@ enum DeliveryStatus {
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
 enum CancellationReason {
-  item_withdrawn @map("objeto_retirado")
+  item_withdrawn      @map("objeto_retirado")
+  // US-05.05 (#480): el propietario ofreció otra entrega y el arrendatario no eligió antes del inicio.
+  delivery_not_chosen @map("entrega_sin_elegir")
 
   @@map("motivo_cancelacion")
 }
@@ -483,6 +485,8 @@ enum NotificationType {
   incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
   delivery_no_rider @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
   delivery_offered  @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
+  delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
+  delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
 
   @@map("tipo_notificacion")
 }

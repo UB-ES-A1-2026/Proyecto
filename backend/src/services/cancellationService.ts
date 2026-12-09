@@ -108,7 +108,12 @@ async function callGateway(call: GatewayCall): Promise<void> {
 }
 
 async function moveMoney(plan: CancellationPlan): Promise<void> {
-  for (const call of plan.gatewayCalls) {
+  await runGatewayCalls(plan.gatewayCalls);
+}
+
+// También la usa la cancelación automática de US-05.05.
+export async function runGatewayCalls(calls: GatewayCall[]): Promise<void> {
+  for (const call of calls) {
     try {
       await callGateway(call);
     } catch (error) {

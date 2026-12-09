@@ -15,6 +15,7 @@ import { generateDeliveryCode } from '../src/services/deliveryCode.js';
 import type { NewNotification } from '../src/services/notificationService.js';
 import {
   deliveryChanged,
+  deliveryOffered,
   requestAccepted,
   requestCancelled,
   requestReceived,
@@ -26,6 +27,7 @@ import {
   DEMO_DEMAND_REQUESTS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
+  DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
   DEMO_RIDER_JOBS,
   type DemoDelivery,
@@ -331,6 +333,8 @@ async function upsertDemoReservation(
     totalPrice: item.dailyPrice.times(reservation.days),
     deliveryMode: reservation.delivery.mode,
     status: reservation.status,
+    // Sin motivo de cancelación (US-05.05): repetir el seed deshace la cancelación automática.
+    cancellationReason: null,
     // Las pendientes tienen 48 h para responder desde que se carga el seed (#72).
     expiresAt:
       reservation.status === 'pending'
@@ -404,7 +408,14 @@ async function upsertDemoReservation(
   await prisma.notification.deleteMany({
     where: {
       reservationId: id,
-      type: { in: ['delivery_no_rider', 'delivery_offered'] },
+      type: {
+        in: [
+          'delivery_no_rider',
+          'delivery_offered',
+          'delivery_chosen',
+          'delivery_not_chosen',
+        ],
+      },
     },
   });
 
@@ -497,6 +508,66 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 04/12/2026
+// Crea o actualiza las reservas de DEMO_OFFERED_DELIVERIES (US-05.05, #480): pagadas, por rider,
+// sin rider y con la otra entrega ya ofrecida por el propietario, y el aviso de la campana del
+// arrendatario («{propietario} te ofrece otra entrega…»). Va después de crear los vecinos
+// (demandNeighbours). Repetir el seed deja otra vez la oferta sin elegir: el modo vuelve a ser rider,
+// con su tarifa cobrada, y desaparecen la cancelación automática y los avisos de elegir.
+export async function upsertDemoOfferedDeliveries(
+  prisma: PrismaClient,
+  ownerIds: readonly string[],
+  neighbourIds: readonly string[],
+  today = new Date(),
+): Promise<number> {
+  for (const offered of DEMO_OFFERED_DELIVERIES) {
+    const ownerId = ownerIds[offered.item.owner];
+    const renterId = neighbourIds[offered.neighbour];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para la otra entrega de «${offered.item.title}»`,
+      );
+    }
+
+    await upsertDemoReservation(
+      prisma,
+      ownerId,
+      renterId,
+      { ...offered, status: 'paid' },
+      today,
+    );
+    const reservation = await prisma.reservation.findFirstOrThrow({
+      where: { renterId, item: { ownerId, title: offered.item.title } },
+      select: {
+        id: true,
+        renter: { select: { id: true, username: true } },
+        item: {
+          select: {
+            title: true,
+            owner: { select: { id: true, username: true } },
+          },
+        },
+      },
+    });
+    await prisma.delivery.update({
+      where: { reservationId: reservation.id },
+      data: {
+        offeredModes: offered.offeredModes,
+        offeredAt: new Date(today.getTime() - 60 * 60 * 1000),
+      },
+    });
+    await prisma.notification.createMany({
+      data: deliveryOffered(reservation).map((notice) => ({
+        ...notice,
+        reservationId: notice.reservationId ?? null,
+        createdAt: new Date(today.getTime() - 60 * 60 * 1000),
+      })),
+    });
+  }
+
+  return DEMO_OFFERED_DELIVERIES.length;
 }
 
 // Vecinos que solo hacen las solicitudes de DEMO_DEMAND_REQUESTS (US-04.07): uno por solicitud,
