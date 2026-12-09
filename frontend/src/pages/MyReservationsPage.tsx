@@ -71,15 +71,19 @@ function ReservationsMasterDetail({
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  function select(id: string) {
-    setSelectedId(id);
-    onSelect();
-  }
   const entries = [
     ...reservations.sent.map((reservation) => ({ reservation, role: 'sent' as const })),
     ...reservations.received.map((reservation) => ({ reservation, role: 'received' as const })),
   ];
+  // Se fija la primera al montar (US-04.08): si la lista se reordena al responder una, el detalle
+  // sigue en la misma solicitud en vez de saltar a la que pase a ser la primera.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => entries[0]?.reservation.id ?? null,
+  );
+  function select(id: string) {
+    setSelectedId(id);
+    onSelect();
+  }
   const selected = entries.find((entry) => entry.reservation.id === selectedId) ?? entries[0];
 
   return (
