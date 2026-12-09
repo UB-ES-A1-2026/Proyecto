@@ -324,6 +324,25 @@ describe('authorizeDeposit', () => {
     );
   });
 
+  it('el cobro por incidencia usa su propia clave de idempotencia (US-11.04)', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_dep',
+      status: 'succeeded',
+    });
+
+    await gateway.authorizeDeposit('pi_rent', 3000, {
+      capture: true,
+      purpose: 'incident',
+    });
+
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ capture_method: 'automatic' }),
+      { idempotencyKey: 'deposit_incident_pi_rent' },
+    );
+  });
+
   it('si el banco pide autenticación fuera de sesión, es un rechazo', async () => {
     const { client, gateway } = fakeClient();
     withRental(client);

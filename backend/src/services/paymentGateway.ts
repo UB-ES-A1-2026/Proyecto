@@ -11,7 +11,7 @@ import {
   SIMULATED_PREFIX,
 } from './simulatedPaymentGateway.js';
 import { createStripePaymentGateway } from './stripePaymentGateway.js';
-import type { PaymentGateway } from './paymentGatewayTypes.js';
+import type { DepositOptions, PaymentGateway } from './paymentGatewayTypes.js';
 
 export {
   PaymentActionRequiredError,
@@ -101,7 +101,7 @@ export function refund(reference: string, amountCents?: number): Promise<void> {
 export function authorizeDeposit(
   rentalReference: string,
   amountCents: number,
-  options: { capture: boolean },
+  options: DepositOptions,
 ): Promise<{ reference: string }> {
   if (isStoredSimulatedReference(rentalReference)) {
     return simulatedPaymentGateway.authorizeDeposit(

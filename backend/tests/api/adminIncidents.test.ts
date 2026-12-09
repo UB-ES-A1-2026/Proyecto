@@ -428,6 +428,7 @@ describe('POST /api/admin/incidencias/:id/resolver', () => {
 
     expect(authorizeDeposit).toHaveBeenCalledWith('pi_alquiler', 3000, {
       capture: true,
+      purpose: 'incident',
     });
     expect((await payment(reservationId)).depositReference).toBe('pi_nueva');
   });
