@@ -72,6 +72,20 @@ export function requestCancelled(
   ];
 }
 
+// Al arrendatario: el admin retira el objeto y su solicitud se cancela (US-11.03). No se avisa al
+// propietario: ve el motivo de la retirada en «Mis objetos».
+export function requestCancelledByWithdrawal(
+  reservations: { id: string; renterId: string }[],
+  itemTitle: string,
+): NewNotification[] {
+  return reservations.map(({ id, renterId }) => ({
+    userId: renterId,
+    type: 'request_cancelled',
+    message: `Se ha retirado ${itemTitle} y tu solicitud se ha cancelado.`,
+    reservationId: id,
+  }));
+}
+
 // Cambios de la entrega (US-05.02). Los del rider llegan a los dos; «Ya tengo el objeto» y «He
 // devuelto el objeto» los marca el arrendatario, así que solo avisan al propietario, con los
 // mismos textos que los correos de US-06.04 (#447).

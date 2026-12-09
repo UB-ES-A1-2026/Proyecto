@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: 'solicitar', title: 'Solicitar un alquiler' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
+  { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'cancelar', title: 'Cancelar una reserva' },

@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-rou
 import { useAuth } from '../context/useAuth';
 import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider';
 import { Icon } from './Icon';
+import { NotificationBell } from './NotificationBell';
 
 // Layout base (#21): cabecera con la navegación entre login, registro, perfil y ayuda.
 // Cabecera de rider (US-10.03, T35 #315): generado con asistencia de IA (Claude) – revisado por
@@ -96,6 +97,8 @@ export function Layout() {
               </>
             )}
           </nav>
+          {/* La campana (US-06.03, #481), con sesión. Otra sesión empieza de cero. */}
+          {session && <NotificationBell key={session.token} token={session.token} />}
           {/* La ayuda (#89) se ve con y sin sesión. */}
           <NavLink to="/ayuda" className="nav-link nav-help" aria-label="Ayuda" title="Ayuda">
             <Icon name="help" size="1.5rem" />
