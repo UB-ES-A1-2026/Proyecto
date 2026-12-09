@@ -151,3 +151,32 @@ export function ratingReceived(
     },
   ];
 }
+
+// Al propietario: ningún rider ha aceptado la entrega a 24 h del inicio (US-05.04, #306).
+export function noRiderAccepted(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  return [
+    {
+      userId: reservation.item.owner.id,
+      type: 'delivery_no_rider',
+      message: `Ningún rider ha aceptado la entrega de ${reservation.item.title}`,
+      reservationId: reservation.id,
+    },
+  ];
+}
+
+// Al arrendatario: el propietario le ofrece otra entrega en lugar del rider (US-05.04, #306).
+export function deliveryOffered(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'delivery_offered',
+      message: `${item.owner.username} te ofrece otra entrega para ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
