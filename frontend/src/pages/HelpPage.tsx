@@ -171,6 +171,18 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'El rider marca cada paso en orden con «Marcar como…»; no se puede saltar ninguno ni volver atrás. Si el rider escribe mal el código 5 veces, se bloquea: quien alquila pulsa «Generar un código nuevo» y el anterior deja de valer.',
   },
+  // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
+  // de revisión
+  {
+    id: 'notificaciones',
+    title: 'Ver tus notificaciones',
+    steps: [
+      'Con la sesión iniciada, en la cabecera verás una campana. El número es cuántas notificaciones tienes sin leer; sin número, ninguna. Cambia sin recargar.',
+      'Pulsa la campana: verás primero, en «Nuevas», las que no has leído y debajo, en «Leídas», las demás, de la más reciente a la más antigua.',
+      'Pulsa una notificación: se marca como leída y te lleva a su pantalla, por ejemplo «Ver entrega» o la solicitud en «Mis solicitudes».',
+    ],
+    note: 'Te avisamos cuando te llega, te aceptan, te rechazan o se cancela una solicitud, cuando la entrega cambia de estado y cuando te valoran.',
+  },
   // Valorar un alquiler (US-08.01, #296): generado con asistencia de IA (Claude)
   {
     id: 'valorar',
