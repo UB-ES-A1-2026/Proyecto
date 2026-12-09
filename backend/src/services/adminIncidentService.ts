@@ -152,7 +152,7 @@ async function moveInGateway(move: DepositMove): Promise<string | void> {
         const { reference } = await authorizeDeposit(
           move.reference,
           toCents(move.amount),
-          { capture: true },
+          { capture: true, purpose: 'incident' },
         );
         return reference;
       }
