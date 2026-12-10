@@ -584,6 +584,18 @@ Bloquear es destructivo y ningún caso bloquea a un usuario del seed: cada caso 
 | CP-BLO-05 | 5. Sin motivo no se bloquea | Cuenta nueva activa; sesión de admin con el diálogo «¿Bloquear a …?» abierto | 1. Pulsar «Bloquear» con el motivo vacío 2. Repetir con solo espacios 3. Pulsar «Cancelar» 4. Enviar `{ reason: '  ' }` a la API | Con ambos sale «Explica el motivo del bloqueo.» con el campo `aria-invalid` y el diálogo sigue abierto, sin «Usuario bloqueado.». Tras cancelar, la fila sigue «Activo» y con su botón. La API responde `400` con el mismo texto, la cuenta sigue `active` y todavía puede iniciar sesión (`200`) | `bloquear-usuario.spec.ts` · sin motivo |
 | CP-BLO-06 | 6. Un admin no se puede bloquear a sí mismo ni a otro admin | Cuenta nueva activa; sesión de admin | 1. Buscar la cuenta nueva y ver su botón 2. Buscar `admin@rentit.test` 3. Intentar bloquearse por la API | La cuenta nueva tiene «Bloquear a …»; la fila «admin (tú)» no tiene ningún botón y la API la da con `canBlock: false`. La API responde `403` «No puedes bloquearte a ti mismo.» y el admin sigue `active` y con la sesión abierta. Bloquear a otro admin no se prueba aquí (solo hay un admin): lo cubre la API del backend (#486) | `bloquear-usuario.spec.ts` · un admin no puede bloquearse |
 
+### US-03.05 Ver la foto de quien publica en la ficha de un objeto (#453) · S3-T36 (#523)
+
+Datos: el «Taladro percutor Bosch» del seed pertenece a ana y estos casos son solo de lectura. Nadie tiene foto de perfil en el seed y el entorno local/CI no tiene S3, así que la foto se simula en los tests de presentación.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-FPU-01 | 1. Con foto de perfil | Taladro del seed; `owner.photo` y la imagen simulados | 1. Abrir la ficha del taladro | «Publicado por ana» sale con la foto de ana en un círculo con `border-radius: 50%` y `overflow: hidden`; no aparece la inicial | `foto-en-la-ficha.spec.ts` · criterio 1 |
+| CP-FPU-02 | 2. Sin foto de perfil | Taladro del seed con `owner.photo: null` | 1. Abrir la ficha del taladro | En «Publicado por ana», el círculo muestra `A`, tiene `border-radius: 50%` y no contiene ninguna imagen | `foto-en-la-ficha.spec.ts` · criterio 2 |
+| CP-FPU-03 | (Error) La foto no carga | Taladro del seed; `owner.photo` simulada y su petición responde `404` | 1. Abrir la ficha del taladro | Sale `A` en el círculo y nunca una imagen rota | `foto-en-la-ficha.spec.ts` · error |
+| CP-FPU-04 | 3. Datos públicos del propietario | Seed cargado | 1. Consultar `GET /api/objetos/<id>` | `owner` contiene exactamente `id`, `photo` y `username`; `photo` es `null` o texto; el JSON no incluye `email` ni `@rentit.test` | `foto-en-la-ficha.spec.ts` · criterio 3 |
+| CP-FPU-05 | 4. Enlace al perfil público | Seed cargado | 1. Abrir la ficha 2. Pulsar «ana» | Se navega a `/usuarios/<owner.id>` y aparece el `h1` «ana» | `foto-en-la-ficha.spec.ts` · criterio 4 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
