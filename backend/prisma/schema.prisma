@@ -490,6 +490,7 @@ enum NotificationType {
   delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
   delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
   incident_resolved @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
+  deposit_released  @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
 
   @@map("tipo_notificacion")
 }

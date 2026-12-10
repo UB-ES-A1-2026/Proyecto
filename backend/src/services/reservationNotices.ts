@@ -295,3 +295,28 @@ export function incidentResolved(
     },
   ];
 }
+
+// Al arrendatario: el propietario dice que el objeto ha vuelto en buen estado y se libera la
+// fianza antes de las 48 h (US-09.05, #477). Si ya se había cobrado, se le devuelve.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+export function depositReleased(
+  reservation: {
+    id: string;
+    renterId: string;
+    item: { title: string; owner: { username: string } };
+  },
+  refunded: boolean,
+): NewNotification[] {
+  const { id, renterId, item } = reservation;
+  const deposit = refunded
+    ? 'Te hemos devuelto la fianza.'
+    : 'Tu fianza está liberada.';
+  return [
+    {
+      userId: renterId,
+      type: 'deposit_released',
+      message: `${item.owner.username} ha confirmado que ${item.title} ha vuelto en buen estado. ${deposit}`,
+      reservationId: id,
+    },
+  ];
+}
