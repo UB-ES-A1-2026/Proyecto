@@ -52,9 +52,13 @@ export interface PaymentGateway {
   authorizeDeposit(
     rentalReference: string,
     amountCents: number,
-    options: { capture: boolean },
+    options: DepositOptions,
   ): Promise<{ reference: string }>;
 }
+
+// purpose 'incident': el cobro que ordena el admin al resolver una incidencia (US-11.04). Lleva su
+// propia clave de idempotencia para no chocar con la del cobro automático de la fianza.
+export type DepositOptions = { capture: boolean; purpose?: 'incident' };
 
 // Importe de la BD (DECIMAL(10,2)) a céntimos enteros, sin pasar por coma flotante.
 export function toCents(amount: Prisma.Decimal): number {
