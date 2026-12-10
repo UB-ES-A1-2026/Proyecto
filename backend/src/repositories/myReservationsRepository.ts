@@ -20,6 +20,19 @@ const PAYMENT = {
   select: { deliveryAmount: true, depositStatus: true },
 } as const;
 
+// Una solicitud recibida por un objeto del usuario, con lo mismo que la lista (US-09.05, #477).
+export function findReceivedReservation(ownerId: string, id: string) {
+  return prisma.reservation.findFirst({
+    where: { id, item: { ownerId } },
+    include: {
+      ...reservationDetailInclude,
+      ratings: RATINGS,
+      incident: INCIDENT,
+      payment: PAYMENT,
+    },
+  });
+}
+
 // Las solicitudes que ha hecho el usuario como arrendatario.
 export function findReservationsByRenter(renterId: string) {
   return prisma.reservation.findMany({
