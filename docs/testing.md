@@ -464,6 +464,19 @@ Los casos CP-FEN-01 a CP-FEN-05 crean por la API una reserva nueva del «Cortac�
 | CP-FEN-07 | 5. El arrendatario ve las fotos confirmadas | Reserva pagada del seed con fotos confirmadas; sesión de bruno | 1. Abrir «Ver entrega» 2. Consultar fotos e intentar subir por API | Sale «Confirmadas por ana el …» y «Foto 1», sin controles de edición; «Ya tengo el objeto» está activo y no se pulsa. `GET` responde con fotos y `canEdit: false`; la subida responde `403` | `fotos-entrega.spec.ts` · arrendatario |
 | CP-FEN-08 | Permisos. Solo las personas de la reserva pueden consultar las fotos | Reserva del seed de la Hidrolimpiadora con dani asignado y reserva del cortacésped | 1. `GET` de fotos como dani 2. `GET` del cortacésped como vecino1 3. Consultarlo como ana | dani recibe `403` por ser rider; vecino1 recibe `403` por no participar en la entrega; ana recibe `200` | `fotos-entrega.spec.ts` · permisos |
 
+### US-09.01 Abrir una incidencia como propietario (#76) · S3-T25 (#512)
+
+La carpa plegable del seed permite probar el alquiler «En curso» de ana con bruno y el último caso cambia la BD: hay que repetir `npm run db:seed` antes de repetirlo. El alquiler fuera de plazo se crea por API con el cortacésped de ana y una fecha aleatoria dentro de 6 a 7 años. El aviso a bruno se compara de forma relativa con los avisos que ya tenía.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-INC-01 | 1. Solo el propietario puede abrirla en «En curso» | Seed cargado; carpa de ana alquilada por bruno | 1. Consultar la carpa por API 2. Abrir «Recibidas» como ana 3. Abrir «Enviadas» como bruno en otro contexto | Ana la ve «En curso» con «Abrir incidencia»; bruno la ve «En curso» sin botón | `abrir-incidencia.spec.ts` · criterio 1 |
+| CP-INC-02 | 2. Valida tipo y descripción | Sesión de ana; carpa sin incidencia | 1. Enviar el formulario vacío 2. Elegir «Retraso en la devolución» y escribir espacios 3. Cancelar 4. Probar las mismas reglas por API | Salen los dos errores con foco y sin diálogo; después solo el error de descripción; cancelar vuelve al botón; la API responde `400` con `field: 'type'` o `'description'` y la incidencia sigue nula | `abrir-incidencia.spec.ts` · criterio 2 |
+| CP-INC-03 | Permisos y plazo | Sesión de ana y bruno; alquiler pagado fuera de plazo creado por API | 1. Bruno intenta abrir la carpa 2. Ana intenta abrir el alquiler nuevo con `{}` 3. Consultar «Mis solicitudes» de ana | Bruno recibe `403`; la API de fuera de plazo recibe `409` y no crea nada; el alquiler nuevo tiene `canOpenIncident: false` | `abrir-incidencia.spec.ts` · permisos |
+| CP-INC-04 | Error al abrir | Error 500 interceptado solo para el POST de la carpa | 1. Rellenar «Daño» y descripción 2. Confirmar | Sale «No se ha podido abrir la incidencia. Inténtalo de nuevo.» y el botón sigue activo; «Volver» cierra el diálogo y la API sigue con `incident: null` | `abrir-incidencia.spec.ts` · error |
+| CP-INC-05 | 3, 4 y 6. Abre, fija la fianza retenida y avisa | Antes guarda los avisos de bruno; sesión de ana | 1. Elegir «Daño» y una descripción única 2. Revisar y confirmar el diálogo 3. Reabrir la tarjeta 4. Consultar API y duplicado 5. Consultar la campana de bruno en otro contexto | Sale «Incidencia abierta · Daño» y «Fianza: Retenida», el botón desaparece, la API tiene `type: 'damage'` y `canOpenIncident: false`, el duplicado recibe `409`; el aviso relativo aparece primero y en la pantalla lleva a «Enviadas» | `abrir-incidencia.spec.ts` · criterios 3, 4 y 6 |
+| CP-INC-06 | 5. La incidencia sale en el panel del admin, con sus fotos | — | — | Pendiente de US-11.04 (#517). | Pendiente |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
