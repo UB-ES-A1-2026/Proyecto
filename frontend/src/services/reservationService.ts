@@ -70,6 +70,9 @@ export type Reservation = {
   // fianza (null sin pago o sin fianza).
   incident?: Incident | null;
   canOpenIncident?: boolean;
+  // US-09.05 (#469). Opcional hasta que el backend (S3-T13) lo envíe: si quien mira puede pulsar
+  // «Ha vuelto en buen estado» (solo el propietario).
+  canMarkGoodCondition?: boolean;
   depositStatus?: DepositStatus | null;
 };
 
@@ -112,6 +115,17 @@ export function getCancellationPreview(token: string, id: string): Promise<Cance
 // reserva no cambia).
 export function cancelReservation(token: string, id: string): Promise<Reservation> {
   return apiRequest<Reservation>(`/reservas/${encodeURIComponent(id)}/cancelar`, {
+    method: 'POST',
+    token,
+  });
+}
+
+// El propietario dice que el objeto ha vuelto en buen estado (POST /reservas/:id/buen-estado, sin
+// cuerpo; US-09.05, #469). Libera la fianza al momento y responde con la reserva actualizada, con
+// la misma forma que en «Mis solicitudes». Errores: 403 (no es el propietario), 404, 409 (con
+// incidencia, pasadas las 48 h o fianza ya liberada) y 502 (falló Stripe: nada cambia).
+export function markGoodCondition(token: string, id: string): Promise<Reservation> {
+  return apiRequest<Reservation>(`/reservas/${encodeURIComponent(id)}/buen-estado`, {
     method: 'POST',
     token,
   });

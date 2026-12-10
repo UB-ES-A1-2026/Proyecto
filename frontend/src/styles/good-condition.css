@@ -1,0 +1,30 @@
+/*
+ * Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
+ * «Ha vuelto en buen estado» (US-09.05, #469): el botón junto a «Abrir incidencia» y la fianza del
+ * alquiler finalizado. Solo usa los tokens de :root de styles.css.
+ */
+
+/* Los dos botones del propietario, uno junto al otro; el formulario de la incidencia ocupa la fila. */
+.incident-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
+  align-items: flex-start;
+}
+
+.incident-actions > .open-incident:has(.incident-form) {
+  flex-basis: 100%;
+}
+
+.good-condition {
+  margin-top: var(--space-md);
+}
+
+/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
+.good-condition > .button-primary {
+  width: auto;
+}
+
+.reservation-deposit {
+  margin: var(--space-md) 0 0;
+}
