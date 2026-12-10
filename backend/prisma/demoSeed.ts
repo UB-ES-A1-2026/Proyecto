@@ -174,11 +174,13 @@ export async function upsertDemoItems(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Estado del pago según el de la reserva. Una cancelada con pago se reembolsó (US-04.05).
+// Estado del pago según el de la reserva. Una cancelada con pago se reembolsó (US-04.05). Una
+// finalizada solo lleva pago si se acaba de devolver (US-09.05).
 const PAYMENT_STATUS = {
   pending: 'authorized',
   paid: 'paid',
   in_progress: 'paid',
+  finished: 'paid',
   cancelled: 'refunded',
 } as const;
 
@@ -305,6 +307,7 @@ async function upsertDemoReservation(
     | 'status'
     | 'cancellation'
     | 'deliveryPhotos'
+    | 'returned'
   >,
   today: Date,
   cancelledById?: string,
@@ -356,6 +359,12 @@ async function upsertDemoReservation(
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
     }),
+    // Devuelta ayer (US-09.05, #477): entregada el día de inicio y devuelta el día antes del seed.
+    ...(reservation.returned && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+      returnedAt: new Date(today.getTime() - DAY_MS),
+    }),
   };
   // Repetir el seed vuelve a dejar abrible la incidencia del alquiler en curso (e2e de #512). La
   // incidencia no se borra con la reserva (onDelete: Restrict), así que se borra aquí antes.
@@ -405,6 +414,7 @@ async function upsertDemoReservation(
     reservation.status === 'pending' ||
     reservation.status === 'paid' ||
     reservation.status === 'in_progress' ||
+    (reservation.status === 'finished' && reservation.returned === true) ||
     reservation.status === 'cancelled';
   if (hasPayment) {
     await prisma.payment.create({
@@ -417,11 +427,11 @@ async function upsertDemoReservation(
         status: PAYMENT_STATUS[reservation.status],
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
-        // está en curso (US-09.01) ya se retuvo o se cobró.
+        // está en curso (US-09.01) o se devolvió ayer (US-09.05) ya se retuvo o se cobró.
         depositStatus: item.deposit.gte(0.5)
           ? reservation.status === 'cancelled'
             ? 'released'
-            : reservation.status === 'in_progress'
+            : reservation.status === 'in_progress' || reservation.returned
               ? startedDepositStatus(reservation.days)
               : 'pending'
           : null,
