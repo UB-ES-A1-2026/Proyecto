@@ -12,6 +12,15 @@ import {
 } from '@prisma/client';
 import { quoteRiderFee } from '../src/services/deliveryFee.js';
 import { generateDeliveryCode } from '../src/services/deliveryCode.js';
+import type { NewNotification } from '../src/services/notificationService.js';
+import {
+  deliveryChanged,
+  requestAccepted,
+  requestCancelled,
+  requestReceived,
+  requestRejected,
+  type NoticeReservation,
+} from '../src/services/reservationNotices.js';
 import {
   DEMO_DEMAND_ITEM,
   DEMO_DEMAND_REQUESTS,
@@ -169,8 +178,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PAYMENT_STATUS = {
   pending: 'authorized',
   paid: 'paid',
+  in_progress: 'paid',
   cancelled: 'refunded',
 } as const;
+
+// Fianza de un alquiler ya empezado (US-09.01, #456): como hace settleDueDeposits el día antes, un
+// alquiler de 1 día la retiene y uno más largo la cobra (MAX_HOLD_RENTAL_DAYS en depositService; no
+// se importa para no cargar la pasarela de pago en el seed). Sin referencia: pagos sin pasarela.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+function startedDepositStatus(days: number): 'held' | 'collected' {
+  return days > 1 ? 'collected' : 'held';
+}
 
 // Fecha (sin hora) a N días de `today`, a medianoche UTC, como guarda Prisma las columnas DATE.
 function daysFrom(today: Date, days: number): Date {
@@ -280,7 +298,13 @@ async function upsertDemoReservation(
   renterId: string,
   reservation: Pick<
     DemoReservation,
-    'item' | 'delivery' | 'startInDays' | 'days' | 'status' | 'cancellation'
+    | 'item'
+    | 'delivery'
+    | 'startInDays'
+    | 'days'
+    | 'status'
+    | 'cancellation'
+    | 'deliveryPhotos'
   >,
   today: Date,
   cancelledById?: string,
@@ -321,16 +345,56 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
-  const delivery = await demoDeliveryData(
-    prisma,
-    reservation.delivery,
-    item.neighborhood,
-  );
+  const delivery = {
+    ...(await demoDeliveryData(
+      prisma,
+      reservation.delivery,
+      item.neighborhood,
+    )),
+    // En curso (US-09.01, #456): el arrendatario ya marcó «Ya tengo el objeto» el día de inicio.
+    ...(reservation.status === 'in_progress' && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+    }),
+  };
+  // Repetir el seed vuelve a dejar abrible la incidencia del alquiler en curso (e2e de #512). La
+  // incidencia no se borra con la reserva (onDelete: Restrict), así que se borra aquí antes.
+  await prisma.incident.deleteMany({ where: { reservationId: id } });
   await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
     create: { reservationId: id, ...delivery },
   });
+
+  // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
+  // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del
+  // propio objeto (las sube el script de fotos de la demo al bucket), para que en la demo se vean imágenes
+  // reales; sin fotos del objeto (en local), una clave de ejemplo que sale sin imagen.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 27/11/2026
+  await prisma.statePhoto.deleteMany({ where: { reservationId: id } });
+  if (reservation.deliveryPhotos) {
+    const itemPhotos = await prisma.itemPhoto.findMany({
+      where: { itemId: item.id },
+      orderBy: { order: 'asc' },
+      take: 2,
+      select: { key: true },
+    });
+    const keys = itemPhotos.length
+      ? itemPhotos.map(({ key }) => key)
+      : [`reservas/${id}/entrega/demo.jpg`];
+    await prisma.statePhoto.createMany({
+      data: keys.map((key, index) => ({
+        reservationId: id,
+        uploadedById: ownerId,
+        phase: 'delivery' as const,
+        key,
+        order: index + 1,
+        // Las subió el día antes de cargar el seed.
+        createdAt: new Date(today.getTime() - DAY_MS),
+        confirmedAt: new Date(today.getTime() - DAY_MS),
+      })),
+    });
+  }
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas
@@ -340,6 +404,7 @@ async function upsertDemoReservation(
   const hasPayment =
     reservation.status === 'pending' ||
     reservation.status === 'paid' ||
+    reservation.status === 'in_progress' ||
     reservation.status === 'cancelled';
   if (hasPayment) {
     await prisma.payment.create({
@@ -351,11 +416,14 @@ async function upsertDemoReservation(
         depositAmount: item.deposit,
         status: PAYMENT_STATUS[reservation.status],
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
-        // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada.
+        // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
+        // está en curso (US-09.01) ya se retuvo o se cobró.
         depositStatus: item.deposit.gte(0.5)
           ? reservation.status === 'cancelled'
             ? 'released'
-            : 'pending'
+            : reservation.status === 'in_progress'
+              ? startedDepositStatus(reservation.days)
+              : 'pending'
           : null,
       },
     });
@@ -722,4 +790,86 @@ export async function upsertDemoModerations(
   }
 
   return DEMO_MODERATIONS.length;
+}
+
+// Sin leer en la demo: lo que aún espera algo de quien lo recibe (US-06.03).
+const UNREAD_TYPES = new Set(['request_received', 'request_accepted']);
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
+// Avisos de la campana de las solicitudes de DEMO_RESERVATIONS (US-06.03, #71), con los mismos
+// textos que genera la API: las pendientes y aceptadas, sin leer; el resto, leídas. Necesita que
+// existan antes las solicitudes (upsertDemoReservations). Repetirlo vuelve a dejar los mismos.
+export async function upsertDemoNotifications(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const rows: NewNotification[] = [];
+  for (const demo of DEMO_RESERVATIONS) {
+    const ownerId = userIds[demo.item.owner];
+    const renterId = userIds[demo.renter];
+    const reservation = await prisma.reservation.findFirst({
+      where: { renterId, item: { ownerId, title: demo.item.title } },
+      select: {
+        id: true,
+        renter: { select: { id: true, username: true } },
+        item: {
+          select: {
+            title: true,
+            owner: { select: { id: true, username: true } },
+          },
+        },
+      },
+    });
+    if (!reservation) {
+      throw new Error(
+        `No existe la solicitud de «${demo.item.title}»: crea antes las solicitudes (upsertDemoReservations)`,
+      );
+    }
+
+    await prisma.notification.deleteMany({
+      where: { reservationId: reservation.id },
+    });
+    const cancelledBy = demo.cancellation
+      ? userIds[demo.cancellation.by]
+      : undefined;
+    rows.push(...demoNotices(reservation, demo.status, cancelledBy));
+  }
+
+  // Una por minuto hacia atrás, en el orden del catálogo: la primera es la más reciente.
+  await prisma.notification.createMany({
+    data: rows.map((row, index) => ({
+      ...row,
+      reservationId: row.reservationId ?? null,
+      read: !UNREAD_TYPES.has(row.type),
+      createdAt: new Date(now.getTime() - (index + 1) * 60_000),
+    })),
+  });
+  return rows.length;
+}
+
+function demoNotices(
+  reservation: NoticeReservation,
+  status: DemoReservation['status'],
+  cancelledBy: string | undefined,
+): NewNotification[] {
+  switch (status) {
+    case 'pending':
+      return requestReceived(reservation);
+    case 'accepted':
+    case 'paid':
+      return requestAccepted(reservation);
+    case 'rejected':
+      return requestRejected(
+        [{ id: reservation.id, renterId: reservation.renter.id }],
+        reservation.item.title,
+      );
+    // En curso (US-09.01): el arrendatario ya ha marcado «Ya tengo el objeto».
+    case 'in_progress':
+      return deliveryChanged(reservation, 'received');
+    case 'finished':
+      return deliveryChanged(reservation, 'returned');
+    case 'cancelled':
+      return cancelledBy ? requestCancelled(reservation, cancelledBy) : [];
+  }
 }

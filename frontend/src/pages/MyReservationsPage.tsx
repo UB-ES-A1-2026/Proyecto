@@ -1,13 +1,15 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CancelReservation } from '../components/CancelReservation';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenIncident } from '../components/OpenIncident';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
 import { useAuth } from '../context/useAuth';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import type { OpenedIncident } from '../services/incidentService';
 import type { DecidedReservation } from '../services/reservationDecisionService';
 import {
   getMyReservations,
@@ -64,21 +66,24 @@ function ReservationsMasterDetail({
   renderActions,
   justCancelledId,
   onSelect,
+  requestedId,
 }: {
   reservations: MyReservations;
   renderActions: (reservation: Reservation, role: 'sent' | 'received') => ReactNode;
   justCancelledId: string | null;
   // Al elegir otra, la que se acaba de cancelar deja de llevarse el foco si se vuelve a ella.
   onSelect: () => void;
+  // La del aviso de la campana (US-06.03, #481): se elige esa en lugar de la primera.
+  requestedId: string | null;
 }) {
   const entries = [
     ...reservations.sent.map((reservation) => ({ reservation, role: 'sent' as const })),
     ...reservations.received.map((reservation) => ({ reservation, role: 'received' as const })),
   ];
-  // Se fija la primera al montar (US-04.08): si la lista se reordena al responder una, el detalle
-  // sigue en la misma solicitud en vez de saltar a la que pase a ser la primera.
+  // Se fija al montar la del aviso o, si no hay, la primera (US-04.08): si la lista se reordena al
+  // responder una, el detalle sigue en la misma solicitud en vez de saltar a la que pase a ser la primera.
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => entries[0]?.reservation.id ?? null,
+    () => requestedId ?? entries[0]?.reservation.id ?? null,
   );
   function select(id: string) {
     setSelectedId(id);
@@ -152,6 +157,12 @@ export function MyReservationsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useWideLayout();
+  // «?solicitud=<id>»: se llega desde un aviso de la campana (US-06.03, #481). Cada vez que se pulsa
+  // uno se vuelve a pedir la lista y se abre esa solicitud, aunque ya se estuviera aquí.
+  // Generado con asistencia de IA (Claude) – pendiente de revisión
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get('solicitud');
+  const visit = requestedId === null ? '' : `${requestedId}-${location.key}`;
   // Aviso que deja otra pantalla al volver aquí, como «Solicitud enviada.» (US-07.01, #286).
   const [notice] = useState<string | null>(() => {
     const state: unknown = location.state;
@@ -180,7 +191,9 @@ export function MyReservationsPage() {
 
     getMyReservations(token)
       .then((data) => {
-        if (!ignore) setReservations(data);
+        if (ignore) return;
+        setReservations(data);
+        setError(null);
       })
       .catch((requestError: unknown) => {
         if (ignore) return;
@@ -196,7 +209,7 @@ export function MyReservationsPage() {
     return () => {
       ignore = true;
     };
-  }, [token, clearSession]);
+  }, [token, clearSession, visit]);
 
   // Al responder a una solicitud, su tarjeta pasa al estado nuevo sin volver a pedir la lista.
   function handleDecided(updated: DecidedReservation) {
@@ -224,6 +237,29 @@ export function MyReservationsPage() {
     );
   }
 
+  // Al abrir una incidencia (US-09.01, #468), la solicitud pasa a «Incidencia abierta» sin esperar a
+  // la lista; después se vuelve a pedir para traer el estado real de la fianza.
+  function handleIncidentOpened(reservationId: string, opened: OpenedIncident) {
+    const incident = {
+      id: opened.id,
+      type: opened.type,
+      status: opened.status,
+      createdAt: opened.createdAt,
+    };
+    setReservations(
+      (current) =>
+        current && {
+          ...current,
+          received: current.received.map((reservation) =>
+            reservation.id === reservationId
+              ? { ...reservation, incident, canOpenIncident: false }
+              : reservation,
+          ),
+        },
+    );
+    refreshReservations();
+  }
+
   // Si falla, la tarjeta se queda como estaba: el aviso ya explica lo que ha pasado.
   function refreshReservations() {
     if (!token) return;
@@ -233,7 +269,8 @@ export function MyReservationsPage() {
   }
 
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
-  // ancha: aceptar y rechazar en las recibidas, y cancelar en las dos (US-04.05).
+  // ancha: aceptar y rechazar en las recibidas, abrir una incidencia en las recibidas (US-09.01) y cancelar
+  // en las dos (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
     return (
       <>
@@ -245,6 +282,12 @@ export function MyReservationsPage() {
             onOutdated={refreshReservations}
           />
         )}
+        <OpenIncident
+          reservation={reservation}
+          role={role}
+          onOpened={handleIncidentOpened}
+          onOutdated={refreshReservations}
+        />
         <CancelReservation
           reservation={reservation}
           role={role}
@@ -278,6 +321,8 @@ export function MyReservationsPage() {
         </p>
       ) : ordered && wide ? (
         <ReservationsMasterDetail
+          key={visit}
+          requestedId={requestedId}
           reservations={ordered}
           renderActions={renderActions}
           justCancelledId={justCancelledId}
@@ -294,9 +339,10 @@ export function MyReservationsPage() {
           >
             {ordered.sent.map((reservation) => (
               <ReservationCard
-                key={reservation.id}
+                key={`${reservation.id}${reservation.id === requestedId ? visit : ''}`}
                 reservation={reservation}
                 role="sent"
+                requested={reservation.id === requestedId}
                 justCancelled={reservation.id === justCancelledId}
               >
                 {renderActions(reservation, 'sent')}
@@ -313,9 +359,10 @@ export function MyReservationsPage() {
           >
             {ordered.received.map((reservation) => (
               <ReservationCard
-                key={reservation.id}
+                key={`${reservation.id}${reservation.id === requestedId ? visit : ''}`}
                 reservation={reservation}
                 role="received"
+                requested={reservation.id === requestedId}
                 justCancelled={reservation.id === justCancelledId}
               >
                 {renderActions(reservation, 'received')}

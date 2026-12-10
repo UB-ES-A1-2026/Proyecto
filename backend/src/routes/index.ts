@@ -17,6 +17,7 @@ import { reservationCancellationRoutes } from './reservationCancellationRoutes.j
 import { reservationDecisionRoutes } from './reservationDecisionRoutes.js';
 import { itemRoutes } from './itemRoutes.js';
 import { neighborhoodRoutes } from './neighborhoodRoutes.js';
+import { notificationRoutes } from './notificationRoutes.js';
 import { photoRoutes } from './photoRoutes.js';
 import { ratingRoutes } from './ratingRoutes.js';
 import { riderRoutes } from './riderRoutes.js';
@@ -25,6 +26,8 @@ import { itemDemandRoutes } from './itemDemandRoutes.js';
 import { profileRoutes } from './profileRoutes.js';
 import { deliveryTrackingRoutes } from './deliveryTrackingRoutes.js';
 import { riderJobRoutes } from './riderJobRoutes.js';
+import { statePhotoRoutes } from './statePhotoRoutes.js';
+import { incidentRoutes } from './incidentRoutes.js';
 
 export const apiRoutes = Router();
 
@@ -54,4 +57,7 @@ apiRoutes.use(itemRoutes);
 apiRoutes.use(photoRoutes);
 apiRoutes.use(ratingRoutes);
 apiRoutes.use(deliveryTrackingRoutes);
+apiRoutes.use(statePhotoRoutes);
 apiRoutes.use(riderJobRoutes);
+apiRoutes.use(notificationRoutes);
+apiRoutes.use(incidentRoutes);

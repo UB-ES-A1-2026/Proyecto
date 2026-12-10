@@ -2,50 +2,29 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>US-09.02 Check-in / check-out con fotos del estado · wireframe</title>
+    <title>US-09.02 Fotos del estado antes de entregar el objeto · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
   </head>
   <body>
     <header class="wf-doc">
-      <h1>US-09.02 Check-in / check-out con fotos del estado</h1>
+      <h1>US-09.02 Fotos del estado antes de entregar el objeto</h1>
       <p class="wf-historia">
-        Como <strong>propietario</strong>, quiero <strong>un check-in y check-out con fotos del estado del artículo</strong>
-        para <strong>tener pruebas si hay daños</strong>.
+        Como <strong>propietario</strong>, quiero <strong>subir fotos del estado del objeto antes de entregarlo</strong>,
+        para <strong>tener pruebas si vuelve dañado</strong>.
       </p>
       <p class="wf-meta">
-        Issue #77 · Flujo propuesto: se confirma en el Sprint Planning · Wireframe de baja fidelidad · Generado con
-        asistencia de IA (Claude) – pendiente de revisar por el equipo en el Sprint Planning
+        Issue #77 · Dónde ocurre: la pantalla «Entrega de {objeto}» (US-05.02), antes de que el objeto salga de manos
+        del propietario · Wireframe de baja fidelidad
       </p>
-      <p class="wf-meta">Actualizado con asistencia de IA (Claude) tras el rediseño (#258), pendiente de revisar por el equipo</p>
+      <p class="wf-meta">
+        Rehecho al empezar el frontend (Sprint 3) tras partir la historia el 26/11: solo la parte de la entrega y dentro
+        de «Ver entrega», no en una pantalla aparte de «Check-in». Las fotos de la devolución son US-09.03 (#448).
+        Generado con asistencia de IA (Claude) – pendiente de revisión
+      </p>
     </header>
 
     <section class="wf-pantalla" data-captura="1-entrada">
-      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión <code>/</code></h2>
-      <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/">
-          <nav class="wf-nav">
-            <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces">
-              <span class="wf-enlace">Mis objetos</span>
-              <span class="wf-enlace">Mis solicitudes</span><span class="wf-marca">1</span>
-              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
-          </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">Hola, ana</h3>
-            <p class="wf-texto">Alquila objetos a tus vecinos.</p>
-            <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
-          </div>
-        </div>
-      </div>
-      <ol class="wf-notas">
-        <li>Propietario o arrendatario: pulsa «Mis solicitudes» y llega a <code>/mis-solicitudes</code> (US-04.02).</li>
-      </ol>
-    </section>
-
-    <p class="wf-flecha">Clic en «Mis solicitudes» y clic en la reserva para desplegarla</p>
-
-    <section class="wf-pantalla" data-captura="2-reserva">
-      <h2><span class="wf-paso">2</span>Reserva desplegada, en el momento de la entrega <code>/mis-solicitudes</code></h2>
+      <h2><span class="wf-paso">1</span>Punto de entrada: una solicitud recibida y pagada <code>/mis-solicitudes</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
           <nav class="wf-nav">
@@ -70,18 +49,8 @@
                 <h4>Recibidas <span class="wf-chip">1</span></h4>
                 <div class="wf-tarjeta">
                   <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">Pagada</span><span>▴</span></div>
-                  <p class="wf-ayuda">8–10 dic. 2026</p>
-                  <p class="wf-texto"></p>
-                  <div class="wf-rejilla">
-                    <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
-                    <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
-                    <p class="wf-texto">Importe total: 18,00 €</p>
-                    <p class="wf-texto">Estado: Pagada</p>
-                    <p class="wf-texto">Solicitada por: bruno</p>
-                    <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
-                  </div>
-                  <p class="wf-texto"></p>
-                  <span class="wf-boton">Check-in</span><span class="wf-marca">1</span>
+                  <p class="wf-ayuda">8–10 dic. 2026 · Solicitada por bruno · Recoger en casa del propietario</p>
+                  <span class="wf-boton wf-secundario">Ver entrega</span><span class="wf-marca">1</span>
                 </div>
               </div>
             </div>
@@ -89,16 +58,179 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>«Check-in» en la entrega y «Check-out» en la devolución. La pantalla siguiente es igual para las dos fases.</li>
+        <li>
+          «Ver entrega» ya existe (US-05.02) y sale desde que el alquiler está pagado, que es lo que pasa al aceptar una
+          solicitud en el flujo actual. No cambia nada en esta pantalla.
+        </li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Clic en «Check-in»</p>
+    <p class="wf-flecha">Clic en «Ver entrega»</p>
 
-    <section class="wf-pantalla" data-captura="3-subir-fotos">
-      <h2><span class="wf-paso">3</span>Subir fotos del estado <code>/reservas/:id/check-in</code></h2>
+    <section class="wf-pantalla" data-captura="2-propietario-sin-fotos">
+      <h2><span class="wf-paso">2</span>El propietario, antes de subir las fotos <code>/entregas/:id</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/reservas/:id/check-in">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-ayuda">8–10 dic. 2026 · Recoger en casa del propietario · Arrendatario: bruno · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Pendiente de entrega</strong></p>
+              <p class="wf-texto">○ Entregada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega <span class="wf-marca">1</span></h4>
+              <p class="wf-texto">
+                Antes de entregar el objeto, sube de 1 a 5 fotos de cómo está. Hasta que las confirmes, bruno no podrá
+                marcar «Ya tengo el objeto». <span class="wf-marca">2</span>
+              </p>
+              <p class="wf-ayuda">JPG, PNG o WebP, de 5 MB como máximo cada una.</p>
+              <div class="wf-fila">
+                <span class="wf-boton wf-secundario">Subir fotos</span><span class="wf-marca">3</span>
+                <span class="wf-boton">Confirmar fotos</span>
+              </div>
+            </div>
+            <p class="wf-ayuda">● Actualizado al momento</p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-ayuda">8–10 dic. 2026 · Recoger en casa del propietario · Arrendatario: bruno · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Pendiente de entrega</strong></p>
+              <p class="wf-texto">○ Entregada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega</h4>
+              <p class="wf-texto">Antes de entregar el objeto, sube de 1 a 5 fotos de cómo está. Hasta que las confirmes, bruno no podrá marcar «Ya tengo el objeto».</p>
+              <span class="wf-boton wf-secundario wf-ancho">Subir fotos</span>
+              <span class="wf-boton wf-ancho">Confirmar fotos</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Un bloque nuevo debajo de los pasos, solo mientras la API dice <code>canEdit</code>
+          (<code>GET /api/entregas/:id/fotos</code>): propietario, alquiler pagado y el objeto aún en sus manos
+          (entrega pendiente o con el rider asignado, sin recoger).
+        </li>
+        <li>
+          Con rider, el texto cambia el final: «… el rider no podrá recogerlo». Texto propuesto: explica por qué son
+          obligatorias (decisión del 27/11).
+        </li>
+        <li>
+          Abre el selector de archivos del sistema, con varios a la vez. Cada foto se sube como las de un objeto (ADR
+          0002): se reduce en el navegador, se pide la URL, <code>PUT</code> al almacenamiento y se confirma la clave.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Confirmar fotos» sin haber subido ninguna</p>
+
+    <section class="wf-pantalla" data-captura="3-error-sin-fotos">
+      <h2><span class="wf-paso">3</span>Error: confirmar sin fotos <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega</h4>
+              <p class="wf-texto">Antes de entregar el objeto, sube de 1 a 5 fotos de cómo está. Hasta que las confirmes, bruno no podrá marcar «Ya tengo el objeto».</p>
+              <p class="wf-error">Sube al menos una foto. <span class="wf-marca">1</span></p>
+              <div class="wf-fila">
+                <span class="wf-boton wf-secundario">Subir fotos</span>
+                <span class="wf-boton">Confirmar fotos</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto de la historia. Se comprueba en el navegador sin llamar a la API (la API responde lo mismo con 400).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Subir fotos» y elige 4 fotos: dos se suben, una falla y otra no es válida</p>
+
+    <section class="wf-pantalla" data-captura="4-revisar-fotos">
+      <h2><span class="wf-paso">4</span>Revisar las fotos antes de confirmar <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega <span class="wf-chip">2 de 5</span><span class="wf-marca">1</span></h4>
+              <div class="wf-rejilla">
+                <div>
+                  <div class="wf-imagen" aria-label="Foto 1"></div>
+                  <span class="wf-boton wf-secundario">× Quitar</span><span class="wf-marca">2</span>
+                </div>
+                <div>
+                  <div class="wf-imagen" aria-label="Foto 2"></div>
+                  <span class="wf-boton wf-secundario">× Quitar</span>
+                </div>
+                <div>
+                  <div class="wf-imagen" aria-label="Foto 3, sin subir"></div>
+                  <p class="wf-error">No se ha podido subir «taladro3.jpg». <span class="wf-marca">3</span></p>
+                  <span class="wf-boton wf-secundario">Reintentar</span>
+                </div>
+              </div>
+              <p class="wf-error">«manual.pdf»: Solo se pueden subir fotos JPG, PNG o WebP. <span class="wf-marca">4</span></p>
+              <div class="wf-fila">
+                <span class="wf-boton wf-secundario">Subir fotos</span>
+                <span class="wf-boton">Confirmar fotos</span><span class="wf-marca">5</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Cuántas hay de 5. Con 5, «Subir fotos» se desactiva.</li>
+        <li>Quitar solo se puede antes de confirmar (<code>DELETE …/fotos/entrega/:fotoId</code>). No pide confirmación: se puede volver a subir.</li>
+        <li>La foto que falla se queda con su error y «Reintentar». Una de más de 5 MB no se sube y se indica en esa foto: «Pesa más de 5 MB.».</li>
+        <li>Texto de la historia para otro formato. El archivo no se sube ni ocupa hueco.</li>
+        <li>
+          Desactivado mientras se sube alguna foto («Subiendo…»), para no confirmar con una a medias. Al confirmar se ignoran
+          las fotos con error: solo cuentan las subidas.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Confirmar fotos»</p>
+
+    <section class="wf-pantalla" data-captura="5-confirmar">
+      <h2><span class="wf-paso">5</span>Confirmar las fotos <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
@@ -108,28 +240,31 @@
           </nav>
           <div class="wf-contenido">
             <div class="wf-centrado wf-tarjeta">
-              <h3 class="wf-h1">Check-in</h3>
-              <p class="wf-texto">Taladro percutor Bosch · Del 8 al 10 de diciembre de 2026</p>
-              <div class="wf-campo">
-                <label>Fotos del estado del objeto <span class="wf-marca">1</span></label>
-                <span class="wf-boton wf-secundario wf-ancho">Subir fotos</span>
+              <h3 class="wf-h1">Confirmar fotos</h3>
+              <p class="wf-aviso">⚠ ¿Confirmas estas 2 fotos? Después ya no se pueden cambiar. <span class="wf-marca">1</span></p>
+              <p class="wf-texto">bruno las verá en su «Ver entrega» y ya podrá marcar que tiene el objeto.</p>
+              <div class="wf-fila">
+                <span class="wf-boton">Sí, confirmar</span>
+                <span class="wf-boton wf-secundario">Cancelar</span>
               </div>
-              <span class="wf-boton wf-ancho">Confirmar</span>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Las fotos son obligatorias en la entrega y en la devolución.</li>
+        <li>
+          Ventana de confirmación como la de «Ya tengo el objeto», porque no se puede deshacer. La historia no la pide: es
+          una propuesta, se quita si no convence.
+        </li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Clic en «Confirmar» sin fotos</p>
+    <p class="wf-flecha">Clic en «Sí, confirmar»</p>
 
-    <section class="wf-pantalla" data-captura="4-sin-fotos">
-      <h2><span class="wf-paso">4</span>Error: sin fotos <code>/reservas/:id/check-in</code></h2>
+    <section class="wf-pantalla" data-captura="6-propietario-confirmadas">
+      <h2><span class="wf-paso">6</span>Destino del propietario: fotos confirmadas <code>/entregas/:id</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/reservas/:id/check-in">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
@@ -138,30 +273,41 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <div class="wf-centrado wf-tarjeta">
-              <h3 class="wf-h1">Check-in</h3>
-              <p class="wf-texto">Taladro percutor Bosch · Del 8 al 10 de diciembre de 2026</p>
-              <div class="wf-campo">
-                <label>Fotos del estado del objeto</label>
-                <span class="wf-boton wf-secundario wf-ancho">Subir fotos</span>
-                <p class="wf-error">Sube al menos una foto para confirmar. <span class="wf-marca">1</span></p>
-              </div>
-              <span class="wf-boton wf-ancho">Confirmar</span>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-ayuda">8–10 dic. 2026 · Recoger en casa del propietario · Arrendatario: bruno · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Pendiente de entrega</strong></p>
+              <p class="wf-texto">○ Entregada</p>
             </div>
+            <div class="wf-tarjeta">
+              <p class="wf-aviso">✔ Fotos confirmadas. Ya puedes entregar el objeto. <span class="wf-marca">1</span></p>
+              <h4>Fotos de la entrega</h4>
+              <p class="wf-ayuda">Confirmadas el 8 dic. 2026, 10:16 <span class="wf-marca">2</span></p>
+              <div class="wf-rejilla">
+                <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
+                <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
+              </div>
+            </div>
+            <p class="wf-ayuda">● Actualizado al momento</p>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>No se puede confirmar y se indica. Texto propuesto.</li>
+        <li>Aviso de éxito, solo justo después de confirmar. Texto propuesto.</li>
+        <li>
+          Criterio 4: cada foto con la fecha y la hora de subida, sin «Quitar» ni «Subir fotos». Se ve igual después de la
+          entrega y con el alquiler en curso o finalizado, como prueba para una incidencia (US-09.01).
+        </li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Clic en «Subir fotos» y falla la subida de una</p>
+    <p class="wf-flecha">Mientras tanto, el arrendatario abre su «Ver entrega»</p>
 
-    <section class="wf-pantalla" data-captura="5-revisar-fotos">
-      <h2><span class="wf-paso">5</span>Revisar las fotos, con una subida fallida <code>/reservas/:id/check-in</code></h2>
+    <section class="wf-pantalla" data-captura="7-arrendatario-esperando">
+      <h2><span class="wf-paso">7</span>El arrendatario, antes de que estén las fotos <code>/entregas/:id</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/reservas/:id/check-in">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
@@ -170,37 +316,43 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <div class="wf-centrado wf-tarjeta">
-              <h3 class="wf-h1">Check-in</h3>
-              <p class="wf-texto">Taladro percutor Bosch · Del 8 al 10 de diciembre de 2026</p>
-              <div class="wf-campo">
-                <label>Fotos del estado del objeto <span class="wf-marca">1</span></label>
-                <div class="wf-rejilla">
-                  <div class="wf-imagen"></div>
-                  <div class="wf-imagen"></div>
-                </div>
-                <p class="wf-error">No se ha podido subir «taladro3.jpg». <span class="wf-marca">2</span></p>
-                <p class="wf-texto"></p>
-                <span class="wf-boton wf-secundario">Reintentar</span>
-              </div>
-              <span class="wf-boton wf-ancho">Confirmar <span class="wf-marca">3</span></span>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-ayuda">8–10 dic. 2026 · Recoger en casa del propietario · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Pendiente de entrega</strong></p>
+              <p class="wf-texto">○ Entregada</p>
             </div>
+            <p class="wf-texto">Recógela en: Carrer del Sol, 8, 2.º 1.ª</p>
+            <p class="wf-aviso">ana todavía no ha subido las fotos del estado. Cuando las confirme, podrás marcar que ya tienes el objeto. <span class="wf-marca">1</span></p>
+            <span class="wf-boton wf-desactivado">Ya tengo el objeto</span><span class="wf-marca">2</span>
+            <p class="wf-ayuda">● Actualizado al momento <span class="wf-marca">3</span></p>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>El usuario revisa aquí las fotos subidas antes de confirmar.</li>
-        <li>Se indica qué foto ha fallado y se puede reintentar. Texto propuesto.</li>
-        <li>Al confirmar, las fotos quedan bloqueadas: ya no se pueden editar.</li>
+        <li>
+          Sale con <code>deliveryPhotosConfirmed: false</code> (<code>GET /api/entregas/:id</code>). Texto propuesto, con el
+          nombre del propietario.
+        </li>
+        <li>
+          Desactivado hasta que estén las fotos, en lugar de dejar que falle. Si aun así la API responde 409 con «El
+          propietario todavía no ha subido las fotos del estado.», se enseña ese texto y no «Este paso ya no está disponible».
+        </li>
+        <li>
+          Cuando el propietario confirma, la pantalla tiene que actualizarse sola, como con cada paso de la entrega. Hoy la
+          API no manda el aviso en tiempo real al confirmar las fotos: hay que pedírselo al backend (un
+          <code>entrega.estado</code> más).
+        </li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Clic en «Reintentar» hasta que la foto se suba y clic en «Confirmar»</p>
+    <p class="wf-flecha">El propietario confirma las fotos</p>
 
-    <section class="wf-pantalla" data-captura="6-destino">
-      <h2><span class="wf-paso">6</span>Destino: la reserva con las fotos del check-in <code>/mis-solicitudes</code></h2>
+    <section class="wf-pantalla" data-captura="8-arrendatario-con-fotos">
+      <h2><span class="wf-paso">8</span>Destino del arrendatario: ve las fotos y ya puede recogerlo <code>/entregas/:id</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces">
@@ -209,47 +361,62 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <h3 class="wf-h1">Mis solicitudes</h3>
-            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
-            <div class="wf-columnas wf-iguales">
-              <div>
-                <h4>Enviadas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Altavoz Bluetooth JBL</strong><span class="wf-chip">Rechazada</span><span>▾</span></div>
-                  <p class="wf-ayuda">7–8 nov. 2026</p>
-                </div>
-              </div>
-              <div>
-                <h4>Recibidas <span class="wf-chip">1</span></h4>
-                <div class="wf-tarjeta">
-                  <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">Pagada</span><span>▴</span></div>
-                  <p class="wf-ayuda">8–10 dic. 2026</p>
-                  <p class="wf-texto"></p>
-                  <div class="wf-rejilla">
-                    <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
-                    <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
-                    <p class="wf-texto">Importe total: 18,00 €</p>
-                    <p class="wf-texto">Estado: Pagada</p>
-                    <p class="wf-texto">Solicitada por: bruno</p>
-                    <p class="wf-texto">Enviada el 1 de diciembre de 2026</p>
-                  </div>
-                  <h4>Check-in <span class="wf-marca">1</span></h4>
-                  <div class="wf-rejilla">
-                    <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
-                    <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
-                    <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:16</p></div>
-                  </div>
-                  <p class="wf-texto"></p>
-                  <span class="wf-boton">Check-out</span><span class="wf-marca">2</span>
-                </div>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-ayuda">8–10 dic. 2026 · Recoger en casa del propietario · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Pendiente de entrega</strong></p>
+              <p class="wf-texto">○ Entregada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega <span class="wf-marca">1</span></h4>
+              <p class="wf-ayuda">Confirmadas por ana el 8 dic. 2026, 10:16</p>
+              <div class="wf-rejilla">
+                <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
+                <div><div class="wf-imagen"></div><p class="wf-ayuda">8 dic. 2026, 10:15</p></div>
               </div>
             </div>
+            <p class="wf-texto">Recógela en: Carrer del Sol, 8, 2.º 1.ª</p>
+            <span class="wf-boton">Ya tengo el objeto</span>
+            <p class="wf-ayuda">● Actualizado al momento</p>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterios 1 y 2: las dos partes de la reserva ven las fotos con su fecha y hora, y ya no se pueden editar. Nadie más puede verlas. La historia no dice si el check-in cambia el estado: se dibuja «Pagada» hasta que se decida.</li>
-        <li>«Check-out» se usa en la devolución: se repite el mismo flujo y sus fotos salen en otro apartado debajo.</li>
+        <li>Criterio 5: el arrendatario ve las mismas fotos, con su fecha y hora, sin poder cambiarlas.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Con rider: el rider abre la entrega desde «Trabajos» antes de que estén las fotos</p>
+
+    <section class="wf-pantalla" data-captura="9-rider-esperando">
+      <h2><span class="wf-paso">9</span>El rider, antes de que estén las fotos <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/9c04…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Entrega de Hidrolimpiadora Kärcher</h3>
+            <p class="wf-ayuda">9–11 dic. 2026 · Entrega por rider · Lo antes posible · Arrendatario: bruno · Alquiler: <strong>Pagada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● Asignada</strong> · 9/12/2026, 09:40</p>
+              <p class="wf-texto">○ Recogida</p>
+              <p class="wf-texto">○ En camino</p>
+              <p class="wf-texto">○ Entregada</p>
+            </div>
+            <p class="wf-aviso">El propietario todavía no ha subido las fotos del estado. Espera a que las confirme antes de ir a recogerlo. <span class="wf-marca">1</span></p>
+            <span class="wf-boton wf-desactivado">Marcar como Recogida</span><span class="wf-marca">2</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          El rider no ve las fotos (solo las personas de la reserva), pero sí <code>deliveryPhotosConfirmed</code>. Así no
+          va a casa del propietario para nada.
+        </li>
+        <li>Desactivado hasta que estén las fotos; si la API responde 409 por las fotos, se enseña su texto.</li>
       </ol>
     </section>
   </body>

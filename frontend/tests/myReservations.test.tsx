@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -555,6 +555,103 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'false',
     );
     expect(screen.queryByRole('region', { name: 'Solicitud elegida' })).toBeNull();
+  });
+
+  // Desde un aviso de la campana (US-06.03, #481): «?solicitud=<id>» abre esa solicitud.
+  // Generado con asistencia de IA (Claude) – pendiente de revisión
+  const FROM_BELL = {
+    sent: [reservation({ id: 'sent', item: { id: 'i1', title: 'Bicicleta de paseo' } })],
+    received: [
+      reservation({ id: 'received' }),
+      reservation({
+        id: 'rejected',
+        item: { id: 'i2', title: 'Escalera plegable' },
+        status: 'rejected',
+      }),
+    ],
+  };
+
+  function mockFresh(data: () => { sent: Reservation[]; received: Reservation[] }) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(data()));
+  }
+
+  it('con «?solicitud» elige esa, y al llegar a otra la cambia y vuelve a pedir la lista', async () => {
+    wideScreen();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    let data = { ...FROM_BELL };
+    const fetchMock = mockFresh(() => data);
+
+    const { router } = renderRoute('/mis-solicitudes?pestana=recibidas&solicitud=rejected');
+
+    expect(await screen.findByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    // Una que aún no estaba en la lista: acaba de llegar.
+    data = {
+      ...FROM_BELL,
+      received: [
+        reservation({ id: 'nueva', item: { id: 'i9', title: 'Proyector Full HD' } }),
+        ...FROM_BELL.received,
+      ],
+    };
+    await act(() => router.navigate('/mis-solicitudes?pestana=recibidas&solicitud=nueva'));
+
+    expect(await screen.findByRole('button', { name: /Proyector Full HD/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('si la solicitud del aviso ya no está, elige la primera, como siempre', async () => {
+    wideScreen();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockFresh(() => FROM_BELL);
+
+    renderRoute('/mis-solicitudes?solicitud=no-existe');
+
+    expect(await screen.findByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('en pantallas estrechas sale desplegada y a la vista, aunque se hubiera plegado', async () => {
+    wideScreen(false);
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockFresh(() => FROM_BELL);
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this.textContent);
+    };
+    const user = userEvent.setup();
+
+    const { router } = renderRoute('/mis-solicitudes?solicitud=rejected');
+
+    const card = () => screen.getByRole('button', { name: /Escalera plegable/ });
+    expect(await screen.findByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]);
+
+    await user.click(card());
+    expect(card()).toHaveAttribute('aria-expanded', 'false');
+    await act(() => router.navigate('/mis-solicitudes?solicitud=rejected'));
+    expect(card()).toHaveAttribute('aria-expanded', 'true');
+
+    // jsdom no lo tiene: se deja como estaba.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 });
 

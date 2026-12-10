@@ -261,6 +261,25 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+  // Solo para el alquiler «En curso» de DEMO_RESERVATIONS (US-09.01, e2e de #512): ningún otro e2e
+  // lo usa. Igual que los de los trabajos del rider: ni en Sant Andreu, ni de Deporte, ni a 4 €/día
+  // o menos, porque los e2e de los filtros cuentan esos resultados.
+  {
+    owner: 2,
+    category: 'Fiestas y eventos',
+    title: 'Carpa plegable 3x3 para fiestas',
+    description:
+      'Carpa de 3 x 3 m con paredes laterales y bolsa de transporte. Se monta en 10 minutos entre dos personas.',
+    dailyPrice: 9,
+    deposit: 50,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 210, 1º 2ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -290,13 +309,24 @@ export interface DemoReservation {
   delivery: DemoDelivery;
   startInDays: number;
   days: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'paid' | 'finished' | 'cancelled';
+  status:
+    | 'pending'
+    | 'accepted'
+    | 'rejected'
+    | 'paid'
+    | 'in_progress'
+    | 'finished'
+    | 'cancelled';
   // El rider aceptado de la demo ya ha aceptado el trabajo (US-05.02, #288). Se asigna al final del
   // seed, después de crear los riders (assignDemoRider).
   riderAssigned?: true;
   // Solo en las canceladas (US-04.05, #308): quién la canceló (índice de usuario) y la penalización
   // que se aplicó. Se guarda como una cancelación hecha por la API: con el pago reembolsado.
   cancellation?: { by: number; penaltyPercent: 0 | 35 | 100 };
+  // El propietario ya ha subido y confirmado las fotos del estado antes de entregar (US-09.02,
+  // #454): sin ellas, ni «Ya tengo el objeto» ni la recogida del rider funcionan. Las pagadas sin
+  // esta marca sirven para enseñar cómo se suben.
+  deliveryPhotos?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -363,6 +393,7 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: 4,
     days: 2,
     status: 'paid',
+    deliveryPhotos: true,
   },
   // Finalizada y sin valorar (US-08.01, #295): ana puede valorarla en la demo.
   {
@@ -382,6 +413,7 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: 3,
     days: 2,
     status: 'paid',
+    deliveryPhotos: true,
   },
   // Pagada con rider y el rider de la demo ya asignado (US-05.02, #288): el rider avanza los pasos
   // y el arrendatario le enseña el código.
@@ -397,8 +429,11 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: 2,
     days: 2,
     status: 'paid',
+    deliveryPhotos: true,
     riderAssigned: true,
   },
+  // Fotos del estado (US-09.02, #454): la tabla de paddle no tiene las fotos de la entrega, así que
+  // marta puede enseñar cómo se suben y se confirman antes de que se cancele en la demo de cancelar.
   // Cancelación (US-04.05, #308). Dos pagadas de jordi a marta (en local, de bruno a ana) que solo
   // usa cancelar, para no pisarse con los e2e del seguimiento (US-05.02), que hacen avanzar la bici
   // y la hidrolimpiadora, ni con el de retirar, que retira la «Máquina de palomitas». La tabla de
@@ -432,6 +467,19 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     days: 2,
     status: 'cancelled',
     cancellation: { by: 1, penaltyPercent: 35 },
+  },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+  // En curso (US-09.01, #456): empezó ayer, bruno (jordi en la demo) ya tiene la carpa y ana (marta)
+  // puede abrir una incidencia desde «Recibidas». Es para el e2e de abrir incidencia (#512): desde
+  // US-09.02 no se puede crear por la API, porque «Ya tengo el objeto» pide las fotos de la entrega
+  // confirmadas. Ningún otro e2e debe usarla. Repetir el seed borra la incidencia y la deja igual.
+  {
+    item: { owner: 2, title: 'Carpa plegable 3x3 para fiestas' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
   },
 ];
 
