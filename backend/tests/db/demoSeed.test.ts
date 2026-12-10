@@ -32,6 +32,7 @@ import { prisma } from '../../src/repositories/prisma.js';
 import { notifyOwnersWithoutRider } from '../../src/services/noRiderService.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
 import { MAX_HOLD_RENTAL_DAYS } from '../../src/services/depositService.js';
+import { canMarkGoodCondition } from '../../src/services/goodConditionService.js';
 import { canOpenIncident } from '../../src/services/incidentService.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
 import { resetDb } from '../helpers/db.js';
@@ -409,6 +410,58 @@ describe('solicitudes de la demo', () => {
     expect(canOpenIncident(again, TODAY)).toBe(true);
   });
 
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 10/12/2026
+  it('deja un alquiler devuelto ayer, sin incidencia y con la fianza cobrada, y es el único en el que el propietario puede marcar «Ha vuelto en buen estado»', async () => {
+    const userIds = await seedWithReservations();
+
+    const reservations = await prisma.reservation.findMany({
+      include: { item: true, delivery: true, payment: true, incident: true },
+    });
+    const markable = reservations.filter((reservation) =>
+      canMarkGoodCondition(reservation, TODAY),
+    );
+    expect(markable).toHaveLength(1);
+    const [rental] = markable;
+    expect(rental.item.title).toBe('Trona de viaje plegable');
+    expect(rental.item.ownerId).toBe(userIds[2]);
+    expect(rental.renterId).toBe(userIds[1]);
+    expect(rental.status).toBe('finished');
+    expect(rental.incident).toBeNull();
+    // Entregada y devuelta el día antes de cargar el seed: dentro de las 48 h.
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: new Date(TODAY.getTime() - 24 * 60 * 60 * 1000),
+    });
+    expect(rental.payment).toMatchObject({
+      status: 'paid',
+      depositStatus: 'collected',
+      rentalReference: null,
+      depositReference: null,
+    });
+  });
+
+  it('repetir el seed vuelve a dejar cobrada la fianza del alquiler devuelto ayer', async () => {
+    const userIds = await seedWithReservations();
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: 'Trona de viaje plegable' } },
+    });
+    // El propietario pulsa «Ha vuelto en buen estado» al probar…
+    await prisma.payment.update({
+      where: { reservationId: rental.id },
+      data: { depositStatus: 'returned' },
+    });
+
+    // …y repetir el seed lo deja como en el catálogo.
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const again = await prisma.reservation.findUniqueOrThrow({
+      where: { id: rental.id },
+      include: { delivery: true, payment: true, incident: true },
+    });
+    expect(again.payment?.depositStatus).toBe('collected');
+    expect(canMarkGoodCondition(again, TODAY)).toBe(true);
+  });
+
   it('hay una reserva pagada de cada modo, con la entrega pendiente, y repetir el seed reinicia el seguimiento', async () => {
     const userIds = await seedWithReservations();
     // Las tres del seguimiento; las pagadas de cancelar (US-04.05) no se tocan aquí.
@@ -633,34 +686,47 @@ describe('solicitudes de la demo', () => {
       include: { payment: true, item: true, incident: true },
     });
     const twoDays = 48 * 60 * 60 * 1000;
+    // Las finalizadas que se acaban de devolver (US-09.05) también tienen pago.
+    const returnedTitles = new Set(
+      DEMO_RESERVATIONS.filter(({ returned }) => returned).map(
+        ({ item }) => item.title,
+      ),
+    );
 
     for (const reservation of reservations) {
       const { payment, item } = reservation;
+      const returned =
+        reservation.status === 'finished' && returnedTitles.has(item.title);
 
       if (
         reservation.status === 'pending' ||
         reservation.status === 'paid' ||
         reservation.status === 'in_progress' ||
+        returned ||
         reservation.status === 'cancelled'
       ) {
         expect(payment?.status).toBe(
-          {
-            pending: 'authorized',
-            paid: 'paid',
-            in_progress: 'paid',
-            cancelled: 'refunded',
-          }[reservation.status],
+          (
+            {
+              pending: 'authorized',
+              paid: 'paid',
+              in_progress: 'paid',
+              finished: 'paid',
+              cancelled: 'refunded',
+            } as Record<string, string>
+          )[reservation.status],
         );
         expect(payment?.rentalAmount.toFixed(2)).toBe(
           reservation.totalPrice.toFixed(2),
         );
         expect(payment?.depositAmount.toFixed(2)).toBe(item.deposit.toFixed(2));
-        // Sin fianza (el carro, 0 €) no hay estado de fianza. La del alquiler en curso ya se cobró.
+        // Sin fianza (el carro, 0 €) no hay estado de fianza. La del alquiler en curso y la del
+        // devuelto ayer ya se cobraron.
         expect(payment?.depositStatus).toBe(
           item.deposit.gte(0.5)
             ? reservation.status === 'cancelled'
               ? 'released'
-              : reservation.status === 'in_progress'
+              : reservation.status === 'in_progress' || returned
                 ? 'collected'
                 : 'pending'
             : null,
