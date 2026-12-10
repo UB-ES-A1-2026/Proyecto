@@ -654,3 +654,147 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 });
+
+describe('Recibidas: pendientes primero (US-04.08, #539)', () => {
+  const titles = (region: HTMLElement) =>
+    within(region)
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '');
+
+  function received() {
+    return [
+      reservation({
+        id: 'fin',
+        item: { id: 'i1', title: 'Objeto terminado' },
+        status: 'finished',
+        createdAt: '2026-12-06T10:00:00Z',
+      }),
+      reservation({
+        id: 'late',
+        item: { id: 'i2', title: 'Pendiente tardia' },
+        expiresAt: '2099-01-03T10:00:00Z',
+      }),
+      reservation({
+        id: 'paid',
+        item: { id: 'i3', title: 'Objeto pagado' },
+        status: 'paid',
+      }),
+      reservation({
+        id: 'soon',
+        item: { id: 'i4', title: 'Pendiente urgente' },
+        expiresAt: '2099-01-02T10:00:00Z',
+      }),
+    ];
+  }
+
+  it('ordena Recibidas y muestra el aviso en plural', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received() });
+    renderRoute('/mis-solicitudes');
+
+    const region = await screen.findByRole('region', { name: 'Recibidas' });
+    const order = titles(region).map((text) =>
+      ['Pendiente urgente', 'Pendiente tardia', 'Objeto pagado', 'Objeto terminado'].findIndex(
+        (title) => text.includes(title),
+      ),
+    );
+    expect(order).toEqual([0, 1, 2, 3]);
+    expect(within(region).getByText('Tienes 2 solicitudes por responder.')).toBeInTheDocument();
+  });
+
+  it('con una pendiente, el aviso va en singular', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received().filter((item) => item.id !== 'late') });
+    renderRoute('/mis-solicitudes');
+
+    expect(await screen.findByText('Tienes 1 solicitud por responder.')).toBeInTheDocument();
+  });
+
+  it('sin pendientes no sale el aviso y Enviadas no lo lleva', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      sent: [reservation({ id: 's', item: { id: 'x', title: 'Enviada pendiente' } })],
+      received: received().filter((item) => item.status !== 'pending'),
+    });
+    renderRoute('/mis-solicitudes');
+
+    await screen.findByRole('region', { name: 'Recibidas' });
+    expect(screen.queryByText(/por responder/)).not.toBeInTheDocument();
+  });
+
+  // Kai, PR #543: en pantalla ancha, al responder la primera el detalle no salta a la siguiente.
+  describe('en pantallas anchas', () => {
+    function wide() {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockImplementation((query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })),
+      );
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('ordena Recibidas y muestra el aviso', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      mockReservations({ sent: [], received: received() });
+      renderRoute('/mis-solicitudes');
+
+      const region = await screen.findByRole('region', { name: 'Recibidas' });
+      const texts = titles(region);
+      expect(texts[0]).toContain('Pendiente urgente');
+      expect(texts[1]).toContain('Pendiente tardia');
+      expect(texts[2]).toContain('Objeto pagado');
+      expect(texts[3]).toContain('Objeto terminado');
+      expect(within(region).getByText('Tienes 2 solicitudes por responder.')).toBeInTheDocument();
+    });
+
+    it('al aceptar la primera pendiente, el detalle sigue en ella y no salta a la siguiente', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      const data = { sent: [], received: received().filter((item) => item.status === 'pending') };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) =>
+        init?.method === 'POST'
+          ? Response.json(reservation({ id: 'soon', status: 'accepted' }))
+          : Response.json(data),
+      );
+      const user = userEvent.setup();
+      renderRoute('/mis-solicitudes');
+
+      const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+      expect(within(detail).getAllByText(/Pendiente urgente/).length).toBeGreaterThan(0);
+      await user.click(within(detail).getByRole('button', { name: 'Aceptar' }));
+
+      expect(await within(detail).findByText('Has aceptado la solicitud.')).toBeInTheDocument();
+      expect(within(detail).getAllByText(/Pendiente urgente/).length).toBeGreaterThan(0);
+      expect(within(detail).queryByText(/Pendiente tardia/)).toBeNull();
+      expect(within(detail).queryByRole('button', { name: 'Aceptar' })).toBeNull();
+    });
+
+    it('«Enviadas» no se reordena', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      mockReservations({
+        sent: [
+          reservation({
+            id: 's1',
+            item: { id: 'a', title: 'Enviada terminada' },
+            status: 'finished',
+          }),
+          reservation({ id: 's2', item: { id: 'b', title: 'Enviada pendiente' } }),
+        ],
+        received: [],
+      });
+      renderRoute('/mis-solicitudes');
+
+      const region = await screen.findByRole('region', { name: 'Enviadas' });
+      const texts = titles(region);
+      expect(texts[0]).toContain('Enviada terminada');
+      expect(texts[1]).toContain('Enviada pendiente');
+    });
+  });
+});
