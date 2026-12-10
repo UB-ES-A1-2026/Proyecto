@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useAuth } from '../context/useAuth';
-import { Icon, type IconName } from '../components/Icon';
+import { HeroMosaic } from '../components/HeroMosaic';
+import { Icon } from '../components/Icon';
 import { categoryIcon } from '../utils/categoryIcons';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { RiderStatusCard } from '../components/RiderStatusCard';
@@ -13,15 +14,6 @@ import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider
 
 const NEWEST_ITEMS_COUNT = 8;
 const MAX_CATEGORIES = 12;
-
-const HERO_ICONS: IconName[] = [
-  'build',
-  'directions_bike',
-  'celebration',
-  'photo_camera',
-  'yard',
-  'devices',
-];
 
 const STEPS: { title: string; text: string }[] = [
   {
@@ -99,13 +91,7 @@ function PublicHome() {
             )}
           </div>
         </div>
-        <div className="home-hero-art" aria-hidden="true">
-          {HERO_ICONS.map((icon) => (
-            <span className="home-hero-tile" key={icon}>
-              <Icon name={icon} />
-            </span>
-          ))}
-        </div>
+        <HeroMosaic />
       </section>
 
       {categories === null ? (
