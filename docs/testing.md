@@ -449,6 +449,18 @@ Los trabajos del seed solo se leen (CP-TRA-02 y CP-TRA-06): ningún caso los ace
 | CP-TRA-07 | (Error) Falla la carga | La primera carga de `GET /api/trabajos` simulada con un error `500` | 1. dani inicia sesión 2. «Reintentar» | «No se han podido cargar los trabajos.» con «Reintentar»; al pulsarlo se cargan los trabajos | `trabajos-rider.spec.ts` · falla la carga |
 | CP-TRA-08 | Sin trabajos | Las dos listas simuladas vacías (en el seed siempre hay trabajos) | 1. dani inicia sesión 2. «Mis trabajos» | «Disponibles (0)» y «No hay trabajos disponibles ahora mismo.»; en «Mis trabajos (0)», «Todavía no has aceptado ningún trabajo.» | `trabajos-rider.spec.ts` · sin trabajos |
 
+### US-03.05 Ver la foto de quien publica en la ficha de un objeto (#453) · S3-T36 (#523)
+
+Datos: el «Taladro percutor Bosch» del seed pertenece a ana y estos casos son solo de lectura. Nadie tiene foto de perfil en el seed y el entorno local/CI no tiene S3, así que la foto se simula en los tests de presentación.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-FPU-01 | 1. Con foto de perfil | Taladro del seed; `owner.photo` y la imagen simulados | 1. Abrir la ficha del taladro | «Publicado por ana» sale con la foto de ana en un círculo con `border-radius: 50%` y `overflow: hidden`; no aparece la inicial | `foto-en-la-ficha.spec.ts` · criterio 1 |
+| CP-FPU-02 | 2. Sin foto de perfil | Taladro del seed con `owner.photo: null` | 1. Abrir la ficha del taladro | En «Publicado por ana», el círculo muestra `A`, tiene `border-radius: 50%` y no contiene ninguna imagen | `foto-en-la-ficha.spec.ts` · criterio 2 |
+| CP-FPU-03 | (Error) La foto no carga | Taladro del seed; `owner.photo` simulada y su petición responde `404` | 1. Abrir la ficha del taladro | Sale `A` en el círculo y nunca una imagen rota | `foto-en-la-ficha.spec.ts` · error |
+| CP-FPU-04 | 3. Datos públicos del propietario | Seed cargado | 1. Consultar `GET /api/objetos/<id>` | `owner` contiene exactamente `id`, `photo` y `username`; `photo` es `null` o texto; el JSON no incluye `email` ni `@rentit.test` | `foto-en-la-ficha.spec.ts` · criterio 3 |
+| CP-FPU-05 | 4. Enlace al perfil público | Seed cargado | 1. Abrir la ficha 2. Pulsar «ana» | Se navega a `/usuarios/<owner.id>` y aparece el `h1` «ana» | `foto-en-la-ficha.spec.ts` · criterio 4 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
