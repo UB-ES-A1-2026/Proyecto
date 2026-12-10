@@ -374,6 +374,13 @@ model Delivery {
   deliveredAt          DateTime?      @map("entregada_en")
   // «He devuelto el objeto»: la reserva pasa a «Finalizada».
   returnedAt           DateTime?      @map("devuelta_en")
+  // Otra entrega (US-05.04, #479). Modos que el propietario ofrece en lugar del rider (`home` o
+  // `pickup_point`); vacío = no hay oferta. US-05.05 (#446) deja elegir uno al arrendatario.
+  offeredModes         DeliveryMode[] @default([]) @map("modos_ofrecidos")
+  // Cuándo los ofreció. No nulo = espera a que el arrendatario elija; el trabajo sale de «Trabajos».
+  offeredAt            DateTime?      @map("oferta_en")
+  // Cuándo se avisó al propietario de que ningún rider aceptó (una sola vez por entrega).
+  noRiderNoticeAt      DateTime?      @map("aviso_sin_rider_en")
   createdAt            DateTime       @default(now()) @map("creada_en")
   // Restrict: las reservas son historial y no se borran; un punto de recogida en uso tampoco.
   reservation          Reservation    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
@@ -474,6 +481,8 @@ enum NotificationType {
   delivery_status   @map("estado_entrega") // la entrega cambia de estado
   rating_received   @map("valoracion_recibida") // a quien valoran
   incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
+  delivery_no_rider @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
+  delivery_offered  @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
 
   @@map("tipo_notificacion")
 }

@@ -14,6 +14,7 @@ export type IconName =
   | 'build'
   | 'cancel'
   | 'category'
+  | 'check'
   | 'celebration'
   | 'check_circle'
   | 'chevron_left'

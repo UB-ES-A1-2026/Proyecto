@@ -49,6 +49,7 @@ describe('toAvailableJob y toMyJob', () => {
       deliveryNeighborhood: 'Eixample',
       deliveryAddress: 'Carrer de Mallorca, 120',
       riderId: 'rider',
+      offeredAt: null,
     };
 
     expect(toAvailableJob(record(delivery))).toEqual({

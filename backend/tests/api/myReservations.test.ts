@@ -91,6 +91,7 @@ describe('GET /api/usuarios/me/reservas', () => {
           createdAt: reservation.createdAt.toISOString(),
           myRating: null,
           receivedRating: null,
+          deliveryOffer: null,
           cancellation: null,
           // US-09.01 (#456): sin incidencia, el arrendatario no la puede abrir y sin pago no hay
           // fianza.

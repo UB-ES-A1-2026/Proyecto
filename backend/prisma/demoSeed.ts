@@ -224,6 +224,10 @@ async function demoDeliveryData(
     onTheWayAt: null,
     deliveredAt: null,
     returnedAt: null,
+    // Sin otra entrega ofrecida ni aviso de «sin rider» (US-05.04, #479): vuelven a salir.
+    offeredModes: [],
+    offeredAt: null,
+    noRiderNoticeAt: null,
   };
 
   switch (delivery.mode) {
@@ -395,6 +399,14 @@ async function upsertDemoReservation(
       })),
     });
   }
+  // El aviso de «sin rider» y el de otra entrega (US-05.04, #479) se vuelven a crear al leer, ya
+  // que la entrega ha vuelto a empezar sin oferta ni aviso.
+  await prisma.notification.deleteMany({
+    where: {
+      reservationId: id,
+      type: { in: ['delivery_no_rider', 'delivery_offered'] },
+    },
+  });
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas

@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
 import type {
+  DeliveryMode,
   DepositStatus,
   IncidentStatus,
   IncidentType,
@@ -16,6 +17,8 @@ import {
 import { canOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
+import { isNoRider } from './noRider.js';
+import { notifyOwnersWithoutRider } from './noRiderService.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
 
 // Una valoración de este alquiler tal como sale en «Mis solicitudes».
@@ -42,14 +45,32 @@ export type MyReservation = ReservationDetail & {
   canOpenIncident: boolean;
   // Estado de la fianza (null sin pago o sin fianza): «held» es «Retenida».
   depositStatus: DepositStatus | null;
+  // Otra entrega que ofrece el propietario en lugar del rider (US-05.04, #306); null si no ha
+  // ofrecido nada. US-05.05 (#446) deja elegir uno de estos modos al arrendatario.
+  deliveryOffer: DeliveryOffer | null;
+};
+
+export interface DeliveryOffer {
+  modes: DeliveryMode[];
+  offeredAt: Date;
+}
+
+// Solo en «Recibidas» (US-05.04): lo que necesita el propietario para ofrecer otra entrega.
+export type ReceivedReservation = MyReservation & {
+  // Aceptada o pagada, por rider, sin rider, sin oferta y a menos de 24 h del inicio.
+  noRider: boolean;
+  // Es el propietario y noRider: enseña «Ofrecer otra entrega».
+  canOfferDelivery: boolean;
+  // El objeto tiene dirección: «Recoger en casa del propietario» se puede marcar.
+  canOfferHome: boolean;
 };
 
 export interface MyReservations {
   sent: MyReservation[];
-  received: MyReservation[];
+  received: ReceivedReservation[];
 }
 
-type ReservationWithRatings = ReservationWithDetail & {
+export type ReservationWithRatings = ReservationWithDetail & {
   ratings: (RatingSummary & { authorId: string })[];
   incident: MyReservation['incident'];
   payment: { depositStatus: DepositStatus | null } | null;
@@ -64,8 +85,16 @@ function toSummary(
   return { score, comment, createdAt };
 }
 
+function toDeliveryOffer(
+  reservation: ReservationWithDetail,
+): DeliveryOffer | null {
+  const { delivery } = reservation;
+  if (!delivery?.offeredAt) return null;
+  return { modes: delivery.offeredModes, offeredAt: delivery.offeredAt };
+}
+
 // El rol decide qué dirección de entrega se ve (US-05.01): la del arrendatario o la del propietario.
-function toMyReservation(
+export function toMyReservation(
   userId: string,
   reservation: ReservationWithRatings,
   viewer: DeliveryViewer,
@@ -81,6 +110,22 @@ function toMyReservation(
     incident,
     canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
     depositStatus: reservation.payment?.depositStatus ?? null,
+    deliveryOffer: toDeliveryOffer(reservation),
+  };
+}
+
+// La solicitud como la ve su propietario en «Recibidas», con lo de US-05.04.
+export function toReceivedReservation(
+  userId: string,
+  reservation: ReservationWithRatings,
+  now: Date,
+): ReceivedReservation {
+  const noRider = isNoRider(reservation, now);
+  return {
+    ...toMyReservation(userId, reservation, 'owner', now),
+    noRider,
+    canOfferDelivery: noRider && reservation.item.owner.id === userId,
+    canOfferHome: Boolean(reservation.item.address?.trim()),
   };
 }
 
@@ -95,6 +140,8 @@ export async function getMyReservations(
   await settleDueDeposits(userId);
   // Y se libera la de las devueltas hace más de 48 h sin incidencia (US-09.01, #456).
   await releaseReturnedDeposits(userId, now);
+  // Aviso de «sin rider» del propietario (US-05.04): de mejor esfuerzo, nunca lanza.
+  await notifyOwnersWithoutRider(userId, now);
 
   const [sent, received] = await Promise.all([
     findReservationsByRenter(userId),
@@ -106,7 +153,7 @@ export async function getMyReservations(
       toMyReservation(userId, reservation, 'renter', now),
     ),
     received: received.map((reservation) =>
-      toMyReservation(userId, reservation, 'owner', now),
+      toReceivedReservation(userId, reservation, now),
     ),
   };
 }
