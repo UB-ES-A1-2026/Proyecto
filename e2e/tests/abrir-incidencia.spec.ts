@@ -271,6 +271,8 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
     expect(await outOfTime.json()).toEqual({
       error: 'Solo se puede abrir una incidencia con el alquiler en curso o en las 48 h siguientes a la devolución.',
     });
+    const paidNow = (await reservations(request, anaToken)).received.find((r) => r.id === paid.id);
+    expect(paidNow).toMatchObject({ canOpenIncident: false, incident: null });
 
     await login(page, ANA);
     await page.goto('/mis-solicitudes');
@@ -318,81 +320,86 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
   });
 
   // Criterios 3, 4 y 6. Cambia la BD: en local, `npm run db:seed` antes de repetirlo.
-  test.describe.configure({ retries: 0 });
-  test('abre la incidencia, retiene la fianza y avisa a bruno', async ({ browser, page, request }) => {
-    const anaToken = await apiToken(request, ANA);
-    const brunoToken = await apiToken(request, BRUNO);
-    const before = await myNotifications(request, brunoToken);
-    const reservation = await carpa(request, anaToken, 'received');
-    const description = `Daño confirmado por el test ${Date.now()}`;
+  test.describe('cambia la BD', () => {
+    test.describe.configure({ retries: 0 });
+    test('abre la incidencia, retiene la fianza y avisa a bruno', async ({ browser, page, request }) => {
+      const anaToken = await apiToken(request, ANA);
+      const brunoToken = await apiToken(request, BRUNO);
+      const before = await myNotifications(request, brunoToken);
+      const reservation = await carpa(request, anaToken, 'received');
+      const description = `Daño confirmado por el test ${Date.now()}`;
 
-    await login(page, ANA);
-    const received = await openCard(page, 'Recibidas', CARPA);
-    await received.getByRole('button', { name: 'Abrir incidencia' }).click();
-    const form = received.locator('form.incident-form');
-    await form.getByRole('radio', { name: 'Daño' }).check();
-    await form.getByLabel('Descripción').fill(description);
-    await form.getByRole('button', { name: 'Abrir incidencia' }).click();
+      await login(page, ANA);
+      const received = await openCard(page, 'Recibidas', CARPA);
+      await received.getByRole('button', { name: 'Abrir incidencia' }).click();
+      const form = received.locator('form.incident-form');
+      await form.getByRole('radio', { name: 'Daño' }).check();
+      await form.getByLabel('Descripción').fill(description);
+      await form.getByRole('button', { name: 'Abrir incidencia' }).click();
 
-    const dialog = page.getByRole('dialog', { name: '¿Abrir una incidencia?' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(CARPA)).toBeVisible();
-    await expect(dialog.getByText(/solicitada por bruno/)).toBeVisible();
-    await expect(dialog.getByText('Tipo: Daño')).toBeVisible();
-    await expect(dialog.getByText(`«${description}»`)).toBeVisible();
-    await expect(
-      dialog.getByText(
-        'La plataforma mediará y la fianza de bruno seguirá retenida hasta que el admin resuelva la incidencia.',
-      ),
-    ).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Volver' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Abrir incidencia' }).click();
+      const dialog = page.getByRole('dialog', { name: '¿Abrir una incidencia?' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(CARPA)).toBeVisible();
+      await expect(dialog.getByText(/solicitada por bruno/)).toBeVisible();
+      await expect(dialog.getByText('Tipo: Daño')).toBeVisible();
+      await expect(dialog.getByText(`«${description}»`)).toBeVisible();
+      await expect(
+        dialog.getByText(
+          'La plataforma mediará y la fianza de bruno seguirá retenida hasta que el admin resuelva la incidencia.',
+        ),
+      ).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Volver' })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Abrir incidencia' }).click();
 
-    await expect(dialog).toHaveCount(0);
-    await expect(received.getByRole('status')).toContainText('Incidencia abierta · Daño');
-    await expect(received.getByRole('status')).toContainText('Fianza: Retenida');
-    await expect(received.getByRole('button', { name: 'Abrir incidencia' })).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
+      await expect(received.getByRole('status')).toContainText('Incidencia abierta · Daño');
+      await expect(received.getByRole('status')).toContainText('Fianza: Retenida');
+      await expect(received.getByRole('button', { name: 'Abrir incidencia' })).toHaveCount(0);
 
-    const reopened = await openCard(page, 'Recibidas', CARPA);
-    await expect(reopened.getByRole('status')).toContainText('Incidencia abierta · Daño');
-    await expect(reopened.getByRole('status')).toContainText('Fianza: Retenida');
+      const reopened = await openCard(page, 'Recibidas', CARPA);
+      await expect(reopened.getByRole('status')).toContainText('Incidencia abierta · Daño');
+      await expect(reopened.getByRole('status')).toContainText('Fianza: Retenida');
 
-    const afterAna = await carpa(request, anaToken, 'received');
-    expect(afterAna.incident).toMatchObject({ type: 'damage' });
-    expect(afterAna.canOpenIncident).toBe(false);
-    expect(['held', 'collected']).toContain(afterAna.depositStatus);
+      const afterAna = await carpa(request, anaToken, 'received');
+      expect(afterAna.incident).toMatchObject({ type: 'damage' });
+      expect(afterAna.canOpenIncident).toBe(false);
+      expect(['held', 'collected']).toContain(afterAna.depositStatus);
 
-    const duplicate = await request.post(`${API_URL}/reservas/${reservation.id}/incidencia`, {
-      headers: auth(anaToken),
-      data: { type: 'damage', description },
+      const duplicate = await request.post(`${API_URL}/reservas/${reservation.id}/incidencia`, {
+        headers: auth(anaToken),
+        data: { type: 'damage', description },
+      });
+      expect(duplicate.status()).toBe(409);
+      expect(await duplicate.json()).toEqual({ error: 'Este alquiler ya tiene una incidencia.' });
+
+      const afterBruno = await myNotifications(request, brunoToken);
+      expect(afterBruno.unreadCount).toBe(before.unreadCount + 1);
+      expect(afterBruno.notifications[0]).toMatchObject({
+        type: 'incident_opened',
+        message: `ana ha abierto una incidencia en el alquiler de ${CARPA}`,
+        reservationId: reservation.id,
+        read: false,
+      });
+
+      const brunoContext = await browser.newContext();
+      const brunoPage = await brunoContext.newPage();
+      await login(brunoPage, BRUNO);
+      await expect(bell(brunoPage)).toHaveAccessibleName(
+        `Notificaciones, ${afterBruno.unreadCount} sin leer`,
+      );
+      await bell(brunoPage).click();
+      const panel = brunoPage.getByRole('region', { name: 'Notificaciones' });
+      await expect(panel).toBeVisible();
+      const first = panel
+        .getByRole('list', { name: 'Nuevas', exact: true })
+        .getByRole('listitem')
+        .first();
+      await expect(first).toContainText(`ana ha abierto una incidencia en el alquiler de ${CARPA}`);
+      await first.getByRole('link').click();
+      await expect(brunoPage).toHaveURL(
+        new RegExp(`/mis-solicitudes\\?pestana=enviadas&solicitud=${reservation.id}$`),
+      );
+      await brunoContext.close();
     });
-    expect(duplicate.status()).toBe(409);
-    expect(await duplicate.json()).toEqual({ error: 'Este alquiler ya tiene una incidencia.' });
-
-    const afterBruno = await myNotifications(request, brunoToken);
-    expect(afterBruno.unreadCount).toBe(before.unreadCount + 1);
-    expect(afterBruno.notifications[0]).toMatchObject({
-      type: 'incident_opened',
-      message: `ana ha abierto una incidencia en el alquiler de ${CARPA}`,
-      reservationId: reservation.id,
-      read: false,
-    });
-
-    const brunoContext = await browser.newContext();
-    const brunoPage = await brunoContext.newPage();
-    await login(brunoPage, BRUNO);
-    await expect(bell(brunoPage)).toHaveAccessibleName(
-      `Notificaciones, ${afterBruno.unreadCount} sin leer`,
-    );
-    await bell(brunoPage).click();
-    const panel = brunoPage.getByRole('region', { name: 'Notificaciones' });
-    await expect(panel).toBeVisible();
-    const first = panel.getByRole('list', { name: 'Nuevas', exact: true }).getByRole('listitem').first();
-    await expect(first).toContainText(`ana ha abierto una incidencia en el alquiler de ${CARPA}`);
-    await first.getByRole('link').click();
-    await expect(brunoPage).toHaveURL(
-      new RegExp(`/mis-solicitudes\\?pestana=enviadas&solicitud=${reservation.id}$`),
-    );
-    await brunoContext.close();
   });
 });
