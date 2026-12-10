@@ -7,6 +7,7 @@ import {
   PaymentDeclinedError,
   PaymentGatewayError,
   PaymentNotFoundError,
+  type DepositOptions,
   type PaymentGateway,
 } from './paymentGatewayTypes.js';
 
@@ -46,6 +47,15 @@ function toAuthorizationStatus(
   return status === 'requires_capture' || status === 'requires_action'
     ? status
     : 'other';
+}
+
+function depositIdempotencyKey(
+  rentalReference: string,
+  options: DepositOptions,
+): string {
+  return options.purpose === 'incident'
+    ? `deposit_incident_${rentalReference}`
+    : `deposit_${rentalReference}`;
 }
 
 function stringOrNull(
@@ -195,6 +205,8 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // la llamada: dentro de las 24 h la clave devuelve el mismo PaymentIntent y no se duplica;
     // pasado ese plazo habría una fianza duplicada (en modo de prueba, sin dinero real).
     // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro.
+    // El cobro por incidencia usa otra clave: si el cobro automático ya se intentó con la misma
+    // y falló, Stripe rechazaría la clave repetida con otros parámetros durante 24 h.
     async authorizeDeposit(rentalReference, amountCents, options) {
       try {
         const rental = await client.paymentIntents.retrieve(rentalReference);
@@ -216,7 +228,7 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
             capture_method: options.capture ? 'automatic' : 'manual',
             metadata: { ...rental.metadata, type: 'deposit' },
           },
-          { idempotencyKey: `deposit_${rentalReference}` },
+          { idempotencyKey: depositIdempotencyKey(rentalReference, options) },
         );
         const expected = options.capture ? 'succeeded' : 'requires_capture';
         if (intent.status !== expected) {
