@@ -197,10 +197,9 @@ erDiagram
     id id PK
     id reserva_id FK,UK
     id abierta_por FK
-    enum tipo "danio | retraso | no_devolucion"
-    texto descripcion
+    enum tipo "danio | retraso_devolucion | no_devolucion"
+    texto descripcion "1 a 2000, no vacía (CHECK)"
     enum estado "abierta | resuelta"
-    texto resolucion
     fecha_hora creada_en
   }
   CONVERSACION {
@@ -349,7 +348,7 @@ Lo que no se ve en el diagrama:
 | `reserva_id` es **único** | Una reserva tiene como mucho un pago: la BD impide **registrar** dos pagos de la misma reserva. Que no se bloquee dinero de más lo evita el backend: comprueba los conflictos antes de llamar a la pasarela y, si la reserva no se llega a guardar, suelta el bloqueo. |
 | Los importes se **copian** de la reserva y del objeto al solicitar | Si el propietario cambia la fianza después, el pago conserva lo que se bloqueó. |
 | `importe_entrega` vale 0 por defecto | Con recogida no hay coste, y hasta que la tabla `entrega` (US-05.01) esté en `develop` tampoco. El importe bloqueado es el total: alquiler + entrega. |
-| `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de hasta 6 días) o se cobra (más de 6 días) el día antes de empezar (T10). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. Al marcar «He devuelto el objeto» (US-05.02), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
+| `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de 1 día) o se cobra (más largo) el día antes de empezar (T10; el límite era de 6 días hasta US-09.01, ver el ADR 0003). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. 48 h después de «He devuelto el objeto» y sin incidencia abierta (US-09.01), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
 | Dos referencias, `referencia_alquiler` y `referencia_fianza`, **únicas** | En Stripe el alquiler y la fianza son dos PaymentIntent distintos, y hacen falta los dos para liberar o reembolsar. Que sean únicas permite encontrar el pago desde un webhook. En los datos de demo valen `null`: son pagos **sin pasarela**, y la T10 no debe llamar a Stripe con ellos: al aceptar o rechazar una solicitud de demo, el pago pasa a «pagado» o «liberado» sin llamar a la pasarela (#343). |
 | `CHECK` en la BD: `importe_alquiler > 0` y los demás `>= 0` | El backend también lo valida, pero así la BD nunca guarda datos imposibles. |
 | Una reserva con pago **no se puede borrar** | El pago es el historial de lo que se bloqueó y se cobró. |
@@ -556,7 +555,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida` | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -573,6 +572,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El rider acepta, recoge, va de camino o entrega | Los dos | «Un rider ha aceptado la entrega de…», «El rider ha recogido…», «… va de camino», «Se ha entregado…» |
 | «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
 | Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
+| Abrir una incidencia (US-09.01) | Arrendatario | «{propietario} ha abierto una incidencia en el alquiler de {objeto}» |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
@@ -624,6 +624,35 @@ Al desplegarlo, las reservas pagadas que ya existan con la entrega pendiente nec
 | `orden` único por reserva y fase | Si se guardan dos fotos a la vez, el índice para a la segunda (409) en lugar de pasar de 5. |
 
 **Datos de demo:** la bici, el cortacésped y la hidrolimpiadora pagadas (las del seguimiento) tienen las fotos de la entrega confirmadas desde el día antes, con las claves de las fotos del propio objeto para que se vean imágenes reales (en local, una clave de ejemplo sin imagen). La «Tabla de paddle surf hinchable» de marta (ana en local), pagada por jordi, no tiene fotos: sirve para enseñar cómo se suben. Repetir el seed vuelve a dejarlas así.
+
+## Tabla `incidencia` y fianza retenida 48 h (Sprint 3 · US-09.01 · #456)
+
+Migración `incidencias`. El propietario abre una incidencia desde «Mis solicitudes» → «Recibidas» con el alquiler `en_curso` o `finalizada` hace menos de 48 h.
+
+| Columna | Qué guarda |
+|---|---|
+| `reserva_id` | La reserva, **única**: una incidencia por alquiler, como prevé el diagrama. `ON DELETE RESTRICT`. |
+| `abierta_por` | Quién la abrió: el propietario (la del arrendatario es US-09.04). |
+| `tipo` | `danio`, `retraso_devolucion` o `no_devolucion` («Daño», «Retraso en la devolución», «No devolución»). |
+| `descripcion` | De 1 a 2000 caracteres, sin espacios en los extremos; `CHECK` de que no está en blanco. |
+| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04, que añadirá la resolución). |
+
+En Prisma es `Incident` (`reservationId`, `openedById`, `type`, `description`, `status`, `createdAt`) con los enums `IncidentType` (`damage`, `late_return`, `no_return`) e `IncidentStatus` (`open`, `resolved`).
+
+**Fianza (cambio del 28/11, decidido por Marc):** «He devuelto el objeto» ya no libera la fianza. Se queda como esté (`retenida`, `cobrada` o `pendiente`) 48 h, el plazo para abrir una incidencia. Pasadas las 48 h sin incidencia abierta, al leer «Mis solicitudes» se libera o se devuelve (`releaseReturnedDeposits`), como la retención del día antes. Con una incidencia abierta no se libera. US-09.05 añadirá «Ha vuelto en buen estado» para liberarla antes. Ver el ADR 0003.
+
+**API** (con sesión; `:id` es el de la reserva):
+- `POST /api/reservas/:id/incidencia` con `{ type: "damage" | "late_return" | "no_return", description }`: `201` con `{ id, type, description, status, createdAt }`.
+- `GET /api/usuarios/me/reservas`: cada solicitud lleva `incident` (`{ id, type, status, createdAt }` o `null`), `canOpenIncident` (solo el propietario, sin incidencia, en plazo y con la fianza sin liberar: las mismas reglas que el `POST`) y `depositStatus` (`held` es «Retenida»).
+
+Errores: **400** sin tipo o con uno desconocido («Elige el tipo de incidencia.», `field: "type"`) o descripción vacía o de más de 2000 («El campo "descripción" no es correcto, revísalo.», `field: "description"`); **401** sin sesión; **403** a quien no es el propietario; **404** si el alquiler no existe; **409** si ya tiene incidencia o está fuera de plazo (antes de empezar, más de 48 h después de devolverlo o con la fianza ya liberada).
+
+| Decisión | Por qué |
+|---|---|
+| Liberar la fianza y abrir una incidencia bloquean la misma fila de `pago` (`SELECT … FOR UPDATE`) | Si las dos cosas pasan a la vez, una espera a la otra: nunca se libera una fianza con una incidencia recién abierta, ni se abre una incidencia sobre una fianza ya liberada. |
+| Sin tarea programada | Como la retención del día antes: se comprueba al leer «Mis solicitudes» (de cualquiera de las dos personas). |
+
+**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas».
 
 ## Qué tablas entran en cada sprint
 
