@@ -52,6 +52,11 @@ export function findReservationsByItemOwner(ownerId: string) {
 export function findMyReservation(id: string) {
   return prisma.reservation.findUniqueOrThrow({
     where: { id },
-    include: { ...reservationDetailInclude, ratings: RATINGS },
+    include: {
+      ...reservationDetailInclude,
+      ratings: RATINGS,
+      incident: INCIDENT,
+      payment: PAYMENT,
+    },
   });
 }

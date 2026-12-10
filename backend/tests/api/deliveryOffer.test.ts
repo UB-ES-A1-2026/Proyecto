@@ -325,7 +325,11 @@ describe('POST /reservas/:id/otra-entrega/ofrecer', () => {
       renter: { id: renter.id, username: 'bruno' },
       delivery: { mode: 'rider' },
       deliveryOffer: { modes: ['home', 'pickup_point'] },
+      // La misma forma que en «Mis solicitudes», también con lo de US-09.01.
+      incident: null,
+      canOpenIncident: false,
     });
+    expect(response.body).toHaveProperty('depositStatus');
     expect(response.body.deliveryOffer.offeredAt).toEqual(expect.any(String));
 
     const delivery = await prisma.delivery.findUniqueOrThrow({
