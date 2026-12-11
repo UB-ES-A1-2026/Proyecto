@@ -76,6 +76,10 @@ Espaciados (`--space-xs` a `--space-3xl`), radios (`--radius-small`, `--radius`,
 
 Son [Material Symbols Rounded](https://fonts.google.com/icons) de Google (licencia Apache 2.0), en SVG dentro de [`frontend/src/assets/icons/`](../frontend/src/assets/icons/). Se usan con el componente `Icon`, que toma el color del texto y es decorativo: el nombre accesible lo pone el texto del botón o del enlace.
 
+### Fotos de la portada
+
+Las seis fotos del mosaico de la portada (US-03.06) están en [`frontend/src/assets/hero/`](../frontend/src/assets/hero/). Se generaron con IA (Higgsfield, modelo `gpt_image_2_6`) para el proyecto el 07/12/2026, sin personas ni marcas, y se pueden usar dentro de Rentit. Detalle en el README de esa carpeta.
+
 ```tsx
 <Icon name="search" size="1.25rem" />
 ```
