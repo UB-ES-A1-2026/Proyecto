@@ -846,3 +846,71 @@ a.admin-row-title:hover {
     justify-content: flex-end;
   }
 }
+
+/* Incidencias (US-11.04) */
+.admin-incident-open {
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.admin-incident {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.admin-incident-title {
+  margin: 0;
+}
+
+.admin-incident p {
+  margin: 0;
+}
+
+.admin-incident-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+.admin-incident-photo {
+  margin: 0;
+}
+
+.admin-incident-photo img {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.admin-incident-photo figcaption,
+.admin-incident-no-photo {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.admin-incident-form {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+
+.admin-incident-warning {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin: 0;
+}
+
+.admin-incident p.admin-incident-text {
+  white-space: pre-wrap;
+}

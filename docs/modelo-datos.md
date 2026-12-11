@@ -204,6 +204,10 @@ erDiagram
     texto descripcion "1 a 2000, no vacía (CHECK)"
     enum estado "abierta | resuelta"
     fecha_hora creada_en
+    enum decision "devolver_arrendatario | dar_propietario, null abierta"
+    texto comentario_resolucion "1 a 1000, no vacío (CHECK)"
+    id resuelta_por FK
+    fecha_hora resuelta_en
   }
   CONVERSACION {
     id id PK
@@ -558,7 +562,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -576,6 +580,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
 | Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
 | Abrir una incidencia (US-09.01) | Arrendatario | «{propietario} ha abierto una incidencia en el alquiler de {objeto}» |
+| Un admin resuelve una incidencia (US-11.04) | Los dos | «Incidencia de {objeto} resuelta: …» con la decisión y el comentario (ver la tabla `incidencia`) |
 
 | Pasan 24 h sin que ningún rider acepte la entrega (US-05.04) | Propietario | «Ningún rider ha aceptado la entrega de {objeto}» (`entrega_sin_rider`) |
 | El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
@@ -643,7 +648,8 @@ Migración `incidencias`. El propietario abre una incidencia desde «Mis solicit
 | `abierta_por` | Quién la abrió: el propietario (la del arrendatario es US-09.04). |
 | `tipo` | `danio`, `retraso_devolucion` o `no_devolucion` («Daño», «Retraso en la devolución», «No devolución»). |
 | `descripcion` | De 1 a 2000 caracteres, sin espacios en los extremos; `CHECK` de que no está en blanco. |
-| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04, que añadirá la resolución). |
+| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04). |
+| `decision`, `comentario_resolucion`, `resuelta_por`, `resuelta_en` | La resolución del admin (US-11.04, #457, migración `resolucion_incidencia`): `devolver_arrendatario` o `dar_propietario`, un comentario de 1 a 1000 caracteres, quién y cuándo. Un `CHECK` obliga a que una resuelta tenga las cuatro y una abierta, ninguna. |
 
 En Prisma es `Incident` (`reservationId`, `openedById`, `type`, `description`, `status`, `createdAt`) con los enums `IncidentType` (`damage`, `late_return`, `no_return`) e `IncidentStatus` (`open`, `resolved`).
 
@@ -660,7 +666,28 @@ Errores: **400** sin tipo o con uno desconocido («Elige el tipo de incidencia.�
 | Liberar la fianza y abrir una incidencia bloquean la misma fila de `pago` (`SELECT … FOR UPDATE`) | Si las dos cosas pasan a la vez, una espera a la otra: nunca se libera una fianza con una incidencia recién abierta, ni se abre una incidencia sobre una fianza ya liberada. |
 | Sin tarea programada | Como la retención del día antes: se comprueba al leer «Mis solicitudes» (de cualquiera de las dos personas). |
 
-**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas».
+**Resolver (US-11.04, #457).** Solo un admin (`assertAdmin` en el servicio); si no, **403** «Solo un admin puede ver y resolver las incidencias.».
+- `GET /api/admin/incidencias`: `{ incidents: [{ id, item, owner, renter, type, createdAt, status }] }`, las abiertas primero y, dentro de cada estado, la más nueva arriba.
+- `GET /api/admin/incidencias/:id`: además, `description`, `photos: { delivery, return }` (`{ id, url, createdAt }`; `url` es `null` sin almacenamiento) y `resolution` (`{ decision, comment, resolvedAt }` o `null`).
+- `POST /api/admin/incidencias/:id/resolver` con `{ decision: "refund_renter" | "pay_owner", comment }`: devuelve el detalle actualizado. Errores: **400** («Elige qué pasa con la fianza.», «Explica la decisión.»), **404**, **409** «Esta incidencia ya está resuelta.» y **502** «No se ha podido mover la fianza. Inténtalo de nuevo.» (no cambia nada).
+
+| Fianza | Devolver al arrendatario | Dar al propietario |
+|---|---|---|
+| `retenida` | Se suelta: `liberada` | Se cobra lo bloqueado: `ejecutada` |
+| `cobrada` | Se reembolsa: `devuelta` | Ya está cobrada: `ejecutada` |
+| `pendiente` (no se llegó a retener) | `liberada` | Se cobra ahora con la tarjeta del alquiler: `ejecutada` |
+| Sin fianza, o ya liberada, devuelta o ejecutada | No cambia | No cambia |
+
+Todo va en una transacción que bloquea la misma fila de `pago`: o se resuelve y se mueve la fianza, o no cambia nada; si dos admins resuelven a la vez, gana uno. Como en el resto de la app, «dar la fianza al propietario» la cobra y queda registrada como `ejecutada`; no hay una transferencia al propietario (Stripe en modo de prueba). Los pagos de demo, sin referencia, no llaman a la pasarela.
+
+**Aviso al resolver (campana, US-06.03; migración `aviso_incidencia_resuelta`):** después de resolverla y mover la fianza, las dos personas reciben un aviso de tipo `incidencia_resuelta` con la decisión y el comentario del admin. Si el aviso falla, la resolución no se deshace. Si la pasarela falla (502) o ya estaba resuelta (409), no se avisa a nadie. El mensaje cabe en `mensaje` (300 caracteres): si el comentario es largo, se recorta con «…».
+
+| Decisión | Propietario | Arrendatario |
+|---|---|---|
+| `devolver_arrendatario` | «Incidencia de {objeto} resuelta: la fianza se devuelve a {arrendatario}. «{comentario}»» | «Incidencia de {objeto} resuelta: te devolvemos la fianza. «{comentario}»» |
+| `dar_propietario` | «Incidencia de {objeto} resuelta: la fianza es para ti. «{comentario}»» | «Incidencia de {objeto} resuelta: la fianza es para {propietario}. «{comentario}»» |
+
+**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas». Para resolver, la «Máquina de palomitas» finalizada de jordi (bruno en local), alquilada por laura (ana en local), está devuelta desde ayer y con una incidencia abierta y la fianza cobrada; repetir el seed la vuelve a abrir.
 
 ## Otra entrega si ningún rider acepta (Sprint 3 · US-05.04 · #479)
 

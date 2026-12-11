@@ -248,3 +248,50 @@ export function deliveryNotChosen(
     },
   ];
 }
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
+// A las dos personas: un admin resuelve la incidencia (US-11.04, #450, tarea #457), con la decisión
+// sobre la fianza y su comentario. El mensaje cabe en `mensaje` (varchar 300): si el comentario es
+// largo, se recorta con «…».
+export const MAX_NOTICE_LENGTH = 300;
+
+// Recorta por caracteres (no por unidades UTF-16), para no partir un emoji ni pasar del límite de
+// la columna, que cuenta caracteres.
+function withComment(prefix: string, comment: string): string {
+  const room = MAX_NOTICE_LENGTH - Array.from(prefix).length - 2;
+  const chars = Array.from(comment);
+  const quoted =
+    chars.length <= room ? comment : `${chars.slice(0, room - 1).join('')}…`;
+  return `${prefix}«${quoted}»`;
+}
+
+export function incidentResolved(
+  reservation: NoticeReservation,
+  decision: 'refund_renter' | 'pay_owner',
+  comment: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const owner = item.owner;
+  const start = `Incidencia de ${item.title} resuelta: `;
+  const [toOwner, toRenter] =
+    decision === 'refund_renter'
+      ? [
+          `la fianza se devuelve a ${renter.username}. `,
+          'te devolvemos la fianza. ',
+        ]
+      : ['la fianza es para ti. ', `la fianza es para ${owner.username}. `];
+  return [
+    {
+      userId: owner.id,
+      type: 'incident_resolved',
+      message: withComment(start + toOwner, comment),
+      reservationId: id,
+    },
+    {
+      userId: renter.id,
+      type: 'incident_resolved',
+      message: withComment(start + toRenter, comment),
+      reservationId: id,
+    },
+  ];
+}
