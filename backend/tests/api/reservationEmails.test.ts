@@ -7,6 +7,7 @@ import { capture, release } from '../../src/services/paymentGateway.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
 import { createTestReservation } from '../helpers/reservations.js';
+import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 
 // La pasarela de correo, espiada: así se comprueba a quién se escribe y con qué asunto.
@@ -61,8 +62,8 @@ async function setUp(status: 'pending' | 'paid' | 'in_progress') {
   });
   const reservation = await createTestReservation(item.id, renter.id, {
     status,
-    startDate: '2026-12-08',
-    endDate: '2026-12-10',
+    startDate: '2036-12-08',
+    endDate: '2036-12-10',
   });
   if (status !== 'pending') {
     await prisma.reservation.update({
@@ -77,6 +78,8 @@ async function setUp(status: 'pending' | 'paid' | 'in_progress') {
         },
       },
     });
+    // Sin las fotos de la entrega confirmadas no se entrega ni se recoge (US-09.02).
+    await confirmDeliveryPhotos(reservation.id, owner.id);
   }
   return {
     reservation,
@@ -324,6 +327,33 @@ describe('entrega del rider', () => {
 });
 
 describe('«He devuelto el objeto»', () => {
+  // Desde US-09.01, devolver ya no mueve la fianza (se queda 48 h por si hay incidencia), así que
+  // aquí ya no hay 502 de Stripe: con la fianza retenida también responde 200 y escribe una vez.
+  it('con la fianza retenida no la libera y escribe una vez al propietario', async () => {
+    const { reservation, renterToken } = await setUp('in_progress');
+    await prisma.payment.create({
+      data: {
+        reservationId: reservation.id,
+        rentalAmount: 15,
+        depositAmount: 30,
+        status: 'paid',
+        depositStatus: 'held',
+        depositReference: 'pi_fianza',
+        rentalReference: 'pi_alquiler',
+      },
+    });
+
+    const response = await post(
+      `/api/entregas/${reservation.id}/devuelta`,
+      renterToken,
+    );
+
+    expect(response.status).toBe(200);
+    expect(release).not.toHaveBeenCalled();
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    expect(sendMailMock.mock.calls[0]?.[0]).toMatchObject({ kind: 'returned' });
+  });
+
   it('escribe una vez al propietario', async () => {
     const { reservation, renterToken } = await setUp('in_progress');
 
@@ -422,7 +452,7 @@ describe('cuando la acción no llega a completarse no se escribe a nadie', () =>
     const competitor = await createTestReservation(
       reservation.itemId,
       carla.id,
-      { startDate: '2026-12-09', endDate: '2026-12-11' },
+      { startDate: '2036-12-09', endDate: '2036-12-11' },
     );
 
     const response = await post(
@@ -437,32 +467,6 @@ describe('cuando la acción no llega a completarse no se escribe a nadie', () =>
     expect(rejected.status).toBe('rejected');
     expect(sendMailMock).toHaveBeenCalledTimes(1);
     expect(sendMailMock.mock.calls[0]?.[0].to).toBe('bruno@rentit.test');
-  });
-
-  it('«He devuelto el objeto» con la fianza sin liberar (502) no escribe', async () => {
-    const { reservation, renterToken } = await setUp('in_progress');
-    await prisma.payment.create({
-      data: {
-        reservationId: reservation.id,
-        rentalAmount: 15,
-        depositAmount: 30,
-        status: 'paid',
-        depositStatus: 'held',
-        depositReference: 'pi_fianza',
-        rentalReference: 'pi_alquiler',
-      },
-    });
-    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    const response = await post(
-      `/api/entregas/${reservation.id}/devuelta`,
-      renterToken,
-    );
-
-    expect(response.status).toBe(502);
-    expect(sendMailMock).not.toHaveBeenCalled();
-    error.mockRestore();
   });
 
   it('«Ya tengo el objeto» con rider (409) no escribe', async () => {
