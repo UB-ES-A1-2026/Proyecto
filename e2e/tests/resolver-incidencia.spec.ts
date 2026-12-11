@@ -233,6 +233,8 @@ test.describe('US-11.04 Resolver una incidencia desde el panel', () => {
     expect(detail.description).toBe('La máquina ha vuelto con la tapa rota y no cierra.');
     expect(detail.resolution).toBeNull();
     expect(detail.photos.delivery.length).toBeGreaterThan(0);
+    // Desde la US-09.03 la palomitas del seed también tiene confirmadas las fotos de la devolución.
+    expect(detail.photos.return.length).toBeGreaterThan(0);
 
     await login(page, ADMIN);
     await openPopcorn(page, summary.id);
@@ -247,7 +249,10 @@ test.describe('US-11.04 Resolver una incidencia desde el panel', () => {
     await expect(article.locator('.admin-incident-photos')).toContainText(
       `Entrega · ${await formatDateTime(page, detail.photos.delivery[0].createdAt)}`,
     );
-    await expect(article.getByText('Sin foto de la devolución.')).toBeVisible();
+    await expect(article.locator('.admin-incident-photos')).toContainText(
+      `Devolución · ${await formatDateTime(page, detail.photos.return[0].createdAt)}`,
+    );
+    await expect(article.getByText('Sin foto de la devolución.')).toHaveCount(0);
 
     const group = article.getByRole('group', { name: 'Decisión sobre la fianza' });
     await expect(
