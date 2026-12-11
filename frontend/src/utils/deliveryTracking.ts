@@ -99,6 +99,23 @@ export function formatStepTime(iso: string): string {
   return stepTimeFormatter.format(new Date(iso));
 }
 
+// Plazo tras «He devuelto el objeto» para las fotos de la devolución (US-09.03, #498): el mismo en que
+// se puede abrir una incidencia. Generado con asistencia de IA (Claude) – pendiente de revisión
+const RETURN_REVIEW_MS = 48 * 60 * 60 * 1000;
+
+// Cuándo acaba; null si el objeto no se ha devuelto.
+export function returnDeadline({ history }: Pick<DeliveryTracking, 'history'>): string | null {
+  const returnedAt = history.find(({ status }) => status === 'finished')?.at;
+  return returnedAt ? new Date(Date.parse(returnedAt) + RETURN_REVIEW_MS).toISOString() : null;
+}
+
+export function isReturnOpen(tracking: DeliveryTracking, now: number): boolean {
+  const deadline = returnDeadline(tracking);
+  return (
+    tracking.reservationStatus === 'finished' && deadline !== null && now < Date.parse(deadline)
+  );
+}
+
 // «482193» → «482 193»: se lee mejor en voz alta al rider.
 export function formatDeliveryCode(code: string): string {
   return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;

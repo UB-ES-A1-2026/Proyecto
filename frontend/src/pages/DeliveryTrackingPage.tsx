@@ -1,9 +1,9 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { DeliveryPhotos } from '../components/DeliveryPhotos';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { StatePhotos } from '../components/StatePhotos';
 import { useAuth } from '../context/useAuth';
 import { useLiveRefresh, type LiveStatus } from '../hooks/useLiveRefresh';
 import { ApiError } from '../services/apiClient';
@@ -24,6 +24,7 @@ import {
   formatDeliveryCode,
   formatStepTime,
   isDelivered,
+  isReturnOpen,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
   STEP_LABELS,
@@ -42,7 +43,12 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'error'; message: string }
-  | { status: 'success'; tracking: DeliveryTracking };
+  // returnOpen: si aún se pueden subir las fotos de la devolución (US-09.03, #498).
+  | { status: 'success'; tracking: DeliveryTracking; returnOpen: boolean };
+
+function loaded(tracking: DeliveryTracking): LoadState {
+  return { status: 'success', tracking, returnOpen: isReturnOpen(tracking, Date.now()) };
+}
 
 type RenterAction = 'received' | 'returned';
 
@@ -126,7 +132,7 @@ export function DeliveryTrackingPage() {
     const request = ++lastRequest.current;
     getDeliveryTracking(token, id)
       .then((tracking) => {
-        if (request === lastRequest.current) setState({ status: 'success', tracking });
+        if (request === lastRequest.current) setState(loaded(tracking));
       })
       .catch((requestError: unknown) => {
         if (request !== lastRequest.current) return;
@@ -164,14 +170,16 @@ export function DeliveryTrackingPage() {
   );
 
   const tracking = state.status === 'success' ? state.tracking : null;
+  const returnOpen = state.status === 'success' && state.returnOpen;
   const liveStatus = useLiveRefresh({
     token,
     refresh: load,
     isRelevant,
     onUnauthorized: clearSession,
-    // Con el alquiler finalizado o cancelado ya no puede cambiar nada.
+    // Cancelado ya no puede cambiar nada. Finalizado, solo las fotos de la devolución, en su plazo.
     enabled:
-      tracking?.reservationStatus !== 'finished' && tracking?.reservationStatus !== 'cancelled',
+      (tracking?.reservationStatus !== 'finished' || returnOpen) &&
+      tracking?.reservationStatus !== 'cancelled',
   });
 
   async function runAction(action: () => Promise<DeliveryTracking>, successMessage?: string) {
@@ -183,7 +191,7 @@ export function DeliveryTrackingPage() {
     try {
       const updated = await action();
       lastRequest.current += 1;
-      setState({ status: 'success', tracking: updated });
+      setState(loaded(updated));
       setCode('');
       setCodeError(null);
       if (successMessage) setSuccess(successMessage);
@@ -358,15 +366,7 @@ export function DeliveryTrackingPage() {
         <StepList steps={steps} />
 
         {current.role !== 'rider' && (
-          <DeliveryPhotos
-            reservationId={id}
-            role={current.role}
-            mode={current.mode}
-            owner={current.owner.username}
-            renter={current.renter.username}
-            photosConfirmed={current.deliveryPhotosConfirmed}
-            onConfirmed={load}
-          />
+          <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}
@@ -490,7 +490,9 @@ export function DeliveryTrackingPage() {
         )}
       </div>
 
-      {current.reservationStatus !== 'finished' && <LiveIndicator status={liveStatus} />}
+      {(current.reservationStatus !== 'finished' || returnOpen) && (
+        <LiveIndicator status={liveStatus} />
+      )}
 
       {dialog && dialogTexts && (
         <Modal title={dialogTexts.title} onClose={() => !submitting && setDialog(null)}>

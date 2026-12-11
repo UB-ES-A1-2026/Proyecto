@@ -8,8 +8,8 @@ import {
 } from '../controllers/statePhotoController.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
 
-// Fotos del estado del objeto (US-09.02, #454; ADR 0002). :id es el de la reserva y :fase,
-// «entrega» (US-09.03 añadirá «devolucion»).
+// Fotos del estado del objeto (US-09.02, #454; US-09.03, #455; ADR 0002). :id es el de la reserva y
+// :fase, «entrega» o «devolucion».
 export const statePhotoRoutes = Router();
 
 statePhotoRoutes.get('/entregas/:id/fotos', requireAuth, getStatePhotos);

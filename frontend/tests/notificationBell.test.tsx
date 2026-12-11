@@ -40,6 +40,8 @@ const READ = notification({
   read: true,
 });
 
+const NO_PHOTOS = { photos: [], confirmedAt: null, canEdit: false };
+
 // Simula la API: las notificaciones, el canal y las pantallas a las que llevan.
 function mockApi(
   list: () => MyNotifications | Response,
@@ -54,6 +56,8 @@ function mockApi(
       const reply = list();
       return reply instanceof Response ? reply : Response.json(reply);
     }
+    // «Ver entrega» también pide las fotos del estado (US-09.02 y US-09.03): aquí, ninguna.
+    if (url.includes('/fotos')) return Response.json({ delivery: NO_PHOTOS });
     if (url.includes('/entregas/')) return Response.json(apiTracking(tracking()));
     return Response.json({ sent: [], received: [] });
   });

@@ -15,6 +15,8 @@ export function findReservationForTracking(reservationId: string) {
       deliveryMode: true,
       startDate: true,
       endDate: true,
+      // Para las fotos de la devolución (US-09.03): con la fianza ya resuelta no se suben más.
+      payment: { select: { depositStatus: true } },
       renter: { select: { id: true, username: true } },
       item: {
         select: {

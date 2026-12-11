@@ -311,6 +311,7 @@ async function upsertDemoReservation(
     | 'status'
     | 'cancellation'
     | 'deliveryPhotos'
+    | 'returnPhotos'
   >,
   today: Date,
   cancelledById?: string,
@@ -364,6 +365,12 @@ async function upsertDemoReservation(
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
     }),
+    // Ya entregada y devuelta (US-09.03, #455).
+    ...(reservation.returnPhotos && {
+      status: 'delivered' as const,
+      deliveredAt: data.startDate,
+      returnedAt: new Date(today.getTime() - DAY_MS),
+    }),
   };
   // Repetir el seed vuelve a dejar abrible la incidencia del alquiler en curso (e2e de #512). La
   // incidencia no se borra con la reserva (onDelete: Restrict), así que se borra aquí antes.
@@ -387,21 +394,38 @@ async function upsertDemoReservation(
       take: 2,
       select: { key: true },
     });
-    const keys = itemPhotos.length
-      ? itemPhotos.map(({ key }) => key)
-      : [`reservas/${id}/entrega/demo.jpg`];
+    const keys = itemPhotos.map(({ key }) => key);
+    // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
+    const returnKey = reservation.returnPhotos && keys.splice(1)[0];
+    // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.
+    const uploadedAt = new Date(today.getTime() - DAY_MS);
+    const deliveryAt = reservation.returnPhotos ? data.startDate : uploadedAt;
     await prisma.statePhoto.createMany({
-      data: keys.map((key, index) => ({
-        reservationId: id,
-        uploadedById: ownerId,
-        phase: 'delivery' as const,
-        key,
-        order: index + 1,
-        // Las subió el día antes de cargar el seed.
-        createdAt: new Date(today.getTime() - DAY_MS),
-        confirmedAt: new Date(today.getTime() - DAY_MS),
-      })),
+      data: (keys.length ? keys : [`reservas/${id}/entrega/demo.jpg`]).map(
+        (key, index) => ({
+          reservationId: id,
+          uploadedById: ownerId,
+          phase: 'delivery' as const,
+          key,
+          order: index + 1,
+          createdAt: deliveryAt,
+          confirmedAt: deliveryAt,
+        }),
+      ),
     });
+    if (reservation.returnPhotos) {
+      await prisma.statePhoto.create({
+        data: {
+          reservationId: id,
+          uploadedById: ownerId,
+          phase: 'return',
+          key: returnKey ?? `reservas/${id}/devolucion/demo.jpg`,
+          order: 1,
+          createdAt: uploadedAt,
+          confirmedAt: uploadedAt,
+        },
+      });
+    }
   }
   // El aviso de «sin rider» y el de otra entrega (US-05.04, #479) se vuelven a crear al leer, ya
   // que la entrega ha vuelto a empezar sin oferta ni aviso.
