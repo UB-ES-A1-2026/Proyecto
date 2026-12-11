@@ -190,12 +190,14 @@ export async function getMyReservations(
 }
 
 // Una solicitud recibida con la misma forma que en «Mis solicitudes», para devolverla actualizada
-// después de una acción del propietario (US-09.05, #477). null si no es de un objeto suyo.
+// después de una acción del propietario (US-09.05, #477). null si no es de un objeto suyo. Lleva
+// también los campos de «Recibidas» de la US-05.04 (noRider, canOfferDelivery, canOfferHome), porque
+// la tarjeta se sustituye por esta respuesta.
 export async function getReceivedReservation(
   ownerId: string,
   reservationId: string,
   now: Date = new Date(),
-): Promise<MyReservation | null> {
+): Promise<ReceivedReservation | null> {
   const reservation = await findReceivedReservation(ownerId, reservationId);
-  return reservation && toMyReservation(ownerId, reservation, 'owner', now);
+  return reservation && toReceivedReservation(ownerId, reservation, now);
 }
