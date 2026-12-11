@@ -16,6 +16,7 @@ import {
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
+  upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
 } from './demoSeed.js';
 
@@ -57,6 +58,12 @@ async function main(): Promise<void> {
     [anaId, brunoId, anaId],
     neighbourIds,
   );
+  // Una reserva con otra entrega ya ofrecida, de vecino4 a ana (US-05.05, #480).
+  const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+  );
 
   // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
   // Cuatro cuentas de rider (US-10.03, US-11.03 y US-10.01): carla pendiente, dani y oscar
@@ -66,7 +73,7 @@ async function main(): Promise<void> {
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
 
   console.info(
-    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs} solicitudes`,
+    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
   );
 }
 

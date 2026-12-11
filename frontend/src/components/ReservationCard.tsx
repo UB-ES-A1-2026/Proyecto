@@ -13,6 +13,7 @@ import {
   type Reservation,
   type ReservationStatus,
 } from '../services/reservationService';
+import { TRACKABLE_STATUSES } from '../utils/deliveryChoice';
 import { getDeliveryOfferState } from '../utils/deliveryOffer';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
@@ -63,9 +64,6 @@ const statusStyles: Record<ReservationStatus, StatusStyle> = {
   in_progress: { badge: 'badge-success', icon: 'swap_horiz' },
   finished: { badge: 'badge-neutral', icon: 'task_alt' },
 };
-
-// «Ver entrega» (US-05.02): solo con el alquiler pagado, en curso o finalizado.
-const TRACKABLE_STATUSES: ReservationStatus[] = ['paid', 'in_progress', 'finished'];
 
 const UNKNOWN_STATUS_STYLE: StatusStyle = { badge: 'badge-neutral', icon: 'info' };
 
@@ -215,7 +213,8 @@ function ReservationSummary({
   reservation: Reservation;
   status: string;
   badge: string;
-  // Algo que hacer en la solicitud (US-05.04): «Sin rider» o «Esperando elección».
+  // Algo que hacer en la solicitud: «Sin rider» o «Esperando elección» (US-05.04) y «Elige otra
+  // entrega» (US-05.05).
   actionChip?: { label: string; tone: 'accent' | 'neutral' } | null;
 }) {
   return (
@@ -253,6 +252,7 @@ export function ReservationCard({
   selected = false,
   onSelect,
   deliveryOffer,
+  hideTrackLink = false,
   requested = false,
 }: {
   reservation: Reservation;
@@ -268,6 +268,8 @@ export function ReservationCard({
   onSelect?: () => void;
   // Línea de tiempo y aviso de «otra entrega» (US-05.04, #509), encima de los datos.
   deliveryOffer?: ReactNode;
+  // El resumen de «otra entrega» ya lleva su «Ver entrega» (US-05.05, #510).
+  hideTrackLink?: boolean;
   // La del aviso de la campana (US-06.03, #481): sale desplegada y a la vista.
   requested?: boolean;
 }) {
@@ -300,12 +302,17 @@ export function ReservationCard({
   const statusStyle = statusStyles[reservation.status as ReservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const requester = role === 'sent' ? reservation.owner.username : reservation.renter.username;
   const offerState = role === 'received' ? getDeliveryOfferState(reservation) : null;
+  // El arrendatario tiene que elegir otra entrega (US-05.05, #510).
+  const mustChoose =
+    role === 'sent' && Boolean(reservation.canChooseDelivery && reservation.deliveryOffer);
   const actionChip =
     offerState === 'notice'
       ? ({ label: 'Sin rider', tone: 'accent' } as const)
       : offerState === 'waiting'
         ? ({ label: 'Esperando elección', tone: 'neutral' } as const)
-        : null;
+        : mustChoose
+          ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
+          : null;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
 
   return (
@@ -392,7 +399,7 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
-              {TRACKABLE_STATUSES.includes(reservation.status) && (
+              {!hideTrackLink && TRACKABLE_STATUSES.includes(reservation.status) && (
                 <Link
                   to={`/entregas/${reservation.id}`}
                   className="button-secondary reservation-track"

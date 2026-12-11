@@ -78,6 +78,9 @@ export type Reservation = {
   canOfferHome?: boolean;
   // Otra entrega que ofrece el propietario, o null si no ha ofrecido nada.
   deliveryOffer?: DeliveryOffer | null;
+  // Solo en «Enviadas» (US-05.05, #480): es el arrendatario, hay una oferta sin elegir y la
+  // reserva aún no ha empezado: enseña «Elegir otra entrega».
+  canChooseDelivery?: boolean;
   // US-09.01 (#456). Opcionales hasta que el backend (PR #461) los envíe. La incidencia del
   // alquiler o null; si quien mira puede pulsar «Abrir incidencia» (solo el propietario); y la
   // fianza (null sin pago o sin fianza).
@@ -91,6 +94,9 @@ export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
 export type DeliveryOffer = {
   modes: OfferableMode[];
   offeredAt: string;
+  // Tarifa del rider devuelta al elegir (texto con 2 decimales); null si aún no se ha elegido o no
+  // había nada que devolver.
+  refundedDeliveryAmount?: string | null;
 };
 
 export type Rating = {

@@ -198,3 +198,53 @@ export function deliveryOffered(
     },
   ];
 }
+
+// Cómo se dice cada modo que se puede elegir en los avisos al propietario.
+const CHOSEN_MODE_LABEL = {
+  home: 'recogida en tu domicilio',
+  pickup_point: 'punto de recogida',
+} as const;
+
+// Al propietario: el arrendatario ha elegido una de las otras entregas (US-05.05, #446).
+export function deliveryChosen(
+  reservation: NoticeReservation,
+  mode: keyof typeof CHOSEN_MODE_LABEL,
+  pointName?: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const chosen =
+    mode === 'pickup_point' && pointName
+      ? `el punto de recogida ${pointName}`
+      : CHOSEN_MODE_LABEL[mode];
+  return [
+    {
+      userId: item.owner.id,
+      type: 'delivery_chosen',
+      message: `${renter.username} ha elegido ${chosen} para ${item.title}.`,
+      reservationId: id,
+    },
+  ];
+}
+
+// A los dos: la reserva se ha cancelado porque el arrendatario no ha elegido la otra entrega antes
+// del inicio, y se le devuelve todo (US-05.05, #446).
+export function deliveryNotChosen(
+  reservation: NoticeReservation,
+  refunded: boolean,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'delivery_not_chosen',
+      message: `Se ha cancelado tu solicitud de ${item.title} porque no elegiste la entrega.${refunded ? ' Te hemos devuelto todo.' : ''}`,
+      reservationId: id,
+    },
+    {
+      userId: item.owner.id,
+      type: 'delivery_not_chosen',
+      message: `Se ha cancelado la solicitud de ${item.title} porque ${renter.username} no ha elegido la entrega.`,
+      reservationId: id,
+    },
+  ];
+}

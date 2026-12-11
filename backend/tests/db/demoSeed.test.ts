@@ -4,6 +4,7 @@ import {
   DEMO_DEMAND_ITEM,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
+  DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
   DEMO_RIDER_JOBS,
 } from '../../prisma/demoData.js';
@@ -20,6 +21,7 @@ import {
   upsertDemoItems,
   upsertDemoModerations,
   upsertDemoNotifications,
+  upsertDemoOfferedDeliveries,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
@@ -1182,5 +1184,121 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     await expect(upsertDemoRiderJobs(prisma, ownerIds, [])).rejects.toThrow(
       'Faltan usuarios para el trabajo de rider',
     );
+  });
+});
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 04/12/2026
+describe('upsertDemoOfferedDeliveries (US-05.05, #480)', () => {
+  const TODAY = new Date('2026-11-21T12:00:00.000Z');
+
+  async function seedOffered() {
+    const ownerIds = await seedDemo();
+    const neighbourIds = await upsertUsers(
+      prisma,
+      demandNeighbours('demo.rentit.test'),
+      DEMO_PASSWORD,
+      4,
+    );
+    await upsertDemoOfferedDeliveries(prisma, ownerIds, neighbourIds, TODAY);
+    return { ownerIds, neighbourIds };
+  }
+
+  function offeredReservation() {
+    return prisma.reservation.findFirstOrThrow({
+      where: { item: { title: DEMO_OFFERED_DELIVERIES[0]!.item.title } },
+      include: { item: true, delivery: true, payment: true },
+    });
+  }
+
+  it('deja una reserva pagada, por rider, sin rider y con la otra entrega ofrecida', async () => {
+    const { ownerIds, neighbourIds } = await seedOffered();
+    const demo = DEMO_OFFERED_DELIVERIES[0]!;
+
+    const reservation = await offeredReservation();
+
+    expect(reservation).toMatchObject({
+      status: 'paid',
+      deliveryMode: 'rider',
+      renterId: neighbourIds[demo.neighbour],
+    });
+    expect(reservation.item.ownerId).toBe(ownerIds[demo.item.owner]);
+    expect(reservation.delivery).toMatchObject({
+      offeredModes: ['home', 'pickup_point'],
+      riderId: null,
+      status: 'pending',
+    });
+    expect(reservation.delivery?.offeredAt).not.toBeNull();
+    expect(reservation.payment?.deliveryAmount.gt(0)).toBe(true);
+    expect(
+      await prisma.notification.findMany({
+        where: { userId: reservation.renterId, type: 'delivery_offered' },
+        select: { message: true },
+      }),
+    ).toEqual([
+      {
+        message: expect.stringContaining(
+          'te ofrece otra entrega para Proyector',
+        ),
+      },
+    ]);
+  });
+
+  it('repetir el seed no duplica nada y deshace lo elegido o cancelado al probar', async () => {
+    const { ownerIds, neighbourIds } = await seedOffered();
+    const before = await offeredReservation();
+    await prisma.reservation.update({
+      where: { id: before.id },
+      data: {
+        status: 'cancelled',
+        cancellationReason: 'delivery_not_chosen',
+        deliveryMode: 'home',
+      },
+    });
+    await prisma.delivery.update({
+      where: { reservationId: before.id },
+      data: { offeredModes: [], offeredAt: null },
+    });
+    await prisma.notification.create({
+      data: {
+        userId: before.renterId,
+        reservationId: before.id,
+        type: 'delivery_not_chosen',
+        message: 'x',
+      },
+    });
+
+    await upsertDemoOfferedDeliveries(prisma, ownerIds, neighbourIds, TODAY);
+
+    const after = await offeredReservation();
+    expect(after.id).toBe(before.id);
+    expect(after).toMatchObject({
+      status: 'paid',
+      deliveryMode: 'rider',
+      cancellationReason: null,
+    });
+    expect(after.delivery?.offeredModes).toEqual(['home', 'pickup_point']);
+    expect(
+      await prisma.notification.count({
+        where: { reservationId: before.id },
+      }),
+    ).toBe(1);
+  });
+
+  it('usa un objeto que no tiene ninguna otra reserva de la demo', async () => {
+    await seedOffered();
+
+    expect(
+      await prisma.reservation.count({
+        where: { item: { title: DEMO_OFFERED_DELIVERIES[0]!.item.title } },
+      }),
+    ).toBe(1);
+  });
+
+  it('falla con un mensaje claro si faltan los vecinos', async () => {
+    const ownerIds = await seedDemo();
+
+    await expect(
+      upsertDemoOfferedDeliveries(prisma, ownerIds, []),
+    ).rejects.toThrow('Faltan usuarios para la otra entrega');
   });
 });

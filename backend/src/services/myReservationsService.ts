@@ -17,9 +17,12 @@ import {
 import { canOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
+import { choiceRefusal } from './deliveryChoice.js';
 import { isNoRider } from './noRider.js';
 import { notifyOwnersWithoutRider } from './noRiderService.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
+import { todayInSpain } from './reservationService.js';
+import { cancelUnchosenOffers } from './unchosenOfferService.js';
 
 // Una valoración de este alquiler tal como sale en «Mis solicitudes».
 export interface RatingSummary {
@@ -46,13 +49,19 @@ export type MyReservation = ReservationDetail & {
   // Estado de la fianza (null sin pago o sin fianza): «held» es «Retenida».
   depositStatus: DepositStatus | null;
   // Otra entrega que ofrece el propietario en lugar del rider (US-05.04, #306); null si no ha
-  // ofrecido nada. US-05.05 (#446) deja elegir uno de estos modos al arrendatario.
+  // ofrecido nada. El arrendatario elige uno con POST /reservas/:id/otra-entrega/elegir (US-05.05).
   deliveryOffer: DeliveryOffer | null;
+  // Es el arrendatario, hay una oferta sin elegir y la reserva aún no ha empezado (US-05.05): enseña
+  // «Elegir entrega».
+  canChooseDelivery: boolean;
 };
 
 export interface DeliveryOffer {
   modes: DeliveryMode[];
   offeredAt: Date;
+  // Tarifa del rider devuelta al elegir (US-05.05), con 2 decimales; null si aún no se ha elegido o
+  // no había nada que devolver.
+  refundedDeliveryAmount: string | null;
 }
 
 // Solo en «Recibidas» (US-05.04): lo que necesita el propietario para ofrecer otra entrega.
@@ -90,7 +99,15 @@ function toDeliveryOffer(
 ): DeliveryOffer | null {
   const { delivery } = reservation;
   if (!delivery?.offeredAt) return null;
-  return { modes: delivery.offeredModes, offeredAt: delivery.offeredAt };
+  return {
+    modes: delivery.offeredModes,
+    offeredAt: delivery.offeredAt,
+    // Elegida (oferta y modo distinto de rider): la tarifa se conserva solo si se devolvió.
+    refundedDeliveryAmount:
+      reservation.deliveryMode !== 'rider' && delivery.fee
+        ? delivery.fee.toFixed(2)
+        : null,
+  };
 }
 
 // El rol decide qué dirección de entrega se ve (US-05.01): la del arrendatario o la del propietario.
@@ -98,9 +115,10 @@ export function toMyReservation(
   userId: string,
   reservation: ReservationWithRatings,
   viewer: DeliveryViewer,
-  now: Date,
+  now: Date = new Date(),
 ): MyReservation {
   const { ratings, incident } = reservation;
+  const today = new Date(`${todayInSpain(now)}T00:00:00.000Z`);
   return {
     ...toReservationDetail(reservation, viewer),
     myRating: toSummary(ratings.find(({ authorId }) => authorId === userId)),
@@ -111,6 +129,9 @@ export function toMyReservation(
     canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
     depositStatus: reservation.payment?.depositStatus ?? null,
     deliveryOffer: toDeliveryOffer(reservation),
+    canChooseDelivery:
+      reservation.renter.id === userId &&
+      choiceRefusal(reservation, today) === null,
   };
 }
 
@@ -136,6 +157,9 @@ export async function getMyReservations(
 ): Promise<MyReservations> {
   // Antes de leer, se caducan las solicitudes vencidas de este usuario (#343).
   await expireOverdueReservations(userId, now);
+  // Cancelación de lo que nadie ha elegido a tiempo (US-05.05), antes de retener fianzas: así no se retiene ni se cobra la de una reserva que
+  // se cancela enseguida: de mejor esfuerzo, nunca lanza.
+  await cancelUnchosenOffers(userId, now);
   // Fianza el día antes de empezar (T10, #285): de mejor esfuerzo, no hace fallar la lectura.
   await settleDueDeposits(userId);
   // Y se libera la de las devueltas hace más de 48 h sin incidencia (US-09.01, #456).
