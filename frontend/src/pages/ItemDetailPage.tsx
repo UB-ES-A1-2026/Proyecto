@@ -7,6 +7,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { getItemDetail, type ItemDetail } from '../services/itemService';
+import { categoryIcon } from '../utils/categoryIcons';
 import { formatPrice } from '../utils/rental';
 import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
 
@@ -34,13 +35,17 @@ const DELIVERY_METHODS = [
 ] as const;
 
 // Las fotos están apiladas para fundirse al cambiar; solo la activa se anuncia como imagen.
-function ItemGallery({ title, photos }: Pick<ItemDetail, 'title' | 'photos'>) {
+function ItemGallery({
+  title,
+  photos,
+  category,
+}: Pick<ItemDetail, 'title' | 'photos' | 'category'>) {
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (photos.length === 0) {
     return (
       <div className="item-gallery-empty">
-        <Icon name="image" size="3rem" />
+        <Icon name={categoryIcon(category.name)} size="3rem" />
         <p>Este objeto no tiene fotos.</p>
       </div>
     );
@@ -261,7 +266,12 @@ export function ItemDetailPage() {
       </header>
 
       <div className="item-gallery">
-        <ItemGallery key={item.id} title={item.title} photos={item.photos} />
+        <ItemGallery
+          key={item.id}
+          title={item.title}
+          photos={item.photos}
+          category={item.category}
+        />
       </div>
 
       <aside className="card rental-panel" aria-label="Alquiler de este objeto">
