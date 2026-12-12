@@ -5,7 +5,7 @@ import { getFavorites } from '../src/services/favoriteService';
 import { renderRoute } from './renderRoute';
 
 // «Mis favoritos» (US-02.07, #588), con el contrato de la sección «API» de #588.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 
 // La ficha y la búsqueda piden las categorías al montarse: se simula para que fetch solo vea la
 // API que comprueban estos tests.

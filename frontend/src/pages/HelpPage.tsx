@@ -154,7 +154,7 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Tus favoritos solo los ves tú. En tus propios objetos no sale el corazón.',
   },
-  // «Ver tus favoritos» (US-02.07, #588). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  // «Ver tus favoritos» (US-02.07, #588). Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
   {
     id: 'mis-favoritos',
     title: 'Ver tus favoritos',

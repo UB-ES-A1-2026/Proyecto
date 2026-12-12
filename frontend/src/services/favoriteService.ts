@@ -33,7 +33,7 @@ export function removeFavorite(token: string, itemId: string): Promise<void> {
 
 // Un favorito de «Mis favoritos» (US-02.07): la tarjeta de la búsqueda, más si está pausado y
 // cuándo se guardó. Los retirados no llegan nunca.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 export type FavoriteItem = SearchItem & {
   status: 'published' | 'paused';
   savedAt: string;

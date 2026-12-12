@@ -11,7 +11,7 @@ import { getFavorites, type FavoriteItem } from '../services/favoriteService';
 // «Mis favoritos» (US-02.07, #588): los objetos que la persona ha guardado con el corazón
 // (US-02.06), del último guardado al primero. Se llega desde «Mi perfil». Quitar uno lo saca de la
 // lista al momento; si falla, vuelve a su sitio con el aviso de US-02.06.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 
 const LOAD_ERROR_MESSAGE = 'No hemos podido cargar tus favoritos. Inténtalo de nuevo más tarde.';
 const EMPTY_MESSAGE =
