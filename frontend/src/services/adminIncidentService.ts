@@ -1,9 +1,14 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { apiRequest } from './apiClient';
+import { INCIDENT_TYPE_LABELS, type IncidentType } from './incidentService';
 
-// Incidencias que abren los propietarios (US-09.01) y que el admin revisa y resuelve (US-11.04, #471).
-// Contrato acordado en #450; el backend es #457.
-export type IncidentType = 'damage' | 'late_return' | 'no_return';
+// Incidencias que abren los propietarios (US-09.01) o los arrendatarios (US-09.04) y que el admin
+// revisa y resuelve (US-11.04, #471). Contrato acordado en #450; el backend es #457. Los tipos y sus
+// textos son los de incidentService, para que el admin lea igual los del arrendatario.
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai (tipos compartidos, US-09.04).
+
+export { INCIDENT_TYPE_LABELS };
+export type { IncidentType };
 export type IncidentStatus = 'open' | 'resolved';
 export type IncidentDecision = 'refund_renter' | 'pay_owner';
 
@@ -26,12 +31,6 @@ export type IncidentDetail = IncidentSummary & {
   description: string;
   photos: { delivery: IncidentPhoto[]; return: IncidentPhoto[] };
   resolution: { decision: IncidentDecision; comment: string; resolvedAt: string } | null;
-};
-
-export const INCIDENT_TYPE_LABELS: Record<IncidentType, string> = {
-  damage: 'Daño',
-  late_return: 'Retraso en la devolución',
-  no_return: 'No devolución',
 };
 
 export const DECISION_LABELS: Record<IncidentDecision, string> = {

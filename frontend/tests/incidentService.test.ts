@@ -1,7 +1,11 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/12/2026
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/services/apiClient';
-import { openIncident } from '../src/services/incidentService';
+import {
+  INCIDENT_TYPE_LABELS,
+  incidentTypesFor,
+  openIncident,
+} from '../src/services/incidentService';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -53,5 +57,28 @@ describe('openIncident (US-09.01, #468)', () => {
       field: 'description',
       message: 'El campo "descripción" no es correcto, revísalo.',
     });
+  });
+});
+
+// US-09.04 (#449): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('incidentTypesFor (US-09.04)', () => {
+  it('el propietario elige sus tres tipos, en el orden del formulario', () => {
+    expect(incidentTypesFor('received')).toEqual([
+      { value: 'damage', label: 'Daño' },
+      { value: 'late_return', label: 'Retraso en la devolución' },
+      { value: 'no_return', label: 'No devolución' },
+    ]);
+  });
+
+  it('el arrendatario elige «Ha llegado dañado» o «No ha llegado»', () => {
+    expect(incidentTypesFor('sent')).toEqual([
+      { value: 'arrived_damaged', label: 'Ha llegado dañado' },
+      { value: 'not_arrived', label: 'No ha llegado' },
+    ]);
+  });
+
+  it('todos los tipos tienen su texto, también para el panel del admin', () => {
+    expect(INCIDENT_TYPE_LABELS.arrived_damaged).toBe('Ha llegado dañado');
+    expect(INCIDENT_TYPE_LABELS.not_arrived).toBe('No ha llegado');
   });
 });

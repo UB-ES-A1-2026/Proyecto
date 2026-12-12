@@ -427,13 +427,16 @@ export function ReservationCard({
                   <span>{cancellationText(reservation, role)}</span>
                 </p>
               )}
-              {/* US-09.01 (#468): el propietario ve la incidencia abierta y el estado de la fianza. */}
-              {role === 'received' && reservation.incident && (
+              {/* US-09.01 (#468): el propietario ve la incidencia abierta y el estado de la fianza.
+                  US-09.04 (#449): el arrendatario también ve «Incidencia abierta», la haya abierto él
+                  o el propietario, pero no la fianza (el pago lo decide el admin, US-11.04).
+                  Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. */}
+              {reservation.incident && (
                 <p ref={incidentRef} role="status" tabIndex={-1} className="reservation-incident">
                   <Icon name="warning" size="1.125rem" />
                   <span>
                     Incidencia abierta · {INCIDENT_TYPE_LABELS[reservation.incident.type]}
-                    {reservation.depositStatus && (
+                    {role === 'received' && reservation.depositStatus && (
                       <>
                         <br />
                         Fianza: {DEPOSIT_STATUS_LABELS[reservation.depositStatus]}
