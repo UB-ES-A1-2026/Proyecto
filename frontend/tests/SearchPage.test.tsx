@@ -10,6 +10,11 @@ vi.mock('../src/services/categoryService', () => ({
     Promise.resolve([{ id: '11111111-1111-4111-8111-111111111111', name: 'Deporte' }]),
 }));
 
+// Y la lista de barrios (US-03.08, #629).
+vi.mock('../src/services/neighborhoodService', () => ({
+  getNeighborhoods: () => Promise.resolve(['Gràcia', 'Les Corts', 'Sants']),
+}));
+
 const ITEM = {
   id: 'item-1',
   title: 'Taladro percutor',
@@ -247,5 +252,115 @@ describe('SearchPage', () => {
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' }).at(-1)!);
 
     await waitFor(() => expect(router.state.location.search).toBe('?q=taladro'));
+  });
+
+  // US-03.08 (#629). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  describe('distancia a un barrio (US-03.08, #629)', () => {
+    const NEAR = {
+      ...ITEM,
+      id: 'item-sants',
+      title: 'Máquina de coser',
+      neighborhood: 'Sants',
+      distanceKm: 0,
+    };
+    const FAR = {
+      ...ITEM,
+      id: 'item-corts',
+      title: 'Barbacoa portátil',
+      neighborhood: 'Les Corts',
+      category: { id: 'category-2', name: 'Camping y viajes' },
+      distanceKm: 2.2,
+    };
+
+    it('pide a la API el barrio y la distancia de la URL', async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(Response.json(SEARCH_RESPONSE));
+
+      renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3');
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          'http://localhost:3000/api/objetos?neighborhood=Sants&maxDistanceKm=3',
+          expect.any(Object),
+        ),
+      );
+    });
+
+    it('no manda una distancia sin barrio escrita a mano en la URL', async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(Response.json(SEARCH_RESPONSE));
+
+      renderRoute('/buscar?q=taladro&maxDistanceKm=3');
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          'http://localhost:3000/api/objetos?q=taladro',
+          expect.any(Object),
+        ),
+      );
+    });
+
+    it('enseña las tarjetas en el orden de la API con «en este barrio» o «a X km»', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json({ ...SEARCH_RESPONSE, items: [NEAR, FAR], total: 2 }),
+      );
+
+      renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3');
+
+      await screen.findByRole('link', { name: 'Barbacoa portátil' });
+      const results = screen
+        .getAllByRole('listitem')
+        .filter((card) => card.classList.contains('item-card'));
+      expect(results.map((card) => within(card).getByRole('heading').textContent)).toEqual([
+        'Máquina de coser',
+        'Barbacoa portátil',
+      ]);
+      expect(within(results[0]).getByText('Sants · en este barrio')).toBeInTheDocument();
+      expect(within(results[0]).getByText('Herramientas')).toBeInTheDocument();
+      expect(within(results[1]).getByText('Les Corts · a 2,2 km')).toBeInTheDocument();
+      expect(within(results[1]).getByText('Camping y viajes')).toBeInTheDocument();
+    });
+
+    it('sin distancia la tarjeta es la de siempre', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json({ ...SEARCH_RESPONSE, items: [{ ...ITEM, distanceKm: null }] }),
+      );
+
+      renderRoute('/buscar?neighborhood=Gràcia');
+
+      expect(await screen.findByText('Gràcia · Herramientas')).toBeInTheDocument();
+      expect(screen.queryByText(/en este barrio|· a \d/)).not.toBeInTheDocument();
+    });
+
+    it('un 400 del barrio sale también debajo de «Barrio»', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json(
+          { error: 'Elige un barrio para filtrar por distancia.', field: 'neighborhood' },
+          { status: 400 },
+        ),
+      );
+
+      renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3');
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Barrio')).toHaveAccessibleDescription(
+          'Elige un barrio para filtrar por distancia.',
+        ),
+      );
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+    });
+
+    it('un 400 de otro parámetro solo sale como aviso de la página', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        Response.json({ error: 'Búsqueda no válida.', field: 'q' }, { status: 400 }),
+      );
+
+      renderRoute('/buscar?q=taladro');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Búsqueda no válida.');
+      expect(screen.getByLabelText('Barrio')).toHaveAttribute('aria-invalid', 'false');
+    });
   });
 });
