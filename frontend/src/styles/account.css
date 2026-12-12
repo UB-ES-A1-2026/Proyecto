@@ -372,6 +372,37 @@
   cursor: pointer;
 }
 
+/* Franjas de «Entrega por rider» (US-02.05, #613): sangradas bajo su casilla */
+.rider-slots {
+  margin: 0 0 0 var(--space-md);
+  padding-left: var(--space-md);
+  border-left: 2px solid var(--color-border-soft);
+}
+
+.rider-slots legend.rider-slots-title {
+  margin-bottom: var(--space-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.rider-slots .field-hint {
+  margin-top: 0;
+}
+
+/* Dos columnas si caben enteras; si la columna es estrecha, una franja por línea */
+.rider-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.publish-option.rider-slot {
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .publish-column > .button-primary .icon {
   --icon-size: 1.125rem;
 }

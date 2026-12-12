@@ -274,6 +274,16 @@ const SECTIONS: HelpSection[] = [
     note: 'Por ahora las fotos se pueden añadir, hasta 5 en total, pero no borrar. La categoría no se puede cambiar.',
   },
   {
+    id: 'franjas-rider',
+    title: 'Elegir a qué horas entregas por rider',
+    steps: [
+      'Al publicar un objeto, o en «Editar» desde «Mis objetos», marca «Entrega por rider» en «Entrega».',
+      'Debajo verás «Franjas en que puedes entregar», con las seis franjas de dos horas de 09:00 a 21:00, todas marcadas.',
+      'Desmarca las horas en que no estás en casa y pulsa «Publicar» o «Guardar».',
+    ],
+    note: 'Las franjas valen para todos los días y tiene que quedar al menos una. En la ficha del objeto se verán en «Formas de entrega». Cambiarlas no afecta a las solicitudes que ya te han hecho.',
+  },
+  {
     id: 'pausar',
     title: 'Pausar o reanudar un objeto',
     steps: [

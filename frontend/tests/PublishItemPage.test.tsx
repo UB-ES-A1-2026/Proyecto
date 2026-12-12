@@ -484,4 +484,113 @@ describe('publicar un objeto (US-02.01, #13)', () => {
       expect(focused).toHaveFocus();
     });
   });
+
+  describe('franjas de «Entrega por rider» (US-02.05, #613)', () => {
+    const ALL_SLOTS = [
+      '09:00-11:00',
+      '11:00-13:00',
+      '13:00-15:00',
+      '15:00-17:00',
+      '17:00-19:00',
+      '19:00-21:00',
+    ];
+
+    function slotsGroup() {
+      return screen.queryByRole('group', { name: 'Franjas en que puedes entregar' });
+    }
+
+    function slot(name: string) {
+      return within(slotsGroup()!).getByRole('checkbox', { name });
+    }
+
+    it('salen al marcar «Entrega por rider», las seis marcadas, y se esconden al quitarla', async () => {
+      const user = userEvent.setup();
+      mockApi();
+      renderPublishPage();
+
+      expect(slotsGroup()).not.toBeInTheDocument();
+      await user.click(deliveryOption('Entrega por rider'));
+
+      const checkboxes = within(slotsGroup()!).getAllByRole('checkbox');
+      expect(checkboxes.map((box) => box.getAttribute('value'))).toEqual(ALL_SLOTS);
+      for (const box of checkboxes) expect(box).toBeChecked();
+
+      await user.click(slot('09:00-11:00'));
+      await user.click(deliveryOption('Entrega por rider'));
+      expect(slotsGroup()).not.toBeInTheDocument();
+
+      // Al volver a marcarla salen como las dejó.
+      await user.click(deliveryOption('Entrega por rider'));
+      expect(slot('09:00-11:00')).not.toBeChecked();
+      expect(slot('11:00-13:00')).toBeChecked();
+    });
+
+    it('envía las franjas que quedan marcadas, en el orden del día', async () => {
+      const user = userEvent.setup();
+      const { postBodies } = mockApi();
+      const { router } = renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+      for (const name of ALL_SLOTS.slice(0, 4)) await user.click(slot(name));
+      await user.click(slot('09:00-11:00'));
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/objetos/item-123'));
+      expect(postBodies[0]).toMatchObject({
+        riderDelivery: true,
+        riderSlots: ['09:00-11:00', '17:00-19:00', '19:00-21:00'],
+      });
+    });
+
+    it('sin rider no envía franjas', async () => {
+      const user = userEvent.setup();
+      const { postBodies } = mockApi();
+      const { router } = renderPublishPage();
+      await fillValidForm(user);
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/objetos/item-123'));
+      expect(postBodies[0]).not.toHaveProperty('riderSlots');
+    });
+
+    it('sin ninguna franja avisa, pone el foco en la primera y no hace POST', async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = mockApi();
+      renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+      for (const name of ALL_SLOTS) await user.click(slot(name));
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      expect(screen.getByText('Elige al menos una franja de entrega.')).toBeInTheDocument();
+      expect(slot('09:00-11:00')).toHaveFocus();
+      expect(slot('09:00-11:00')).toHaveAttribute('aria-invalid', 'true');
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+
+      await user.click(slot('19:00-21:00'));
+      expect(screen.queryByText('Elige al menos una franja de entrega.')).not.toBeInTheDocument();
+    });
+
+    it('muestra en su sitio el error de la API con field riderSlots', async () => {
+      const user = userEvent.setup();
+      mockApi({
+        createStatus: 400,
+        createBody: { error: 'Elige al menos una franja de entrega.', field: 'riderSlots' },
+      });
+      renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      expect(await screen.findByText('Elige al menos una franja de entrega.')).toBeInTheDocument();
+      expect(slot('09:00-11:00')).toHaveFocus();
+    });
+  });
 });
