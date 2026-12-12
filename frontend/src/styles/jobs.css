@@ -24,6 +24,7 @@
 .jobs-tab {
   margin-bottom: calc(-1 * var(--border-width));
   padding: var(--space-sm) 0;
+  white-space: nowrap;
   color: var(--color-text-muted);
   text-decoration: none;
   border-bottom: 2px solid transparent;
@@ -37,6 +38,18 @@
   font-weight: var(--font-weight-medium);
   color: var(--color-text);
   border-bottom-color: var(--color-accent);
+}
+
+/* Con tres pestañas (US-10.02), en móvil caben en una línea. */
+@media (max-width: 520px) {
+  .jobs-tabs {
+    flex-wrap: wrap;
+    column-gap: var(--space-md);
+  }
+
+  .jobs-tab {
+    font-size: var(--font-size-small);
+  }
 }
 
 /* Lista agrupada por día */
