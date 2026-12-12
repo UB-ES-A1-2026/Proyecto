@@ -29,6 +29,10 @@ export type MyJob = AvailableJob & {
   status: JobStatus;
 };
 
+// Una entrega ya hecha (US-10.02, #602; contrato en #79): sin direcciones, con la hora en que se
+// marcó «Entregada».
+export type DoneJob = AvailableJob & { deliveredAt: string };
+
 export const ASAP_SLOT = 'asap';
 
 export function getAvailableJobs(token: string): Promise<{ jobs: AvailableJob[] }> {
@@ -37,6 +41,11 @@ export function getAvailableJobs(token: string): Promise<{ jobs: AvailableJob[] 
 
 export function getMyJobs(token: string): Promise<{ jobs: MyJob[] }> {
   return apiRequest<{ jobs: MyJob[] }>('/trabajos/mios', { token });
+}
+
+// De la más reciente a la más antigua por `deliveredAt`.
+export function getDoneJobs(token: string): Promise<{ jobs: DoneJob[] }> {
+  return apiRequest<{ jobs: DoneJob[] }>('/trabajos/hechos', { token });
 }
 
 // Acepta un solo trabajo (decisión de Kai, 20/11). 409 si otro rider lo aceptó antes (criterio 4).
