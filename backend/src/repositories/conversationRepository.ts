@@ -75,3 +75,24 @@ export function insertMessage(data: {
     select: { id: true, text: true, sentAt: true, author: PERSON },
   });
 }
+
+// Las conversaciones en las que participa el usuario (como interesado o como propietario del
+// objeto) y que tienen al menos un mensaje, cada una con su mensaje más reciente (US-06.02, #488).
+export function findConversationsForUser(userId: string) {
+  return prisma.conversation.findMany({
+    where: {
+      OR: [{ requesterId: userId }, { item: { ownerId: userId } }],
+      messages: { some: {} },
+    },
+    select: {
+      id: true,
+      requester: PERSON,
+      item: { select: { id: true, title: true, owner: PERSON } },
+      messages: {
+        orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+        select: { text: true, sentAt: true, author: PERSON },
+      },
+    },
+  });
+}

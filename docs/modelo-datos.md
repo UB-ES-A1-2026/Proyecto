@@ -774,6 +774,7 @@ Las crea la migración `crea_conversacion_y_mensaje`. Una conversación es entre
   - **400** «Indica el objeto o la reserva de la conversación.» sin ninguno de los dos;
   - desde la ficha, **404** «No hemos encontrado este objeto.» si no existe, no está publicado o su propietario está bloqueado, y **403** «No puedes enviarte mensajes a ti mismo.» si es tuyo;
   - desde una reserva, **404** «No hemos encontrado esta reserva.» si no participas en ella (el propietario abre la conversación con el arrendatario).
+- `GET /api/conversaciones` (US-06.02, #488) → **200** `[{ id, item: { id, title }, otherUser: { id, username }, lastMessage: { text, sentAt, author: { id, username } } }]`: las conversaciones en las que participas, como interesado o como propietario del objeto, de la del mensaje más reciente a la más antigua. Las que aún no tienen mensajes no salen (se crean al pulsar «Enviar mensaje», aunque no se llegue a escribir). Sin ninguna, `[]`.
 - `GET /api/conversaciones/:id` → `{ id, item: { id, title }, otherUser: { id, username }, messages: [{ id, text, sentAt, author: { id, username } }] }`, los mensajes del más antiguo al más reciente.
 - `POST /api/conversaciones/:id/mensajes` con `{ "text": "…" }` → **201** con el mensaje. Primero se comprueba que participas (si no, 404) y después el texto: **400** `field: "text"` con «Escribe un mensaje.» (vacío o en blanco) o «El mensaje puede tener como máximo 1000 caracteres.».
 - Una conversación que no existe o es ajena, en cualquiera de los dos últimos: **404** «No hemos encontrado esta conversación.».

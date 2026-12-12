@@ -13,6 +13,15 @@ export const openConversation: RequestHandler = async (request, response) => {
   response.status(200).json(conversation);
 };
 
+// GET /api/conversaciones: las conversaciones del usuario (US-06.02, #488).
+export const listConversations: RequestHandler = async (request, response) => {
+  const conversations = await conversationService.listConversations(
+    request.auth!.userId,
+  );
+
+  response.status(200).json(conversations);
+};
+
 // GET /api/conversaciones/:id
 export const getConversation: RequestHandler<{ id: string }> = async (
   request,

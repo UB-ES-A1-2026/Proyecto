@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import {
   getConversation,
+  listConversations,
   openConversation,
   sendMessage,
 } from '../controllers/conversationController.js';
@@ -11,6 +12,7 @@ import { requireAuth } from '../middlewares/requireAuth.js';
 export const conversationRoutes = Router();
 
 conversationRoutes.post('/conversaciones', requireAuth, openConversation);
+conversationRoutes.get('/conversaciones', requireAuth, listConversations);
 conversationRoutes.get('/conversaciones/:id', requireAuth, getConversation);
 conversationRoutes.post(
   '/conversaciones/:id/mensajes',

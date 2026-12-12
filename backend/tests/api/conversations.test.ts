@@ -290,3 +290,102 @@ describe('POST /api/conversaciones/:id/mensajes', () => {
     expect(await prisma.message.count()).toBe(0);
   });
 });
+
+function list(token?: string) {
+  const call = request(app).get('/api/conversaciones');
+  if (token) call.set('Authorization', `Bearer ${token}`);
+  return call;
+}
+
+// Consultar mensajes (US-06.02, #488): la lista de conversaciones de la pantalla «Mensajes».
+describe('GET /api/conversaciones', () => {
+  it('returns 401 without a session', async () => {
+    expect((await list()).status).toBe(401);
+  });
+
+  it('is empty without conversations, and leaves out those without messages', async () => {
+    const { item, anaToken, brunoToken } = await setup();
+    await openAsBruno(item.id, brunoToken);
+
+    const asBruno = await list(brunoToken);
+
+    expect(asBruno.status).toBe(200);
+    expect(asBruno.body).toEqual([]);
+    expect((await list(anaToken)).body).toEqual([]);
+  });
+
+  it('shows each participant the other person, the item and the last message', async () => {
+    const { ana, bruno, item, anaToken, brunoToken, carlaToken } =
+      await setup();
+    const id = await openAsBruno(item.id, brunoToken);
+    await send(id, brunoToken, { text: '¿Incluye las brocas?' });
+    await send(id, anaToken, { text: 'Sí, todas.' });
+
+    const asBruno = await list(brunoToken);
+    const asAna = await list(anaToken);
+
+    expect(asBruno.body).toEqual([
+      {
+        id,
+        item: { id: item.id, title: item.title },
+        otherUser: { id: ana.id, username: 'ana' },
+        lastMessage: {
+          text: 'Sí, todas.',
+          sentAt: expect.any(String),
+          author: { id: ana.id, username: 'ana' },
+        },
+      },
+    ]);
+    expect(asAna.body[0].otherUser).toEqual({
+      id: bruno.id,
+      username: 'bruno',
+    });
+    // carla no participa: no ve nada.
+    expect((await list(carlaToken)).body).toEqual([]);
+  });
+
+  it('orders the conversations from the most recent message to the oldest', async () => {
+    const { bruno, carla, item, brunoToken } = await setup();
+    const carlaItem = await createTestItem(carla.id, { title: 'Escalera' });
+    const withAna = await openAsBruno(item.id, brunoToken);
+    const withCarla = await openAsBruno(carlaItem.id, brunoToken);
+    // Horas fijas: la conversación abierta primero tiene el mensaje más reciente.
+    await prisma.message.createMany({
+      data: [
+        {
+          conversationId: withAna,
+          authorId: bruno.id,
+          text: 'Hola, ana',
+          sentAt: new Date('2026-12-01T10:00:00Z'),
+        },
+        {
+          conversationId: withCarla,
+          authorId: bruno.id,
+          text: 'Hola, carla',
+          sentAt: new Date('2026-12-01T09:00:00Z'),
+        },
+        {
+          conversationId: withAna,
+          authorId: bruno.id,
+          text: '¿Sigue disponible?',
+          sentAt: new Date('2026-12-02T10:00:00Z'),
+        },
+      ],
+    });
+
+    const response = await list(brunoToken);
+
+    expect(
+      response.body.map(
+        (c: { id: string; lastMessage: { text: string } }) =>
+          `${c.id === withAna ? 'ana' : 'carla'}: ${c.lastMessage.text}`,
+      ),
+    ).toEqual(['ana: ¿Sigue disponible?', 'carla: Hola, carla']);
+  });
+
+  it('does not let a rider account use the chat', async () => {
+    const rider = await createTestRider('approved');
+
+    expect((await list(await loginAs(rider.email))).status).toBe(403);
+  });
+});

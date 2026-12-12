@@ -68,6 +68,11 @@ export function Layout() {
                   <Icon name="receipt_long" />
                   Mis solicitudes
                 </NavLink>
+                {/* Las conversaciones (US-06.02, #526): un rider no usa el chat. */}
+                <NavLink to="/mensajes" className="nav-link">
+                  <Icon name="chat" />
+                  Mensajes
+                </NavLink>
                 {/* Solo el admin tiene panel de administración (US-11.03). */}
                 {session.user.role === 'admin' && (
                   <NavLink to="/admin" className="nav-link">
