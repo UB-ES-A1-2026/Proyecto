@@ -477,7 +477,7 @@ describe('GET /api/trabajos/mios', () => {
       slot: null,
       riderId: rita.id,
       status: 'in_progress',
-      deliveryStatus: 'delivered',
+      deliveryStatus: 'picked_up',
     });
     await createJob(item.id, renter.id, { riderId: roger.id });
     await createJob(item.id, renter.id);
@@ -499,7 +499,7 @@ describe('GET /api/trabajos/mios', () => {
       pickupAddress: 'Carrer de Verdi, 12, 2.º 1.ª',
       deliveryNeighborhood: 'Eixample',
       deliveryAddress: 'Carrer de Mallorca, 120, 3.º',
-      status: 'delivered',
+      status: 'picked_up',
     });
     expect(response.body.jobs[1].status).toBe('assigned');
   });

@@ -17,6 +17,7 @@ import {
   upsertDemoDemand,
   assignDemoRider,
   upsertDemoOfferedDeliveries,
+  upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
   blockedDemoUser,
@@ -86,6 +87,13 @@ async function main(): Promise<void> {
   const riders = await upsertDemoRiders(prisma, DEV_PASSWORD, rounds);
   // dani ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher» (US-05.02, #288).
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
+  // dani ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
+  await upsertDemoRiderDeliveries(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+    'dani@rentit.test',
+  );
 
   console.info(
     `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,

@@ -635,6 +635,89 @@ export const DEMO_RIDER_JOBS: readonly DemoRiderJob[] = [
   },
 ];
 
+// Entregas ya hechas por el rider aceptado de la demo (US-10.02, #604): alquileres de un día ya
+// finalizados, con rider, entregados a las 11:00 (hora de Madrid) del día de inicio y devueltos
+// esa misma tarde. Repartidos en varias semanas y meses para que se vean «Hechas» y las ganancias
+// (US-10.04). Los hacen vecino1, vecino2 y vecino3 (índices en DEMO_DEMAND_REQUESTS) sobre el
+// «Proyector Epson», que no usa ningún e2e, y la Singer y la Barbacoa, que los e2e de trabajos solo
+// buscan entre los disponibles. Cada par objeto–vecino va una sola vez, porque el seed guarda como
+// mucho una reserva por objeto y arrendatario.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+export const DEMO_RIDER_DELIVERIES: readonly DemoRiderJob[] = [
+  {
+    item: { owner: 2, title: 'Proyector Epson Full HD' },
+    neighbour: 0,
+    delivery: {
+      mode: 'rider',
+      slot: '10:00-12:00',
+      address: 'Carrer de Sants, 210, 4º 1ª',
+      neighborhood: 'Sants',
+    },
+    startInDays: -2,
+    days: 1,
+  },
+  {
+    item: { owner: 2, title: 'Máquina de coser Singer' },
+    neighbour: 1,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Carrer de Verdi, 34, 2º',
+      neighborhood: 'Gràcia',
+    },
+    startInDays: -5,
+    days: 1,
+  },
+  {
+    item: { owner: 2, title: 'Proyector Epson Full HD' },
+    neighbour: 2,
+    delivery: {
+      mode: 'rider',
+      slot: '10:00-12:00',
+      address: 'Carrer de Pujades, 90, 1º',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -12,
+    days: 1,
+  },
+  {
+    item: { owner: 2, title: 'Barbacoa de carbón portátil' },
+    neighbour: 0,
+    delivery: {
+      mode: 'rider',
+      slot: '10:00-12:00',
+      address: 'Carrer de Sants, 210, 4º 1ª',
+      neighborhood: 'Sants',
+    },
+    startInDays: -26,
+    days: 1,
+  },
+  {
+    item: { owner: 2, title: 'Proyector Epson Full HD' },
+    neighbour: 1,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Carrer de Verdi, 34, 2º',
+      neighborhood: 'Gràcia',
+    },
+    startInDays: -40,
+    days: 1,
+  },
+  {
+    item: { owner: 2, title: 'Máquina de coser Singer' },
+    neighbour: 2,
+    delivery: {
+      mode: 'rider',
+      slot: '10:00-12:00',
+      address: 'Carrer de Pujades, 90, 1º',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -70,
+    days: 1,
+  },
+];
+
 // Otra entrega ofrecida (US-05.05, #480): una reserva pagada, por rider, que ningún rider ha
 // aceptado y en la que el propietario ya ha ofrecido otra entrega. La hace vecino4 (índice 3 en
 // DEMO_DEMAND_REQUESTS) sobre un objeto que no usa ningún otro e2e: al entrar como vecino4, «Mis

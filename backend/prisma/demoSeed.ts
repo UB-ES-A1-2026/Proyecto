@@ -29,6 +29,7 @@ import {
   DEMO_MODERATIONS,
   DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
+  DEMO_RIDER_DELIVERIES,
   DEMO_RIDER_JOBS,
   type DemoDelivery,
   type DemoReservation,
@@ -563,6 +564,68 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+// Crea o actualiza las entregas ya hechas de DEMO_RIDER_DELIVERIES (US-10.02, #604): reservas
+// finalizadas, con el rider indicado y la entrega hecha a las 11:00 de Madrid (10:00 UTC en
+// invierno) del día de inicio. Va después de crear los vecinos y los riders. Repetir el seed las
+// deja igual, con las fechas contadas desde hoy. Devuelve cuántas ha creado o actualizado.
+export async function upsertDemoRiderDeliveries(
+  prisma: PrismaClient,
+  ownerIds: readonly string[],
+  neighbourIds: readonly string[],
+  riderEmail: string,
+  today = new Date(),
+): Promise<number> {
+  const rider = await prisma.user.findUnique({
+    where: { email: riderEmail },
+    select: { id: true },
+  });
+  if (!rider) {
+    throw new Error(
+      `No existe el rider «${riderEmail}»: crea antes los riders (upsertDemoRiders)`,
+    );
+  }
+
+  for (const job of DEMO_RIDER_DELIVERIES) {
+    const ownerId = ownerIds[job.item.owner];
+    const renterId = neighbourIds[job.neighbour];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para la entrega hecha de «${job.item.title}»`,
+      );
+    }
+
+    await upsertDemoReservation(
+      prisma,
+      ownerId,
+      renterId,
+      { ...job, status: 'finished' },
+      today,
+    );
+
+    const start = daysFrom(today, job.startInDays);
+    await prisma.delivery.updateMany({
+      where: {
+        reservation: {
+          renterId,
+          item: { ownerId, title: job.item.title },
+        },
+      },
+      data: {
+        riderId: rider.id,
+        status: 'delivered',
+        assignedAt: new Date(start.getTime() - DAY_MS),
+        pickedUpAt: new Date(start.getTime() + 9 * 60 * 60 * 1000),
+        onTheWayAt: new Date(start.getTime() + 9.5 * 60 * 60 * 1000),
+        deliveredAt: new Date(start.getTime() + 10 * 60 * 60 * 1000),
+        returnedAt: new Date(start.getTime() + 18 * 60 * 60 * 1000),
+      },
+    });
+  }
+
+  return DEMO_RIDER_DELIVERIES.length;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 04/12/2026
