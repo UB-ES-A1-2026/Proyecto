@@ -5,11 +5,11 @@ import { AppError } from '../errors/appError.js';
 import {
   findConversationById,
   findConversationParticipants,
+  findConversationsForUser,
   findItemForConversation,
   findOrCreateConversation,
   findReservationForConversation,
   insertMessage,
-  findConversationsForUser,
 } from '../repositories/conversationRepository.js';
 import { publish } from './realtimeService.js';
 import { assertNotRiderAccount } from './riderService.js';
