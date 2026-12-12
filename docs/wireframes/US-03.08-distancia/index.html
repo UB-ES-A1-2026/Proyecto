@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-03.08 Filtrar los objetos por distancia a un barrio · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-03.08 Filtrar los objetos por distancia a un barrio</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>ver los objetos a menos de 1, 3 o 5 km de mi barrio</strong>,
+        para <strong>no tener que ir lejos a buscarlos</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #589 · Tarea #629 · Parte del panel de filtros de US-03.02 (#57) · Wireframe de baja fidelidad · Generado con
+        asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">
+        Cambia dos cosas del panel de US-03.02: «Barrio» deja de ser texto libre y pasa a ser la lista de barrios, y se
+        añade «Distancia». La distancia es la de la tarifa del rider: de centro a centro de barrio × 1,3
+        (<code>neighborhoods.ts</code>). El mapa queda fuera (US-03.04, #59).
+      </p>
+    </header>
+
+    <!-- 1 · Entrada -->
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Buscar» con el panel de filtros <code>/buscar?q=</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Todas ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio <span class="wf-marca">1</span></label>
+                    <div class="wf-input">Todos ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia <span class="wf-marca">2</span></label>
+                    <div class="wf-input">Solo este barrio ▾</div>
+                  </div>
+                  <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados</h3>
+                <p class="wf-texto">16 objetos encontrados <span class="wf-marca">3</span></p>
+                <div class="wf-rejilla">
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Taladro percutor Bosch</strong></p>
+                    <p class="wf-texto">6,00 € / día</p>
+                    <p class="wf-texto">Gràcia · Herramientas y bricolaje</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Proyector Full HD</strong></p>
+                    <p class="wf-texto">12,00 € / día</p>
+                    <p class="wf-texto">Poblenou · Electrónica</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Máquina de coser Singer</strong></p>
+                    <p class="wf-texto">7,00 € / día</p>
+                    <p class="wf-texto">Sants · Hogar y jardín</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-campo">
+                <label>¿Qué quieres alquilar?</label>
+                <div class="wf-input">Por ejemplo, taladro</div>
+              </div>
+              <span class="wf-boton wf-ancho">Buscar</span>
+            </div>
+            <p></p>
+            <p><span class="wf-boton wf-secundario">Filtros <span class="wf-marca">4</span></span></p>
+            <h3 class="wf-h1">Resultados</h3>
+            <p class="wf-texto">16 objetos encontrados</p>
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <p class="wf-texto"><strong>Taladro percutor Bosch</strong></p>
+              <p class="wf-texto">6,00 € / día</p>
+              <p class="wf-texto">Gràcia · Herramientas y bricolaje</p>
+            </div>
+            <p></p>
+            <div class="wf-caja">Las otras 15 tarjetas</div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          «Barrio» ya no es texto libre: es un desplegable con «Todos» (por defecto) y los barrios de
+          <code>GET /api/barrios</code>, en orden alfabético, la misma lista que al publicar un objeto. Si no se pueden
+          cargar: «No se han podido cargar los barrios.» debajo del campo, como pasa con las categorías.
+        </li>
+        <li>
+          Nuevo. «Solo este barrio» (por defecto), «Hasta 1 km», «Hasta 3 km» y «Hasta 5 km». Con «Solo este barrio» el
+          filtro funciona como hasta ahora: solo los objetos de ese barrio, sin distancia en las tarjetas.
+        </li>
+        <li>
+          Sin barrio no se calcula ninguna distancia: el orden y las tarjetas son los de siempre (lo más nuevo primero).
+        </li>
+        <li>
+          En el móvil el panel empieza cerrado y el botón «Filtros» lo abre debajo, como ya hace la web (pantalla 7).
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Elegir «Sants» en «Barrio» y «Hasta 3 km» en «Distancia». En el móvil, antes, pulsar «Filtros»</p>
+
+    <!-- 2 · Panel relleno -->
+    <section class="wf-pantalla" data-captura="2-panel-relleno">
+      <h2><span class="wf-paso">2</span>Barrio y distancia elegidos, antes de aplicar <code>/buscar?q=</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Todas ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio <span class="wf-marca">1</span></label>
+                    <div class="wf-input">Sants ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia <span class="wf-marca">2</span></label>
+                    <div class="wf-input">Hasta 3 km ▴</div>
+                    <div class="wf-tarjeta">
+                      <p class="wf-texto">Solo este barrio</p>
+                      <p class="wf-texto">Hasta 1 km</p>
+                      <p class="wf-texto"><strong>✓ Hasta 3 km</strong></p>
+                      <p class="wf-texto">Hasta 5 km</p>
+                    </div>
+                  </div>
+                  <div class="wf-campo">
+                    <span class="wf-boton wf-ancho">Aplicar filtros <span class="wf-marca">3</span></span>
+                  </div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados</h3>
+                <p class="wf-texto">16 objetos encontrados</p>
+                <div class="wf-caja">Las tarjetas no cambian hasta aplicar</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros</span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Filtros</strong></p>
+              <div class="wf-campo">
+                <label>Categoría</label>
+                <div class="wf-input">Todas ▾</div>
+              </div>
+              <div class="wf-campo">
+                <label>Precio máximo (€/día)</label>
+                <div class="wf-input">&nbsp;</div>
+              </div>
+              <div class="wf-campo">
+                <label>Barrio</label>
+                <div class="wf-input">Sants ▾</div>
+              </div>
+              <div class="wf-campo">
+                <label>Distancia</label>
+                <div class="wf-input">Hasta 3 km ▾</div>
+              </div>
+              <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+              <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+            </div>
+            <p></p>
+            <div class="wf-caja">Los resultados siguen debajo del panel</div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          El barrio desde el que se mide. No es el barrio guardado del usuario (no tiene) ni la ubicación del navegador:
+          así no hay que pedir permisos (decisión al partir la historia).
+        </li>
+        <li>
+          Desplegable normal, como «Categoría». Se puede elegir una distancia sin barrio: el aviso sale al aplicar
+          (pantalla 4).
+        </li>
+        <li>
+          Aplica a la vez todos los filtros y los pone en la URL:
+          <code>neighborhood=Sants</code> y <code>maxDistanceKm=3</code>. «Solo este barrio» no añade <code>maxDistanceKm</code>.
+          Se combina con el texto buscado, la categoría y el precio.
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en «Aplicar filtros»</p>
+
+    <!-- 3 · Resultados por distancia -->
+    <section class="wf-pantalla" data-captura="3-resultados-distancia">
+      <h2>
+        <span class="wf-paso">3</span>Resultados del más cercano al más lejano
+        <code>/buscar?neighborhood=Sants&amp;maxDistanceKm=3</code>
+      </h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?neighborhood=Sants&amp;maxDistanceKm=3">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Todas ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio</label>
+                    <div class="wf-input">Sants ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia</label>
+                    <div class="wf-input">Hasta 3 km ▾</div>
+                  </div>
+                  <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+                <p></p>
+                <div class="wf-chips">
+                  <span class="wf-chip">Sants · hasta 3 km ✕</span><span class="wf-marca">1</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados</h3>
+                <p class="wf-texto">5 objetos encontrados <span class="wf-marca">2</span></p>
+                <div class="wf-rejilla">
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Máquina de coser Singer</strong></p>
+                    <p class="wf-texto">7,00 € / día</p>
+                    <p class="wf-texto">Sants · en este barrio <span class="wf-marca">3</span></p>
+                    <p class="wf-texto">Hogar y jardín</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Carpa plegable 3x3 para fiestas</strong></p>
+                    <p class="wf-texto">9,00 € / día</p>
+                    <p class="wf-texto">Sants · en este barrio</p>
+                    <p class="wf-texto">Fiestas y eventos</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Proyector Epson Full HD</strong></p>
+                    <p class="wf-texto">8,00 € / día</p>
+                    <p class="wf-texto">Sants · en este barrio</p>
+                    <p class="wf-texto">Electrónica</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Barbacoa de carbón portátil</strong></p>
+                    <p class="wf-texto">6,00 € / día</p>
+                    <p class="wf-texto">Les Corts · a&nbsp;2,2&nbsp;km <span class="wf-marca">4</span></p>
+                    <p class="wf-texto">Camping y viajes</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Trona de viaje plegable</strong></p>
+                    <p class="wf-texto">5,00 € / día</p>
+                    <p class="wf-texto">Les Corts · a&nbsp;2,2&nbsp;km</p>
+                    <p class="wf-texto">Infantil</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros (1)</span></p>
+            <div class="wf-chips">
+              <span class="wf-chip">Sants · hasta 3 km ✕</span><span class="wf-enlace">Limpiar filtros</span>
+            </div>
+            <h3 class="wf-h1">Resultados</h3>
+            <p class="wf-texto">5 objetos encontrados</p>
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <p class="wf-texto"><strong>Máquina de coser Singer</strong></p>
+              <p class="wf-texto">7,00 € / día</p>
+              <p class="wf-texto">Sants · en este barrio</p>
+              <p class="wf-texto">Hogar y jardín</p>
+            </div>
+            <p></p>
+            <div class="wf-caja">2 más de Sants y después las 2 de Les Corts (a 2,2 km)</div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Barrio y distancia van en un solo chip («Sants · hasta 3 km»; con «Solo este barrio», solo «Sants»). La ✕
+          quita los dos a la vez: una distancia sin barrio no tiene sentido. El botón del móvil lo cuenta como un filtro.
+        </li>
+        <li>
+          Solo los objetos a 3 km o menos de Sants, del más cercano al más lejano. Con la misma distancia, lo más nuevo
+          primero, como ahora. La paginación de 20 en 20 sigue igual.
+        </li>
+        <li>
+          Los objetos del mismo barrio muestran «en este barrio» en lugar de «a 0 km» (decisión de Kai, 12/12). El resto,
+          «a {X} km».
+        </li>
+        <li>
+          La distancia viene de la API (<code>distanceKm</code>) con 1 decimal, la misma que se enseña en la tarifa del
+          rider («2,2 km»). Va junto al barrio y la categoría baja a otra línea para que quepa.
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Otra vez: «Barrio» en «Todos», «Distancia» en «Hasta 3 km» y «Aplicar filtros»</p>
+
+    <!-- 4 · Error -->
+    <section class="wf-pantalla" data-captura="4-error-sin-barrio">
+      <h2><span class="wf-paso">4</span>Error: distancia sin barrio <code>/buscar?neighborhood=Sants&amp;maxDistanceKm=3</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?neighborhood=Sants&amp;maxDistanceKm=3">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Todas ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio <span class="wf-marca">1</span></label>
+                    <div class="wf-input wf-con-error">Todos ▾</div>
+                    <p class="wf-error">Elige un barrio para filtrar por distancia.</p>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia</label>
+                    <div class="wf-input">Hasta 3 km ▾</div>
+                  </div>
+                  <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados</h3>
+                <p class="wf-texto">5 objetos encontrados <span class="wf-marca">2</span></p>
+                <div class="wf-caja">Las tarjetas no cambian</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros (1)</span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Filtros</strong></p>
+              <div class="wf-campo">
+                <label>Barrio</label>
+                <div class="wf-input wf-con-error">Todos ▾</div>
+                <p class="wf-error">Elige un barrio para filtrar por distancia.</p>
+              </div>
+              <div class="wf-campo">
+                <label>Distancia</label>
+                <div class="wf-input">Hasta 3 km ▾</div>
+              </div>
+              <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+              <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+            </div>
+            <p class="wf-texto">El panel sigue abierto. Categoría y precio, arriba, sin cambios.</p>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 4. El aviso sale debajo de «Barrio», que es lo que hay que cambiar, y desaparece al elegir un barrio o
+          volver a «Solo este barrio». La API responde lo mismo con <code>field: "neighborhood"</code> si le llega una
+          URL así escrita a mano.
+        </li>
+        <li>
+          No se busca: la URL y los resultados se quedan como estaban, igual que con el error del precio máximo de
+          US-03.02.
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Elegir «Sants», «Hasta 1 km», categoría «Deporte» y «Aplicar filtros»: no queda ningún objeto</p>
+
+    <!-- 5 · Sin resultados -->
+    <section class="wf-pantalla" data-captura="5-sin-resultados">
+      <h2>
+        <span class="wf-paso">5</span>Sin resultados
+        <code>/buscar?categoryId=…&amp;neighborhood=Sants&amp;maxDistanceKm=1</code>
+      </h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?categoryId=…&amp;neighborhood=Sants&amp;maxDistanceKm=1">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Deporte ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio</label>
+                    <div class="wf-input">Sants ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia</label>
+                    <div class="wf-input">Hasta 1 km ▾</div>
+                  </div>
+                  <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+                <p></p>
+                <div class="wf-chips">
+                  <span class="wf-chip">Deporte ✕</span><span class="wf-chip">Sants · hasta 1 km ✕</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados</h3>
+                <div class="wf-caja">
+                  <div>
+                    <p>No hay objetos que cumplan estos filtros.</p>
+                    <span class="wf-enlace">Limpiar filtros</span> <span class="wf-marca">1</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros (2)</span></p>
+            <div class="wf-chips">
+              <span class="wf-chip">Deporte ✕</span><span class="wf-chip">Sants · hasta 1 km ✕</span
+              ><span class="wf-enlace">Limpiar filtros</span>
+            </div>
+            <h3 class="wf-h1">Resultados</h3>
+            <div class="wf-caja">
+              <div>
+                <p>No hay objetos que cumplan estos filtros.</p>
+                <span class="wf-enlace">Limpiar filtros</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          El aviso de siempre de «Buscar» con filtros (US-03.02): no hay uno nuevo para la distancia. Para ampliar la
+          búsqueda basta con elegir una distancia mayor.
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en «Limpiar filtros» (del aviso, del panel o junto a los chips)</p>
+
+    <!-- 6 · Destino: filtros limpios -->
+    <section class="wf-pantalla" data-captura="6-filtros-limpios">
+      <h2><span class="wf-paso">6</span>Destino: la búsqueda sin filtros ni distancia <code>/buscar?q=</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"
+              ><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span
+              ><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span
+              ><span class="wf-icono-ayuda" title="Ayuda">?</span></span
+            >
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo">
+                  <label>¿Qué quieres alquilar?</label>
+                  <div class="wf-input">Por ejemplo, taladro</div>
+                </div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo">
+                    <label>Categoría</label>
+                    <div class="wf-input">Todas ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Precio máximo (€/día)</label>
+                    <div class="wf-input">&nbsp;</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Barrio <span class="wf-marca">1</span></label>
+                    <div class="wf-input">Todos ▾</div>
+                  </div>
+                  <div class="wf-campo">
+                    <label>Distancia</label>
+                    <div class="wf-input">Solo este barrio ▾</div>
+                  </div>
+                  <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados <span class="wf-marca">2</span></h3>
+                <p class="wf-texto">16 objetos encontrados</p>
+                <div class="wf-rejilla">
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Taladro percutor Bosch</strong></p>
+                    <p class="wf-texto">6,00 € / día</p>
+                    <p class="wf-texto">Gràcia · Herramientas y bricolaje</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Proyector Full HD</strong></p>
+                    <p class="wf-texto">12,00 € / día</p>
+                    <p class="wf-texto">Poblenou · Electrónica</p>
+                  </div>
+                  <div class="wf-tarjeta">
+                    <div class="wf-imagen"></div>
+                    <p class="wf-texto"><strong>Máquina de coser Singer</strong></p>
+                    <p class="wf-texto">7,00 € / día</p>
+                    <p class="wf-texto">Sants · Hogar y jardín</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros</span></p>
+            <h3 class="wf-h1">Resultados</h3>
+            <p class="wf-texto">16 objetos encontrados</p>
+            <div class="wf-caja">Vuelven todas las tarjetas, sin «a X km»</div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          «Limpiar filtros» también quita la distancia: «Barrio» vuelve a «Todos» y «Distancia» a «Solo este barrio», y
+          salen de la URL <code>neighborhood</code> y <code>maxDistanceKm</code>. El texto buscado se mantiene.
+        </li>
+        <li>Vuelve el orden de siempre (lo más nuevo primero) y las tarjetas ya no muestran la distancia.</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Detalle del móvil: pulsar «Filtros», elegir barrio y distancia, y «Aplicar filtros»</p>
+
+    <!-- 7 · Panel en el móvil -->
+    <section class="wf-pantalla" data-captura="7-panel-movil">
+      <h2><span class="wf-paso">7</span>Móvil: el panel de filtros, abierto y después de aplicar <code>/buscar</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros <span class="wf-marca">1</span></span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Filtros</strong></p>
+              <div class="wf-campo">
+                <label>Categoría</label>
+                <div class="wf-input">Todas ▾</div>
+              </div>
+              <div class="wf-campo">
+                <label>Precio máximo (€/día)</label>
+                <div class="wf-input">&nbsp;</div>
+              </div>
+              <div class="wf-campo">
+                <label>Barrio <span class="wf-marca">2</span></label>
+                <div class="wf-input">Sants ▾</div>
+              </div>
+              <div class="wf-campo">
+                <label>Distancia</label>
+                <div class="wf-input">Hasta 3 km ▾</div>
+              </div>
+              <div class="wf-campo"><span class="wf-boton wf-ancho">Aplicar filtros</span></div>
+              <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><strong>Barrio</strong> (selector del sistema) <span class="wf-marca">3</span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">Todos</p>
+              <p class="wf-texto">Bon Pastor</p>
+              <p class="wf-texto">…</p>
+              <p class="wf-texto">Sant Martí de Provençals</p>
+              <p class="wf-texto"><strong>✓ Sants</strong></p>
+              <p class="wf-texto">Sarrià</p>
+              <p class="wf-texto">Verdun</p>
+              <p class="wf-texto">Vilapicina i la Torre Llobeta</p>
+            </div>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span>
+          </nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros (1) <span class="wf-marca">4</span></span></p>
+            <div class="wf-chips">
+              <span class="wf-chip">Sants · hasta 3 km ✕</span><span class="wf-enlace">Limpiar filtros</span>
+            </div>
+            <h3 class="wf-h1">Resultados</h3>
+            <p class="wf-texto">5 objetos encontrados</p>
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <p class="wf-texto"><strong>Barbacoa de carbón portátil</strong></p>
+              <p class="wf-texto">6,00 € / día</p>
+              <p class="wf-texto">Les Corts · a&nbsp;2,2&nbsp;km</p>
+              <p class="wf-texto">Camping y viajes</p>
+            </div>
+            <p class="wf-texto">(Tarjeta de más abajo, después de las de Sants)</p>
+          </div>
+          <div class="wf-barra-inferior">
+            <span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span
+            ><span>Mi perfil</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Como ahora en la web: no es un cajón lateral ni una hoja; el botón «Filtros» abre el panel debajo de él, encima
+          de los resultados, y lo vuelve a cerrar.
+        </li>
+        <li>Los mismos campos y en el mismo orden que en el escritorio.</li>
+        <li>
+          Es un <code>&lt;select&gt;</code> normal: en el móvil sale el selector del sistema con los 38 barrios en
+          orden alfabético. No hace falta un buscador.
+        </li>
+        <li>Al aplicar, el panel se cierra, el botón cuenta los filtros y sale el chip con «Limpiar filtros» al lado.</li>
+      </ol>
+    </section>
+  </body>
+</html>
