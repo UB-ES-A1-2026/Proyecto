@@ -331,6 +331,7 @@ img {
     justify-content: center;
     padding: var(--space-xs) 0.15rem;
     font-size: 0.6875rem;
+    line-height: 1.1;
     color: var(--color-text-muted);
     text-align: center;
     border-radius: 0;

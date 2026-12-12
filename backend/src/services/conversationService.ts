@@ -5,6 +5,7 @@ import { AppError } from '../errors/appError.js';
 import {
   findConversationById,
   findConversationParticipants,
+  findConversationsForUser,
   findItemForConversation,
   findOrCreateConversation,
   findReservationForConversation,
@@ -47,6 +48,13 @@ export interface ConversationDetail {
   item: { id: string; title: string };
   otherUser: Person;
   messages: ConversationMessage[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  item: { id: string; title: string };
+  otherUser: Person;
+  lastMessage: { text: string; sentAt: Date; author: Person };
 }
 
 function readFields(body: unknown): Record<string, unknown> {
@@ -126,6 +134,37 @@ export async function getConversation(
     otherUser: owner.id === userId ? conversation.requester : owner,
     messages: conversation.messages,
   };
+}
+
+// Las conversaciones del usuario para la pantalla «Mensajes» (US-06.02, #488): solo las suyas,
+// de la del mensaje más reciente a la más antigua.
+export async function listConversations(
+  userId: string,
+): Promise<ConversationSummary[]> {
+  // Los riders no usan el chat (US-10.03).
+  await assertNotRiderAccount(userId);
+  const conversations = await findConversationsForUser(userId);
+
+  const summaries = conversations.flatMap((conversation) => {
+    // La consulta solo trae conversaciones con algún mensaje; esto solo lo comprueba para el tipo.
+    const [lastMessage] = conversation.messages;
+    if (!lastMessage) return [];
+    const owner = conversation.item.owner;
+    return [
+      {
+        id: conversation.id,
+        item: { id: conversation.item.id, title: conversation.item.title },
+        otherUser: owner.id === userId ? conversation.requester : owner,
+        lastMessage,
+      },
+    ];
+  });
+
+  return summaries.sort(
+    (a, b) =>
+      b.lastMessage.sentAt.getTime() - a.lastMessage.sentAt.getTime() ||
+      b.id.localeCompare(a.id),
+  );
 }
 
 // Mensaje obligatorio: recortado, de 1 a 1000 caracteres.

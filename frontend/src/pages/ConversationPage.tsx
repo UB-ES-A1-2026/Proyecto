@@ -367,8 +367,8 @@ function ConversationView({ id }: { id: string }) {
           {NOT_FOUND_TITLE}
         </h1>
         <p>No se muestra ningún mensaje.</p>
-        <Link to="/" className="button-secondary">
-          Volver al inicio
+        <Link to="/mensajes" className="button-secondary">
+          Volver a Mensajes
         </Link>
       </section>
     );
@@ -404,6 +404,10 @@ function ConversationView({ id }: { id: string }) {
   return (
     <div className="chat-page">
       <header className="chat-header">
+        {/* Vuelta a la lista de conversaciones (US-06.02, #526). */}
+        <Link to="/mensajes" className="chat-back" aria-label="Volver a Mensajes">
+          <Icon name="chevron_left" size="1.5rem" />
+        </Link>
         <UserAvatar username={other.username} photo={otherPhoto} size={2.5} />
         <div className="chat-header-text">
           <h1 className="chat-title">

@@ -561,3 +561,100 @@ body:has(.chat-page) .app-footer {
     animation: none;
   }
 }
+
+/* Lista de conversaciones (US-06.02, #526) y vuelta desde la conversación */
+.chat-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: calc(-1 * var(--space-xs));
+  color: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.chat-back:hover {
+  color: var(--color-primary);
+  background-color: var(--color-surface);
+}
+
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversation-row {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-md);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.conversation-row:hover {
+  text-decoration: none;
+  border-color: var(--color-primary);
+}
+
+.conversation-row .user-avatar {
+  flex: none;
+}
+
+.conversation-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.conversation-top {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.conversation-name {
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-time {
+  flex: none;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.conversation-item,
+.conversation-snippet {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-snippet {
+  color: var(--color-text);
+}
+
+.conversation-skeleton-avatar {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+.conversation-row-skeleton {
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius-large);
+}
