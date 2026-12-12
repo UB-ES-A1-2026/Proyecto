@@ -1,5 +1,5 @@
 // US-10.02 Ver las entregas que ya he hecho (issue #79) · tests e2e de la tarea #612
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 //
 // Datos del seed: dani es rider aceptado y tiene seis entregas hechas (DEMO_RIDER_DELIVERIES de
 // backend/prisma/demoData.ts, con fechas relativas al día del seed y entregadas a las 10:00 UTC del
