@@ -46,6 +46,7 @@ test.describe('Navegación en el móvil', () => {
       'Inicio',
       'Mis objetos',
       'Mis solicitudes',
+      'Mensajes',
       'Mi perfil',
     ]);
 

@@ -28,6 +28,14 @@ export type Conversation = {
   messages: ConversationMessage[];
 };
 
+// Una fila de «Mensajes» (US-06.02, #526 · API #488): la conversación con el último mensaje.
+export type ConversationSummary = {
+  id: string;
+  item: { id: string; title: string };
+  otherUser: ChatPerson;
+  lastMessage: { text: string; sentAt: string; author: ChatPerson };
+};
+
 // Desde la ficha de un objeto (itemId) o desde una reserva (reservationId): las dos llevan a la
 // misma conversación, porque hay una por objeto y persona interesada.
 export type ConversationTarget = { itemId: string } | { reservationId: string };
@@ -37,6 +45,12 @@ export function openConversation(
   target: ConversationTarget,
 ): Promise<{ id: string }> {
   return apiRequest<{ id: string }>('/conversaciones', { method: 'POST', body: target, token });
+}
+
+// Las conversaciones de quien tiene la sesión, de la del mensaje más reciente a la más antigua
+// (el orden lo da la API). Las que aún no tienen mensajes no salen.
+export function listConversations(token: string): Promise<ConversationSummary[]> {
+  return apiRequest<ConversationSummary[]>('/conversaciones', { token });
 }
 
 export function getConversation(token: string, id: string): Promise<Conversation> {
