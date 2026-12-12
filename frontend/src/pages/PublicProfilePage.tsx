@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude)
+import { FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EditProfileDialog } from '../components/EditProfileDialog';
@@ -214,6 +215,7 @@ function PublicProfileView({ id }: { id: string }) {
               </Link>
             )}
           </div>
+          <FavoriteError />
           {profile.items.length === 0 ? (
             <div className="empty-state card">
               <Icon name="inventory_2" />
@@ -226,7 +228,12 @@ function PublicProfileView({ id }: { id: string }) {
           ) : (
             <ul className="item-grid stagger">
               {profile.items.map((item) => (
-                <ItemCard key={item.id} item={item} headingLevel="h3" />
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  headingLevel="h3"
+                  favorite={!profile.isOwnProfile}
+                />
               ))}
             </ul>
           )}
