@@ -1,7 +1,8 @@
 // Generado con asistencia de IA (Claude)
 // «Trabajos» de un rider aceptado (US-10.01, #293): los disponibles, agrupados por día, cada uno con
 // su botón «Aceptar», y «Mis trabajos», con la dirección completa. Sustituye a la pantalla
-// provisional de US-10.03.
+// provisional de US-10.03. «Hechas» (US-10.02, #602): las entregas ya terminadas, con lo ganado
+// arriba (US-10.04, #603).
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useMatch } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
@@ -12,8 +13,13 @@ import {
   acceptJob,
   ASAP_SLOT,
   getAvailableJobs,
+  getDoneJobs,
+  getEarnings,
   getMyJobs,
   type AvailableJob,
+  type DoneJob,
+  type Earnings,
+  type EarningsTotal,
   type JobStatus,
   type MyJob,
 } from '../services/riderJobService';
@@ -21,8 +27,11 @@ import { STEP_LABELS } from '../utils/deliveryTracking';
 
 const AVAILABLE_PATH = '/trabajos';
 const MINE_PATH = '/trabajos/mios';
+const DONE_PATH = '/trabajos/hechas';
 
 const LOAD_FAILED = 'No se han podido cargar los trabajos.';
+const DONE_LOAD_FAILED = 'No hemos podido cargar tus entregas. Inténtalo de nuevo más tarde.';
+const EARNINGS_LOAD_FAILED = 'No hemos podido cargar tus ganancias.';
 const ACCEPT_FAILED = 'No se ha podido aceptar el trabajo. Inténtalo de nuevo.';
 
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -30,6 +39,15 @@ const dayFormatter = new Intl.DateTimeFormat('es-ES', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
+});
+const monthFormatter = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
+// Las entregas hechas se agrupan y se enseñan en hora de Madrid, como las ganancias (US-10.04).
+const MADRID = 'Europe/Madrid';
+const madridDayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: MADRID });
+const madridTimeFormatter = new Intl.DateTimeFormat('es-ES', {
+  timeZone: MADRID,
+  hour: '2-digit',
+  minute: '2-digit',
 });
 
 // Aviso del último «Aceptar»: aceptado, ya era de otro rider (criterio 4) o error.
@@ -50,12 +68,13 @@ function localToday(): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-// «Hoy», «Mañana» o «Sábado, 21 de noviembre».
+// «Hoy», «Mañana», «Ayer» o «Sábado, 21 de noviembre».
 function formatDay(date: string): string {
   const day = parseLocalDate(date);
   const diff = Math.round((day.getTime() - localToday().getTime()) / 86_400_000);
   if (diff === 0) return 'Hoy';
   if (diff === 1) return 'Mañana';
+  if (diff === -1) return 'Ayer';
   const text = dayFormatter.format(day);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -65,6 +84,26 @@ function formatSlot(slot: string): string {
   if (slot === ASAP_SLOT) return 'Lo antes posible';
   const [from, to] = slot.split('-');
   return `De ${from} a ${to}`;
+}
+
+// «AAAA-MM-DD» del día en que se entregó, en hora de Madrid.
+function deliveredDay(job: DoneJob): string {
+  return madridDayFormatter.format(new Date(job.deliveredAt));
+}
+
+function startDay(job: AvailableJob): string {
+  return job.startDate.slice(0, 10);
+}
+
+// «2026-12» → «Diciembre de 2026».
+function formatMonth(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const text = monthFormatter.format(new Date(year, monthNumber - 1, 1));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatDeliveries(count: number): string {
+  return `${count} ${count === 1 ? 'entrega' : 'entregas'}`;
 }
 
 function formatFee(fee: string | number): string {
@@ -80,11 +119,12 @@ function byStart(a: AvailableJob, b: AvailableJob): number {
   return a.slot.localeCompare(b.slot);
 }
 
-// Los trabajos ya llegan ordenados por fecha: se agrupan por día conservando ese orden.
-function groupByDay<T extends AvailableJob>(jobs: T[]): { day: string; jobs: T[] }[] {
+// Los trabajos ya llegan ordenados: se agrupan por día conservando ese orden. El día es el de la
+// entrega prevista o, en «Hechas», el de la entrega hecha.
+function groupByDay<T>(jobs: T[], dayOf: (job: T) => string): { day: string; jobs: T[] }[] {
   const groups: { day: string; jobs: T[] }[] = [];
   for (const job of jobs) {
-    const day = job.startDate.slice(0, 10);
+    const day = dayOf(job);
     const last = groups.at(-1);
     if (last?.day === day) last.jobs.push(job);
     else groups.push({ day, jobs: [job] });
@@ -103,11 +143,16 @@ export function RiderJobsPage() {
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const showingMine = useMatch(MINE_PATH) !== null;
+  const showingDone = useMatch(DONE_PATH) !== null;
   const wide = useWideLayout();
 
   const [available, setAvailable] = useState<AvailableJob[] | null>(null);
   const [mine, setMine] = useState<MyJob[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [done, setDone] = useState<DoneJob[] | null>(null);
+  const [doneError, setDoneError] = useState(false);
+  const [earnings, setEarnings] = useState<Earnings | null>(null);
+  const [earningsError, setEarningsError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [accepting, setAccepting] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -130,6 +175,32 @@ export function RiderJobsPage() {
         }
         setLoadError(loadErrorMessage(error));
       });
+    // «Hechas» va aparte: si falla, «Disponibles» y «Mis trabajos» se siguen viendo.
+    getDoneJobs(token)
+      .then((doneData) => {
+        if (!ignore) setDone(doneData.jobs);
+      })
+      .catch((error: unknown) => {
+        if (ignore) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+          return;
+        }
+        setDoneError(true);
+      });
+    // Lo ganado también va aparte: si falla, la lista de «Hechas» se sigue viendo.
+    getEarnings(token)
+      .then((earningsData) => {
+        if (!ignore) setEarnings(earningsData);
+      })
+      .catch((error: unknown) => {
+        if (ignore) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSession();
+          return;
+        }
+        setEarningsError(true);
+      });
     return () => {
       ignore = true;
     };
@@ -139,6 +210,10 @@ export function RiderJobsPage() {
     setLoadError(null);
     setAvailable(null);
     setMine(null);
+    setDoneError(false);
+    setDone(null);
+    setEarningsError(false);
+    setEarnings(null);
     setAttempt((current) => current + 1);
   }
 
@@ -209,9 +284,17 @@ export function RiderJobsPage() {
         <NavLink to={MINE_PATH} className="jobs-tab">
           {loaded ? `Mis trabajos (${mine.length})` : 'Mis trabajos'}
         </NavLink>
+        <NavLink to={DONE_PATH} className="jobs-tab">
+          {done ? `Hechas (${done.length})` : 'Hechas'}
+        </NavLink>
       </nav>
 
-      {loadError ? (
+      {showingDone ? (
+        <>
+          <EarningsSummary earnings={earnings} failed={earningsError} />
+          <DoneJobsTab jobs={done} failed={doneError} onRetry={retry} />
+        </>
+      ) : loadError ? (
         <div className="jobs-load-error">
           <p role="alert" className="form-error manage-notice">
             <Icon name="error" />
@@ -342,9 +425,11 @@ function DayHeading({ day }: { day: string }) {
 // agrupados por día, y el elegido entero a la derecha. Generado con asistencia de IA (Claude).
 function JobsMasterDetail<T extends AvailableJob>({
   jobs,
+  dayOf,
   renderDetail,
 }: {
   jobs: T[];
+  dayOf: (job: T) => string;
   renderDetail: (job: T) => ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -353,7 +438,7 @@ function JobsMasterDetail<T extends AvailableJob>({
   return (
     <div className="jobs-master-detail">
       <div className="jobs-day-list">
-        {groupByDay(jobs).map((group) => (
+        {groupByDay(jobs, dayOf).map((group) => (
           <Fragment key={group.day}>
             <DayHeading day={group.day} />
             <ul
@@ -494,6 +579,7 @@ function AvailableJobsList({
     return (
       <JobsMasterDetail
         jobs={jobs}
+        dayOf={startDay}
         renderDetail={(job) => (
           <AvailableJobContent job={job} busy={accepting.has(job.id)} onAccept={onAccept} showDay />
         )}
@@ -503,7 +589,7 @@ function AvailableJobsList({
 
   return (
     <div className="jobs-day-list">
-      {groupByDay(jobs).map((group) => (
+      {groupByDay(jobs, startDay).map((group) => (
         <Fragment key={group.day}>
           <DayHeading day={group.day} />
           <ul className="jobs-list" aria-label={`Trabajos de ${formatDay(group.day)}`}>
@@ -527,13 +613,17 @@ function MyJobsList({ jobs }: { jobs: MyJob[] }) {
 
   if (wide) {
     return (
-      <JobsMasterDetail jobs={jobs} renderDetail={(job) => <MyJobContent job={job} showDay />} />
+      <JobsMasterDetail
+        jobs={jobs}
+        dayOf={startDay}
+        renderDetail={(job) => <MyJobContent job={job} showDay />}
+      />
     );
   }
 
   return (
     <div className="jobs-day-list">
-      {groupByDay(jobs).map((group) => (
+      {groupByDay(jobs, startDay).map((group) => (
         <Fragment key={group.day}>
           <DayHeading day={group.day} />
           <ul className="jobs-list">
@@ -546,5 +636,178 @@ function MyJobsList({ jobs }: { jobs: MyJob[] }) {
         </Fragment>
       ))}
     </div>
+  );
+}
+
+// Lo de dentro de la tarjeta de una entrega hecha (US-10.02): solo barrios, la franja que se eligió
+// y la hora a la que se entregó.
+function DoneJobContent({ job, showDay = false }: { job: DoneJob; showDay?: boolean }) {
+  return (
+    <>
+      <div className="job-main">
+        {showDay && <p className="job-detail-day">{formatDay(deliveredDay(job))}</p>}
+        <div className="job-header">
+          <h3 className="job-title">{job.item.title}</h3>
+          <span className="badge badge-success">{STATUS_LABELS.delivered}</span>
+        </div>
+        <JobRoute pickup={job.pickupNeighborhood} delivery={job.deliveryNeighborhood ?? '—'} />
+        <span className="job-slot">
+          <Icon name="schedule" />
+          {formatSlot(job.slot)} · Entregada a las{' '}
+          {madridTimeFormatter.format(new Date(job.deliveredAt))}
+        </span>
+      </div>
+      <div className="job-side">
+        <JobFee fee={job.fee} />
+        <Link to={`/entregas/${job.id}`} className="button-secondary job-tracking">
+          Ver seguimiento
+        </Link>
+      </div>
+    </>
+  );
+}
+
+// La pestaña «Hechas»: se carga aparte de las otras dos.
+function DoneJobsTab({
+  jobs,
+  failed,
+  onRetry,
+}: {
+  jobs: DoneJob[] | null;
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  const wide = useWideLayout();
+
+  if (failed) {
+    return (
+      <div className="jobs-load-error">
+        <p role="alert" className="form-error manage-notice">
+          <Icon name="error" />
+          {DONE_LOAD_FAILED}
+        </p>
+        <button type="button" className="button-secondary" onClick={onRetry}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  if (!jobs) {
+    return (
+      <>
+        <p role="status" className="manage-visually-hidden">
+          Cargando tus entregas…
+        </p>
+        <div className="jobs-day-list" aria-hidden="true">
+          {[0, 1, 2].map((placeholder) => (
+            <div key={placeholder} className="skeleton reservation-skeleton" />
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (jobs.length === 0) {
+    return <EmptyJobs icon="pedal_bike">Todavía no has hecho ninguna entrega.</EmptyJobs>;
+  }
+
+  if (wide) {
+    return (
+      <JobsMasterDetail
+        jobs={jobs}
+        dayOf={deliveredDay}
+        renderDetail={(job) => <DoneJobContent job={job} showDay />}
+      />
+    );
+  }
+
+  return (
+    <div className="jobs-day-list">
+      {groupByDay(jobs, deliveredDay).map((group) => (
+        <Fragment key={group.day}>
+          <DayHeading day={group.day} />
+          <ul className="jobs-list" aria-label={`Entregas de ${formatDay(group.day)}`}>
+            {group.jobs.map((job) => (
+              <li key={job.id} className="job-card">
+                <DoneJobContent job={job} />
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+// Lo ganado, arriba de «Hechas» (US-10.04): esta semana, este mes y en total, y cada mes con
+// entregas. Generado con asistencia de IA (Claude).
+function EarningsSummary({ earnings, failed }: { earnings: Earnings | null; failed: boolean }) {
+  if (failed) {
+    return (
+      <p role="alert" className="form-error manage-notice earnings-error">
+        <Icon name="error" />
+        {EARNINGS_LOAD_FAILED}
+      </p>
+    );
+  }
+
+  if (!earnings) {
+    return (
+      <div className="earnings-figures" aria-hidden="true">
+        {[0, 1, 2].map((placeholder) => (
+          <div key={placeholder} className="skeleton earnings-skeleton" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <section className="earnings" aria-label="Tus ganancias">
+      <ul className="earnings-figures">
+        <EarningsFigure label="Esta semana" total={earnings.week} />
+        <EarningsFigure label="Este mes" total={earnings.month} />
+        <EarningsFigure label="Total" total={earnings.total} />
+      </ul>
+      {earnings.byMonth.length > 0 && (
+        <>
+          <h2 className="earnings-heading">Por meses</h2>
+          <div className="card earnings-table-card">
+            <table className="earnings-table">
+              <thead>
+                <tr>
+                  <th scope="col">Mes</th>
+                  <th scope="col" className="earnings-number">
+                    Entregas
+                  </th>
+                  <th scope="col" className="earnings-number">
+                    Ganado
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {earnings.byMonth.map((row) => (
+                  <tr key={row.month}>
+                    <th scope="row">{formatMonth(row.month)}</th>
+                    <td className="earnings-number">{row.deliveries}</td>
+                    <td className="earnings-number">{formatFee(row.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function EarningsFigure({ label, total }: { label: string; total: EarningsTotal }) {
+  return (
+    <li className="card earnings-figure">
+      <span className="earnings-label">{label}</span>
+      <span className="earnings-amount">{formatFee(total.amount)}</span>
+      <span className="earnings-count">{formatDeliveries(total.deliveries)}</span>
+    </li>
   );
 }

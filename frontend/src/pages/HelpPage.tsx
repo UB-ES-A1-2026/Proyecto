@@ -54,6 +54,26 @@ const SECTIONS: HelpSection[] = [
     note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista.',
   },
   {
+    id: 'entregas-hechas',
+    title: 'Ver las entregas que ya has hecho',
+    steps: [
+      'En «Trabajos», pulsa la pestaña «Hechas». Al lado verás cuántas entregas has hecho.',
+      'Salen de la más reciente a la más antigua, agrupadas por el día en que las entregaste. Cada una muestra el objeto, el barrio de recogida y el de entrega, la franja, la hora a la que la entregaste y la tarifa.',
+      'Pulsa «Ver seguimiento» para abrir el seguimiento de esa entrega.',
+    ],
+    note: 'Cuando marcas una entrega como «Entregada», sale de «Mis trabajos» y pasa a «Hechas».',
+  },
+  {
+    id: 'ganancias',
+    title: 'Ver cuánto has ganado',
+    steps: [
+      'En «Trabajos», pulsa la pestaña «Hechas».',
+      'Arriba verás «Esta semana», «Este mes» y «Total»: lo que has ganado en euros y cuántas entregas has hecho.',
+      'Debajo, en «Por meses», cada mes con sus entregas y lo ganado, del más reciente al más antiguo.',
+    ],
+    note: 'Lo que ganas por cada entrega es su tarifa. Cuenta el día en que la marcaste como «Entregada» y la semana va de lunes a domingo. Rentit no hace pagos reales a los riders: es solo el registro.',
+  },
+  {
     id: 'iniciar-sesion',
     title: 'Iniciar sesión',
     steps: [
