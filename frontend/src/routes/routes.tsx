@@ -81,7 +81,11 @@ export const routes: RouteObject[] = [
           {
             element: <ApprovedRiderRoute />,
             // «Disponibles» (/trabajos) y «Mis trabajos» (/trabajos/mios) son la misma página (US-10.01).
-            children: [{ path: 'trabajos/mios?', element: <RiderJobsPage /> }],
+            // «Hechas» (/trabajos/hechas, US-10.02) también.
+            children: [
+              { path: 'trabajos/mios?', element: <RiderJobsPage /> },
+              { path: 'trabajos/hechas', element: <RiderJobsPage /> },
+            ],
           },
           // Seguimiento de la entrega (US-05.02): el id es el de la reserva. Lo ven el arrendatario,
           // el propietario y el rider de la entrega.
