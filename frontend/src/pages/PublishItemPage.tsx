@@ -1,5 +1,5 @@
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
-// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import {
   useEffect,
   useRef,
