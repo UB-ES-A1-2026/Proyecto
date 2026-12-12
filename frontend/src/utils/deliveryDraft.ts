@@ -41,3 +41,26 @@ export const DELIVERY_ERROR_FIELDS: readonly (keyof DeliveryErrors)[] = [
   'deliveryNeighborhood',
   'pickupPointId',
 ];
+
+// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// El borrador con el que se vuelve al paso «Entrega» desde «Confirmar y pagar» cuando la API rechaza
+// un campo de la entrega. Si el rechazado es la hora (p. ej. «Esa hora de entrega no está
+// disponible.»), se vacía para que se elija otra.
+export function draftFromSelection(
+  selection: DeliverySelection,
+  rejectedField?: keyof DeliveryErrors,
+): DeliveryDraft {
+  const draft: DeliveryDraft = { ...EMPTY_DELIVERY_DRAFT, mode: selection.mode };
+  if (selection.mode === 'pickup_point') {
+    draft.pickupPointId = rejectedField === 'pickupPointId' ? '' : selection.pickupPoint.id;
+  } else if (selection.mode === 'rider') {
+    draft.slot = rejectedField === 'slot' ? '' : selection.slot;
+    draft.address = selection.address;
+    draft.neighborhood = selection.neighborhood;
+  }
+  return draft;
+}
+
+export function isDeliveryErrorField(field: string | undefined): field is keyof DeliveryErrors {
+  return DELIVERY_ERROR_FIELDS.some((deliveryField) => deliveryField === field);
+}

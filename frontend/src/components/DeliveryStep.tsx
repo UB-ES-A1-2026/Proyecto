@@ -1,7 +1,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
 // Paso «Entrega» de la solicitud de alquiler (US-05.01, #282): entre las fechas y el resumen.
 // Wireframe: docs/wireframes/US-05.01-modo-entrega (pantallas 2 a 7).
-import { useEffect, useState, type FormEvent, type RefObject } from 'react';
+// Hora de entrega con las franjas del propietario (US-05.06, #587): docs/wireframes/US-05.06-franjas-arrendatario.
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
   ASAP_SLOT,
@@ -22,6 +23,7 @@ import {
   type DeliverySelection,
 } from '../utils/deliveryDraft';
 import { formatInputDate, formatPrice } from '../utils/rental';
+import { Icon } from './Icon';
 
 // Mismos textos que la API (#321): el frontend los comprueba antes de continuar.
 const MODE_REQUIRED = 'Elige un modo de entrega.';
@@ -30,6 +32,9 @@ const PICKUP_POINT_REQUIRED = 'Elige un punto de recogida.';
 const ADDRESS_INVALID = 'El campo "dirección de entrega" no es correcto, revísalo.';
 const NEIGHBORHOOD_INVALID = 'El campo "barrio de entrega" no es correcto, revísalo.';
 const UNEXPECTED_ERROR = 'Ha ocurrido un error inesperado.';
+// US-05.06 (#587): con rider, si ese día no queda ninguna franja del propietario.
+const NO_RIDER_SLOTS =
+  'El propietario no entrega por rider a ninguna hora que quede libre ese día. Elige otra forma de entrega o cambia las fechas.';
 
 // Id del control que recibe el foco cuando su campo tiene un error.
 const FIELD_IDS: Record<keyof DeliveryErrors, string> = {
@@ -119,12 +124,20 @@ export function DeliveryStep({
   const noModes = options !== null && !MODE_ORDER.some(({ offered }) => options.modes[offered]);
   // Lo guardado solo vale si el objeto lo sigue ofreciendo (p. ej. al volver tras cambiar fechas).
   const mode = options && isOffered(options, draft.mode) ? draft.mode : '';
+  // US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // «Lo antes posible» solo si la API lo permite; sin el campo (API anterior), siempre, como antes.
+  const asapOffered = options?.asap ?? true;
   const slot =
-    options && (draft.slot === ASAP_SLOT || options.slots.includes(draft.slot)) ? draft.slot : '';
+    options && ((draft.slot === ASAP_SLOT && asapOffered) || options.slots.includes(draft.slot))
+      ? draft.slot
+      : '';
+  // Con rider y sin ninguna hora que elegir ese día: aviso y no se puede continuar.
+  const noRiderSlots =
+    mode === 'rider' && options !== null && options.slots.length === 0 && !asapOffered;
   const pickupPoint = options?.pickupPoints.find((point) => point.id === draft.pickupPointId);
 
   // La lista de barrios solo hace falta con rider; se pide una vez.
-  const needsNeighborhoods = mode === 'rider' && neighborhoodsResult === null;
+  const needsNeighborhoods = mode === 'rider' && !noRiderSlots && neighborhoodsResult === null;
   useEffect(() => {
     if (!needsNeighborhoods) return;
     let ignore = false;
@@ -149,7 +162,7 @@ export function DeliveryStep({
     (neighborhoodsResult && 'error' in neighborhoodsResult ? neighborhoodsResult.error : null);
 
   // Tarifa del rider hasta el barrio elegido.
-  const quoteKey = mode === 'rider' && neighborhood ? neighborhood : null;
+  const quoteKey = mode === 'rider' && !noRiderSlots && neighborhood ? neighborhood : null;
   useEffect(() => {
     if (!quoteKey) return;
     let ignore = false;
@@ -171,6 +184,17 @@ export function DeliveryStep({
   const loadingQuote = quoteKey !== null && currentQuote === null;
   const deliveryFee = mode === 'rider' && fee !== null ? Number(fee) : 0;
 
+  // US-05.06 (#587): al volver de «Confirmar y pagar» con un error de la API, el foco va a su campo
+  // en cuanto se ve el formulario (una sola vez).
+  const focusedInitialError = useRef(false);
+  const formVisible = options !== null && !noModes;
+  useEffect(() => {
+    if (!formVisible || focusedInitialError.current) return;
+    focusedInitialError.current = true;
+    const firstError = DELIVERY_ERROR_FIELDS.find((field) => initialErrors[field]);
+    if (firstError) focusField(firstError);
+  }, [formVisible, initialErrors]);
+
   function update(changes: Partial<DeliveryDraft>, clears: (keyof DeliveryErrors)[]) {
     onDraftChange({ ...draft, mode, slot, neighborhood, ...changes });
     setErrors((current) => {
@@ -182,7 +206,7 @@ export function DeliveryStep({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!options || loadingQuote) return;
+    if (!options || loadingQuote || noRiderSlots) return;
 
     const found: DeliveryErrors = {};
     if (mode === '') {
@@ -291,7 +315,14 @@ export function DeliveryStep({
             )}
           </fieldset>
 
-          {mode === 'rider' && (
+          {noRiderSlots && (
+            <p id="delivery-no-slots" role="alert" className="rental-delivery-warning">
+              <Icon name="warning" size="1.125rem" />
+              <span>{NO_RIDER_SLOTS}</span>
+            </p>
+          )}
+
+          {mode === 'rider' && !noRiderSlots && (
             <div className="rental-delivery-details">
               <div className="form-field">
                 <label htmlFor={FIELD_IDS.slot}>
@@ -305,7 +336,7 @@ export function DeliveryStep({
                   aria-describedby={errors.slot ? 'delivery-slot-error' : undefined}
                 >
                   <option value="">Elige una hora</option>
-                  <option value={ASAP_SLOT}>{formatSlot(ASAP_SLOT)}</option>
+                  {asapOffered && <option value={ASAP_SLOT}>{formatSlot(ASAP_SLOT)}</option>}
                   {options.slots.map((option) => (
                     <option key={option} value={option}>
                       {formatSlot(option)}
@@ -416,7 +447,7 @@ export function DeliveryStep({
               Importe del alquiler ({days === 1 ? '1 día' : `${days} días`}):{' '}
               {formatPrice(rentalPrice)}
             </p>
-            {mode === 'rider' && (
+            {mode === 'rider' && !noRiderSlots && (
               <p>
                 {fee !== null
                   ? `${DELIVERY_MODE_LABELS.rider}: ${formatPrice(deliveryFee)}`
@@ -425,7 +456,7 @@ export function DeliveryStep({
                     : 'Elige el barrio para ver el coste.'}
               </p>
             )}
-            {mode !== '' && (
+            {mode !== '' && !noRiderSlots && (
               <p>
                 Total: <strong>{formatPrice(rentalPrice + deliveryFee)}</strong>
               </p>
@@ -436,7 +467,12 @@ export function DeliveryStep({
             <button type="button" className="button-secondary" onClick={onBack}>
               Volver
             </button>
-            <button type="submit" className="button-primary" disabled={loadingQuote}>
+            <button
+              type="submit"
+              className="button-primary"
+              disabled={loadingQuote || noRiderSlots}
+              aria-describedby={noRiderSlots ? 'delivery-no-slots' : undefined}
+            >
               Continuar
             </button>
           </div>

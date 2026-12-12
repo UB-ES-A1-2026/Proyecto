@@ -17,6 +17,7 @@ const SECTIONS = [
   { id: 'ver-objeto', title: 'Ver la ficha de un objeto' },
   { id: 'favoritos', title: 'Guardar un objeto en favoritos' },
   { id: 'solicitar', title: 'Solicitar un alquiler' },
+  { id: 'hora-entrega', title: 'Elegir la hora de entrega por rider' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
@@ -101,6 +102,19 @@ describe('página de ayuda (#89)', () => {
     ]) {
       expect(section).toHaveTextContent(`«${status}»`);
     }
+  });
+
+  // US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Elegir la hora de entrega por rider' });
+    expect(section).toHaveTextContent(
+      'Solo salen las franjas de dos horas a las que el propietario',
+    );
+    expect(section).toHaveTextContent('«Lo antes posible» solo sale si el alquiler empieza hoy');
+    expect(section).toHaveTextContent('elige otra forma de entrega o cambia las fechas');
+    expect(section).toHaveTextContent('«Cambiar la entrega»');
   });
 
   it('el índice enlaza a cada sección', () => {
