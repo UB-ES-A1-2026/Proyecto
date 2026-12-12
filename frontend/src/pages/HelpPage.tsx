@@ -210,7 +210,7 @@ const SECTIONS: HelpSection[] = [
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria. La valoración la verá esa persona en sus solicitudes, y otras personas en su perfil.',
   },
   // Abrir una incidencia como arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) –
-  // pendiente de revisar por Kai.
+  // revisado por Kai Oliveros, 12/12/2026.
   {
     id: 'incidencia-arrendatario',
     title: 'Abrir una incidencia de un objeto que has alquilado',

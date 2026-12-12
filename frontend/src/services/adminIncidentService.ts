@@ -5,7 +5,7 @@ import { INCIDENT_TYPE_LABELS, type IncidentType } from './incidentService';
 // Incidencias que abren los propietarios (US-09.01) o los arrendatarios (US-09.04) y que el admin
 // revisa y resuelve (US-11.04, #471). Contrato acordado en #450; el backend es #457. Los tipos y sus
 // textos son los de incidentService, para que el admin lea igual los del arrendatario.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai (tipos compartidos, US-09.04).
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 (tipos compartidos, US-09.04).
 
 export { INCIDENT_TYPE_LABELS };
 export type { IncidentType };

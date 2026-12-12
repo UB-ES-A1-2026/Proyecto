@@ -60,7 +60,7 @@ describe('openIncident (US-09.01, #468)', () => {
   });
 });
 
-// US-09.04 (#449): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 describe('incidentTypesFor (US-09.04)', () => {
   it('el propietario elige sus tres tipos, en el orden del formulario', () => {
     expect(incidentTypesFor('received')).toEqual([
