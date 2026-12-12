@@ -286,7 +286,8 @@ describe('Conversación (US-06.01, #525): ver', () => {
       const heading = await screen.findByRole('heading', {
         name: 'No hemos encontrado esta conversación',
       });
-      expect(heading).toHaveFocus();
+      // El foco llega al título justo después de pintarlo: se espera para no depender del tiempo.
+      await waitFor(() => expect(heading).toHaveFocus());
       expect(screen.getByText('No se muestra ningún mensaje.')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Volver a Mensajes' })).toHaveAttribute(
         'href',
