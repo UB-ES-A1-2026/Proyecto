@@ -33,6 +33,7 @@ import { incidentRoutes } from './incidentRoutes.js';
 import { deliveryOfferRoutes } from './deliveryOfferRoutes.js';
 import { deliveryChoiceRoutes } from './deliveryChoiceRoutes.js';
 import { conversationRoutes } from './conversationRoutes.js';
+import { favoriteRoutes } from './favoriteRoutes.js';
 
 export const apiRoutes = Router();
 
@@ -71,3 +72,4 @@ apiRoutes.use(deliveryChoiceRoutes);
 apiRoutes.use(notificationRoutes);
 apiRoutes.use(incidentRoutes);
 apiRoutes.use(conversationRoutes);
+apiRoutes.use(favoriteRoutes);
