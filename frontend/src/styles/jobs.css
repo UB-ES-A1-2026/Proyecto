@@ -324,3 +324,92 @@
   font-weight: var(--font-weight-medium);
   color: var(--color-text-muted);
 }
+
+/* Lo ganado, arriba de «Hechas» (US-10.04, #603). Generado con asistencia de IA (Claude). */
+.earnings {
+  margin-bottom: var(--space-lg);
+}
+
+.earnings-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-md);
+  padding: 0;
+  margin: 0 0 var(--space-lg);
+  list-style: none;
+}
+
+.earnings-figure.card {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+}
+
+.earnings-label,
+.earnings-count {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.earnings-label {
+  font-weight: var(--font-weight-medium);
+}
+
+.earnings-amount {
+  font-size: 2.25rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.earnings-skeleton {
+  height: 7.5rem;
+}
+
+.earnings-error {
+  margin-bottom: var(--space-lg);
+}
+
+.earnings-heading {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.125rem;
+}
+
+.earnings-table-card.card {
+  overflow: hidden;
+}
+
+.earnings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.earnings-table th,
+.earnings-table td {
+  padding: 0.75rem var(--space-md);
+  text-align: left;
+  border-bottom: var(--border-width) solid var(--color-divider);
+}
+
+.earnings-table thead th {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  background-color: var(--color-page);
+}
+
+.earnings-table tbody th {
+  font-weight: normal;
+}
+
+.earnings-table tbody tr:last-child th,
+.earnings-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.earnings-table .earnings-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

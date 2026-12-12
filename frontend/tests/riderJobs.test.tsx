@@ -2,11 +2,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AvailableJob, DoneJob, MyJob } from '../src/services/riderJobService';
+import type { AvailableJob, DoneJob, Earnings, MyJob } from '../src/services/riderJobService';
 import { renderRoute } from './renderRoute';
 
 // US-10.01 Rider acepta entregas disponibles, frontend (#293): criterios de la historia (#78).
 // US-10.02 Ver las entregas que ya he hecho, frontend (#602): criterios de la historia (#79).
+// US-10.04 Ver cuánto he ganado por semana y por mes, frontend (#603): criterios de #595.
 
 const RIDER = {
   token: 'token-de-dani',
@@ -68,6 +69,22 @@ const ESCALERA_HECHA = done(
   '2026-11-03T11:05:00.000Z',
 );
 
+const NO_EARNINGS: Earnings = {
+  week: { amount: '0.00', deliveries: 0 },
+  month: { amount: '0.00', deliveries: 0 },
+  total: { amount: '0.00', deliveries: 0 },
+  byMonth: [],
+};
+const EARNINGS: Earnings = {
+  week: { amount: '7.00', deliveries: 1 },
+  month: { amount: '12.00', deliveries: 2 },
+  total: { amount: '29.00', deliveries: 5 },
+  byMonth: [
+    { month: '2026-11', amount: '12.00', deliveries: 2 },
+    { month: '2026-10', amount: '17.00', deliveries: 3 },
+  ],
+};
+
 type Reply = Response | (() => Response | Promise<Response>);
 
 // Responde según el método y el final de la URL; cada ruta puede tener varias respuestas seguidas.
@@ -80,9 +97,12 @@ function mockApi(routes: Record<string, Reply | Reply[]>) {
       const [routeMethod, path] = candidate.split(' ');
       return routeMethod === method && url.endsWith(path);
     });
-    // «Hechas» se pide siempre al entrar: sin respuesta propia, no tiene ninguna.
+    // «Hechas» y lo ganado se piden siempre al entrar: sin respuesta propia, no hay nada.
     if (!key && method === 'GET' && url.endsWith('/trabajos/hechos')) {
       return Response.json({ jobs: [] });
+    }
+    if (!key && method === 'GET' && url.endsWith('/trabajos/ganancias')) {
+      return Response.json(NO_EARNINGS);
     }
     if (!key) throw new Error(`Petición inesperada: ${method} ${url}`);
     const replies = ([] as Reply[]).concat(routes[key]);
@@ -561,6 +581,102 @@ describe('Entregas hechas (US-10.02)', () => {
 
     await user.click(screen.getByRole('button', { name: PROYECTOR.item.title }));
     expect(screen.getByRole('region', { name: 'Trabajo elegido' })).toHaveTextContent('Ayer');
+  });
+});
+
+describe('Ganancias (US-10.04)', () => {
+  const figure = (label: string) =>
+    within(screen.getByRole('region', { name: 'Tus ganancias' }))
+      .getByText(label)
+      .closest('li') as HTMLElement;
+
+  it('arriba de «Hechas» salen esta semana, este mes y el total, y debajo cada mes con sus entregas', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({ jobs: [TALADRO_HECHO] }),
+      'GET /trabajos/ganancias': Response.json(EARNINGS),
+    });
+    renderRoute('/trabajos/hechas');
+
+    await screen.findByRole('region', { name: 'Tus ganancias' });
+    expect(figure('Esta semana')).toHaveTextContent(/Esta semana7,00\s€1 entrega$/);
+    expect(figure('Este mes')).toHaveTextContent(/Este mes12,00\s€2 entregas$/);
+    expect(figure('Total')).toHaveTextContent(/Total29,00\s€5 entregas$/);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Por meses' })).toBeInTheDocument();
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'MesEntregasGanado',
+      expect.stringMatching(/^Noviembre de 20262\s?12,00\s€$/),
+      expect.stringMatching(/^Octubre de 20263\s?17,00\s€$/),
+    ]);
+    // La lista de entregas sigue debajo.
+    expect(card(TALADRO.item.title)).toHaveTextContent('Entregada a las 10:12');
+  });
+
+  it('sin entregas, las tres cifras a 0 € y sin «Por meses»', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    await screen.findByRole('region', { name: 'Tus ganancias' });
+    for (const label of ['Esta semana', 'Este mes', 'Total']) {
+      expect(figure(label)).toHaveTextContent(/0,00\s€0 entregas$/);
+    }
+    expect(screen.queryByRole('heading', { name: 'Por meses' })).not.toBeInTheDocument();
+    expect(screen.getByText('Todavía no has hecho ninguna entrega.')).toBeInTheDocument();
+  });
+
+  it('si no cargan, lo dice y la lista de entregas se sigue viendo', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({ jobs: [TALADRO_HECHO] }),
+      'GET /trabajos/ganancias': Response.json({ error: 'Error interno.' }, { status: 500 }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No hemos podido cargar tus ganancias.',
+    );
+    expect(
+      await screen.findByRole('heading', { level: 3, name: TALADRO.item.title }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tus ganancias' })).not.toBeInTheDocument();
+  });
+
+  it('las ganancias solo salen en «Hechas»', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [TIENDA] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/ganancias': Response.json(EARNINGS),
+    });
+    renderRoute('/trabajos');
+
+    await screen.findByRole('heading', { level: 3, name: TIENDA.item.title });
+    expect(screen.queryByRole('region', { name: 'Tus ganancias' })).not.toBeInTheDocument();
+  });
+
+  it('con la sesión caducada (401) vuelve al login', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/ganancias': Response.json({ error: 'Sesión caducada.' }, { status: 401 }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' }),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('rentit.session')).toBeNull();
   });
 });
 
