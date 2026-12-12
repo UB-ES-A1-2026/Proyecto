@@ -20,7 +20,7 @@ const CONVERSATIONS: ConversationSummary[] = [
   {
     id: 'c2',
     item: { id: 'i2', title: 'Bicicleta de paseo' },
-    otherUser: { id: 'u3', username: 'carla' },
+    otherUser: { id: 'u3', username: 'carla', photo: 'https://s3.test/ver/carla.png' },
     lastMessage: {
       text: '¿Te va bien el sábado?',
       sentAt: '2036-12-05T10:30:00',
@@ -30,7 +30,7 @@ const CONVERSATIONS: ConversationSummary[] = [
   {
     id: 'c1',
     item: { id: 'i1', title: 'Taladro percutor Bosch' },
-    otherUser: ANA,
+    otherUser: { ...ANA, photo: null },
     lastMessage: {
       text: 'Sobre las cinco de la tarde.',
       sentAt: '2036-12-01T18:10:00',
@@ -197,6 +197,26 @@ describe('«Mensajes»: lista de conversaciones (US-06.02, #526)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tus mensajes…');
     await screen.findAllByRole('link', { name: /Taladro/ });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  // Bug #619: con role="status" en el `ul`, el esqueleto dejaba de ser una lista.
+  it('el esqueleto de carga sigue siendo una lista, dentro del aviso «Cargando»', () => {
+    mockApi(() => Response.json(CONVERSATIONS));
+    renderRoute('/mensajes');
+
+    const status = screen.getByRole('status');
+    const skeleton = within(status).getByRole('list', { hidden: true });
+    expect(within(skeleton).getAllByRole('listitem', { hidden: true })).toHaveLength(3);
+  });
+
+  // Bug #619: la lista mostraba siempre la inicial, aunque la otra persona tuviera foto.
+  it('muestra la foto de la otra persona si la tiene y, si no, su inicial', async () => {
+    mockApi();
+    renderRoute('/mensajes');
+
+    const rows = await screen.findAllByRole('link', { name: /Bicicleta|Taladro/ });
+    expect(rows[0].querySelector('img')).toHaveAttribute('src', 'https://s3.test/ver/carla.png');
+    expect(rows[1].querySelector('img')).toBeNull();
   });
 
   it('limpia la sesión y redirige al login si el servidor responde 401', async () => {

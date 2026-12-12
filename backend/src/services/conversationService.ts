@@ -11,6 +11,7 @@ import {
   findReservationForConversation,
   insertMessage,
 } from '../repositories/conversationRepository.js';
+import { userPhotoUrl } from './photoService.js';
 import { publish } from './realtimeService.js';
 import { assertNotRiderAccount } from './riderService.js';
 
@@ -53,7 +54,8 @@ export interface ConversationDetail {
 export interface ConversationSummary {
   id: string;
   item: { id: string; title: string };
-  otherUser: Person;
+  // Con la URL firmada de su foto de perfil, o null (bug #619).
+  otherUser: Person & { photo: string | null };
   lastMessage: { text: string; sentAt: Date; author: Person };
 }
 
@@ -145,20 +147,29 @@ export async function listConversations(
   await assertNotRiderAccount(userId);
   const conversations = await findConversationsForUser(userId);
 
-  const summaries = conversations.flatMap((conversation) => {
-    // La consulta solo trae conversaciones con algún mensaje; esto solo lo comprueba para el tipo.
-    const [lastMessage] = conversation.messages;
-    if (!lastMessage) return [];
-    const owner = conversation.item.owner;
-    return [
-      {
-        id: conversation.id,
-        item: { id: conversation.item.id, title: conversation.item.title },
-        otherUser: owner.id === userId ? conversation.requester : owner,
-        lastMessage,
-      },
-    ];
-  });
+  const summaries = (
+    await Promise.all(
+      conversations.map(async (conversation) => {
+        // La consulta solo trae conversaciones con algún mensaje; esto solo lo comprueba para el tipo.
+        const [lastMessage] = conversation.messages;
+        if (!lastMessage) return [];
+        const owner = conversation.item.owner;
+        const other = owner.id === userId ? conversation.requester : owner;
+        return [
+          {
+            id: conversation.id,
+            item: { id: conversation.item.id, title: conversation.item.title },
+            otherUser: {
+              id: other.id,
+              username: other.username,
+              photo: await userPhotoUrl(other.photoUrl),
+            },
+            lastMessage,
+          },
+        ];
+      }),
+    )
+  ).flat();
 
   return summaries.sort(
     (a, b) =>

@@ -17,20 +17,23 @@ type LoadState =
   | { status: 'error'; message: string }
   | { status: 'success'; conversations: ConversationSummary[] };
 
+// El rol «status» va en un contenedor: puesto en el `ul`, le quitaba la semántica de lista (bug #619).
 function ConversationsSkeleton() {
   return (
-    <ul className="conversation-list" role="status">
-      <li className="manage-visually-hidden">Cargando tus mensajes…</li>
-      {[0, 1, 2].map((index) => (
-        <li key={index} className="conversation-row conversation-row-skeleton" aria-hidden="true">
-          <span className="skeleton conversation-skeleton-avatar" />
-          <span className="conversation-text">
-            <span className="skeleton manage-skeleton-title" />
-            <span className="skeleton manage-skeleton-line" />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div role="status">
+      <p className="manage-visually-hidden">Cargando tus mensajes…</p>
+      <ul className="conversation-list" aria-hidden="true">
+        {[0, 1, 2].map((index) => (
+          <li key={index} className="conversation-row conversation-row-skeleton">
+            <span className="skeleton conversation-skeleton-avatar" />
+            <span className="conversation-text">
+              <span className="skeleton manage-skeleton-title" />
+              <span className="skeleton manage-skeleton-line" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -103,7 +106,7 @@ export function ConversationsPage() {
                   to={`/mensajes/${encodeURIComponent(id)}`}
                   className="conversation-row card card-hover"
                 >
-                  <UserAvatar username={otherUser.username} photo={null} size={2.5} />
+                  <UserAvatar username={otherUser.username} photo={otherUser.photo} size={2.5} />
                   <span className="conversation-text">
                     <span className="conversation-top">
                       <span className="conversation-name">{otherUser.username}</span>
