@@ -64,6 +64,8 @@ model User {
   block                     UserBlock?         @relation("BlockedUser")
   // Usuarios que ha bloqueado este usuario (si es admin, US-11.01).
   blocksMade                UserBlock[]        @relation("BlockingAdmin")
+  // Objetos que ha guardado en favoritos (US-02.06).
+  favorites                 Favorite[]
 
   @@map("usuario")
 }
@@ -134,6 +136,8 @@ model Item {
   moderation          ItemModeration?
   // Conversaciones sobre este objeto (US-06.01).
   conversations       Conversation[]
+  // Usuarios que lo han guardado en favoritos (US-02.06).
+  favoritedBy         Favorite[]
 
   @@index([ownerId])
   @@index([categoryId])
@@ -652,4 +656,20 @@ model Message {
 
   @@index([conversationId, sentAt])
   @@map("mensaje")
+}
+
+// Objeto guardado en favoritos por un usuario (US-02.06, #597). Una fila por pareja: guardarlo dos
+// veces no duplica nada. Es privado: solo lo ve quien lo guarda.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+model Favorite {
+  userId    String   @map("usuario_id") @db.Uuid
+  itemId    String   @map("objeto_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("creado_en")
+  // Cascade: el favorito no es historial; si desaparece el usuario o el objeto, sobra.
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
+  @@index([userId, createdAt])
+  @@map("favorito")
 }

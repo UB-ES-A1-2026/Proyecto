@@ -19,6 +19,7 @@ import {
   upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
+  upsertDemoFavorites,
   blockedDemoUser,
   upsertDemoBlock,
 } from './demoSeed.js';
@@ -59,6 +60,8 @@ async function main(): Promise<void> {
   await upsertDemoNotifications(prisma, [anaId, brunoId, anaId]);
   // bruno pregunta a ana por el taladro (US-06.01).
   await upsertDemoConversation(prisma, [anaId, brunoId, anaId]);
+  // bruno ha guardado tres objetos en favoritos (US-02.06).
+  await upsertDemoFavorites(prisma, [anaId, brunoId, anaId]);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,

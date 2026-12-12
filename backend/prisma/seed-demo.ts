@@ -21,6 +21,7 @@ import {
   upsertDemoOfferedDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
+  upsertDemoFavorites,
   blockedDemoUser,
   upsertDemoBlock,
 } from './demoSeed.js';
@@ -42,6 +43,8 @@ async function main(): Promise<void> {
   await upsertDemoNotifications(prisma, ownerIds);
   // El segundo usuario de la demo pregunta al primero por el taladro (US-06.01).
   await upsertDemoConversation(prisma, ownerIds);
+  // El segundo usuario de la demo ha guardado tres objetos en favoritos (US-02.06).
+  await upsertDemoFavorites(prisma, ownerIds);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,
