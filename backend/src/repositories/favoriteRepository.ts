@@ -51,3 +51,28 @@ export async function listFavoriteItemIds(userId: string): Promise<string[]> {
 
   return rows.map((row) => row.itemId);
 }
+
+// «Mis favoritos» (US-02.07, #600): los objetos guardados que se siguen viendo (publicados o
+// pausados, de usuarios activos), del último guardado al primero.
+export function listFavoriteItems(userId: string) {
+  return prisma.favorite.findMany({
+    where: {
+      userId,
+      item: { status: { not: 'withdrawn' }, owner: { status: 'active' } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { itemId: 'asc' }],
+    select: {
+      createdAt: true,
+      item: {
+        select: {
+          id: true,
+          title: true,
+          dailyPrice: true,
+          neighborhood: true,
+          status: true,
+          category: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+}
