@@ -30,6 +30,7 @@ const jobSelect = {
       deliveryAddress: true,
       riderId: true,
       offeredAt: true,
+      deliveredAt: true,
     },
   },
 } satisfies Prisma.ReservationSelect;
@@ -67,13 +68,29 @@ const RIDER_VISIBLE_STATUSES: ReservationStatus[] = [
   'finished',
 ];
 
-// Los trabajos que ha aceptado el rider.
+// Los trabajos que ha aceptado el rider y aún no ha entregado. Los entregados salen en «Hechas»
+// (US-10.02, #604).
 export function findJobsOfRider(riderId: string): Promise<JobRecord[]> {
   return prisma.reservation.findMany({
     where: {
       status: { in: RIDER_VISIBLE_STATUSES },
-      delivery: { riderId },
+      delivery: { riderId, status: { not: 'delivered' } },
     },
+    select: jobSelect,
+  });
+}
+
+// Las entregas que el rider ya ha hecho (US-10.02, #604), de la más reciente a la más antigua.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+export function findDeliveredJobsOfRider(
+  riderId: string,
+): Promise<JobRecord[]> {
+  return prisma.reservation.findMany({
+    where: {
+      status: { in: RIDER_VISIBLE_STATUSES },
+      delivery: { riderId, status: 'delivered' },
+    },
+    orderBy: [{ delivery: { deliveredAt: 'desc' } }, { id: 'asc' }],
     select: jobSelect,
   });
 }
