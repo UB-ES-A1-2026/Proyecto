@@ -1,4 +1,5 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
+import { FavoriteButton, FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
@@ -254,7 +255,11 @@ export function ItemDetailPage() {
   return (
     <article className="item-detail stagger">
       <header className="item-heading">
-        <h1>{item.title}</h1>
+        <FavoriteError />
+        <div className="item-heading-title">
+          <h1>{item.title}</h1>
+          <FavoriteButton itemId={item.id} ownerId={item.owner.id} />
+        </div>
         <div className="item-tags">
           <span className="item-neighborhood">
             <Icon name="location_on" />
