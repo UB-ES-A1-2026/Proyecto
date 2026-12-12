@@ -1,6 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/12/2026
-// Lado del arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) – pendiente de
-// revisar por Kai.
+// Lado del arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) – revisado por
+// Kai Oliveros, 12/12/2026.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';

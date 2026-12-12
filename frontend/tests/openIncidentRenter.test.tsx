@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

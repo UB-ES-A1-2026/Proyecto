@@ -3,7 +3,7 @@ import { apiRequest } from './apiClient';
 
 // Tipos y estados de la incidencia, como los envía la API (US-09.01, #456). Los dos últimos son los
 // del arrendatario (US-09.04, #449): contrato propuesto, pendiente del backend.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai (tipos del arrendatario).
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 (tipos del arrendatario).
 export type IncidentType =
   'damage' | 'late_return' | 'no_return' | 'arrived_damaged' | 'not_arrived';
 export type IncidentStatus = 'open' | 'resolved';

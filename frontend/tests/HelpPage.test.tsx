@@ -212,7 +212,7 @@ describe('página de ayuda (#89)', () => {
     expect(tracking.getByText(/En un punto de recogida se devuelve en el armario/)).toBeVisible();
   });
 
-  // US-09.04 (#449): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('«Abrir una incidencia de un objeto que has alquilado» explica dónde, los tipos y que solo hay una', () => {
     renderRoute('/ayuda');
 

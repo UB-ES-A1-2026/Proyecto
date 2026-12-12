@@ -162,7 +162,7 @@ describe('sección «Incidencias» del panel (US-11.04, #471)', () => {
     expect(screen.getByText('2 abiertas y 1 resuelta')).toBeInTheDocument();
   });
 
-  // US-09.04 (#449): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('las incidencias del arrendatario se leen con su tipo', async () => {
     signIn();
     mockApi({
