@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 03/11/2026
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
+// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – pendiente de revisar por Kai
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -18,13 +19,17 @@ import {
   DELIVERY_MODE_FIELDS,
   DELIVERY_MODE_ICONS,
   DELIVERY_MODE_LABELS,
+  DELIVERY_SLOTS,
   NO_DELIVERY_MODE_ERROR,
+  NO_RIDER_SLOT_ERROR,
   PICKUP_ONLY_HINT,
   needsAddress,
+  sortRiderSlots,
   validateDelivery,
   type DeliveryModes,
 } from '../utils/delivery';
 import { Icon } from './Icon';
+import { RiderSlotsField } from './RiderSlotsField';
 import { Modal } from './Modal';
 
 // Fotos que se pueden añadir al editar (US-02.02, #51). Borrarlas queda para el Sprint 2.
@@ -33,7 +38,7 @@ const PHOTOS_ERROR = 'El campo "fotografías" no es correcto, revísalo.';
 
 type TextField = 'title' | 'description' | 'dailyPrice' | 'deposit';
 // Barrio, modos y dirección: apartado «Entrega» de US-05.01 (T27, #307).
-type Field = TextField | 'neighborhood' | 'deliveryModes' | 'address';
+type Field = TextField | 'neighborhood' | 'deliveryModes' | 'riderSlots' | 'address';
 type FieldErrors = Partial<Record<Field, string>>;
 
 // En el orden de la ventana: el foco va al primer campo con error.
@@ -44,6 +49,7 @@ const FIELD_ORDER: Field[] = [
   'deposit',
   'neighborhood',
   'deliveryModes',
+  'riderSlots',
   'address',
 ];
 
@@ -54,12 +60,14 @@ const FIELD_NAMES: Record<Field, string> = {
   deposit: 'fianza',
   neighborhood: 'barrio',
   deliveryModes: 'modo de entrega',
+  riderSlots: 'franjas de entrega',
   address: 'dirección',
 };
 
 // Texto del criterio de aceptación de US-02.02 (y el de US-05.01 para «sin ningún modo»).
 function errorMessage(field: Field): string {
   if (field === 'deliveryModes') return NO_DELIVERY_MODE_ERROR;
+  if (field === 'riderSlots') return NO_RIDER_SLOT_ERROR;
   return `El campo "${FIELD_NAMES[field]}" no es correcto, revísalo.`;
 }
 
@@ -224,6 +232,9 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
     pickupPointDelivery: item.pickupPointDelivery,
   });
   const [address, setAddress] = useState(item.address ?? '');
+  // Como estén guardadas; un objeto de antes de US-02.05 las acepta todas (#613).
+  const savedRiderSlots = sortRiderSlots(item.riderSlots ?? DELIVERY_SLOTS);
+  const [riderSlots, setRiderSlots] = useState<string[]>(savedRiderSlots);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -236,6 +247,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
   const depositRef = useRef<HTMLInputElement>(null);
   const neighborhoodRef = useRef<HTMLSelectElement>(null);
   const deliveryRef = useRef<HTMLInputElement>(null);
+  const riderSlotsRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const showAddress = needsAddress(modes);
 
@@ -252,6 +264,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
   function toggleMode(mode: keyof DeliveryModes, checked: boolean) {
     setModes((current) => ({ ...current, [mode]: checked }));
     clearError('deliveryModes');
+    if (mode === 'riderDelivery') clearError('riderSlots');
   }
 
   // Solo se envía lo del apartado «Entrega» que ha cambiado: el PATCH deja igual lo demás.
@@ -262,6 +275,9 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
       if (modes[mode] !== item[mode]) changes[mode] = modes[mode];
     }
     if (showAddress && address.trim() !== (item.address ?? '')) changes.address = address.trim();
+    if (modes.riderDelivery && riderSlots.join() !== savedRiderSlots.join()) {
+      changes.riderSlots = riderSlots;
+    }
     return changes;
   }
 
@@ -289,6 +305,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
       deposit: depositRef,
       neighborhood: neighborhoodRef,
       deliveryModes: deliveryRef,
+      riderSlots: riderSlotsRef,
       address: addressRef,
     };
     refs[firstInvalid].current?.focus();
@@ -303,7 +320,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
     const localErrors: FieldErrors = {
       ...validate(values),
       ...(neighborhood === '' ? { neighborhood: errorMessage('neighborhood') } : {}),
-      ...validateDelivery(modes, address),
+      ...validateDelivery(modes, address, riderSlots),
     };
     if (showFieldErrors(localErrors)) return;
 
@@ -550,7 +567,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
             {DELIVERY_HINT}
           </p>
           <div className="publish-item-options">
-            {DELIVERY_MODE_FIELDS.map((mode, index) => (
+            {DELIVERY_MODE_FIELDS.flatMap((mode, index) => [
               <label key={mode} className="publish-option">
                 <span className="publish-option-icon">
                   <Icon name={DELIVERY_MODE_ICONS[mode]} />
@@ -563,8 +580,21 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
                   checked={modes[mode]}
                   onChange={(event) => toggleMode(mode, event.target.checked)}
                 />
-              </label>
-            ))}
+              </label>,
+              mode === 'riderDelivery' && modes.riderDelivery && (
+                <RiderSlotsField
+                  key="riderSlots"
+                  idPrefix="item"
+                  slots={riderSlots}
+                  error={errors.riderSlots}
+                  firstRef={riderSlotsRef}
+                  onChange={(slots) => {
+                    setRiderSlots(slots);
+                    clearError('riderSlots');
+                  }}
+                />
+              ),
+            ])}
           </div>
           {fieldError('deliveryModes')}
         </fieldset>

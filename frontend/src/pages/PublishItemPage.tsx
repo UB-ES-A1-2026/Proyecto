@@ -1,4 +1,5 @@
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
+// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – pendiente de revisar por Kai
 import {
   useEffect,
   useRef,
@@ -9,6 +10,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { RiderSlotsField } from '../components/RiderSlotsField';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { getCategories, type Category } from '../services/categoryService';
@@ -20,7 +22,9 @@ import {
   ADDRESS_MAX,
   DELIVERY_HINT,
   DELIVERY_MODE_LABELS,
+  DELIVERY_SLOTS,
   NO_DELIVERY_MODE_ERROR,
+  NO_RIDER_SLOT_ERROR,
   PICKUP_ONLY_HINT,
   needsAddress,
   validateDelivery,
@@ -36,6 +40,7 @@ type Field =
   | 'neighborhood'
   | 'photos'
   | 'deliveryModes'
+  | 'riderSlots'
   | 'address';
 type FieldErrors = Partial<Record<Field, string>>;
 type SelectedPhoto = { id: number; file: File; previewUrl?: string };
@@ -50,6 +55,7 @@ const FIELD_ORDER: Field[] = [
   'deposit',
   'photos',
   'deliveryModes',
+  'riderSlots',
   'address',
 ];
 
@@ -62,6 +68,7 @@ const FIELD_NAMES: Record<Field, string> = {
   neighborhood: 'barrio',
   photos: 'fotografías',
   deliveryModes: 'modo de entrega',
+  riderSlots: 'franjas de entrega',
   address: 'dirección',
 };
 
@@ -74,6 +81,7 @@ const API_FIELDS: Record<string, Field> = {
   neighborhood: 'neighborhood',
   photos: 'photos',
   deliveryModes: 'deliveryModes',
+  riderSlots: 'riderSlots',
   address: 'address',
 };
 
@@ -86,6 +94,7 @@ const PHOTO_UPLOAD_ERROR = 'El anuncio se ha publicado, pero alguna foto no se h
 function fieldError(field: Field): string {
   // Mismo texto que el backend para «sin ningún modo» (US-05.01, #307).
   if (field === 'deliveryModes') return NO_DELIVERY_MODE_ERROR;
+  if (field === 'riderSlots') return NO_RIDER_SLOT_ERROR;
   return `El campo "${FIELD_NAMES[field]}" no es correcto, revísalo.`;
 }
 
@@ -99,6 +108,7 @@ function validate(values: {
   photos: SelectedPhoto[];
   modes: DeliveryModes;
   address: string;
+  riderSlots: string[];
 }): FieldErrors {
   const errors: FieldErrors = {};
   const title = values.title.trim();
@@ -127,7 +137,7 @@ function validate(values: {
   ) {
     errors.photos = fieldError('photos');
   }
-  return { ...errors, ...validateDelivery(values.modes, values.address) };
+  return { ...errors, ...validateDelivery(values.modes, values.address, values.riderSlots) };
 }
 
 function isField(field: string | undefined): field is Field {
@@ -174,6 +184,8 @@ export function PublishItemPage() {
   const [status, setStatus] = useState<NewItem['status']>('published');
   const [homeDelivery, setHomeDelivery] = useState(false);
   const [riderDelivery, setRiderDelivery] = useState(false);
+  // Todas marcadas por defecto; si se desmarca el rider se esconden pero se guardan como estaban.
+  const [riderSlots, setRiderSlots] = useState<string[]>([...DELIVERY_SLOTS]);
   const [pickupPointDelivery, setPickupPointDelivery] = useState(false);
   const [address, setAddress] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -190,6 +202,7 @@ export function PublishItemPage() {
   const neighborhoodRef = useRef<HTMLSelectElement>(null);
   const photosRef = useRef<HTMLInputElement>(null);
   const deliveryRef = useRef<HTMLInputElement>(null);
+  const riderSlotsRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const modes: DeliveryModes = { homeDelivery, riderDelivery, pickupPointDelivery };
   const showAddress = needsAddress(modes);
@@ -265,6 +278,7 @@ export function PublishItemPage() {
       neighborhood: neighborhoodRef,
       photos: photosRef,
       deliveryModes: deliveryRef,
+      riderSlots: riderSlotsRef,
       address: addressRef,
     };
     refs[firstInvalid].current?.focus();
@@ -320,6 +334,7 @@ export function PublishItemPage() {
           photos,
           modes,
           address,
+          riderSlots,
         }),
       )
     ) {
@@ -340,6 +355,7 @@ export function PublishItemPage() {
       riderDelivery,
       pickupPointDelivery,
       ...(showAddress ? { address: address.trim() } : {}),
+      ...(riderDelivery ? { riderSlots } : {}),
       status,
     };
 
@@ -701,8 +717,21 @@ export function PublishItemPage() {
                   onChange={(event) => {
                     setRiderDelivery(event.target.checked);
                     clearError('deliveryModes');
+                    clearError('riderSlots');
                   }}
                 />
+                {riderDelivery && (
+                  <RiderSlotsField
+                    idPrefix="publish-item"
+                    slots={riderSlots}
+                    error={errors.riderSlots}
+                    firstRef={riderSlotsRef}
+                    onChange={(slots) => {
+                      setRiderSlots(slots);
+                      clearError('riderSlots');
+                    }}
+                  />
+                )}
                 <OptionCard
                   icon="pin_drop"
                   label={DELIVERY_MODE_LABELS.pickupPointDelivery}
