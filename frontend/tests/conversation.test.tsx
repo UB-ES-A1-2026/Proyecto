@@ -288,7 +288,10 @@ describe('Conversación (US-06.01, #525): ver', () => {
       });
       expect(heading).toHaveFocus();
       expect(screen.getByText('No se muestra ningún mensaje.')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: 'Volver a Mensajes' })).toHaveAttribute(
+        'href',
+        '/mensajes',
+      );
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     },
   );
