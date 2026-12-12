@@ -17,6 +17,7 @@
 @import './styles/delivery-offer.css';
 @import './styles/delivery-choice.css';
 @import './styles/chat.css';
+@import './styles/favorites.css';
 
 @font-face {
   font-family: 'Inter';
@@ -59,6 +60,8 @@
 
   /* Sombras */
   --shadow-lg: 0 16px 40px rgb(20 48 44 / 0.16);
+  /* Botones que flotan sobre una foto, como el corazón de favoritos (US-02.06). */
+  --shadow-sm: 0 1px 3px rgb(20 48 44 / 0.18);
 
   /* Tipografía */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

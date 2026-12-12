@@ -33,6 +33,7 @@ import {
   type DemoDelivery,
   type DemoReservation,
   DEMO_CONVERSATION,
+  DEMO_FAVORITES,
 } from './demoData.js';
 
 // Contraseña de las cuentas del seed de desarrollo: está en el repo, que es público.
@@ -1091,4 +1092,39 @@ export async function upsertDemoBlock(
       create: { ...data, userId },
     }),
   ]);
+}
+
+// Guarda los favoritos de DEMO_FAVORITES (US-02.06). Repetir el seed no los duplica y vuelve a
+// poner las fechas, para que el orden de «Mis favoritos» sea siempre el mismo.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+export async function upsertDemoFavorites(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const userId = userIds[DEMO_FAVORITES.user];
+  if (!userId) throw new Error('Falta el usuario de los favoritos de la demo');
+
+  for (const { owner, title, minutesAgo } of DEMO_FAVORITES.items) {
+    const ownerId = userIds[owner];
+    const item = ownerId
+      ? await prisma.item.findFirst({
+          where: { ownerId, title },
+          select: { id: true },
+        })
+      : null;
+    if (!item) {
+      throw new Error(
+        `No existe «${title}»: crea antes los objetos (upsertDemoItems)`,
+      );
+    }
+
+    const createdAt = new Date(now.getTime() - minutesAgo * 60 * 1000);
+    await prisma.favorite.upsert({
+      where: { userId_itemId: { userId, itemId: item.id } },
+      update: { createdAt },
+      create: { userId, itemId: item.id, createdAt },
+    });
+  }
+  return DEMO_FAVORITES.items.length;
 }
