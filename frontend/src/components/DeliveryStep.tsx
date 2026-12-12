@@ -124,7 +124,7 @@ export function DeliveryStep({
   const noModes = options !== null && !MODE_ORDER.some(({ offered }) => options.modes[offered]);
   // Lo guardado solo vale si el objeto lo sigue ofreciendo (p. ej. al volver tras cambiar fechas).
   const mode = options && isOffered(options, draft.mode) ? draft.mode : '';
-  // US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   // «Lo antes posible» solo si la API lo permite; sin el campo (API anterior), siempre, como antes.
   const asapOffered = options?.asap ?? true;
   const slot =

@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 // Volver al paso «Entrega» desde «Confirmar y pagar» con el error de la API (US-05.06, #587).
 import { describe, expect, it } from 'vitest';
 import {

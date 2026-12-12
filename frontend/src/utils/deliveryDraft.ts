@@ -42,7 +42,7 @@ export const DELIVERY_ERROR_FIELDS: readonly (keyof DeliveryErrors)[] = [
   'pickupPointId',
 ];
 
-// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 // El borrador con el que se vuelve al paso «Entrega» desde «Confirmar y pagar» cuando la API rechaza
 // un campo de la entrega. Si el rechazado es la hora (p. ej. «Esa hora de entrega no está
 // disponible.»), se vacía para que se elija otra.

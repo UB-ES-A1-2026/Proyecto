@@ -93,7 +93,7 @@ export function RentalRequest({
     initialDates ? formatInputDate(initialDates.endDate) : '',
   );
   const [apiErrors, setApiErrors] = useState<RentalDateErrors>({});
-  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai (US-05.06, #587).
+  // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 (US-05.06, #587).
   const [deliveryErrors, setDeliveryErrors] = useState<DeliveryErrors | undefined>(() =>
     initialDates &&
     Object.keys(validateRentalDates(initialDates.startDate, initialDates.endDate, todayIso()))

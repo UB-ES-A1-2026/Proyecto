@@ -449,7 +449,7 @@ describe('punto de recogida (pantalla 6)', () => {
   });
 });
 
-// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 // Wireframe: docs/wireframes/US-05.06-franjas-arrendatario (pantallas 2 a 4).
 describe('hora de entrega con las franjas del propietario (US-05.06, #587)', () => {
   const NO_SLOTS_WARNING =

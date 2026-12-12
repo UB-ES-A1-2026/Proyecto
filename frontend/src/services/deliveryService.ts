@@ -24,7 +24,7 @@ export type DeliveryOptions = {
   slots: string[];
   // US-05.06 (#587): si se puede pedir «Lo antes posible» (el alquiler empieza hoy y la franja en
   // curso es del propietario). Si no llega (API anterior a la historia), se ofrece siempre, como antes.
-  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
   asap?: boolean;
 };
 

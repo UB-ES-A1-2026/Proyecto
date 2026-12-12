@@ -50,7 +50,7 @@ export function deliveryDraftFrom(state: unknown): DeliveryDraft | undefined {
     : undefined;
 }
 
-// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 // El error de la entrega con el que «Confirmar y pagar» vuelve a la ficha («Cambiar la entrega»):
 // la ficha abre el paso «Entrega» con el error debajo de su campo.
 export function deliveryErrorsFrom(state: unknown): DeliveryErrors | undefined {
