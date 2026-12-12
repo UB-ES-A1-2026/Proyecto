@@ -7,6 +7,7 @@ import { AppError } from '../errors/appError.js';
 import {
   claimJob,
   findAvailableJobs,
+  findDeliveredJobsOfRider,
   findJob,
   findJobsOfRider,
   type JobRecord,
@@ -16,8 +17,10 @@ import { todayInSpain } from './reservationService.js';
 import {
   compareJobs,
   toAvailableJob,
+  toDoneJob,
   toMyJob,
   type AvailableJob,
+  type DoneJob,
   type MyJob,
 } from './riderJob.js';
 import { isApprovedRider } from './riderService.js';
@@ -59,6 +62,14 @@ export async function listMyJobs(userId: string): Promise<MyJob[]> {
 
   const jobs = await findJobsOfRider(userId);
   return jobs.map(toMyJob).sort(compareJobs);
+}
+
+// GET /api/trabajos/hechos (US-10.02, #604): ya vienen ordenadas, de la más reciente a la más antigua.
+export async function listDoneJobs(userId: string): Promise<DoneJob[]> {
+  await assertApprovedRider(userId);
+
+  const jobs = await findDeliveredJobsOfRider(userId);
+  return jobs.map(toDoneJob);
 }
 
 // 404 si no es un trabajo de rider: no existe, no va con rider, nunca se pagó o es del propio

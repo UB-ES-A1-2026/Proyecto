@@ -25,6 +25,12 @@ export interface MyJob extends AvailableJob {
   status: DeliveryStatus;
 }
 
+// Una entrega ya hecha (US-10.02, #604): sin direcciones, porque ya no hacen falta, y con la hora
+// de entrega.
+export interface DoneJob extends AvailableJob {
+  deliveredAt: Date | null;
+}
+
 // «AAAA-MM-DD»: la columna es DATE y Prisma la devuelve como medianoche en UTC.
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -49,6 +55,13 @@ export function toMyJob(job: JobRecord): MyJob {
     pickupAddress: job.item.address,
     deliveryAddress: job.delivery?.deliveryAddress ?? null,
     status: job.delivery?.status ?? 'pending',
+  };
+}
+
+export function toDoneJob(job: JobRecord): DoneJob {
+  return {
+    ...toAvailableJob(job),
+    deliveredAt: job.delivery?.deliveredAt ?? null,
   };
 }
 
