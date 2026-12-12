@@ -19,6 +19,7 @@ import {
   upsertUsers,
   assignDemoRider,
   upsertDemoOfferedDeliveries,
+  upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
   blockedDemoUser,
@@ -83,6 +84,13 @@ async function main(): Promise<void> {
   // pau, el rider aceptado de la demo, ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher»
   // (US-05.02, #288).
   await assignDemoRider(prisma, ownerIds, 'pau@demo.rentit.test');
+  // pau ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
+  await upsertDemoRiderDeliveries(
+    prisma,
+    ownerIds,
+    neighbourIds,
+    'pau@demo.rentit.test',
+  );
 
   // Nunca se escribe la contraseña en el log.
   console.info(
