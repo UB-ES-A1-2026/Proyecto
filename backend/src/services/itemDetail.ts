@@ -23,6 +23,8 @@ export interface ItemDetail {
   homeDelivery: boolean;
   riderDelivery: boolean;
   pickupPointDelivery: boolean;
+  // Franjas en que acepta entregas por rider (US-02.05, #620), en el orden del día.
+  riderSlots: string[];
   // Dirección exacta del propietario (US-05.01, #281): solo sale cuando la pide el propio
   // propietario (para rellenar el formulario de editar). Nunca en la API pública.
   address?: string | null;
@@ -53,6 +55,7 @@ export function toItemDetail(
     homeDelivery: item.homeDelivery,
     riderDelivery: item.riderDelivery,
     pickupPointDelivery: item.pickupPointDelivery,
+    riderSlots: item.riderSlots,
     ...(includeAddress ? { address: item.address } : {}),
     owner: {
       id: item.owner.id,
