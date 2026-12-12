@@ -10,11 +10,13 @@ const ICON_URLS = import.meta.glob<string>('../assets/icons/*.svg', {
 
 export type IconName =
   | 'add_photo_alternate'
+  | 'arrow_downward'
   | 'arrow_forward'
   | 'build'
   | 'cancel'
   | 'category'
   | 'check'
+  | 'chat'
   | 'celebration'
   | 'check_circle'
   | 'chevron_left'
@@ -56,6 +58,7 @@ export type IconName =
   | 'pin_drop'
   | 'receipt_long'
   | 'schedule'
+  | 'send'
   | 'search'
   | 'search_off'
   | 'shield'

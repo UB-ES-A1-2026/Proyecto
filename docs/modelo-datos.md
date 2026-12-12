@@ -32,6 +32,7 @@ erDiagram
   USUARIO ||--o{ VALORACION : "recibe"
   RESERVA ||--o| INCIDENCIA : "puede tener"
   OBJETO ||--o{ CONVERSACION : "se habla de"
+  USUARIO ||--o{ CONVERSACION : "pregunta (interesado)"
   CONVERSACION ||--o{ MENSAJE : "contiene"
   USUARIO ||--o{ MENSAJE : "envía"
   USUARIO ||--o{ NOTIFICACION : "recibe"
@@ -211,17 +212,15 @@ erDiagram
   }
   CONVERSACION {
     id id PK
-    id objeto_id FK
-    id reserva_id FK "opcional"
-    id usuario_a_id FK
-    id usuario_b_id FK
+    id objeto_id FK "UK con interesado_id"
+    id interesado_id FK "el propietario es el del objeto"
     fecha_hora creada_en
   }
   MENSAJE {
     id id PK
     id conversacion_id FK
     id autor_id FK
-    texto contenido
+    texto contenido "1-1000, no en blanco"
     fecha_hora enviado_en
   }
   NOTIFICACION {
@@ -736,6 +735,43 @@ La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tab
 `GET /api/usuarios/me/reservas`: cada solicitud lleva `canChooseDelivery`, verdadero solo para el arrendatario con la oferta sin elegir y el alquiler sin empezar. `deliveryOffer` (US-05.04) trae los modos entre los que elegir.
 
 **Datos de demo:** `DEMO_OFFERED_DELIVERIES` (el «Proyector Epson Full HD», de ana en local y marta en producción, alquilado por vecino4): pagada, por rider, sin rider, empieza mañana y con `home` y `pickup_point` ofrecidos, con su aviso en la campana de vecino4. Repetir el seed deshace la elección o la cancelación.
+
+## Tablas `conversacion` y `mensaje` (Sprint 3 · US-06.01 · #487)
+
+Las crea la migración `crea_conversacion_y_mensaje`. Una conversación es entre **quien se interesa por un objeto y su propietario**; los riders no usan el chat. Se llega con «Enviar mensaje» desde la ficha del objeto o desde una reserva de «Mis solicitudes», y las dos entradas llevan **a la misma conversación**.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `conversacion.id` | UUID | sí | PK | Identificador |
+| `conversacion.objeto_id` | UUID | sí | FK → `objeto.id`, borrado restringido; único junto con `interesado_id` | Objeto del que se habla |
+| `conversacion.interesado_id` | UUID | sí | FK → `usuario.id`, borrado restringido | Quien pregunta o alquila. La otra persona es el propietario del objeto |
+| `conversacion.creada_en` | fecha y hora | sí | por defecto «ahora» | Cuándo se abrió |
+| `mensaje.id` | UUID | sí | PK | Identificador |
+| `mensaje.conversacion_id` | UUID | sí | FK → `conversacion.id`, se borra con ella; índice con `enviado_en` | Conversación |
+| `mensaje.autor_id` | UUID | sí | FK → `usuario.id`, borrado restringido | Quien lo escribió |
+| `mensaje.contenido` | texto (≤ 1000) | sí | `CHECK`: no en blanco | El mensaje, ya recortado |
+| `mensaje.enviado_en` | fecha y hora | sí | por defecto «ahora» | Fecha que se enseña y orden |
+
+| Decisión | Por qué |
+|---|---|
+| `interesado_id` en lugar de `usuario_a_id`/`usuario_b_id` y `reserva_id` (lo que preveía el diagrama) | Con a/b la misma pareja podía guardarse en los dos órdenes y duplicar la conversación. Con la reserva, la misma pareja tendría una conversación por la ficha y otra por cada reserva del mismo objeto. El propietario sale del objeto. |
+| Una conversación por objeto e interesado | `UNIQUE (objeto_id, interesado_id)` y un `upsert` (`INSERT … ON CONFLICT`): si se abre dos veces a la vez, sale la misma. |
+| Para quien no participa, no existe | Leer o escribir en una conversación ajena da 404 (no 403), como en el wireframe: no se dice si existe. |
+| Tiempo real | Después de guardar un mensaje se publica `mensaje.nuevo` solo a la otra persona, con `{ conversationId, message }` (ADR 0004, `realtimeService`). |
+
+**API** (con sesión; una cuenta de rider recibe 403 al abrirla):
+
+- `POST /api/conversaciones` con `{ "itemId": "…" }` (desde la ficha) o `{ "reservationId": "…" }` (desde una reserva) → **200** `{ id }`, la conversación nueva o la que ya existía. Errores:
+  - **400** «Indica el objeto o la reserva de la conversación.» sin ninguno de los dos;
+  - desde la ficha, **404** «No hemos encontrado este objeto.» si no existe, no está publicado o su propietario está bloqueado, y **403** «No puedes enviarte mensajes a ti mismo.» si es tuyo;
+  - desde una reserva, **404** «No hemos encontrado esta reserva.» si no participas en ella (el propietario abre la conversación con el arrendatario).
+- `GET /api/conversaciones/:id` → `{ id, item: { id, title }, otherUser: { id, username }, messages: [{ id, text, sentAt, author: { id, username } }] }`, los mensajes del más antiguo al más reciente.
+- `POST /api/conversaciones/:id/mensajes` con `{ "text": "…" }` → **201** con el mensaje. Primero se comprueba que participas (si no, 404) y después el texto: **400** `field: "text"` con «Escribe un mensaje.» (vacío o en blanco) o «El mensaje puede tener como máximo 1000 caracteres.».
+- Una conversación que no existe o es ajena, en cualquiera de los dos últimos: **404** «No hemos encontrado esta conversación.».
+
+**Datos de demo:** `DEMO_CONVERSATION`: bruno pregunta a ana por el «Taladro percutor Bosch», con tres mensajes (en producción, el segundo usuario de la demo al primero). Repetir el seed borra los mensajes escritos al probar y deja otra vez los tres, con las horas contadas desde ahora.
+
+En Prisma, los modelos son `Conversation` (relaciones `Item.conversations` y `User.conversations`) y `Message` (`User.messagesSent`).
 
 ## Qué tablas entran en cada sprint
 

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenConversationButton } from '../components/OpenConversationButton';
 import { RentalRequest } from '../components/RentalRequest';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
@@ -9,6 +10,7 @@ import { ApiError } from '../services/apiClient';
 import { getItemDetail, type ItemDetail } from '../services/itemService';
 import { categoryIcon } from '../utils/categoryIcons';
 import { formatPrice } from '../utils/rental';
+import { isRiderSession } from '../utils/rider';
 import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
 
 type ItemDetailState =
@@ -331,6 +333,17 @@ export function ItemDetailPage() {
               {item.owner.username}
             </Link>
           </p>
+          {/* «Enviar mensaje» (US-06.01, #525): no para su propietario, ni para una cuenta de rider,
+              ni si el objeto ya no está publicado. Sin sesión lleva al login y vuelve aquí. */}
+          {item.status === 'published' &&
+            session?.user.id !== item.owner.id &&
+            !isRiderSession(session) && (
+              <OpenConversationButton
+                target={{ itemId: item.id }}
+                returnTo={`/objetos/${encodeURIComponent(item.id)}`}
+                label={`Enviar mensaje a ${item.owner.username}`}
+              />
+            )}
         </section>
       </div>
     </article>

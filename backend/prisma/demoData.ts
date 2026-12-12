@@ -661,3 +661,38 @@ export const DEMO_OFFERED_DELIVERIES: readonly DemoOfferedDelivery[] = [
     offeredModes: ['home', 'pickup_point'],
   },
 ];
+
+// Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 04/12/2026
+// Conversación de la demo (US-06.01, #487): el usuario `requester` pregunta al propietario del
+// objeto. `fromRequester` dice quién escribe cada mensaje y `minutesAgo`, hace cuánto.
+export interface DemoConversation {
+  item: { owner: number; title: string };
+  requester: number;
+  messages: readonly {
+    fromRequester: boolean;
+    text: string;
+    minutesAgo: number;
+  }[];
+}
+
+export const DEMO_CONVERSATION: DemoConversation = {
+  item: { owner: 0, title: 'Taladro percutor Bosch' },
+  requester: 1,
+  messages: [
+    {
+      fromRequester: true,
+      text: '¡Hola! ¿A qué hora te iría bien que lo recogiera?',
+      minutesAgo: 90,
+    },
+    {
+      fromRequester: false,
+      text: 'Sobre las cinco de la tarde, si te va bien.',
+      minutesAgo: 82,
+    },
+    {
+      fromRequester: true,
+      text: 'Perfecto. ¿Incluye las brocas?',
+      minutesAgo: 80,
+    },
+  ],
+};

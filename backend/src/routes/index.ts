@@ -31,6 +31,7 @@ import { statePhotoRoutes } from './statePhotoRoutes.js';
 import { incidentRoutes } from './incidentRoutes.js';
 import { deliveryOfferRoutes } from './deliveryOfferRoutes.js';
 import { deliveryChoiceRoutes } from './deliveryChoiceRoutes.js';
+import { conversationRoutes } from './conversationRoutes.js';
 
 export const apiRoutes = Router();
 
@@ -67,3 +68,4 @@ apiRoutes.use(deliveryOfferRoutes);
 apiRoutes.use(deliveryChoiceRoutes);
 apiRoutes.use(notificationRoutes);
 apiRoutes.use(incidentRoutes);
+apiRoutes.use(conversationRoutes);
