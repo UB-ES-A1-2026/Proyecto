@@ -128,7 +128,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   );
 
   // Quitar desde «Mis favoritos» (US-02.07): no hace falta haber cargado los corazones, porque la
-  // lista ya dice que está guardado. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  // lista ya dice que está guardado. Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
   const remove = useCallback((itemId: string) => persist(itemId, false), [persist]);
 
   const value = useMemo(

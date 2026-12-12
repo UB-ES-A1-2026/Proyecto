@@ -66,7 +66,7 @@
 
 /* «Mis favoritos» (US-02.07, #588): la cuadrícula de la portada. Un pausado sale con «Pausado» y
    atenuado, sin enlace a la ficha.
-   Generado con asistencia de IA (Claude) – pendiente de revisar por Kai */
+   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */
 .my-favorites .page-title:focus {
   outline: none;
 }
