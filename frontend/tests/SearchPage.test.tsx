@@ -319,7 +319,9 @@ describe('SearchPage', () => {
       ]);
       expect(within(results[0]).getByText('Sants · en este barrio')).toBeInTheDocument();
       expect(within(results[0]).getByText('Herramientas')).toBeInTheDocument();
-      expect(within(results[1]).getByText('Les Corts · a 2,2 km')).toBeInTheDocument();
+      expect(within(results[1]).getByText('Les Corts · a 2,2 km').textContent).toBe(
+        'Les Corts · a\u00a02,2\u00a0km',
+      );
       expect(within(results[1]).getByText('Camping y viajes')).toBeInTheDocument();
     });
 
@@ -349,7 +351,51 @@ describe('SearchPage', () => {
           'Elige un barrio para filtrar por distancia.',
         ),
       );
-      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      // Se anuncia una sola vez: el aviso de la página es el alert y el campo solo lo describe.
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    });
+
+    it('un barrio de la URL que no está en la lista se quita y no se manda a la API', async () => {
+      // Una respuesta nueva en cada llamada: puede haber una primera petición antes de que llegue la
+      // lista de barrios.
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => Response.json(SEARCH_RESPONSE));
+
+      const { router } = renderRoute('/buscar?q=taladro&neighborhood=grac&maxDistanceKm=3');
+
+      await waitFor(() => expect(router.state.location.search).toBe('?q=taladro'));
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenLastCalledWith(
+          'http://localhost:3000/api/objetos?q=taladro',
+          expect.any(Object),
+        ),
+      );
+      expect(await screen.findByText('Taladro percutor')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('un error ocultado vuelve a salir tras otro 400 del mismo campo', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+        Response.json(
+          { error: 'El campo "barrio" no es correcto, revísalo.', field: 'neighborhood' },
+          { status: 400 },
+        ),
+      );
+      const user = userEvent.setup();
+      const { router } = renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3');
+      const neighborhood = screen.getByLabelText('Barrio');
+      await waitFor(() => expect(neighborhood).toHaveAttribute('aria-invalid', 'true'));
+
+      await user.selectOptions(neighborhood, 'Gràcia');
+      expect(neighborhood).toHaveAttribute('aria-invalid', 'false');
+
+      // Otra búsqueda con los mismos filtros (cambia solo el texto) vuelve a dar el mismo 400.
+      await router.navigate('/buscar?q=taladro&neighborhood=Sants&maxDistanceKm=3');
+      await waitFor(() => expect(neighborhood).toHaveAttribute('aria-invalid', 'true'));
+      expect(neighborhood).toHaveAccessibleDescription(
+        'El campo "barrio" no es correcto, revísalo.',
+      );
     });
 
     it('un 400 de otro parámetro solo sale como aviso de la página', async () => {

@@ -14,9 +14,13 @@ type CardItem = Omit<SearchItem, 'category' | 'distanceKm'> & {
 };
 
 // Distancia al barrio elegido en los filtros (US-03.08, #629): «en este barrio» si es el mismo
-// (0 km) y «a 2,2 km» si no. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// (0 km) y «a 2,2 km» si no, con espacios duros para que no se parta. Generado con asistencia de IA
+// (Claude) – pendiente de revisar por Kai.
+const NO_BREAK_SPACE = '\u00a0';
+
 function distanceLabel(distanceKm: number): string {
-  return distanceKm === 0 ? 'en este barrio' : `a ${formatDistance(distanceKm)}`;
+  if (distanceKm === 0) return 'en este barrio';
+  return `a ${formatDistance(distanceKm)}`.replaceAll(' ', NO_BREAK_SPACE);
 }
 
 type ItemCardProps = {
