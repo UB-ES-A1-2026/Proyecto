@@ -41,6 +41,7 @@ function item(id: string, title: string): SearchItem {
     neighborhood: 'Sants',
     category: { id: 'c1', name: 'Herramientas' },
     photo: null,
+    distanceKm: null,
   };
 }
 

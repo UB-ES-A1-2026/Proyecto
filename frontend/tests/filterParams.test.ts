@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countActiveFilters,
+  isValidDistance,
   isValidMaxPrice,
   normalizeMaxPrice,
   readFilters,
@@ -88,5 +89,45 @@ describe('filtros de la búsqueda en la URL (#118)', () => {
 
   it('normaliza la coma decimal a punto, como espera la API', () => {
     expect(normalizeMaxPrice(' 7,5 ')).toBe('7.5');
+  });
+
+  // US-03.08 (#629). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  it('lee la distancia solo si es 1, 3 o 5 y hay barrio', () => {
+    expect(readFilters(new URLSearchParams('neighborhood=Sants&maxDistanceKm=3'))).toEqual({
+      neighborhood: 'Sants',
+      maxDistanceKm: '3',
+    });
+    expect(readFilters(new URLSearchParams('neighborhood=Sants&maxDistanceKm=2'))).toEqual({
+      neighborhood: 'Sants',
+    });
+    expect(readFilters(new URLSearchParams('maxDistanceKm=3'))).toEqual({});
+  });
+
+  it('escribe la distancia detrás del barrio y nunca sin él', () => {
+    const params = new URLSearchParams('q=');
+
+    expect(writeFilters(params, { neighborhood: 'Sants', maxDistanceKm: '5' }).toString()).toBe(
+      'neighborhood=Sants&maxDistanceKm=5',
+    );
+    expect(writeFilters(params, { maxDistanceKm: '5' }).toString()).toBe('q=');
+  });
+
+  it('el barrio y su distancia cuentan como un solo filtro', () => {
+    expect(countActiveFilters({ neighborhood: 'Sants', maxDistanceKm: '3' })).toBe(1);
+    expect(countActiveFilters({ maxPrice: '10', neighborhood: 'Sants', maxDistanceKm: '3' })).toBe(
+      2,
+    );
+  });
+
+  it.each([
+    ['1', true],
+    ['3', true],
+    ['5', true],
+    ['2', false],
+    ['0', false],
+    ['3.0', false],
+    ['tres', false],
+  ])('«%s» como distancia es %s', (value, valid) => {
+    expect(isValidDistance(value)).toBe(valid);
   });
 });

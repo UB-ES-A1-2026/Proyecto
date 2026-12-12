@@ -10,6 +10,9 @@ export type SearchItem = {
     name: string;
   };
   photo: string | null;
+  // Km por calle desde el barrio elegido, con 1 decimal; null si no se ha filtrado por distancia
+  // (US-03.08, #629).
+  distanceKm: number | null;
 };
 
 export type SearchResponse = {
@@ -25,6 +28,7 @@ export type SearchParams = {
   categoryId?: string;
   maxPrice?: string;
   neighborhood?: string;
+  maxDistanceKm?: string;
 };
 
 // Generado con asistencia de IA – revisado por Danyal, 31/10/2026
@@ -36,6 +40,7 @@ export function searchItems(params: SearchParams): Promise<SearchResponse> {
     ['categoryId', params.categoryId],
     ['maxPrice', params.maxPrice],
     ['neighborhood', params.neighborhood],
+    ['maxDistanceKm', params.maxDistanceKm],
   ];
 
   for (const [key, value] of entries) {
