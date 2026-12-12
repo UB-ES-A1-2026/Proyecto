@@ -298,6 +298,24 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 10/12/2026
+  // Solo para el alquiler devuelto ayer de DEMO_RESERVATIONS (US-09.05, e2e de #516): ningún otro
+  // e2e lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 2,
+    category: 'Infantil',
+    title: 'Trona de viaje plegable',
+    description:
+      'Trona de tela que se ata a cualquier silla y se pliega como una bolsa. Lavable y con arnés de cinco puntos.',
+    dailyPrice: 5,
+    deposit: 30,
+    neighborhood: 'Les Corts',
+    address: 'Travessera de les Corts, 150, 3º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -354,6 +372,9 @@ export interface DemoReservation {
     type: 'damage' | 'late_return' | 'no_return';
     description: string;
   };
+  // Solo en las finalizadas (US-09.05, #477): se devolvió ayer, no hay incidencia y la fianza sigue
+  // retenida o cobrada, así que el propietario aún puede pulsar «Ha vuelto en buen estado».
+  returned?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -515,6 +536,22 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: -1,
     days: 3,
     status: 'in_progress',
+  },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 10/12/2026
+  // Devuelta ayer (US-09.05, #477): bruno (jordi en la demo) ya ha devuelto la trona, no hay
+  // incidencia y la fianza sigue cobrada, así que ana (marta) puede pulsar «Ha vuelto en buen estado»
+  // en «Recibidas». Es para el e2e de #516: no se puede crear por la API, porque «Ya tengo el objeto»
+  // pide las fotos de la entrega confirmadas. Ningún otro e2e debe usarla. Repetir el seed vuelve a
+  // dejar la fianza cobrada.
+  {
+    item: { owner: 2, title: 'Trona de viaje plegable' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -3,
+    days: 3,
+    status: 'finished',
+    deliveryPhotos: true,
+    returned: true,
   },
 ];
 

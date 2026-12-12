@@ -325,6 +325,29 @@ describe('Confirmar y abrir (criterios 3 y 6)', () => {
     expect(within(detail).queryByRole('button', { name: 'Abrir incidencia' })).toBeNull();
   });
 
+  it('al abrirla desaparece también «Ha vuelto en buen estado» (US-09.05), aunque falle la lista', async () => {
+    wideScreen();
+    mockApi({
+      'GET /usuarios/me/reservas': [
+        list([reservation({ canMarkGoodCondition: true })]),
+        Response.json({ error: 'Error interno.' }, { status: 500 }),
+      ],
+      'POST /reservas/r1/incidencia': Response.json(INCIDENT, { status: 201 }),
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/mis-solicitudes');
+    expect(
+      await screen.findByRole('button', { name: 'Ha vuelto en buen estado' }),
+    ).toBeInTheDocument();
+    const dialog = await fillAndConfirm(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir incidencia' }));
+
+    const detail = screen.getByRole('region', REGION);
+    expect(await within(detail).findByText(/Incidencia abierta · Daño/)).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Ha vuelto en buen estado' })).toBeNull();
+  });
+
   it('con un 409 enseña el mensaje de la API en la ventana, no deja confirmar y al cerrar actualiza la lista', async () => {
     wideScreen();
     const fetchMock = mockApi({

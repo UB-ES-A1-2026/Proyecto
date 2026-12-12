@@ -7,6 +7,7 @@ import type {
 } from '@prisma/client';
 import type { ReservationWithDetail } from '../repositories/detailIncludes.js';
 import {
+  findReceivedReservation,
   findReservationsByItemOwner,
   findReservationsByRenter,
 } from '../repositories/myReservationsRepository.js';
@@ -14,6 +15,7 @@ import {
   releaseReturnedDeposits,
   settleDueDeposits,
 } from './depositService.js';
+import { canMarkGoodCondition } from './goodConditionService.js';
 import { canOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
@@ -46,6 +48,9 @@ export type MyReservation = ReservationDetail & {
   // Si quien mira puede pulsar «Abrir incidencia» ahora: el propietario, sin incidencia, con el
   // alquiler en curso o devuelto hace menos de 48 h y la fianza sin liberar.
   canOpenIncident: boolean;
+  // Si quien mira puede pulsar «Ha vuelto en buen estado» ahora (US-09.05, #477): el propietario, con
+  // el alquiler finalizado hace menos de 48 h, sin incidencia y con la fianza sin liberar.
+  canMarkGoodCondition: boolean;
   // Estado de la fianza (null sin pago o sin fianza): «held» es «Retenida».
   depositStatus: DepositStatus | null;
   // Otra entrega que ofrece el propietario en lugar del rider (US-05.04, #306); null si no ha
@@ -127,6 +132,8 @@ export function toMyReservation(
     ),
     incident,
     canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
+    canMarkGoodCondition:
+      viewer === 'owner' && canMarkGoodCondition(reservation, now),
     depositStatus: reservation.payment?.depositStatus ?? null,
     deliveryOffer: toDeliveryOffer(reservation),
     canChooseDelivery:
@@ -180,4 +187,17 @@ export async function getMyReservations(
       toReceivedReservation(userId, reservation, now),
     ),
   };
+}
+
+// Una solicitud recibida con la misma forma que en «Mis solicitudes», para devolverla actualizada
+// después de una acción del propietario (US-09.05, #477). null si no es de un objeto suyo. Lleva
+// también los campos de «Recibidas» de la US-05.04 (noRider, canOfferDelivery, canOfferHome), porque
+// la tarjeta se sustituye por esta respuesta.
+export async function getReceivedReservation(
+  ownerId: string,
+  reservationId: string,
+  now: Date = new Date(),
+): Promise<ReceivedReservation | null> {
+  const reservation = await findReceivedReservation(ownerId, reservationId);
+  return reservation && toReceivedReservation(ownerId, reservation, now);
 }
