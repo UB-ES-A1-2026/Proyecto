@@ -14,6 +14,7 @@ import { HelpPage } from '../pages/HelpPage';
 import { HomePage } from '../pages/HomePage';
 import { ItemDetailPage } from '../pages/ItemDetailPage';
 import { LoginPage } from '../pages/LoginPage';
+import { MyFavoritesPage } from '../pages/MyFavoritesPage';
 import { MyItemsPage } from '../pages/MyItemsPage';
 import { MyReservationsPage } from '../pages/MyReservationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -66,6 +67,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'mis-objetos', element: <MyItemsPage /> },
               { path: 'mis-solicitudes', element: <MyReservationsPage /> },
+              // «Mis favoritos» (US-02.07): se llega desde «Mi perfil». Un rider no tiene favoritos.
+              { path: 'favoritos', element: <MyFavoritesPage /> },
               { path: 'mis-solicitudes/:id/valorar', element: <RateReservationPage /> },
               // «Mensajes» (US-06.02): las conversaciones de la persona con sesión.
               { path: 'mensajes', element: <ConversationsPage /> },

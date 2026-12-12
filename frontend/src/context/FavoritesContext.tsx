@@ -47,9 +47,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   const current = loaded?.token === token ? loaded : null;
   const ready = current !== null;
 
+  // Devuelve si se ha guardado o quitado de verdad: «Mis favoritos» (US-02.07) devuelve la tarjeta
+  // a la lista si falla.
   const persist = useCallback(
-    async (itemId: string, save: boolean) => {
-      if (!token) return;
+    async (itemId: string, save: boolean): Promise<boolean> => {
+      if (!token) return false;
       const setFavorite = (present: boolean) =>
         setLoaded((previous) =>
           previous?.token === token
@@ -62,6 +64,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       setFavorite(save);
       try {
         await (save ? saveFavorite(token, itemId) : removeFavorite(token, itemId));
+        return true;
       } catch (requestError) {
         if (isUnauthorized(requestError)) {
           clearSession();
@@ -69,6 +72,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
           setFavorite(!save);
           setError({ path: pathname, message: SAVE_ERROR_MESSAGE });
         }
+        return false;
       } finally {
         setBusy((previous) => withItem(previous, itemId, false));
       }
@@ -123,6 +127,10 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     [current, busy, persist],
   );
 
+  // Quitar desde «Mis favoritos» (US-02.07): no hace falta haber cargado los corazones, porque la
+  // lista ya dice que está guardado. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  const remove = useCallback((itemId: string) => persist(itemId, false), [persist]);
+
   const value = useMemo(
     () => ({
       ready,
@@ -130,9 +138,10 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       isOwn: (itemId: string) => current?.own.has(itemId) ?? false,
       requestLoad,
       toggle,
+      remove,
       error: error?.path === pathname ? error.message : null,
     }),
-    [ready, current, requestLoad, toggle, error, pathname],
+    [ready, current, requestLoad, toggle, remove, error, pathname],
   );
 
   return <FavoritesContext value={value}>{children}</FavoritesContext>;

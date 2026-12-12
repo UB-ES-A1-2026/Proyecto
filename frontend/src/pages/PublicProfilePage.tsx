@@ -170,17 +170,28 @@ function PublicProfileView({ id }: { id: string }) {
             )
           )}
           {profile.isOwnProfile && (
-            <button
-              type="button"
-              className="button-secondary public-profile-edit"
-              onClick={() => {
-                setNotice(null);
-                setEditing(true);
-              }}
-            >
-              <Icon name="edit" />
-              Editar perfil
-            </button>
+            <div className="public-profile-actions">
+              <button
+                type="button"
+                className="button-secondary public-profile-edit"
+                onClick={() => {
+                  setNotice(null);
+                  setEditing(true);
+                }}
+              >
+                <Icon name="edit" />
+                Editar perfil
+              </button>
+              {/* «Mis favoritos» (US-02.07): en el perfil y no en la cabecera, porque la barra del
+                  móvil ya tiene cinco enlaces. Un rider no tiene favoritos.
+                  Generado con asistencia de IA (Claude) – pendiente de revisar por Kai */}
+              {!isRiderSession(session) && (
+                <Link to="/favoritos" className="button-secondary public-profile-favorites">
+                  <Icon name="favorite" />
+                  Mis favoritos
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </div>
