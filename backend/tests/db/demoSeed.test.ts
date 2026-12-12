@@ -29,6 +29,7 @@ import {
   assignDemoRider,
   upsertDemoRiderJobs,
   upsertDemoConversation,
+  upsertDemoFavorites,
   DEMO_BLOCK_REASON,
   blockedDemoUser,
   upsertDemoBlock,
@@ -1524,5 +1525,34 @@ describe('usuario bloqueado de la demo (US-11.01, #486)', () => {
     await expect(
       upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email),
     ).rejects.toThrow('No existe el admin');
+  });
+});
+
+describe('favoritos de la demo (US-02.06, #597)', () => {
+  it('guarda los tres favoritos del segundo usuario en orden, sin duplicar al repetir el seed', async () => {
+    const ownerIds = await seedDemo();
+    const now = new Date('2026-12-12T12:00:00Z');
+
+    expect(await upsertDemoFavorites(prisma, ownerIds, now)).toBe(3);
+    await upsertDemoFavorites(prisma, ownerIds, now);
+
+    const favorites = await prisma.favorite.findMany({
+      where: { userId: ownerIds[1]! },
+      orderBy: { createdAt: 'desc' },
+      select: { item: { select: { title: true, status: true } } },
+    });
+    expect(favorites.map(({ item }) => item)).toEqual([
+      { title: 'Escalera de aluminio de 3 peldaños', status: 'published' },
+      { title: 'Cortacésped eléctrico', status: 'published' },
+      { title: 'Tienda de campaña para 4 personas', status: 'paused' },
+    ]);
+  });
+
+  it('falla con un aviso claro si no se han creado los objetos', async () => {
+    const ownerIds = await upsertUsers(prisma, DEMO_USERS, DEMO_PASSWORD, 4);
+
+    await expect(upsertDemoFavorites(prisma, ownerIds)).rejects.toThrow(
+      'crea antes los objetos',
+    );
   });
 });
