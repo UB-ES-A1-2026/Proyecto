@@ -12,6 +12,9 @@ export type NewItem = {
   pickupPointDelivery: boolean;
   // Solo con recogida en casa o rider (US-05.01, #307); con solo punto de recogida no se envía.
   address?: string;
+  // Franjas en que acepta entregas por rider (US-02.05, #613); solo con rider. Contrato propuesto
+  // en #54 a falta del del backend: lista de «HH:MM-HH:MM».
+  riderSlots?: string[];
   status: 'published' | 'paused';
 };
 
