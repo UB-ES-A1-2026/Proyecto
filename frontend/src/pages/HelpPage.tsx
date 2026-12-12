@@ -122,6 +122,16 @@ const SECTIONS: HelpSection[] = [
     note: 'De quien publica el objeto solo se ve su nombre de usuario. Si el objeto es tuyo, verás «Este anuncio es tuyo.» y no podrás alquilarlo.',
   },
   {
+    id: 'favoritos',
+    title: 'Guardar un objeto en favoritos',
+    steps: [
+      'En la portada, en los resultados de la búsqueda o en la ficha de un objeto, pulsa el corazón «Guardar en favoritos». Se rellena y el objeto queda guardado.',
+      'Para quitarlo, vuelve a pulsar el corazón («Quitar de favoritos»).',
+      'Si no has iniciado sesión, primero se te pedirá que lo hagas; al volver, el objeto ya estará guardado.',
+    ],
+    note: 'Tus favoritos solo los ves tú. En tus propios objetos no sale el corazón.',
+  },
+  {
     id: 'solicitar',
     title: 'Solicitar un alquiler',
     steps: [
