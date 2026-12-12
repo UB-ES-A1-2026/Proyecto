@@ -565,7 +565,7 @@ describe('franjas de «Entrega por rider» en la ficha (US-02.05, #613)', () => 
   });
 });
 
-// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
 // Wireframe: docs/wireframes/US-05.06-franjas-arrendatario (pantallas 5 a 7).
 describe('hora de entrega rechazada al confirmar (US-05.06, #587)', () => {
   beforeEach(() => {

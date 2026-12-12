@@ -179,8 +179,8 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'El importe se bloquea en tu tarjeta, pero solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza se bloquea el día antes de empezar y se libera al terminar; si el alquiler dura más de 1 día, se cobra el día antes y se devuelve al terminar. Es un pago de prueba: usa la tarjeta 4242 4242 4242 4242 (se acepta) o 4000 0000 0000 0002 (se rechaza). Con «Volver» puedes cambiar la entrega o las fechas antes de pagar. No puedes alquilar un objeto que has publicado tú.',
   },
-  // Hora de entrega por rider (US-05.06, #587): generado con asistencia de IA (Claude) – pendiente
-  // de revisar por Kai.
+  // Hora de entrega por rider (US-05.06, #587): generado con asistencia de IA (Claude) – revisado
+  // por Kai Oliveros, 12/12/2026.
   {
     id: 'hora-entrega',
     title: 'Elegir la hora de entrega por rider',
