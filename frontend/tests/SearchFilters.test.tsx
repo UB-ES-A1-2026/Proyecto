@@ -1,5 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -411,6 +411,72 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     expect(router.state.location.search).toBe('?q=taladro&maxPrice=10');
   });
 
+  it('«Limpiar filtros» del panel vacía barrio y distancia aunque no se hayan aplicado', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?q=taladro');
+    await openPanel(user);
+
+    await user.selectOptions(screen.getByLabelText('Barrio'), 'Sants');
+    await user.selectOptions(screen.getByLabelText('Distancia'), 'Hasta 3 km');
+    await user.click(
+      within(screen.getByRole('form', { name: 'Filtros' })).getByRole('button', {
+        name: 'Limpiar filtros',
+      }),
+    );
+
+    expect(screen.getByLabelText('Barrio')).toHaveValue('');
+    expect(screen.getByLabelText('Distancia')).toHaveValue('');
+    expect(router.state.location.search).toBe('?q=taladro');
+  });
+
+  it('la ✕ de otro chip mantiene el barrio y la distancia', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?q=&maxPrice=10&neighborhood=Sants&maxDistanceKm=3');
+
+    await user.click(await screen.findByRole('button', { name: 'Quitar filtro Hasta 10 €/día' }));
+
+    expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3');
+    expect(
+      screen.getByRole('button', { name: 'Quitar filtro Sants · hasta 3 km' }),
+    ).toBeInTheDocument();
+  });
+
+  it('volver a «Solo este barrio» con una distancia aplicada deja solo el barrio', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?neighborhood=Sants&maxDistanceKm=3');
+    await openPanel(user, 'Filtros (1)');
+
+    await user.selectOptions(screen.getByLabelText('Distancia'), 'Solo este barrio');
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+
+    expect(router.state.location.search).toBe('?neighborhood=Sants');
+    expect(screen.getByRole('button', { name: 'Quitar filtro Sants' })).toBeInTheDocument();
+  });
+
+  it('un barrio de la URL que no está en la lista se quita de la URL al llegar la lista', async () => {
+    const router = renderFilters('/buscar?q=taladro&neighborhood=grac&maxDistanceKm=3');
+
+    await waitFor(() => expect(router.state.location.search).toBe('?q=taladro'));
+  });
+
+  it('si no se pueden cargar los barrios, el de la URL se sigue viendo y es el que se aplica', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).endsWith('/categorias')
+        ? Response.json(CATEGORIES)
+        : Response.json({ error: 'Error interno del servidor.' }, { status: 500 }),
+    );
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?neighborhood=Sants&maxDistanceKm=3&maxPrice=10');
+
+    await user.click(screen.getByRole('button', { name: 'Filtros (2)' }));
+    expect(await screen.findByText('No se han podido cargar los barrios.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Barrio')).toHaveDisplayValue('Sants');
+    await user.clear(screen.getByLabelText('Precio máximo (€/día)'));
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+
+    expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3');
+  });
+
   it('si no se pueden cargar los barrios, avisa y deja usar el resto de filtros', async () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/categorias')
@@ -449,6 +515,37 @@ describe('errores de la API en su campo (US-03.08, #629)', () => {
     expect(input).toHaveAccessibleDescription(message);
   });
 
+  it.each([
+    ['neighborhood', 'Barrio', 'Gràcia', 'Elige un barrio para filtrar por distancia.'],
+    ['maxDistanceKm', 'Distancia', 'Hasta 5 km', 'El campo "distancia" no es correcto, revísalo.'],
+  ] as const)(
+    'el 400 de «%s» deja de verse al cambiar «%s»',
+    async (field, label, option, message) => {
+      const user = userEvent.setup();
+      renderWithError('/buscar?q=taladro', field, message);
+      await screen.findByRole('option', { name: 'Gràcia' });
+
+      const select = screen.getByLabelText(label);
+      expect(select).toHaveAccessibleDescription(message);
+      await user.selectOptions(select, option);
+
+      expect(select).toHaveAttribute('aria-invalid', 'false');
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    },
+  );
+
+  it('el error de la API del campo no se anuncia otra vez (sin role="alert")', () => {
+    renderWithError(
+      '/buscar?q=taladro',
+      'neighborhood',
+      'El campo "barrio" no es correcto, revísalo.',
+    );
+
+    expect(screen.getByText('El campo "barrio" no es correcto, revísalo.')).not.toHaveAttribute(
+      'role',
+    );
+  });
+
   it('el error de la API deja de verse al cambiar su campo', async () => {
     const user = userEvent.setup();
     renderWithError(
@@ -459,6 +556,7 @@ describe('errores de la API en su campo (US-03.08, #629)', () => {
 
     await user.type(screen.getByLabelText('Precio máximo (€/día)'), '5');
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Precio máximo (€/día)')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText(/precio máximo/)).not.toBeInTheDocument();
   });
 });
