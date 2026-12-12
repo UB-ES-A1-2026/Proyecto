@@ -1,0 +1,65 @@
+/* Corazón de favoritos (US-02.06, #598): en la esquina de la foto de las tarjetas y junto al
+   título de la ficha. Vacío = sin guardar; relleno = guardado.
+   Generado con asistencia de IA (Claude) – pendiente de revisión */
+.favorite-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--color-primary);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+}
+
+.favorite-button:hover {
+  background-color: var(--color-primary-soft);
+}
+
+.favorite-button:active {
+  transform: scale(0.92);
+}
+
+.favorite-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.favorite-button .icon {
+  --icon-size: 1.375rem;
+}
+
+.favorite-button-saved {
+  color: var(--color-error);
+}
+
+/* En la tarjeta, por encima del enlace que la cubre entera: pulsar el corazón no abre la ficha. */
+.item-card-favorite {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  z-index: 1;
+}
+
+.item-detail .item-heading-title {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.item-detail .item-heading-title .favorite-button {
+  margin-top: 0.25rem;
+}
+
+.favorite-error {
+  margin-bottom: var(--space-md);
+}

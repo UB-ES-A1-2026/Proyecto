@@ -1,3 +1,4 @@
+import { FavoriteError } from '../components/FavoriteButton';
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { countActiveFilters, readFilters } from '../components/filterParams';
@@ -125,6 +126,7 @@ export function SearchPage() {
                     {response.total}{' '}
                     {response.total === 1 ? 'objeto encontrado' : 'objetos encontrados'}
                   </p>
+                  <FavoriteError />
                   <ul className="search-results item-grid stagger">
                     {response.items.map((item) => (
                       <ItemCard item={item} key={item.id} />

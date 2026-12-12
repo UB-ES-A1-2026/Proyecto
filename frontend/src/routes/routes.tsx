@@ -4,6 +4,7 @@ import { MyProfileRedirect } from '../components/MyProfileRedirect';
 import { PrivateRoute } from '../components/PrivateRoute';
 import { ApprovedRiderRoute, GuestOnlyRoute, RenterOnlyRoute } from '../components/RiderRoutes';
 import { AuthProvider } from '../context/AuthContext';
+import { FavoritesProvider } from '../context/FavoritesContext';
 import { BecomeRiderPage } from '../pages/BecomeRiderPage';
 import { ConfirmRentalPage } from '../pages/ConfirmRentalPage';
 import { ConversationPage } from '../pages/ConversationPage';
@@ -35,7 +36,9 @@ export const routes: RouteObject[] = [
     path: '/',
     element: (
       <AuthProvider>
-        <Layout />
+        <FavoritesProvider>
+          <Layout />
+        </FavoritesProvider>
       </AuthProvider>
     ),
     children: [

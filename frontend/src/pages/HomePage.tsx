@@ -1,3 +1,4 @@
+import { FavoriteError } from '../components/FavoriteButton';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useAuth } from '../context/useAuth';
@@ -150,11 +151,14 @@ function PublicHome() {
             <p>Todavía no hay objetos publicados.</p>
           </div>
         ) : (
-          <ul className="item-grid stagger">
-            {items.map((item) => (
-              <ItemCard item={item} headingLevel="h3" key={item.id} />
-            ))}
-          </ul>
+          <>
+            <FavoriteError />
+            <ul className="item-grid stagger">
+              {items.map((item) => (
+                <ItemCard item={item} headingLevel="h3" key={item.id} />
+              ))}
+            </ul>
+          </>
         )}
       </section>
 
