@@ -241,6 +241,11 @@ erDiagram
     booleano leida
     fecha_hora creada_en
   }
+  FAVORITO {
+    id usuario_id PK "FK, PK con objeto_id"
+    id objeto_id PK "FK"
+    fecha_hora creado_en
+  }
 ```
 
 ## Tabla `usuario` (Sprint 0 · #18)
@@ -818,6 +823,35 @@ Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta
 
 En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
 
+## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
+
+La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objetos que le interesan desde el corazón de la ficha y de las tarjetas (US-02.06); «Mis favoritos» (US-02.07) los lista. Es **privada**: nadie más ve quién ha guardado qué.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `usuario_id` | UUID | sí | PK junto con `objeto_id`; FK → `usuario.id`, se borra con él; índice con `creado_en` | Quien lo guarda |
+| `objeto_id` | UUID | sí | PK junto con `usuario_id`; FK → `objeto.id`, se borra con él | Objeto guardado |
+| `creado_en` | fecha y hora | sí | por defecto «ahora» | Orden de «Mis favoritos», del último guardado al primero |
+
+| Decisión | Por qué |
+|---|---|
+| Clave primaria (usuario, objeto) | Una fila por pareja: guardarlo otra vez no duplica nada (`upsert`) ni cambia la fecha. |
+| Borrado en cascada | El favorito no es historial. Los objetos y los usuarios no se borran (se retiran o se bloquean), pero si alguno desapareciera, el favorito sobraría. |
+| Pausado sí, retirado no | Un objeto pausado se puede guardar porque su ficha se sigue viendo. Uno retirado o de un usuario bloqueado da 404, como en la ficha. Quitar un favorito siempre se puede. |
+| Ni riders ni el propio objeto | Las cuentas de rider no alquilan (US-10.03) y no tiene sentido guardar lo que es tuyo. |
+
+**API** (con sesión; sin ella, 401):
+
+- `PUT /api/objetos/:id/favorito` → **204** sin cuerpo, también si ya estaba guardado. Errores:
+  - **403** «Las cuentas de rider no pueden guardar favoritos.» o «No puedes guardar tus propios objetos en favoritos.».
+  - **404** «No hemos encontrado este objeto.»: no existe, está retirado o su propietario está bloqueado.
+- `DELETE /api/objetos/:id/favorito` → **204**, también si no estaba guardado. **404** solo si el id no es de ningún objeto.
+- `GET /api/usuarios/me/favoritos/ids` → `{ "itemIds": ["…"] }`, del último guardado al primero. El frontend lo usa para pintar el corazón relleno.
+
+**Datos de demo:** bruno (el segundo usuario de la demo) tiene guardados la escalera de aluminio, el cortacésped eléctrico y la tienda de campaña (pausada), en ese orden. Repetir el seed los deja igual.
+
+En Prisma, el modelo es `Favorite` (relaciones `User.favorites` e `Item.favoritedBy`).
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -825,4 +859,4 @@ En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
