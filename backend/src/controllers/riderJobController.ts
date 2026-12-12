@@ -24,6 +24,13 @@ export const listDoneJobs: RequestHandler = async (request, response) => {
   response.status(200).json({ jobs });
 };
 
+// GET /api/trabajos/ganancias (US-10.04, #605)
+export const getEarnings: RequestHandler = async (request, response) => {
+  const earnings = await riderJobService.getEarnings(request.auth!.userId);
+
+  response.status(200).json(earnings);
+};
+
 // POST /api/trabajos/:id/aceptar, sin cuerpo.
 export const acceptJob: RequestHandler<{ id: string }> = async (
   request,

@@ -23,6 +23,7 @@ import {
   type DoneJob,
   type MyJob,
 } from './riderJob.js';
+import { computeEarnings, type RiderEarnings } from './riderEarnings.js';
 import { isApprovedRider } from './riderService.js';
 
 export const NOT_APPROVED_RIDER_MESSAGE =
@@ -70,6 +71,23 @@ export async function listDoneJobs(userId: string): Promise<DoneJob[]> {
 
   const jobs = await findDeliveredJobsOfRider(userId);
   return jobs.map(toDoneJob);
+}
+
+// GET /api/trabajos/ganancias (US-10.04, #605): semana, mes y total, y la lista por meses.
+export async function getEarnings(
+  userId: string,
+  now: Date = new Date(),
+): Promise<RiderEarnings> {
+  await assertApprovedRider(userId);
+
+  const jobs = await findDeliveredJobsOfRider(userId);
+  return computeEarnings(
+    jobs.map(({ delivery }) => ({
+      fee: delivery?.fee ?? null,
+      deliveredAt: delivery?.deliveredAt ?? null,
+    })),
+    now,
+  );
 }
 
 // 404 si no es un trabajo de rider: no existe, no va con rider, nunca se pagó o es del propio

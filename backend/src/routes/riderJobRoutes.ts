@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import {
   acceptJob,
+  getEarnings,
   listAvailableJobs,
   listDoneJobs,
   listMyJobs,
@@ -15,4 +16,5 @@ riderJobRoutes.get('/trabajos', requireAuth, listAvailableJobs);
 // Antes de cualquier ruta con «/trabajos/:id».
 riderJobRoutes.get('/trabajos/mios', requireAuth, listMyJobs);
 riderJobRoutes.get('/trabajos/hechos', requireAuth, listDoneJobs);
+riderJobRoutes.get('/trabajos/ganancias', requireAuth, getEarnings);
 riderJobRoutes.post('/trabajos/:id/aceptar', requireAuth, acceptJob);
