@@ -6,6 +6,7 @@ import {
   DEMO_MODERATIONS,
   DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
+  DEMO_RIDER_DELIVERIES,
   DEMO_RIDER_JOBS,
   DEMO_CONVERSATION,
 } from '../../prisma/demoData.js';
@@ -28,6 +29,7 @@ import {
   upsertUsers,
   assignDemoRider,
   upsertDemoRiderJobs,
+  upsertDemoRiderDeliveries,
   upsertDemoConversation,
   DEMO_BLOCK_REASON,
   blockedDemoUser,
@@ -1524,5 +1526,95 @@ describe('usuario bloqueado de la demo (US-11.01, #486)', () => {
     await expect(
       upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email),
     ).rejects.toThrow('No existe el admin');
+  });
+});
+
+// Entregas hechas por el rider de la demo (US-10.02, #604).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+describe('entregas hechas del rider de la demo (US-10.02, #604)', () => {
+  const TODAY = new Date('2026-12-12T10:00:00.000Z');
+
+  async function seedDeliveries() {
+    const ownerIds = await seedDemo();
+    await upsertDemoReservations(prisma, ownerIds, TODAY);
+    const neighbourIds = await upsertUsers(
+      prisma,
+      demandNeighbours('demo.rentit.test'),
+      DEMO_PASSWORD,
+      4,
+    );
+    await upsertDemoDemand(prisma, ownerIds, neighbourIds, TODAY);
+    await createTestAdmin({ email: DEV_ADMIN_EMAIL });
+    await upsertDemoRiders(prisma, DEMO_PASSWORD, 4);
+    return { ownerIds, neighbourIds };
+  }
+
+  function deliveredByDani() {
+    return prisma.delivery.findMany({
+      where: { rider: { email: 'dani@rentit.test' }, status: 'delivered' },
+      include: { reservation: true },
+      orderBy: { deliveredAt: 'desc' },
+    });
+  }
+
+  it('deja seis entregas hechas por el rider, finalizadas y a las 11:00 de Madrid del día de inicio', async () => {
+    const { ownerIds, neighbourIds } = await seedDeliveries();
+
+    expect(
+      await upsertDemoRiderDeliveries(
+        prisma,
+        ownerIds,
+        neighbourIds,
+        'dani@rentit.test',
+        TODAY,
+      ),
+    ).toBe(DEMO_RIDER_DELIVERIES.length);
+
+    const deliveries = await deliveredByDani();
+    expect(deliveries).toHaveLength(6);
+    expect(deliveries[0]!.deliveredAt).toEqual(
+      new Date('2026-12-10T10:00:00.000Z'),
+    );
+    for (const delivery of deliveries) {
+      expect(delivery.reservation.status).toBe('finished');
+      expect(delivery.reservation.deliveryMode).toBe('rider');
+      expect(delivery.fee?.toNumber()).toBeGreaterThan(0);
+      expect(delivery.deliveredAt!.getTime()).toBe(
+        delivery.reservation.startDate.getTime() + 10 * 60 * 60 * 1000,
+      );
+      expect(delivery.returnedAt!.getTime()).toBeGreaterThan(
+        delivery.deliveredAt!.getTime(),
+      );
+    }
+  });
+
+  it('no duplica nada al repetir el seed', async () => {
+    const { ownerIds, neighbourIds } = await seedDeliveries();
+
+    for (let run = 0; run < 2; run += 1) {
+      await upsertDemoRiderDeliveries(
+        prisma,
+        ownerIds,
+        neighbourIds,
+        'dani@rentit.test',
+        TODAY,
+      );
+    }
+
+    expect(await deliveredByDani()).toHaveLength(6);
+  });
+
+  it('falla con un mensaje claro si el rider no existe', async () => {
+    const { ownerIds, neighbourIds } = await seedDeliveries();
+
+    await expect(
+      upsertDemoRiderDeliveries(
+        prisma,
+        ownerIds,
+        neighbourIds,
+        'nadie@rentit.test',
+        TODAY,
+      ),
+    ).rejects.toThrow('crea antes los riders');
   });
 });
