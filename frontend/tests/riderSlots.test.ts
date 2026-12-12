@@ -1,4 +1,4 @@
-// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import { describe, expect, it } from 'vitest';
 import { formatRiderSlots, sortRiderSlots, validateDelivery } from '../src/utils/delivery';
 
