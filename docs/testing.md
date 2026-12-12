@@ -621,6 +621,20 @@ Datos de la conversación: la demo es el «Taladro percutor Bosch» de ana, por 
 | CP-CNV-04 | 5. Solo se ven las conversaciones propias | Sesión de vecino2 | 1. Consultar por API su lista y la conversación demo 2. Abrir «Mensajes» y el detalle demo | La lista es `[]`, el detalle ajeno da `404` con «No hemos encontrado esta conversación.» y la pantalla muestra el texto vacío, cero filas, el título de no encontrada, ningún mensaje ni campo y el enlace de vuelta | `consultar-mensajes.spec.ts` · criterio 5 |
 | CP-CNV-05 | 2, 4 y 5. Cambios nuevos mantienen el orden y los permisos | Vecino3, ana y bruno en contextos separados | 1. Vecino3 abre el taladro y escribe un texto único 2. Comparar listas de ana, vecino3 y bruno 3. Ana abre y recarga tras la respuesta de bruno 4. Bruno abre otra conversación en otro contexto | La nueva conversación queda primera para ana y única para vecino3; bruno no la tiene. La respuesta nueva hace que la demo quede primera para ana con su último mensaje; ana abre esa demo y ve la respuesta; bruno no ve la nueva y ve `Tú: <respuesta>` en la demo. CP-CNV-05 cambia la BD y tiene `retries: 0` | `consultar-mensajes.spec.ts` · cambia la BD |
 
+### US-02.06 Guardar un objeto en favoritos (#55) · S3-T51 (#606)
+
+Datos: bruno tiene en el seed tres favoritos de ana (la «Escalera de aluminio de 3 peldaños», el «Cortacésped eléctrico» y la «Tienda de campaña para 4 personas», pausada). Los tests guardan y quitan el «Taladro percutor Bosch» de ana como vecino2, que no tiene favoritos, y antes de cada test lo dejan sin guardar por la API: el spec se puede repetir sin volver a cargar el seed.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-FAV-01 | 1 y 2. Guardar y quitar desde la tarjeta | Sesión de vecino2; el taladro sin guardar | 1. Buscar «taladro» 2. Pulsar «Guardar en favoritos» en su tarjeta 3. Recargar 4. Pulsar «Quitar de favoritos» | El corazón se rellena al momento y la API lo devuelve en `GET /api/usuarios/me/favoritos/ids`; sigue relleno al recargar; al quitarlo vuelve a «Guardar en favoritos» y desaparece de la lista | `guardar-favorito.spec.ts` · criterios 1 y 2, tarjeta |
+| CP-FAV-02 | 1 y 2. Guardar desde la ficha | Sesión de vecino2 | 1. Abrir la ficha del taladro 2. Pulsar el corazón junto al título 3. Volver a «Buscar» | Se rellena y queda guardado; en la tarjeta de «Buscar» también sale relleno | `guardar-favorito.spec.ts` · criterios 1 y 2, ficha |
+| CP-FAV-03 | 1. Sin corazón en lo propio | Sesión de ana | 1. Buscar «taladro» 2. Abrir su ficha | Ni la tarjeta ni la ficha de su propio objeto tienen corazón | `guardar-favorito.spec.ts` · criterio 1, objetos propios |
+| CP-FAV-04 | 3. Sin sesión | Sin sesión | 1. Abrir la ficha del taladro 2. Pulsar «Guardar en favoritos» 3. Iniciar sesión como vecino2 | Lleva a `/login`; al iniciar sesión vuelve a la ficha con el corazón relleno y el objeto guardado, sin volver a pulsar | `guardar-favorito.spec.ts` · criterio 3 |
+| CP-FAV-05 | 4. Privados | Bruno con sus favoritos del seed | 1. `GET /api/usuarios/me/favoritos/ids` como bruno y como vecino2 2. `GET /api/objetos/<id>` de la escalera 3. La lista sin sesión | Bruno ve la escalera y vecino2 no; la ficha no dice nada de favoritos; sin sesión, `401` | `guardar-favorito.spec.ts` · criterio 4 |
+| CP-FAV-06 | (Supuesto) Riders | Sesión de dani (rider aceptado) | 1. Abrir la ficha del taladro 2. `PUT /api/objetos/<id>/favorito` con su token | No sale el corazón; la API responde `403` «Las cuentas de rider no pueden guardar favoritos.» | `guardar-favorito.spec.ts` · rider |
+| CP-FAV-07 | (Error) Falla al guardar | Sesión de vecino2; guardar y quitar fallan (simulado) | 1. Abrir la ficha del taladro 2. Pulsar «Guardar en favoritos» | Avisa «No se ha podido guardar. Inténtalo de nuevo.» y el corazón vuelve a estar vacío; el objeto no queda guardado | `guardar-favorito.spec.ts` · error |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
