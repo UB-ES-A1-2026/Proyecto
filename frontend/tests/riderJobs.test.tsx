@@ -2,10 +2,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AvailableJob, MyJob } from '../src/services/riderJobService';
+import type { AvailableJob, DoneJob, MyJob } from '../src/services/riderJobService';
 import { renderRoute } from './renderRoute';
 
 // US-10.01 Rider acepta entregas disponibles, frontend (#293): criterios de la historia (#78).
+// US-10.02 Ver las entregas que ya he hecho, frontend (#602): criterios de la historia (#79).
 
 const RIDER = {
   token: 'token-de-dani',
@@ -54,6 +55,19 @@ function mine(job: AvailableJob, pickupAddress: string, deliveryAddress: string)
 const TALADRO_MIO = mine(TALADRO, 'Carrer de Verdi, 12, 2.º 1.ª', 'Carrer de Mallorca, 120, 3.º');
 const TIENDA_MIA = mine(TIENDA, 'Carrer de Torrijos, 40', 'Travessera de les Corts, 50');
 
+// Entregas hechas (US-10.02). Las horas son UTC: en noviembre, Madrid va una hora por delante.
+function done(job: AvailableJob, deliveredAt: string): DoneJob {
+  return { ...job, deliveredAt };
+}
+const TALADRO_HECHO = done(TALADRO, '2026-11-16T09:12:00.000Z');
+const PROYECTOR_HECHO = done(PROYECTOR, '2026-11-15T16:40:00.000Z');
+// A las 23:30 UTC del 14 ya es el 15 en Madrid: va con las de «Ayer».
+const TIENDA_HECHA = done(TIENDA, '2026-11-14T23:30:00.000Z');
+const ESCALERA_HECHA = done(
+  { ...TIENDA, id: 'j4', item: { id: 'i4', title: 'Escalera plegable' } },
+  '2026-11-03T11:05:00.000Z',
+);
+
 type Reply = Response | (() => Response | Promise<Response>);
 
 // Responde según el método y el final de la URL; cada ruta puede tener varias respuestas seguidas.
@@ -66,6 +80,10 @@ function mockApi(routes: Record<string, Reply | Reply[]>) {
       const [routeMethod, path] = candidate.split(' ');
       return routeMethod === method && url.endsWith(path);
     });
+    // «Hechas» se pide siempre al entrar: sin respuesta propia, no tiene ninguna.
+    if (!key && method === 'GET' && url.endsWith('/trabajos/hechos')) {
+      return Response.json({ jobs: [] });
+    }
     if (!key) throw new Error(`Petición inesperada: ${method} ${url}`);
     const replies = ([] as Reply[]).concat(routes[key]);
     const index = Math.min(calls[key] ?? 0, replies.length - 1);
@@ -394,20 +412,160 @@ describe('Mis trabajos', () => {
   });
 });
 
+function wideScreen() {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })),
+  );
+}
+
+describe('Entregas hechas (US-10.02)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('«Hechas» enseña sus entregas por el día en que las entregó, con los barrios, la franja, la hora y la tarifa', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({
+        jobs: [TALADRO_HECHO, PROYECTOR_HECHO, TIENDA_HECHA, ESCALERA_HECHA],
+      }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+    expect(screen.getByRole('link', { name: 'Hechas (4)' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Hoy',
+      'Ayer',
+      'Martes, 3 de noviembre',
+    ]);
+    expect(
+      within(screen.getByRole('list', { name: 'Entregas de Ayer' }))
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual([PROYECTOR.item.title, TIENDA.item.title]);
+
+    const taladro = card(TALADRO.item.title);
+    expect(taladro).toHaveTextContent('Entregada');
+    expect(taladro).toHaveTextContent('Recogida Gràcia Entrega Eixample');
+    expect(taladro).toHaveTextContent('De 09:00 a 11:00 · Entregada a las 10:12');
+    expect(taladro).toHaveTextContent(/Tarifa 5,00\s€/);
+    expect(within(taladro).getByRole('link', { name: 'Ver seguimiento' })).toHaveAttribute(
+      'href',
+      '/entregas/j2',
+    );
+    expect(card(TIENDA.item.title)).toHaveTextContent('Lo antes posible · Entregada a las 00:30');
+    expect(screen.queryByRole('button', { name: /^Aceptar/ })).not.toBeInTheDocument();
+  });
+
+  it('el número de entregas sale en la pestaña desde «Disponibles» y se piden con la sesión del rider', async () => {
+    logIn();
+    const fetchMock = mockApi({
+      'GET /trabajos': Response.json({ jobs: [TIENDA] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({ jobs: [TALADRO_HECHO, PROYECTOR_HECHO] }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+
+    await user.click(await screen.findByRole('link', { name: 'Hechas (2)' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: TALADRO.item.title }),
+    ).toBeInTheDocument();
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-dani');
+    }
+  });
+
+  it('sin entregas lo dice con el texto de la historia', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [TIENDA] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    expect(await screen.findByText('Todavía no has hecho ninguna entrega.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hechas (0)' })).toBeInTheDocument();
+  });
+
+  it('si no cargan, lo dice, las otras pestañas cargan igual y «Reintentar» las vuelve a pedir', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [TIENDA] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': [
+        Response.json({ error: 'Error interno.' }, { status: 500 }),
+        Response.json({ jobs: [TALADRO_HECHO] }),
+      ],
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos/hechas');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No hemos podido cargar tus entregas. Inténtalo de nuevo más tarde.',
+    );
+    expect(screen.getByRole('link', { name: 'Hechas' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Disponibles (1)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: TALADRO.item.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hechas (1)' })).toBeInTheDocument();
+  });
+
+  it('con la sesión caducada (401) vuelve al login', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({ error: 'Sesión caducada.' }, { status: 401 }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Iniciar sesión' }),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('rentit.session')).toBeNull();
+  });
+
+  it('en pantallas anchas, el detalle lleva el día, la hora de entrega y «Ver seguimiento»', async () => {
+    wideScreen();
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({ jobs: [TALADRO_HECHO, PROYECTOR_HECHO] }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos/hechas');
+
+    const detail = await screen.findByRole('region', { name: 'Trabajo elegido' });
+    expect(detail).toHaveTextContent('Hoy');
+    expect(detail).toHaveTextContent('Entregada a las 10:12');
+    expect(within(detail).getByRole('link', { name: 'Ver seguimiento' })).toHaveAttribute(
+      'href',
+      '/entregas/j2',
+    );
+
+    await user.click(screen.getByRole('button', { name: PROYECTOR.item.title }));
+    expect(screen.getByRole('region', { name: 'Trabajo elegido' })).toHaveTextContent('Ayer');
+  });
+});
+
 // Lista y detalle en pantallas anchas (decisión de Kai, 20/11). Generado con asistencia de IA (Claude).
 describe('Trabajos con lista y detalle (pantallas anchas)', () => {
-  function wideScreen() {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn().mockImplementation((query: string) => ({
-        matches: true,
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      })),
-    );
-  }
-
   afterEach(() => vi.unstubAllGlobals());
 
   it('elige el primero, lo enseña entero a la derecha y se acepta desde ahí', async () => {
