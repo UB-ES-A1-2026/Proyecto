@@ -95,6 +95,7 @@ erDiagram
     booleano entrega_domicilio
     booleano entrega_rider
     booleano entrega_punto_recogida
+    texto_lista franjas_rider "las seis franjas de 2 h por defecto"
     enum estado "publicado | pausado | retirado"
     fecha_hora creado_en
     fecha_hora actualizado_en
@@ -817,6 +818,34 @@ Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta
 **Datos de demo:** nacho (`nacho@rentit.test` en local, `nacho@demo.rentit.test` en producción) ya está bloqueado por el admin con el motivo «Pedía pagos fuera de Rentit con anuncios falsos.». Para bloquear a alguien en directo, cualquiera de los vecinos (`vecino1`…`vecino6`). Repetir el seed lo deja igual.
 
 En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
+
+## `objeto.franjas_rider` (Sprint 3 · US-02.05 · #54 · tarea #620)
+
+La añade la migración `franjas_rider_objeto`. Son las franjas en que el propietario acepta entregas por rider. Se marcan en la sección «Entrega» de «Publicar un objeto» y de «Editar objeto», solo si ofrece «Entrega por rider».
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `franjas_rider` | lista de texto | sí | por defecto las seis: `09:00-11:00`, `11:00-13:00`, `13:00-15:00`, `15:00-17:00`, `17:00-19:00` y `19:00-21:00` | Las franjas en que acepta entregas por rider |
+
+| Decisión | Por qué |
+|---|---|
+| Por defecto, las seis | Al añadir la columna, los objetos que ya existían reciben el valor por defecto, así que aceptan todas las franjas (criterio 4). Sin datos que migrar a mano. |
+| Una lista en el objeto y no una tabla aparte | Son como mucho seis valores fijos (los de `services/deliverySlots.ts`), siempre se leen junto al objeto y no tienen datos propios. Una tabla `franja_objeto` solo añadiría un join. |
+| Las mismas franjas todos los días | Es la decisión de la historia, para que sea pequeña. |
+| Se guardan aunque no haya rider | Si el propietario quita «Entrega por rider» y la vuelve a marcar, salen como estaban. Solo con rider se exige al menos una. |
+| Siempre ordenadas y sin repetidas | El backend las guarda en el orden del día, así la ficha y la solicitud (US-05.06, #587) no tienen que ordenarlas. |
+
+**API** (contrato en #54):
+
+- `POST /api/objetos`: `riderSlots` es opcional y, si no se envía, se guardan las seis. `PATCH /api/objetos/:id`: también es opcional y, si no se envía, no cambia.
+- Errores, los dos con `field: "riderSlots"`:
+  - **400** «Elige al menos una franja de entrega.»: con «Entrega por rider» y ninguna franja, también si se marca el rider y las guardadas están vacías.
+  - **400** «El campo "franjas de entrega" no es correcto, revísalo.»: si no es una lista o trae una franja que no es de las seis.
+- La ficha (`GET /api/objetos/:id`), «Mis objetos» (`GET /api/usuarios/me/objetos`) y las respuestas de publicar y editar devuelven `riderSlots`.
+
+Cambiar las franjas no afecta a las solicitudes que ya existen. Que la solicitud solo ofrezca estas franjas es US-05.06 (#587).
+
+En Prisma, el campo es `Item.riderSlots`.
 
 ## Qué tablas entran en cada sprint
 
