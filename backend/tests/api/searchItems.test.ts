@@ -177,4 +177,21 @@ describe('GET /api/objetos (US-03.01, #114)', () => {
 
     expect(response.status).toBe(200);
   });
+
+  it('never returns the items of a blocked user (US-11.01)', async () => {
+    const ana = await createTestUser();
+    const bruno = await createTestUser({
+      username: 'bruno',
+      email: 'bruno@rentit.test',
+      status: 'blocked',
+    });
+    const visible = await createTestItem(ana.id);
+    await createTestItem(bruno.id);
+
+    const response = await search();
+
+    expect(response.body.items.map(({ id }: { id: string }) => id)).toEqual([
+      visible.id,
+    ]);
+  });
 });
