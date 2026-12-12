@@ -551,7 +551,8 @@ No añade tablas ni columnas: usa `entrega.rider_id`, `estado` y `asignada_en` d
 **API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`):
 - `GET /api/trabajos`: `{ jobs: [{ id, item: { id, title }, startDate, slot, fee, pickupNeighborhood, deliveryNeighborhood }] }`, sin direcciones. Por `startDate`; el mismo día, `"asap"` primero y luego por franja.
 - `POST /api/trabajos/:id/aceptar`, sin cuerpo: `{ job }` como en «mios», con `status: "assigned"`. Guarda `rider_id`, pasa la entrega a `asignada` y guarda `asignada_en`. Avisa con `entrega.estado` (como US-05.02) al arrendatario, al propietario y al rider. Aceptar otra vez uno propio devuelve `200` sin cambiar nada.
-- `GET /api/trabajos/mios`: los del rider, con `pickupAddress` (`objeto.direccion`), `deliveryAddress` y `status` de la entrega. Por `startDate`. Sin las reservas canceladas.
+- `GET /api/trabajos/mios`: los del rider que aún no ha entregado, con `pickupAddress` (`objeto.direccion`), `deliveryAddress` y `status` de la entrega. Por `startDate`. Sin las reservas canceladas ni, desde US-10.02 (#604), las entregadas.
+- `GET /api/trabajos/hechos` (US-10.02, #604): las entregas del rider en estado `entregada` (`entrega.entregada_en`), de la más reciente a la más antigua. Misma forma que la lista de trabajos más `deliveredAt`, sin direcciones.
 
 Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los trabajos.» a cualquier otra cuenta; **404** si la reserva no existe, el id no es válido o no es un trabajo de rider (no va con rider, nunca se pagó o es del propio rider); **409** «Ya asignado a otro rider.» si otro rider se ha adelantado o ya no está disponible (cancelada o ya empezada).
 
