@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { SearchItem } from '../services/searchService';
 import { categoryIcon } from '../utils/categoryIcons';
+import { FavoriteButton } from './FavoriteButton';
 import { Icon } from './Icon';
 
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -11,11 +12,13 @@ type CardItem = Omit<SearchItem, 'category'> & { category?: SearchItem['category
 type ItemCardProps = {
   item: CardItem;
   headingLevel?: 'h2' | 'h3';
+  // Sin corazón en los objetos propios (US-02.06): en el perfil propio son todos suyos.
+  favorite?: boolean;
 };
 
 // Tarjeta de objeto del inicio y de la búsqueda. El enlace está en el título y se estira por CSS
 // a toda la tarjeta, para que su nombre accesible siga siendo solo el título del objeto.
-export function ItemCard({ item, headingLevel: Heading = 'h2' }: ItemCardProps) {
+export function ItemCard({ item, headingLevel: Heading = 'h2', favorite = true }: ItemCardProps) {
   return (
     <li className="search-result-card card card-hover item-card">
       <div className="item-card-media">
@@ -27,6 +30,7 @@ export function ItemCard({ item, headingLevel: Heading = 'h2' }: ItemCardProps) 
           </div>
         )}
       </div>
+      {favorite && <FavoriteButton itemId={item.id} className="item-card-favorite" />}
       <div className="item-card-body">
         <Heading className="item-card-title">
           <Link to={`/objetos/${item.id}`} className="item-card-link">

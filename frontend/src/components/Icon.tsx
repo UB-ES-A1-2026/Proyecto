@@ -32,6 +32,8 @@ export type IconName =
   | 'edit'
   | 'do_not_disturb_on'
   | 'error'
+  | 'favorite'
+  | 'favorite_fill'
   | 'event'
   | 'filter_alt'
   | 'group'
