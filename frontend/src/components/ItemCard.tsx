@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { formatDistance } from '../services/deliveryService';
 import type { SearchItem } from '../services/searchService';
 import { categoryIcon } from '../utils/categoryIcons';
 import { FavoriteButton } from './FavoriteButton';
@@ -6,8 +7,17 @@ import { Icon } from './Icon';
 
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
-// El perfil público (US-01.4) lista objetos sin categoría: la tarjeta sirve para los dos.
-type CardItem = Omit<SearchItem, 'category'> & { category?: SearchItem['category'] };
+// El perfil público (US-01.4) lista objetos sin categoría ni distancia: la tarjeta sirve para los dos.
+type CardItem = Omit<SearchItem, 'category' | 'distanceKm'> & {
+  category?: SearchItem['category'];
+  distanceKm?: SearchItem['distanceKm'];
+};
+
+// Distancia al barrio elegido en los filtros (US-03.08, #629): «en este barrio» si es el mismo
+// (0 km) y «a 2,2 km» si no. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+function distanceLabel(distanceKm: number): string {
+  return distanceKm === 0 ? 'en este barrio' : `a ${formatDistance(distanceKm)}`;
+}
 
 type ItemCardProps = {
   item: CardItem;
@@ -38,12 +48,25 @@ export function ItemCard({ item, headingLevel: Heading = 'h2', favorite = true }
           </Link>
         </Heading>
         <p className="item-card-price">{priceFormatter.format(Number(item.dailyPrice))} / día</p>
-        <p className="item-card-meta">
-          <Icon name="location_on" size="1rem" />
-          <span>
-            {item.category ? `${item.neighborhood} · ${item.category.name}` : item.neighborhood}
-          </span>
-        </p>
+        {typeof item.distanceKm === 'number' ? (
+          // Con distancia, la categoría baja a otra línea para que quepa.
+          <>
+            <p className="item-card-meta">
+              <Icon name="location_on" size="1rem" />
+              <span>{`${item.neighborhood} · ${distanceLabel(item.distanceKm)}`}</span>
+            </p>
+            {item.category && (
+              <p className="item-card-meta item-card-category">{item.category.name}</p>
+            )}
+          </>
+        ) : (
+          <p className="item-card-meta">
+            <Icon name="location_on" size="1rem" />
+            <span>
+              {item.category ? `${item.neighborhood} · ${item.category.name}` : item.neighborhood}
+            </span>
+          </p>
+        )}
       </div>
     </li>
   );

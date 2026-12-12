@@ -1,22 +1,34 @@
 // Filtros de la búsqueda (US-03.02, #118). Viven en la URL de la página de resultados
-// (/buscar?q=…&categoryId=…&maxPrice=…&neighborhood=…) con los mismos nombres que los
-// parámetros de GET /api/objetos (#117), para que «Atrás» y «Limpiar filtros» funcionen solos.
+// (/buscar?q=…&categoryId=…&maxPrice=…&neighborhood=…&maxDistanceKm=…) con los mismos nombres que
+// los parámetros de GET /api/objetos (#117, #589), para que «Atrás» y «Limpiar filtros» funcionen solos.
 
 export type SearchFilters = {
   categoryId?: string;
   maxPrice?: string;
   neighborhood?: string;
+  // Distancia máxima al barrio (US-03.08, #629): «1», «3» o «5». Sin ella, «Solo este barrio».
+  maxDistanceKm?: string;
 };
 
-export const FILTER_KEYS = ['categoryId', 'maxPrice', 'neighborhood'] as const;
+export const FILTER_KEYS = ['categoryId', 'maxPrice', 'neighborhood', 'maxDistanceKm'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 export const MAX_PRICE_ERROR = 'El campo "precio máximo" no es correcto, revísalo.';
 export const MAX_NEIGHBORHOOD_LENGTH = 100;
 
-// Una URL escrita a mano puede traer valores no válidos (?maxPrice=abc): se ignoran en lugar
-// de mostrarlos como filtro activo y mandarlos a la API, que respondería 400. La página de
-// resultados pide a la API lo que devuelve esta función, no lo que trae la URL.
+// Distancia al barrio (US-03.08, #629). Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+export const DISTANCE_OPTIONS = ['1', '3', '5'] as const;
+export const DISTANCE_WITHOUT_NEIGHBORHOOD_ERROR = 'Elige un barrio para filtrar por distancia.';
+
+export function isValidDistance(value: string): boolean {
+  return (DISTANCE_OPTIONS as readonly string[]).includes(value);
+}
+
+// Una URL escrita a mano puede traer valores no válidos (?maxPrice=abc, ?maxDistanceKm=2, o una
+// distancia sin barrio): se ignoran en lugar de mostrarlos como filtro activo y mandarlos a la
+// API, que respondería 400. La página de resultados pide a la API lo que devuelve esta función, no
+// lo que trae la URL. Los barrios que no están en la lista los descarta SearchFilters, que la tiene.
 export function readFilters(params: URLSearchParams): SearchFilters {
   const filters: SearchFilters = {};
   for (const key of FILTER_KEYS) {
@@ -24,20 +36,25 @@ export function readFilters(params: URLSearchParams): SearchFilters {
     if (!value) continue;
     if (key === 'maxPrice') {
       if (isValidMaxPrice(value)) filters.maxPrice = normalizeMaxPrice(value);
+    } else if (key === 'maxDistanceKm') {
+      if (isValidDistance(value)) filters.maxDistanceKm = value;
     } else if (key !== 'neighborhood' || value.length <= MAX_NEIGHBORHOOD_LENGTH) {
       filters[key] = value;
     }
   }
+  if (!filters.neighborhood) delete filters.maxDistanceKm;
   return filters;
 }
 
 // Devuelve una copia de los parámetros con los filtros nuevos. El resto (q, …) se mantiene,
-// y la página vuelve a la primera porque los resultados cambian.
+// y la página vuelve a la primera porque los resultados cambian. Una distancia sin barrio no se
+// escribe.
 export function writeFilters(params: URLSearchParams, filters: SearchFilters): URLSearchParams {
   const next = new URLSearchParams(params);
+  const hasNeighborhood = Boolean(filters.neighborhood?.trim());
   for (const key of FILTER_KEYS) {
     const value = filters[key]?.trim();
-    if (value) next.set(key, value);
+    if (value && (key !== 'maxDistanceKm' || hasNeighborhood)) next.set(key, value);
     else next.delete(key);
   }
   next.delete('page');
@@ -50,8 +67,9 @@ export function writeFilters(params: URLSearchParams, filters: SearchFilters): U
   return next;
 }
 
+// El barrio y su distancia son un solo filtro (un chip): la distancia no cuenta aparte.
 export function countActiveFilters(filters: SearchFilters): number {
-  return FILTER_KEYS.filter((key) => filters[key]).length;
+  return FILTER_KEYS.filter((key) => key !== 'maxDistanceKm' && filters[key]).length;
 }
 
 // Precio máximo: vacío (sin límite) o un número mayor que 0, de hasta 8 cifras enteras y 2

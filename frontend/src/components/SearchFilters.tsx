@@ -2,7 +2,8 @@
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getCategories, type Category } from '../services/categoryService';
-import { FiltersPanel } from './FiltersPanel';
+import { getNeighborhoods } from '../services/neighborhoodService';
+import { FiltersPanel, type FilterFieldError } from './FiltersPanel';
 import { Icon } from './Icon';
 import {
   countActiveFilters,
@@ -16,13 +17,22 @@ import {
 // Lee y escribe los filtros en la URL, y la página vuelve a pedir GET /api/objetos cuando cambian
 // sus parámetros. En escritorio el panel siempre se ve a un lado de los resultados y el botón no
 // sale; en móvil, el botón lo abre y lo cierra (lo decide el CSS).
-export function SearchFilters() {
+// Barrio de la lista y distancia (US-03.08, #629): generado con asistencia de IA (Claude) –
+// pendiente de revisar por Kai.
+type SearchFiltersProps = {
+  // Error 400 de la búsqueda con su campo, para enseñarlo debajo de ese campo del panel.
+  serverError?: FilterFieldError | null;
+};
+
+export function SearchFilters({ serverError = null }: SearchFiltersProps) {
   const panelId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlFilters = readFilters(searchParams);
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
+  const [neighborhoodsError, setNeighborhoodsError] = useState<string | null>(null);
 
   // Una categoría que no existe (URL antigua o escrita a mano) no cuenta como filtro: el
   // desplegable mostraría «Todas» y el chip no tendría nombre.
@@ -30,7 +40,18 @@ export function SearchFilters() {
     urlFilters.categoryId !== undefined &&
     categories.length > 0 &&
     !categories.some((category) => category.id === urlFilters.categoryId);
-  const filters: Filters = unknownCategory ? { ...urlFilters, categoryId: undefined } : urlFilters;
+  // Lo mismo con un barrio que no está en la lista (URL de antes de US-03.08, con texto libre): ni
+  // él ni su distancia cuentan como filtro.
+  const unknownNeighborhood =
+    urlFilters.neighborhood !== undefined &&
+    neighborhoods.length > 0 &&
+    !neighborhoods.includes(urlFilters.neighborhood);
+  const filters: Filters = { ...urlFilters };
+  if (unknownCategory) filters.categoryId = undefined;
+  if (unknownNeighborhood) {
+    filters.neighborhood = undefined;
+    filters.maxDistanceKm = undefined;
+  }
   const activeCount = countActiveFilters(filters);
   useEffect(() => {
     let ignore = false;
@@ -40,6 +61,13 @@ export function SearchFilters() {
       })
       .catch(() => {
         if (!ignore) setCategoriesError('No se han podido cargar las categorías.');
+      });
+    getNeighborhoods()
+      .then((data) => {
+        if (!ignore) setNeighborhoods(data);
+      })
+      .catch(() => {
+        if (!ignore) setNeighborhoodsError('No se han podido cargar los barrios.');
       });
     return () => {
       ignore = true;
@@ -55,8 +83,11 @@ export function SearchFilters() {
     setSearchParams(writeFilters(searchParams, {}));
   }
 
+  // El chip del barrio también lleva la distancia: su ✕ quita los dos.
   function removeFilter(key: FilterKey) {
-    setSearchParams(writeFilters(searchParams, { ...filters, [key]: undefined }));
+    const next: Filters = { ...filters, [key]: undefined };
+    if (key === 'neighborhood') next.maxDistanceKm = undefined;
+    setSearchParams(writeFilters(searchParams, next));
   }
 
   const categoryName = categories.find((category) => category.id === filters.categoryId)?.name;
@@ -66,7 +97,14 @@ export function SearchFilters() {
     const price = Number(filters.maxPrice).toLocaleString('es-ES');
     chips.push({ key: 'maxPrice', label: `Hasta ${price} €/día` });
   }
-  if (filters.neighborhood) chips.push({ key: 'neighborhood', label: filters.neighborhood });
+  if (filters.neighborhood) {
+    chips.push({
+      key: 'neighborhood',
+      label: filters.maxDistanceKm
+        ? `${filters.neighborhood} · hasta ${filters.maxDistanceKm} km`
+        : filters.neighborhood,
+    });
+  }
 
   return (
     <div className="search-filters">
@@ -86,7 +124,10 @@ export function SearchFilters() {
         open={open}
         categories={categories}
         categoriesError={categoriesError}
+        neighborhoods={neighborhoods}
+        neighborhoodsError={neighborhoodsError}
         initialFilters={filters}
+        serverError={serverError}
         onApply={applyFilters}
         onClear={clearFilters}
       />
