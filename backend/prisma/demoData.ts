@@ -696,3 +696,21 @@ export const DEMO_CONVERSATION: DemoConversation = {
     },
   ],
 };
+
+// Favoritos de la demo (US-02.06, #597): el usuario `user` ha guardado estos objetos.
+// `minutesAgo` fija el orden de «Mis favoritos» (del último guardado al primero). La tienda de
+// campaña está pausada: así se ve cómo sale un favorito pausado (US-02.07).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+export interface DemoFavorites {
+  user: number;
+  items: readonly { owner: number; title: string; minutesAgo: number }[];
+}
+
+export const DEMO_FAVORITES: DemoFavorites = {
+  user: 1,
+  items: [
+    { owner: 0, title: 'Escalera de aluminio de 3 peldaños', minutesAgo: 30 },
+    { owner: 2, title: 'Cortacésped eléctrico', minutesAgo: 120 },
+    { owner: 0, title: 'Tienda de campaña para 4 personas', minutesAgo: 600 },
+  ],
+};
