@@ -1,5 +1,5 @@
 import { FavoriteError } from '../components/FavoriteButton';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import {
   countActiveFilters,
@@ -89,10 +89,14 @@ export function SearchPage() {
   const response = result?.search === location.search ? result.data : null;
   const currentError = errorState?.search === location.search ? errorState : null;
   const error = currentError?.message ?? null;
-  const fieldError: FilterFieldError | null =
-    currentError?.field !== undefined
-      ? { field: currentError.field, message: currentError.message }
-      : null;
+  // Mismo objeto mientras no llegue otro error: el panel lo usa para saber si es un 400 nuevo.
+  const fieldError = useMemo<FilterFieldError | null>(
+    () =>
+      currentError?.field !== undefined
+        ? { field: currentError.field, message: currentError.message }
+        : null,
+    [currentError],
+  );
   const loading = hasCriteria && !response && !error;
 
   function navigateToPage(nextPage: number) {

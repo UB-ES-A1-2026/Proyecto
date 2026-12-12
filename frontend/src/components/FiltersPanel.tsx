@@ -52,8 +52,9 @@ export function FiltersPanel({
   const [maxDistanceKm, setMaxDistanceKm] = useState(initialFilters.maxDistanceKm ?? '');
   const [maxPriceError, setMaxPriceError] = useState(false);
   const [neighborhoodError, setNeighborhoodError] = useState(false);
-  // El error de la API deja de verse en cuanto se cambia su campo.
-  const [hiddenServerError, setHiddenServerError] = useState<FilterKey | null>(null);
+  // El error de la API deja de verse en cuanto se cambia su campo. Se guarda el error ocultado (no el
+  // campo): si llega otro 400, aunque sea del mismo campo, es otro objeto y vuelve a verse.
+  const [hiddenServerError, setHiddenServerError] = useState<FilterFieldError | null>(null);
 
   // Si cambian los filtros de la URL (chips, «Atrás»), el panel pasa a mostrar los nuevos. El panel
   // no se vuelve a montar para no perder el foco, y si solo cambia la búsqueda no se pierde lo escrito.
@@ -67,16 +68,25 @@ export function FiltersPanel({
     setMaxDistanceKm(initialFilters.maxDistanceKm ?? '');
     setMaxPriceError(false);
     setNeighborhoodError(false);
-    setHiddenServerError(null);
   }
 
   function serverMessage(field: FilterKey): string | null {
-    return serverError?.field === field && hiddenServerError !== field ? serverError.message : null;
+    return serverError?.field === field && hiddenServerError !== serverError
+      ? serverError.message
+      : null;
   }
 
   function hideServerError(field: FilterKey) {
-    if (serverError?.field === field) setHiddenServerError(field);
+    if (serverError?.field === field) setHiddenServerError(serverError);
   }
+
+  // Mientras la lista no ha llegado (o si no se ha podido cargar), el barrio de la URL sale como
+  // opción: lo que se ve es lo que se manda al aplicar. Si la lista llega y no está, SearchFilters lo
+  // quita de la URL.
+  const neighborhoodOptions =
+    neighborhood && !neighborhoods.includes(neighborhood)
+      ? [neighborhood, ...neighborhoods]
+      : neighborhoods;
 
   const categoryMessage = serverMessage('categoryId');
   const priceMessage = maxPriceError ? MAX_PRICE_ERROR : serverMessage('maxPrice');
@@ -150,7 +160,8 @@ export function FiltersPanel({
           </select>
           {categoriesError && <p className="field-hint">{categoriesError}</p>}
           {categoryMessage && (
-            <p id={`${fieldId}-categoria-error`} className="field-error" role="alert">
+            // Los errores de la API ya se anuncian en el aviso de la página: aquí, sin role="alert".
+            <p id={`${fieldId}-categoria-error`} className="field-error">
               {categoryMessage}
             </p>
           )}
@@ -171,7 +182,11 @@ export function FiltersPanel({
             }}
           />
           {priceMessage && (
-            <p id={`${fieldId}-precio-error`} className="field-error" role="alert">
+            <p
+              id={`${fieldId}-precio-error`}
+              className="field-error"
+              role={maxPriceError ? 'alert' : undefined}
+            >
               {priceMessage}
             </p>
           )}
@@ -192,7 +207,7 @@ export function FiltersPanel({
             }}
           >
             <option value="">Todos</option>
-            {neighborhoods.map((name) => (
+            {neighborhoodOptions.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
@@ -200,7 +215,11 @@ export function FiltersPanel({
           </select>
           {neighborhoodsError && <p className="field-hint">{neighborhoodsError}</p>}
           {neighborhoodMessage && (
-            <p id={`${fieldId}-barrio-error`} className="field-error" role="alert">
+            <p
+              id={`${fieldId}-barrio-error`}
+              className="field-error"
+              role={neighborhoodError ? 'alert' : undefined}
+            >
               {neighborhoodMessage}
             </p>
           )}
@@ -227,7 +246,7 @@ export function FiltersPanel({
             ))}
           </select>
           {distanceMessage && (
-            <p id={`${fieldId}-distancia-error`} className="field-error" role="alert">
+            <p id={`${fieldId}-distancia-error`} className="field-error">
               {distanceMessage}
             </p>
           )}

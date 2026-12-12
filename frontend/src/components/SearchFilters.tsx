@@ -41,7 +41,8 @@ export function SearchFilters({ serverError = null }: SearchFiltersProps) {
     categories.length > 0 &&
     !categories.some((category) => category.id === urlFilters.categoryId);
   // Lo mismo con un barrio que no está en la lista (URL de antes de US-03.08, con texto libre): ni
-  // él ni su distancia cuentan como filtro.
+  // él ni su distancia cuentan como filtro, y en cuanto llega la lista se quitan de la URL (efecto de
+  // abajo) para que la búsqueda tampoco los mande a la API.
   const unknownNeighborhood =
     urlFilters.neighborhood !== undefined &&
     neighborhoods.length > 0 &&
@@ -73,6 +74,19 @@ export function SearchFilters({ serverError = null }: SearchFiltersProps) {
       ignore = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!unknownNeighborhood) return;
+    setSearchParams(
+      (current) =>
+        writeFilters(current, {
+          ...readFilters(current),
+          neighborhood: undefined,
+          maxDistanceKm: undefined,
+        }),
+      { replace: true },
+    );
+  }, [unknownNeighborhood, setSearchParams]);
 
   function applyFilters(next: Filters) {
     setSearchParams(writeFilters(searchParams, next));

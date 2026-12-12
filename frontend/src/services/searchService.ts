@@ -10,8 +10,8 @@ export type SearchItem = {
     name: string;
   };
   photo: string | null;
-  // Km por calle desde el barrio elegido, con 1 decimal; null si no se ha filtrado por distancia
-  // (US-03.08, #629).
+  // Km desde el barrio elegido, de centro a centro de barrio × 1,3 (como la tarifa del rider), con
+  // 1 decimal; null si no se ha filtrado por distancia (US-03.08, #629).
   distanceKm: number | null;
 };
 
