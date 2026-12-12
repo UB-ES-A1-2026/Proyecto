@@ -19,8 +19,13 @@ export type DeliveryOptions = {
   modes: { home: boolean; rider: boolean; pickupPoint: boolean };
   // Ya ordenados del más cercano al más lejano; distanceKm es null si no se puede calcular.
   pickupPoints: (PickupPoint & { distanceKm: number | null })[];
-  // Franjas «HH:MM-HH:MM» del día de inicio (si es hoy, sin las que ya han empezado).
+  // Franjas «HH:MM-HH:MM» del día de inicio (si es hoy, sin las que ya han empezado). Con US-05.06
+  // (#587), solo las que acepta el propietario (riderSlots de US-02.05).
   slots: string[];
+  // US-05.06 (#587): si se puede pedir «Lo antes posible» (el alquiler empieza hoy y la franja en
+  // curso es del propietario). Si no llega (API anterior a la historia), se ofrece siempre, como antes.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  asap?: boolean;
 };
 
 // Respuesta de GET /api/objetos/:id/entrega/tarifa?barrio=<nombre>. fee llega como texto («5.00»).

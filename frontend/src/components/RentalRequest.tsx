@@ -22,6 +22,7 @@ import {
 import {
   EMPTY_DELIVERY_DRAFT,
   type DeliveryDraft,
+  type DeliveryErrors,
   type DeliverySelection,
 } from '../utils/deliveryDraft';
 import { DateRangeCalendar, type CalendarDemand } from './DateRangeCalendar';
@@ -51,6 +52,9 @@ type RentalRequestProps = {
   // Las fechas con las que se vuelve de «Confirmar y pagar» (están en la dirección de la ficha).
   initialDates?: RentalDates;
   initialDraft?: DeliveryDraft;
+  // US-05.06 (#587): el error de la entrega con el que se vuelve de «Confirmar y pagar» («Cambiar la
+  // entrega»). Con él, el panel abre directamente el paso «Entrega» con el error en su campo.
+  initialDeliveryErrors?: DeliveryErrors;
   // Con las fechas libres, «Solicitar alquiler» pasa al paso «Entrega» y, de ahí, a la página
   // «Confirmar y pagar».
   onContinue: (choice: RentalChoice) => void;
@@ -77,6 +81,7 @@ export function RentalRequest({
   item,
   initialDates,
   initialDraft,
+  initialDeliveryErrors,
   onContinue,
   onSessionExpired,
 }: RentalRequestProps) {
@@ -88,7 +93,15 @@ export function RentalRequest({
     initialDates ? formatInputDate(initialDates.endDate) : '',
   );
   const [apiErrors, setApiErrors] = useState<RentalDateErrors>({});
-  const [step, setStep] = useState<'dates' | 'delivery'>('dates');
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai (US-05.06, #587).
+  const [deliveryErrors, setDeliveryErrors] = useState<DeliveryErrors | undefined>(() =>
+    initialDates &&
+    Object.keys(validateRentalDates(initialDates.startDate, initialDates.endDate, todayIso()))
+      .length === 0
+      ? initialDeliveryErrors
+      : undefined,
+  );
+  const [step, setStep] = useState<'dates' | 'delivery'>(deliveryErrors ? 'delivery' : 'dates');
   const [deliveryDraft, setDeliveryDraft] = useState<DeliveryDraft>(
     initialDraft ?? EMPTY_DELIVERY_DRAFT,
   );
@@ -258,10 +271,14 @@ export function RentalRequest({
         rentalPrice={totalPrice}
         draft={deliveryDraft}
         onDraftChange={setDeliveryDraft}
-        initialErrors={{}}
+        initialErrors={deliveryErrors ?? {}}
         formError={null}
         headingRef={headingRef}
-        onBack={() => setStep('dates')}
+        onBack={() => {
+          // El error de «Confirmar y pagar» solo vale la primera vez que se abre el paso.
+          setDeliveryErrors(undefined);
+          setStep('dates');
+        }}
         onContinue={(delivery) =>
           onContinue({ startDate, endDate, delivery, draft: deliveryDraft })
         }

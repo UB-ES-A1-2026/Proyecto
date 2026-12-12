@@ -449,6 +449,148 @@ describe('punto de recogida (pantalla 6)', () => {
   });
 });
 
+// US-05.06 (#587): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Wireframe: docs/wireframes/US-05.06-franjas-arrendatario (pantallas 2 a 4).
+describe('hora de entrega con las franjas del propietario (US-05.06, #587)', () => {
+  const NO_SLOTS_WARNING =
+    'El propietario no entrega por rider a ninguna hora que quede libre ese día. Elige otra forma de entrega o cambia las fechas.';
+
+  function slotOptions() {
+    return within(screen.getByLabelText('Hora de entrega (18/11/2026)'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+  }
+
+  it('solo enseña las franjas que devuelve la API y, sin asap, no ofrece «Lo antes posible»', async () => {
+    mockFetch({
+      options: () =>
+        Response.json({ ...ALL_MODES, slots: ['17:00-19:00', '19:00-21:00'], asap: false }),
+    });
+    const user = userEvent.setup();
+    renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+
+    expect(slotOptions()).toEqual(['Elige una hora', '17:00 – 19:00', '19:00 – 21:00']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con asap ofrece «Lo antes posible» delante de las franjas que quedan', async () => {
+    mockFetch({
+      options: () => Response.json({ ...ALL_MODES, slots: ['19:00-21:00'], asap: true }),
+    });
+    const user = userEvent.setup();
+    renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+
+    expect(slotOptions()).toEqual(['Elige una hora', 'Lo antes posible', '19:00 – 21:00']);
+  });
+
+  it('con solo «Lo antes posible» no avisa y deja elegirlo', async () => {
+    mockFetch({ options: () => Response.json({ ...ALL_MODES, slots: [], asap: true }) });
+    const user = userEvent.setup();
+    renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+
+    expect(slotOptions()).toEqual(['Elige una hora', 'Lo antes posible']);
+    expect(screen.queryByText(NO_SLOTS_WARNING)).not.toBeInTheDocument();
+  });
+
+  it('sin ninguna franja ese día avisa y no deja continuar con rider (pantalla 4)', async () => {
+    const fetchMock = mockFetch({
+      options: () => Response.json({ ...ALL_MODES, slots: [], asap: false }),
+    });
+    const user = userEvent.setup();
+    renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(NO_SLOTS_WARNING);
+    expect(screen.queryByLabelText('Hora de entrega (18/11/2026)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Dirección de entrega')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Barrio de entrega')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+    expect(continueButton()).toBeDisabled();
+    expect(continueButton()).toHaveAccessibleDescription(NO_SLOTS_WARNING);
+    // Sin franjas no hace falta la lista de barrios.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/barrios'))).toBe(false);
+
+    // Con otro modo, el aviso desaparece y se puede seguir.
+    await user.click(screen.getByRole('radio', { name: 'Recoger en casa del propietario' }));
+    expect(screen.queryByText(NO_SLOTS_WARNING)).not.toBeInTheDocument();
+    expect(continueButton()).toBeEnabled();
+    await user.click(continueButton());
+    expect(await screen.findByRole('heading', { name: 'Tu solicitud' })).toBeInTheDocument();
+  });
+
+  it('si la API devuelve asap: false, «Lo antes posible» elegido antes deja de valer', async () => {
+    let asap = true;
+    mockFetch({ options: () => Response.json({ ...ALL_MODES, asap }) });
+    const user = userEvent.setup();
+    renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+    await user.selectOptions(
+      screen.getByLabelText('Hora de entrega (18/11/2026)'),
+      'Lo antes posible',
+    );
+
+    // Vuelve a las fechas y entra otra vez: la API ya no permite «Lo antes posible».
+    asap = false;
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    fireEvent.change(screen.getByLabelText('Fecha de inicio'), { target: { value: '19/11/2026' } });
+    const request = screen.getByRole('button', { name: 'Solicitar alquiler' });
+    await waitFor(() => expect(request).toBeEnabled());
+    await user.click(request);
+
+    const slot = await screen.findByLabelText('Hora de entrega (19/11/2026)');
+    expect(slot).toHaveValue('');
+    expect(
+      within(slot).queryByRole('option', { name: 'Lo antes posible' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('si la API rechaza la hora al confirmar, enseña su mensaje con «Cambiar la entrega»', async () => {
+    mockFetch({
+      post: () =>
+        Response.json(
+          { error: 'Esa hora de entrega no está disponible.', field: 'slot' },
+          { status: 400 },
+        ),
+    });
+    const user = userEvent.setup();
+    const { onRequested } = renderRentalRequest();
+
+    await openDeliveryStep(user);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+    await user.selectOptions(
+      screen.getByLabelText('Hora de entrega (18/11/2026)'),
+      '09:00 – 11:00',
+    );
+    await user.type(screen.getByLabelText('Dirección de entrega'), 'Carrer de Sants, 140');
+    await waitFor(() => expect(screen.getByLabelText('Barrio de entrega')).toBeEnabled());
+    await user.selectOptions(screen.getByLabelText('Barrio de entrega'), 'Sants');
+    await screen.findByText('Entrega por rider: 5,00 €');
+    await user.click(continueButton());
+    await payAndSend(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Esa hora de entrega no está disponible.');
+    expect(within(alert).getByRole('link', { name: 'Cambiar la entrega' })).toHaveAttribute(
+      'href',
+      '/objetos/item-1',
+    );
+    expect(onRequested).not.toHaveBeenCalled();
+  });
+});
+
 describe('deliveryService (#282)', () => {
   it('pide las opciones, la tarifa y los barrios a la API', async () => {
     const fetchMock = mockFetch();

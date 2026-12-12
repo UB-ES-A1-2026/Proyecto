@@ -465,6 +465,25 @@
   margin-bottom: var(--space-md);
 }
 
+/* US-05.06 (#587): con rider, si ese día no queda ninguna franja del propietario. Mismo aspecto que
+   el aviso de «Empieza en menos de 3 días» (.rental-last-minute). */
+.rental-delivery-warning {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-small);
+  background-color: var(--color-warning-soft);
+  border-radius: var(--radius);
+}
+
+.rental-delivery-warning .icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  color: var(--color-warning);
+}
+
 .rental-delivery-price p {
   margin: 0;
 }
