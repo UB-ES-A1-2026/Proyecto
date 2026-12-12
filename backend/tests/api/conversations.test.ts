@@ -31,6 +31,14 @@ vi.mock('../../src/services/realtimeService.js', async (importOriginal) => {
   return { ...actual, publish: vi.fn(actual.publish) };
 });
 
+// El bucket se sustituye por uno que solo firma URLs, para la foto de perfil de la lista (bug #619).
+vi.mock('../../src/repositories/photoStorage.js', () => ({
+  UPLOAD_URL_SECONDS: 300,
+  VIEW_URL_SECONDS: 3600,
+  isStorageConfigured: () => true,
+  createViewUrl: async (key: string) => `https://s3.test/ver/${key}`,
+}));
+
 // Enviar un mensaje (US-06.01, #487): conversación entre un interesado y el propietario.
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
@@ -328,7 +336,7 @@ describe('GET /api/conversaciones', () => {
       {
         id,
         item: { id: item.id, title: item.title },
-        otherUser: { id: ana.id, username: 'ana' },
+        otherUser: { id: ana.id, username: 'ana', photo: null },
         lastMessage: {
           text: 'Sí, todas.',
           sentAt: expect.any(String),
@@ -339,6 +347,7 @@ describe('GET /api/conversaciones', () => {
     expect(asAna.body[0].otherUser).toEqual({
       id: bruno.id,
       username: 'bruno',
+      photo: null,
     });
     // carla no participa: no ve nada.
     expect((await list(carlaToken)).body).toEqual([]);
@@ -387,5 +396,62 @@ describe('GET /api/conversaciones', () => {
     const rider = await createTestRider('approved');
 
     expect((await list(await loginAs(rider.email))).status).toBe(403);
+  });
+
+  // Bug #619: la lista no devolvía la foto de la otra persona.
+  it('includes the profile photo of the other person, or null', async () => {
+    const { ana, bruno, item, anaToken, brunoToken } = await setup();
+    await prisma.user.update({
+      where: { id: ana.id },
+      data: { photoUrl: `usuarios/${ana.id}/a.png` },
+    });
+    const id = await openAsBruno(item.id, brunoToken);
+    await send(id, brunoToken, { text: '¿Sigue disponible?' });
+
+    expect((await list(brunoToken)).body[0].otherUser).toEqual({
+      id: ana.id,
+      username: 'ana',
+      photo: `https://s3.test/ver/usuarios/${ana.id}/a.png`,
+    });
+    expect((await list(anaToken)).body[0].otherUser).toEqual({
+      id: bruno.id,
+      username: 'bruno',
+      photo: null,
+    });
+  });
+
+  // Bug #619: con dos mensajes a la misma hora, la lista desempataba por id y la conversación no.
+  it('gives the same last message as the conversation when two are sent at the same time', async () => {
+    const { bruno, item, brunoToken } = await setup();
+    const id = await openAsBruno(item.id, brunoToken);
+    const sentAt = new Date('2026-12-01T10:00:00Z');
+    // Se insertan en el orden contrario al de sus ids.
+    await prisma.message.create({
+      data: {
+        id: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
+        conversationId: id,
+        authorId: bruno.id,
+        text: 'Segundo por id',
+        sentAt,
+      },
+    });
+    await prisma.message.create({
+      data: {
+        id: '00000000-0000-4000-8000-000000000001',
+        conversationId: id,
+        authorId: bruno.id,
+        text: 'Primero por id',
+        sentAt,
+      },
+    });
+
+    const [summary] = (await list(brunoToken)).body;
+    const { messages } = (await get(id, brunoToken)).body;
+
+    expect(summary.lastMessage.text).toBe('Segundo por id');
+    expect(messages.map((m: { text: string }) => m.text)).toEqual([
+      'Primero por id',
+      'Segundo por id',
+    ]);
   });
 });

@@ -32,7 +32,8 @@ export type Conversation = {
 export type ConversationSummary = {
   id: string;
   item: { id: string; title: string };
-  otherUser: ChatPerson;
+  // photo: URL de su foto de perfil, o null (bug #619).
+  otherUser: ChatPerson & { photo: string | null };
   lastMessage: { text: string; sentAt: string; author: ChatPerson };
 };
 

@@ -40,6 +40,13 @@ export function findOrCreateConversation(itemId: string, requesterId: string) {
 }
 
 const PERSON = { select: { id: true, username: true } } as const;
+// Con la clave de la foto de perfil, para la lista de «Mensajes» (bug #619).
+const PERSON_WITH_PHOTO = {
+  select: { id: true, username: true, photoUrl: true },
+} as const;
+// Mismo orden en la conversación y en la lista: por la hora y, si empatan, por el id (bug #619).
+const OLDEST_FIRST = [{ sentAt: 'asc' }, { id: 'asc' }] as const;
+const NEWEST_FIRST = [{ sentAt: 'desc' }, { id: 'desc' }] as const;
 
 // La conversación con su objeto, las dos personas y los mensajes, del más antiguo al más reciente.
 export function findConversationById(id: string) {
@@ -50,7 +57,7 @@ export function findConversationById(id: string) {
       requester: PERSON,
       item: { select: { id: true, title: true, owner: PERSON } },
       messages: {
-        orderBy: { sentAt: 'asc' },
+        orderBy: [...OLDEST_FIRST],
         select: { id: true, text: true, sentAt: true, author: PERSON },
       },
     },
@@ -86,10 +93,10 @@ export function findConversationsForUser(userId: string) {
     },
     select: {
       id: true,
-      requester: PERSON,
-      item: { select: { id: true, title: true, owner: PERSON } },
+      requester: PERSON_WITH_PHOTO,
+      item: { select: { id: true, title: true, owner: PERSON_WITH_PHOTO } },
       messages: {
-        orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+        orderBy: [...NEWEST_FIRST],
         take: 1,
         select: { text: true, sentAt: true, author: PERSON },
       },
