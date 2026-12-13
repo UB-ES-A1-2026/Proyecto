@@ -1,0 +1,496 @@
+<!doctype html>
+<!-- Tarea #779: wireframe de US-04.06 Pedir más días. Generado con asistencia de IA – revisado por Max, 14/12/2026 -->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-04.06 Pedir más días de un alquiler en curso · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Piezas solo de este wireframe, con los grises de wireframe.css. */
+      /* Demanda sin depender del color: uno, dos o tres puntos (copiado de US-04.07 / US-04.09). */
+      .wf-calendario > [class*='wf-demanda-'], .wf-muestra[class*='wf-demanda-'] { position: relative; }
+      .wf-calendario > [class*='wf-demanda-'] { padding-top: 9px; }
+      .wf-calendario > [class*='wf-demanda-']::before, .wf-muestra[class*='wf-demanda-']::before { position: absolute; top: 2px; left: 0; right: 0; line-height: 6px; font-size: 7px; letter-spacing: 1px; text-align: center; color: var(--tinta); }
+      .wf-calendario > .wf-demanda-3::before, .wf-muestra.wf-demanda-3::before { color: var(--pantalla); }
+      .wf-calendario > .wf-demanda-1::before, .wf-muestra.wf-demanda-1::before { content: '●'; }
+      .wf-calendario > .wf-demanda-2::before, .wf-muestra.wf-demanda-2::before { content: '●●'; }
+      .wf-calendario > .wf-demanda-3::before, .wf-muestra.wf-demanda-3::before { content: '●●●'; }
+      .wfx-rejilla .wf-muestra { width: 24px; height: 14px; }
+      .wf-leyenda.wfx-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .wfx-rejilla > span { white-space: nowrap; }
+      /* Hoy, con una raya bajo el número; la fecha de fin actual, con un borde discontinuo. */
+      .wf-calendario > .wfx-hoy { text-decoration: underline; text-decoration-thickness: 2px; }
+      .wf-calendario > .wfx-fin-actual, .wf-muestra.wfx-fin-actual { outline: 2px dashed var(--tinta); outline-offset: -2px; }
+      .wf-calendario > span { min-height: 22px; }
+      /* «Mis solicitudes» a 1360 px o más: lista a la izquierda y detalle a la derecha. */
+      .wfx-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .wfx-md { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+      .wfx-seccion { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 14px; font-weight: bold; }
+      .wfx-fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; margin-bottom: 6px; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: var(--radio); font-size: 12.5px; }
+      .wfx-fila small { display: block; color: var(--gris); font-size: 11.5px; }
+      .wfx-fila.wf-activo { border: 2px solid var(--tinta); background: var(--relleno); }
+      .wfx-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+      .wfx-chips .wf-chip { padding: 1px 8px; font-size: 11.5px; }
+      .wfx-detalle h4 { margin: 0 0 8px; font-size: 16px; }
+      .wfx-hechos p { margin: 0 0 6px; font-size: 13px; }
+      .wfx-hechos p::before { content: '▪ '; color: var(--gris); }
+      .wfx-nota { display: flex; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-left: 4px solid var(--tinta); border-radius: var(--radio); background: var(--relleno); font-size: 12.5px; line-height: 1.4; }
+      .wfx-nota > i { flex: none; font-style: normal; }
+      .wfx-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .wfx-acciones .wf-boton { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+      .wfx-ok { margin: 0 0 12px; padding: 8px 12px; border: 1.5px solid var(--tinta); border-radius: var(--radio); font-size: 13px; }
+      .wfx-ok::before { content: '✓ '; font-weight: bold; }
+      .wfx-alerta { margin: 8px 0; padding: 8px 12px; border: 2px solid var(--tinta); border-radius: var(--radio); font-size: 12.5px; font-weight: 600; }
+      .wfx-alerta::before { content: '⚠ '; }
+      /* Ventana sobre la página: la página queda detrás, oscurecida. */
+      .wfx-velo { padding: 22px 16px; border-radius: var(--radio); background: repeating-linear-gradient(135deg, #e4e4e4 0 6px, #dadada 6px 12px); }
+      .wf-movil .wfx-velo { padding: 14px 8px; }
+      .wfx-velo .wf-ventana { max-width: 440px; }
+      .wfx-velo .wf-ventana h4 { margin: 0 0 8px; font-size: 16px; }
+      .wfx-importe { margin: 8px 0; font-size: 14px; }
+      .wf-movil .wfx-acciones .wf-boton { flex: 1 1 100%; }
+      .wf-movil .wf-ventana-botones { flex-wrap: wrap-reverse; }
+      .wf-movil .wf-ventana-botones .wf-boton { flex: 1 1 100%; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-04.06 Pedir más días de un alquiler en curso</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>pedir quedarme el objeto más días</strong>, para
+        <strong>seguir usándolo sin hacer otra solicitud</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #65 · Tarea #779 (S3-T103) · Dónde ocurre: «Mis solicitudes» → «Enviadas», en un alquiler «En curso» (US-04.02) ·
+        Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Datos del seed: hoy es el 13 de diciembre; bruno tiene alquilado el patinete de ana (10,00 €/día) del 12 al 14, y el 17 y el 18
+        son de otra reserva. Usa el calendario de demanda de US-04.07 y el patrón lista/detalle de «Mis solicitudes». La respuesta de
+        ana es US-04.10 (#590).
+      </p>
+      <p class="wf-meta">Tarea #779: wireframe. Generado con asistencia de IA – revisado por Max, 14/12/2026</p>
+    </header>
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Mis solicitudes» › «Enviadas», alquiler en curso <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Patinete eléctrico plegable</strong><small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span></span><span class="wf-marca">1</span></div>
+                <div class="wfx-fila"><span>Taladro percutor Bosch<small>20–22 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pagada</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Proyector Full HD<small>18–19 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                <h4>Patinete eléctrico plegable</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Patinete eléctrico plegable</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                  <p>Alquiler: 30,00 € · Total: 30,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Propietario: ana</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                  <p>Enviada el 10 de diciembre de 2026</p>
+                </div>
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">📅 Pedir más días</span><span class="wf-marca">2</span><span class="wf-boton wf-secundario">Abrir incidencia</span><span class="wf-boton wf-secundario">Ver entrega</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">→ Enviadas <span class="wf-chip">2</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Patinete eléctrico plegable</strong><span>▴</span></div>
+              <p class="wf-ayuda">12–14 dic. 2026</p>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+              <div class="wfx-hechos">
+                <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                <p>Alquiler: 30,00 € · Total: 30,00 €</p>
+                <p>Propietario: ana</p>
+              </div>
+              <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">📅 Pedir más días</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wfx-fila"><span>Taladro percutor Bosch<small>20–22 dic. 2026</small></span><span class="wf-chip">Pagada</span><span>▾</span></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Cabecera → «Mis solicitudes». En «Enviadas», el alquiler del patinete de ana está <strong>«En curso»</strong> (bruno lo recogió ayer, del 12 al 14 de diciembre). A 1360 px o más, lista a la izquierda y detalle a la derecha; por debajo y en el móvil, la tarjeta desplegable de siempre con las mismas acciones.</li>
+        <li>Criterio 1: «Pedir más días» (secundario, icono de calendario) va con las demás acciones de la tarjeta (<code>renderActions</code>) solo si la API dice <code>canRequestExtension</code>: quien mira es el arrendatario, el alquiler está «En curso», hoy no ha pasado la fecha de fin y no hay otra ampliación pendiente. No sale en «Recibidas», ni en una reserva «Pagada» que aún no ha empezado (el taladro). Lector de pantalla: «Pedir más días de Patinete eléctrico plegable».</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Pedir más días»</p>
+
+    <section class="wf-pantalla" data-captura="2-calendario">
+      <h2><span class="wf-paso">2</span>Ventana «Pedir más días» con el calendario de demanda <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.<span class="wf-marca">1</span></p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-elegido wfx-fin-actual">14</span><span>15</span><span>16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div><span class="wf-marca">2</span>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> Elige una fecha en el calendario</p>
+                  
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton wf-desactivado">Confirmar y pagar</span><span class="wf-marca">3</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-elegido wfx-fin-actual">14</span><span>15</span><span>16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> Elige una fecha en el calendario</p>
+                  
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton wf-desactivado">Confirmar y pagar</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Flujo 1: ventana (<code>Modal</code>) sobre «Mis solicitudes». El texto dice hasta cuándo lo tiene ahora (<code>endDate</code> de la reserva). En el móvil ocupa el ancho y los botones quedan abajo.</li>
+        <li>Calendario de US-04.07 con la demanda del mes visible (<code>GET /api/objetos/:id/demanda</code>, como al solicitar): el alquiler sale marcado del 12 al 14 y el 14, fin actual, con borde discontinuo. Los días de <strong>este</strong> alquiler no salen como reservados (el front los quita de <code>bookedDays</code>); los de otras reservas (17 y 18, rayados) no se pueden elegir. Las solicitudes pendientes, también las ampliaciones pendientes, no ocupan días. Hoy (13) con la raya bajo el número. Si la demanda no carga: calendario sin colores y «No se ha podido cargar la demanda de las fechas.», como en US-04.07, y se puede seguir.</li>
+        <li>«Confirmar y pagar» desactivado hasta que hay una fecha válida. «Cancelar», Esc o pulsar fuera cierran sin hacer nada.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en el 16 de diciembre</p>
+
+    <section class="wf-pantalla" data-captura="3-importe">
+      <h2><span class="wf-paso">3</span>Fecha elegida: días de más e importe <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-rango wfx-fin-actual">14</span><span class="wf-cal-rango">15</span><span class="wf-cal-elegido">16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> 16 de diciembre de 2026</p>
+                  <p class="wfx-importe">2 días más × 10,00 € = <strong>20,00 €</strong><span class="wf-marca">1</span></p><p class="wfx-nota"><i>🔒</i><span>Bloquearemos 20,00 € en la tarjeta con la que pagaste el alquiler. Se cobran si ana acepta; si no, se liberan.</span></p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton">Confirmar y pagar</span><span class="wf-marca">2</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-rango wfx-fin-actual">14</span><span class="wf-cal-rango">15</span><span class="wf-cal-elegido">16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> 16 de diciembre de 2026</p>
+                  <p class="wfx-importe">2 días más × 10,00 € = <strong>20,00 €</strong></p><p class="wfx-nota"><i>🔒</i><span>Bloquearemos 20,00 € en la tarjeta con la que pagaste el alquiler. Se cobran si ana acepta; si no, se liberan.</span></p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton">Confirmar y pagar</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 2: «{N} días más × {precio} = {importe}», con <code>item.dailyPrice</code> y el formato de precio de la web; en singular, «1 día más × 10,00 € = 10,00 €». Solo alquiler: sin entrega ni fianza nueva. El importe lo calcula también el servidor; el front no lo envía.</li>
+        <li>«Confirmar y pagar» → <code>POST /api/reservas/:id/ampliacion</code> con <code>{ endDate }</code>. Bloquea el importe en la tarjeta guardada del alquiler, sin volver a escribirla ni 3D Secure. Mientras envía, «Bloqueando…» y los botones desactivados.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si elige la fecha de fin actual o una anterior</p>
+
+    <section class="wf-pantalla" data-captura="4-error-fecha">
+      <h2><span class="wf-paso">4</span>Error: la fecha no es posterior <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-elegido wfx-fin-actual">14</span><span>15</span><span>16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> 14 de diciembre de 2026</p>
+                  <p class="wf-error" role="alert">La nueva fecha de fin tiene que ser posterior a la actual. <span class="wf-marca">1</span></p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton wf-desactivado">Confirmar y pagar</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 3 (error 1): lo comprueba el front al elegir el día y también la API (400 con <code>field: "endDate"</code>). Sale bajo el calendario (<code>role="alert"</code>, calendario con <code>aria-invalid</code>), sin importe, y «Confirmar y pagar» sigue desactivado: no se envía.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si entre el fin actual y la fecha elegida hay días reservados</p>
+
+    <section class="wf-pantalla" data-captura="5-error-no-disponible">
+      <h2><span class="wf-paso">5</span>Error: fechas ya reservadas <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-rango wfx-fin-actual">14</span><span class="wf-cal-rango">15</span><span class="wf-cal-rango">16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span class="wf-cal-elegido">19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> 19 de diciembre de 2026</p>
+                  <p class="wf-error" role="alert">El objeto no está disponible en esas fechas. <span class="wf-marca">1</span></p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton wf-desactivado">Confirmar y pagar</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 3 (error 2): el 17 y el 18 son de otra reserva (rayados). El front lo detecta con <code>bookedDays</code> si se elige un día posterior a ellos; la API lo vuelve a comprobar (409 con <code>field: "endDate"</code>, por si otra persona reserva mientras tanto). Sin importe y sin enviar. Se corrige eligiendo el 15 o el 16.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si la tarjeta rechaza el bloqueo o la pasarela no responde</p>
+
+    <section class="wf-pantalla" data-captura="6-error-pago">
+      <h2><span class="wf-paso">6</span>Error: no se ha podido bloquear el importe <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Pedir más días</h4>
+                  <p class="wf-texto">Ahora lo tienes hasta el 14 de diciembre de 2026. Elige la nueva fecha de fin.</p>
+                  <div class="wf-calendario"><span class="wf-cal-mes"><span>‹</span><span>Diciembre de 2026</span><span>›</span></span><span class="wf-cal-cabecera">L</span><span class="wf-cal-cabecera">M</span><span class="wf-cal-cabecera">X</span><span class="wf-cal-cabecera">J</span><span class="wf-cal-cabecera">V</span><span class="wf-cal-cabecera">S</span><span class="wf-cal-cabecera">D</span><span></span><span class="wf-cal-pasado">1</span><span class="wf-cal-pasado">2</span><span class="wf-cal-pasado">3</span><span class="wf-cal-pasado">4</span><span class="wf-cal-pasado">5</span><span class="wf-cal-pasado">6</span><span class="wf-cal-pasado">7</span><span class="wf-cal-pasado">8</span><span class="wf-cal-pasado">9</span><span class="wf-cal-pasado">10</span><span class="wf-cal-pasado">11</span><span class="wf-cal-elegido">12</span><span class="wf-cal-rango wfx-hoy">13</span><span class="wf-cal-rango wfx-fin-actual">14</span><span class="wf-cal-rango">15</span><span class="wf-cal-elegido">16</span><span class="wf-cal-reservado">17</span><span class="wf-cal-reservado">18</span><span>19</span><span>20</span><span class="wf-demanda-1">21</span><span class="wf-demanda-2">22</span><span class="wf-demanda-1">23</span><span>24</span><span>25</span><span>26</span><span>27</span><span class="wf-demanda-1">28</span><span>29</span><span>30</span><span>31</span></div>
+                  <div class="wf-leyenda wfx-rejilla"><span><i class="wf-muestra"></i>Libre</span><span><i class="wf-muestra wf-demanda-1"></i>Poca demanda (1–2)</span><span><i class="wf-muestra wf-demanda-2"></i>Demanda media (3–5)</span><span><i class="wf-muestra wf-demanda-3"></i>Mucha demanda (6 o más)</span><span><i class="wf-muestra wf-cal-reservado"></i>Reservado</span><span><i class="wf-muestra wfx-fin-actual"></i>Fin actual</span></div>
+                  <p class="wfx-importe"><strong>Nueva fecha de fin:</strong> 16 de diciembre de 2026</p>
+                  <p class="wfx-importe">2 días más × 10,00 € = <strong>20,00 €</strong></p><p class="wfx-nota"><i>🔒</i><span>Bloquearemos 20,00 € en la tarjeta con la que pagaste el alquiler. Se cobran si ana acepta; si no, se liberan.</span></p><p class="wfx-alerta" role="alert">No se ha podido bloquear el importe. Inténtalo de nuevo. <span class="wf-marca">1</span></p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Cancelar</span><span class="wf-boton">Confirmar y pagar</span><span class="wf-marca">2</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Error 3 (402 o 502 de la API): no se envía nada, no se crea la ampliación y la tarjeta del alquiler sigue sin «Ampliación pendiente». La ventana sigue abierta con la fecha elegida.</li>
+        <li>Se puede volver a pulsar «Confirmar y pagar». Otros errores: si la API responde 409 «Ya has pedido más días para este alquiler.» o «Solo se pueden pedir más días de un alquiler en curso.» (por ejemplo, desde otra pestaña), sale ese mensaje y se recarga la lista; con la sesión caducada (401), la sesión se borra como en el resto de la web.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">201: la ampliación queda pedida</p>
+
+    <section class="wf-pantalla" data-captura="7-destino">
+      <h2><span class="wf-paso">7</span>Destino: «Ampliación pendiente hasta el…» y sin el botón <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Patinete eléctrico plegable</strong><small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+                <div class="wfx-fila"><span>Taladro percutor Bosch<small>20–22 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pagada</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Proyector Full HD<small>18–19 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                <h4>Patinete eléctrico plegable</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span><span class="wf-marca">1</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Patinete eléctrico plegable</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                  <p>Alquiler: 30,00 € · Total: 30,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Propietario: ana</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                  <p>Enviada el 10 de diciembre de 2026</p>
+                </div>
+                <p class="wfx-nota"><i>🔒</i><span><strong>Ampliación pendiente hasta el 16 de diciembre de 2026.</strong> Hemos bloqueado 20,00 € en tu tarjeta. Se cobran si ana acepta; si no, se liberan. Tiene hasta el 15 de diciembre a las 10:30 para responder.<span class="wf-marca">2</span></span></p>
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">Abrir incidencia</span><span class="wf-boton wf-secundario">Ver entrega</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">→ Enviadas <span class="wf-chip">2</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Patinete eléctrico plegable</strong><span>▴</span></div>
+              <p class="wf-ayuda">12–14 dic. 2026</p>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></p>
+              <div class="wfx-hechos">
+                <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                <p>Alquiler: 30,00 € · Total: 30,00 €</p>
+                <p>Propietario: ana</p>
+              </div>
+            <p class="wfx-nota"><i>🔒</i><span><strong>Ampliación pendiente hasta el 16 de diciembre de 2026.</strong> Hemos bloqueado 20,00 € en tu tarjeta. Se cobran si ana acepta; si no, se liberan. Tiene hasta el 15 de diciembre a las 10:30 para responder.</span></p>
+              <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wfx-fila"><span>Taladro percutor Bosch<small>20–22 dic. 2026</small></span><span class="wf-chip">Pagada</span><span>▾</span></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Al terminar: se cierra la ventana y la tarjeta se sustituye por la respuesta de la API. Chip «Ampliación pendiente» en el resumen (también en la fila de la lista y, en «Recibidas», para ana). Las fechas siguen siendo del 12 al 14: solo cambian si ana acepta (US-04.10).</li>
+        <li>Nota con candado, como la de una solicitud pendiente: «Ampliación pendiente hasta el {fecha}.» + importe bloqueado + plazo de ana (48 h). El foco va a esta nota. Desaparece «Pedir más días» mientras esté pendiente. ana recibe en la campana «bruno quiere quedarse Patinete eléctrico plegable hasta el 16 de diciembre de 2026» (US-04.10).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Cuando ana responde o se acaba el plazo (US-04.10)</p>
+
+    <section class="wf-pantalla" data-captura="8-respuesta">
+      <h2><span class="wf-paso">8</span>Después de la respuesta de ana: aceptada, rechazada o caducada <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta wfx-detalle"><h4>Patinete eléctrico plegable <span class="wf-marca">1</span></h4><p class="wfx-chips"><span class="wf-chip">En curso</span></p><div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 16 de diciembre de 2026</p></div><p class="wfx-nota"><i>✓</i><span>ana ha aceptado la ampliación: lo tienes hasta el 16 de diciembre de 2026.</span></p><div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">📅 Pedir más días</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div></div><p class="wf-texto"></p>
+            <div class="wf-tarjeta wfx-detalle"><h4>Patinete eléctrico plegable <span class="wf-marca">2</span></h4><p class="wfx-chips"><span class="wf-chip">En curso</span></p><div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p></div><p class="wfx-nota"><i>✕</i><span>ana no ha aceptado la ampliación hasta el 16 de diciembre de 2026. Hemos liberado el importe.</span></p><div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">📅 Pedir más días</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div></div><p class="wf-texto"></p>
+            <div class="wf-tarjeta wfx-detalle"><h4>Patinete eléctrico plegable <span class="wf-marca">3</span></h4><p class="wfx-chips"><span class="wf-chip">En curso</span></p><div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p></div><p class="wfx-nota"><i>⏱</i><span>ana no respondió a tiempo a la ampliación hasta el 16 de diciembre de 2026. Hemos liberado el importe.</span></p><div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">📅 Pedir más días</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div></div><p class="wf-texto"></p>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Aceptada: la fecha de fin ya es la nueva y el total incluye los días de más. Mientras el alquiler siga «En curso», nota informativa con la última ampliación respondida. Se puede pedir otra.</li>
+        <li>Rechazada: la fecha no cambia y se ha liberado lo bloqueado. Se puede volver a pedir (con otra fecha o la misma).</li>
+        <li>Caducada: ana no respondió en 48 h, o el alquiler terminó antes. Sin aviso en la campana: se ve aquí. Las tres notas solo salen con el alquiler aún «En curso»; los datos los genera US-04.10 y las pinta esta tarea (#779). «Pedir más días» vuelve a salir si se cumple <code>canRequestExtension</code>.</li>
+      </ol>
+    </section>
+  </body>
+</html>
