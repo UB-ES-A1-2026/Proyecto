@@ -77,6 +77,33 @@ describe('GET /api/objetos/mapa (US-03.04, #667)', () => {
     }
   });
 
+  it('with a distance, counts the same nearby neighborhoods as the search list', async () => {
+    const ana = await createTestUser();
+    // Desde Sants: Les Corts está a 2,2 km y Gràcia a 4,5 km.
+    await createTestItem(ana.id, { neighborhood: 'Sants' });
+    await createTestItem(ana.id, { neighborhood: 'Les Corts' });
+    await createTestItem(ana.id, { neighborhood: 'Gràcia' });
+    const query = { neighborhood: 'Sants', maxDistanceKm: '3' };
+
+    const [mapResponse, listResponse] = await Promise.all([
+      map(query),
+      request(app).get('/api/objetos').query(query),
+    ]);
+
+    expect(mapResponse.body.pins).toEqual([
+      pin('Les Corts', 1),
+      pin('Sants', 1),
+    ]);
+    expect(mapResponse.body.total).toBe(listResponse.body.total);
+  });
+
+  it('rejects a distance without a neighborhood, like the search list', async () => {
+    const response = await map({ maxDistanceKm: '3' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.field).toBe('neighborhood');
+  });
+
   it('does not count paused or withdrawn items, nor those of a blocked user', async () => {
     const ana = await createTestUser();
     const bruno = await createTestUser({
