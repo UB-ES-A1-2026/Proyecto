@@ -11,6 +11,7 @@
       <p class="wf-historia">Como <strong>arrendatario</strong>, quiero <strong>abrir la taquilla con un código QR</strong>, para <strong>recoger el objeto sin depender del horario del propietario</strong>.</p>
       <p class="wf-meta">Issue #591 · Tarea #660 · Dónde ocurre: «Entrega de {objeto}» (<code>/entregas/:id</code>) del arrendatario, cuando está «En el armario» (#68 US-05.03), y la pantalla del armario (simulada, <code>/armario</code>) · Wireframe de baja fidelidad</p>
       <p class="wf-meta">API del contrato publicado en #591: <code>POST /api/entregas/:id/taquilla/codigo</code> (generar el código), <code>GET /api/armarios</code> y <code>POST /api/armarios/:pickupPointId/abrir</code>. En la demo el QR no se lee con la cámara: se escribe o se pega el código. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 13/12/2026</p>
+      <p class="wf-meta">Revisado por Max el 14/12/2026 contra el diseño de #591: cabecera actual de la web, pantalla 5 nueva (errores al pedir el código y lo que ve el propietario), «Escribe el código.» y «Este armario no existe.» en los errores del armario, y «Si sales de esta página…» también en el móvil. Generado con asistencia de IA – revisado por Max, 14/12/2026</p>
     </header>
 
     <section class="wf-pantalla" data-captura="1-entrada">
@@ -19,7 +20,7 @@
         <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=enviadas">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
             <div class="wf-columnas wf-iguales"><div class="wf-ventana"><div class="wf-ventana-cuerpo"><h4>Notificaciones</h4><div class="wf-tarjeta"><p class="wf-texto"><strong>● Bicicleta de montaña talla M ya está en el armario de Biblioteca Jaume Fuster</strong> <span class="wf-marca">1</span></p><p class="wf-ayuda">14/12/2026, 11:05</p></div></div></div>
@@ -35,7 +36,7 @@
         <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
             <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario <span class="wf-marca">1</span></h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><p class="wf-texto">Para abrirla, enseña el código QR o escribe el código en la pantalla del armario.</p><span class="wf-boton">Mostrar el código</span><span class="wf-marca">2</span></div><p class="wf-ayuda">● Actualizado al momento</p>
@@ -46,7 +47,7 @@
           <div class="wf-contenido">
             <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><span class="wf-boton wf-ancho">Mostrar el código</span></div>
           </div>
-          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Objetos</span><span>Solicitudes</span><span>Mensajes</span><span>Perfil</span></div>
         </div>
       </div>
       <ol class="wf-notas"><li>Solo para el arrendatario de la reserva, con <code>locker.depositedAt</code> y la reserva «Pagada». Sustituye a «Ya tengo el objeto»: con el objeto dentro, solo se saca con el código (contrato en #591). Si el propietario no ha usado el armario, «Ya tengo el objeto» sigue como hoy.</li><li>No hay código hasta que se pulsa: llama a <code>POST /api/entregas/:id/taquilla/codigo</code>. Mientras tanto, «Generando el código…» y desactivado. Recargar la página o el tiempo real no generan otro.</li></ol>
@@ -57,18 +58,18 @@
         <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
-            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><div class="wf-centrado"><div class="wf-imagen" style="width:150px;height:150px">QR</div><p class="wf-texto" style="font-size:1.6em;letter-spacing:.15em"><strong>K7PM-Q2XD</strong></p></div><p class="wf-ayuda">Válido hasta las 11:50. Escríbelo en la pantalla del armario o enséñale el QR. <span class="wf-marca">1</span></p><p class="wf-ayuda">Si sales de esta página, tendrás que pedir otro.</p><div class="wf-fila"><span class="wf-boton wf-secundario">Pedir otro código</span><span class="wf-marca">2</span><span class="wf-enlace">Ir a la pantalla del armario</span><span class="wf-marca">3</span></div></div>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><div class="wf-centrado"><div class="wf-imagen" style="width:150px;height:150px;margin:0 auto">QR</div><p class="wf-texto" style="font-size:1.6em;letter-spacing:.15em;text-align:center"><strong>K7PM-Q2XD</strong></p></div><p class="wf-ayuda">Válido hasta las 11:50. Escríbelo en la pantalla del armario o enséñale el QR. <span class="wf-marca">1</span></p><p class="wf-ayuda">Si sales de esta página, tendrás que pedir otro.</p><div class="wf-fila"><span class="wf-boton wf-secundario">Pedir otro código</span><span class="wf-marca">2</span><span class="wf-enlace">Ir a la pantalla del armario</span><span class="wf-marca">3</span></div></div>
           </div>
         </div>
         <div class="wf-movil">
           <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
           <div class="wf-contenido">
-            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><div class="wf-centrado"><div class="wf-imagen" style="width:150px;height:150px">QR</div><p class="wf-texto" style="font-size:1.6em;letter-spacing:.15em"><strong>K7PM-Q2XD</strong></p></div><p class="wf-ayuda">Válido hasta las 11:50. Escríbelo en la pantalla del armario o enséñale el QR.</p><span class="wf-boton wf-secundario wf-ancho">Pedir otro código</span><p class="wf-texto"><span class="wf-enlace">Ir a la pantalla del armario</span></p></div>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><div class="wf-centrado"><div class="wf-imagen" style="width:150px;height:150px;margin:0 auto">QR</div><p class="wf-texto" style="font-size:1.6em;letter-spacing:.15em;text-align:center"><strong>K7PM-Q2XD</strong></p></div><p class="wf-ayuda">Válido hasta las 11:50. Escríbelo en la pantalla del armario o enséñale el QR.</p><p class="wf-ayuda">Si sales de esta página, tendrás que pedir otro.</p><span class="wf-boton wf-secundario wf-ancho">Pedir otro código</span><p class="wf-texto"><span class="wf-enlace">Ir a la pantalla del armario</span></p></div>
           </div>
-          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Objetos</span><span>Solicitudes</span><span>Mensajes</span><span>Perfil</span></div>
         </div>
       </div>
       <ol class="wf-notas"><li>El QR (librería <code>qrcode</code>) lleva la URL de la pantalla del armario con el código: <code>/armario/{punto}?codigo=K7PM-Q2XD</code>. Debajo, el mismo código en grande, en dos grupos de 4 (sin 0, O, 1 ni I). Caduca a los 30 minutos (<code>expiresAt</code>). En la BD solo queda el hash, así que al volver a la página hay que pedir otro.</li><li>«Pedir otro código» genera uno nuevo sin confirmación, y el anterior deja de servir.</li><li>Para la demo: abre la pantalla del armario de ese punto en otra pestaña, con el código ya escrito. Es lo mismo que escanear el QR. No abre nada hasta pulsar «Abrir taquilla».</li></ol>
@@ -79,7 +80,7 @@
         <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
             <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><p class="wf-error">El código ha caducado. Pide otro para abrir la taquilla. <span class="wf-marca">1</span></p><span class="wf-boton">Pedir otro código</span></div>
@@ -87,9 +88,32 @@
         </div>
       </div>
       <ol class="wf-notas"><li>A la hora de <code>expiresAt</code>, sin recargar: el QR y el código desaparecen. «Pedir otro código» vuelve a la pantalla 3 con uno nuevo.</li></ol>
-    </section><p class="wf-flecha">En el punto de recogida: la pantalla del armario</p>
-    <section class="wf-pantalla" data-captura="5-armario">
-      <h2><span class="wf-paso">5</span>La pantalla del armario (simulada): elegir el armario y escribir el código <code>/armario/6f1c…</code></h2>
+    </section><p class="wf-flecha">Errores al pedir el código, y lo que ve el propietario</p>
+    <section class="wf-pantalla" data-captura="5-errores-codigo">
+      <h2><span class="wf-paso">5</span>Errores al pedir el código (arrendatario) y vista del propietario <code>/entregas/5e2a…</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><div class="wf-tarjeta"><h4>Recoger del armario</h4><p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 3 de Biblioteca Jaume Fuster.</strong></p><p class="wf-ayuda">📍 Plaça de Lesseps, 20-22</p><p class="wf-error">Ha ocurrido un error inesperado. <span class="wf-marca">1</span></p><span class="wf-boton">Mostrar el código</span></div><p class="wf-ayuda">● Actualizado al momento</p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Arrendatario: bruno · Alquiler: <strong>Pagada</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>● En el armario · taquilla 3</strong> · 14/12/2026, 11:05</p><p class="wf-texto">○ Entregada</p></div><p class="wf-texto">Taquilla 3 de Biblioteca Jaume Fuster, Plaça de Lesseps, 20-22 <span class="wf-marca">2</span></p><p class="wf-ayuda">● Actualizado al momento</p>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Objetos</span><span>Solicitudes</span><span>Mensajes</span><span>Perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>Errores de <code>POST …/taquilla/codigo</code>, dentro del bloque y sin perder el botón: 409 «El objeto todavía no está en el armario.» (el propietario lo ha sacado o aún no lo ha dejado) recarga el seguimiento y enseña lo que haya; 401 va al login; cualquier otro, «Ha ocurrido un error inesperado.». Si el arrendatario intenta «Ya tengo el objeto» por la API con el objeto dentro: 409 «El objeto está en el armario: ábrelo con tu código.» (en la pantalla ya no sale el botón).</li><li>Móvil: el propietario (kai) ve los pasos y la taquilla, como en US-05.03, pero nunca el bloque ni el código. Si lo pide por la API, 403 «Solo el arrendatario puede ver el código del armario.» (también el rider).</li></ol>
+    </section>
+    <p class="wf-flecha">En el punto de recogida: la pantalla del armario</p>
+    <section class="wf-pantalla" data-captura="6-armario">
+      <h2><span class="wf-paso">6</span>La pantalla del armario (simulada): elegir el armario y escribir el código <code>/armario/6f1c…</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/armario/6f1c…">
           <nav class="wf-nav"><span class="wf-logo">Rentit · Armario</span></nav>
@@ -108,8 +132,8 @@
       </div>
       <ol class="wf-notas"><li><code>/armario</code> lista los puntos de recogida (<code>GET /api/armarios</code>); al pulsar uno se va a <code>/armario/:pickupPointId</code>. No pide sesión: es la pantalla de una máquina. En la demo se abre en el portátil o en otra pestaña.</li><li>Da igual mayúsculas o minúsculas, el guion o los espacios. Con <code>?codigo=</code> en la URL (el QR o «Ir a la pantalla del armario»), el campo sale ya escrito, pero no se abre nada solo.</li><li><code>POST /api/armarios/:pickupPointId/abrir</code>. Mientras tanto, «Abriendo…» y desactivado. Campo vacío: «Escribe el código.» sin llamar a la API.</li></ol>
     </section><p class="wf-flecha">Error: código mal escrito, usado, caducado o de otro armario</p>
-    <section class="wf-pantalla" data-captura="6-errores">
-      <h2><span class="wf-paso">6</span>Errores: código no válido y demasiados intentos <code>/armario/6f1c…</code></h2>
+    <section class="wf-pantalla" data-captura="7-errores">
+      <h2><span class="wf-paso">7</span>Errores: código no válido, demasiados intentos y campo vacío <code>/armario/6f1c…</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/armario/6f1c…">
           <nav class="wf-nav"><span class="wf-logo">Rentit · Armario</span></nav>
@@ -118,11 +142,17 @@
             <div class="wf-tarjeta wf-centrado"><h3 class="wf-h1">Armario de Biblioteca Jaume Fuster</h3><div class="wf-campo"><label>Código</label><div class="wf-input">K7PM-Q2XD</div></div><p class="wf-error">Demasiados intentos. Espera 10 minutos y vuelve a probar. <span class="wf-marca">2</span></p><span class="wf-boton wf-ancho">Abrir taquilla</span></div></div>
           </div>
         </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit · Armario</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Armario de Biblioteca Jaume Fuster</h3><div class="wf-campo"><label>Código</label><div class="wf-input wf-con-error"></div><p class="wf-error">Escribe el código. <span class="wf-marca">3</span></p></div><span class="wf-boton wf-ancho">Abrir taquilla</span>
+          </div>
+        </div>
       </div>
-      <ol class="wf-notas"><li>Texto de la historia, igual para cualquier código que no sirve (mal escrito, ya usado, caducado, sustituido o de otro armario): no da pistas. La taquilla no se abre y el campo conserva lo escrito.</li><li>A los 5 fallos en 10 minutos en ese armario (429 del contrato). Si no hay conexión: «No hemos podido conectar con el servidor.».</li></ol>
+      <ol class="wf-notas"><li>Texto de la historia, igual para cualquier código que no sirve (mal escrito, ya usado, caducado, sustituido o de otro armario): no da pistas. La taquilla no se abre y el campo conserva lo escrito.</li><li>A los 5 fallos en 10 minutos en ese armario (429 del contrato); mientras dura, no se mira el código. Si no hay conexión: «No hemos podido conectar con el servidor.».</li><li>Campo vacío: «Escribe el código.» sin llamar a la API. Con un <code>pickupPointId</code> que no existe (URL a mano), la pantalla enseña «Este armario no existe.» (404) en lugar del formulario.</li></ol>
     </section><p class="wf-flecha">Con el código bueno: clic en «Abrir taquilla»</p>
-    <section class="wf-pantalla" data-captura="7-abierta">
-      <h2><span class="wf-paso">7</span>«Taquilla {n} abierta» <code>/armario/6f1c…</code></h2>
+    <section class="wf-pantalla" data-captura="8-abierta">
+      <h2><span class="wf-paso">8</span>«Taquilla {n} abierta» <code>/armario/6f1c…</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/armario/6f1c…">
           <nav class="wf-nav"><span class="wf-logo">Rentit · Armario</span></nav>
@@ -138,15 +168,15 @@
           
         </div>
       </div>
-      <ol class="wf-notas"><li>Texto de la historia. La respuesta solo trae el número y el punto: la pantalla es pública y no enseña nada de la reserva ni de las personas.</li><li>«Terminar» vacía el campo para la siguiente persona (vuelve a la pantalla 5).</li></ol>
+      <ol class="wf-notas"><li>Texto de la historia. La respuesta solo trae el número y el punto: la pantalla es pública y no enseña nada de la reserva ni de las personas.</li><li>«Terminar» vacía el campo para la siguiente persona (vuelve a la pantalla 6).</li></ol>
     </section><p class="wf-flecha">Mientras tanto, en la app del arrendatario (tiempo real) y del propietario</p>
-    <section class="wf-pantalla" data-captura="8-destino">
-      <h2><span class="wf-paso">8</span>Destino: la reserva «En curso» y el aviso a kai <code>/entregas/5e2a…</code></h2>
+    <section class="wf-pantalla" data-captura="9-destino">
+      <h2><span class="wf-paso">9</span>Destino: la reserva «En curso» y el aviso a kai <code>/entregas/5e2a…</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
-            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
           </nav>
           <div class="wf-contenido">
             <div class="wf-columnas wf-iguales"><div><p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p><h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3><p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: kai · Alquiler: <strong>En curso</strong></p><div class="wf-tarjeta"><p class="wf-texto"><strong>✔ Pendiente de entrega</strong></p><p class="wf-texto"><strong>✔ Entregada</strong> · 14/12/2026, 11:20</p><p class="wf-texto"><strong>● En curso</strong></p></div><p class="wf-ayuda">Ya tienes el objeto. Devuélvelo el 17 dic. 2026. <span class="wf-marca">1</span></p></div>
