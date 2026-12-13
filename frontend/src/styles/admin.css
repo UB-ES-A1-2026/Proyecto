@@ -221,12 +221,21 @@
   text-transform: uppercase;
 }
 
-/* Cifras del resumen */
+/* Cifras del resumen. En el ordenador, tres columnas fijas: las tres de siempre arriba y las de
+   alquileres (US-11.02) debajo. Con menos ancho, tantas como quepan sin que un importe largo
+   («1284,50 €») se salga de su tarjeta: dos en tablet y una en el móvil (US-11.05).
+   Generado con asistencia de IA (Claude) – pendiente de revisar por Kai */
 .admin-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
+}
+
+@media (max-width: 1200px) {
+  .admin-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  }
 }
 
 .admin-metric,
@@ -247,7 +256,8 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.admin-metric.card:hover {
+/* Solo las cifras que son enlaces reaccionan al pasar el ratón. */
+.admin-metric.card[href]:hover {
   border-color: var(--color-border);
 }
 

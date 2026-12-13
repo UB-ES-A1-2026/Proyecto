@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RiderApplication } from '../src/services/adminRiderService';
+import type { AdminSummary } from '../src/services/adminSummaryService';
 import type { SearchItem } from '../src/services/searchService';
 import { renderRoute } from './renderRoute';
 
@@ -62,9 +63,17 @@ const APPLICATIONS = [
   }),
 ];
 
-function mockApi(items: SearchItem[] = [item('i1', 'Taladro'), item('i2', 'Escalera')]) {
+const SUMMARY: AdminSummary = { rentals: 9, rentalsInProgress: 2, rentalVolume: '1284.50' };
+
+function mockApi(
+  items: SearchItem[] = [item('i1', 'Taladro'), item('i2', 'Escalera')],
+  summary: AdminSummary | Response = SUMMARY,
+) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes('/admin/resumen')) {
+      return summary instanceof Response ? summary : Response.json(summary);
+    }
     if (url.includes('/admin/riders')) return Response.json(APPLICATIONS);
     if (url.includes('/categorias')) return Response.json([{ id: 'c1', name: 'Herramientas' }]);
     if (url.includes('/objetos')) {
@@ -277,5 +286,103 @@ describe('panel de administración (US-11.03)', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/retirar'))).toBe(false);
+  });
+});
+
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
+  it('enseña alquileres, alquileres en curso y volumen, sin enlace', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    const fetchMock = mockApi();
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    // El volumen va con el formato de los precios de la web (es-ES, euros con dos decimales).
+    expect(await main.findByText(/^1284,50\s€$/)).toBeInTheDocument();
+    const rentals = main.getByText('Alquileres').closest('.admin-metric');
+    expect(rentals).toHaveTextContent('9');
+    expect(rentals).toHaveTextContent('Desde el inicio');
+    const inProgress = main.getByText('Alquileres en curso').closest('.admin-metric');
+    expect(inProgress).toHaveTextContent('2');
+    expect(inProgress).toHaveTextContent('Ahora mismo');
+    const volume = main.getByText('Volumen alquilado').closest('.admin-metric');
+    expect(volume).toHaveTextContent('Sin entregas ni fianzas');
+    // Las tres nuevas no llevan a ninguna sección; las de siempre siguen siendo enlaces.
+    for (const card of [rentals, inProgress, volume]) expect(card?.tagName).toBe('DIV');
+    expect(main.queryByRole('link', { name: /Alquileres|Volumen alquilado/ })).toBeNull();
+    expect(main.getByRole('link', { name: /Objetos publicados/ })).toBeInTheDocument();
+
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/admin/resumen'));
+    expect(new Headers(call?.[1]?.headers).get('Authorization')).toBe('Bearer token-de-admin');
+  });
+
+  it('sin alquileres, las cifras salen a cero', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, { rentals: 0, rentalsInProgress: 0, rentalVolume: '0.00' });
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByText(/^0,00\s€$/)).toBeInTheDocument();
+    expect(main.getByText('Alquileres').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres0Desde el inicio$/,
+    );
+    expect(main.getByText('Alquileres en curso').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres en curso0Ahora mismo$/,
+    );
+  });
+
+  it('mientras carga, las cifras nuevas son barras de relleno', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi();
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    const volume = main.getByText('Volumen alquilado').closest('.admin-metric');
+    expect(volume?.querySelector('.admin-metric-skeleton')).not.toBeNull();
+    await waitFor(() => expect(volume?.querySelector('.admin-metric-skeleton')).toBeNull());
+  });
+
+  it('si la petición falla, muestra «—» y el resto del resumen sigue funcionando', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, Response.json({ error: 'Error interno' }, { status: 500 }));
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByText('No se ha podido calcular')).toBeInTheDocument();
+    expect(main.getAllByText('No se han podido contar')).toHaveLength(2);
+    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent('—');
+    await waitFor(() =>
+      expect(main.getByRole('link', { name: /Objetos publicados/ })).toHaveTextContent('2'),
+    );
+    // La sesión sigue abierta: solo un 401 la cierra.
+    expect(localStorage.getItem('rentit.session')).not.toBeNull();
+  });
+
+  it('con la sesión caducada (401) se cierra la sesión', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, Response.json({ error: 'Sesión caducada' }, { status: 401 }));
+
+    renderRoute('/admin');
+
+    await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
+  });
+
+  it('una cuenta que no es de admin no pide el resumen', async () => {
+    localStorage.setItem(
+      'rentit.session',
+      JSON.stringify({ ...ADMIN, user: { ...ADMIN.user, role: 'user' } }),
+    );
+    const fetchMock = mockApi();
+
+    const { router } = renderRoute('/admin');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/admin/resumen'))).toBe(
+      false,
+    );
   });
 });
