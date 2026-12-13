@@ -8,7 +8,8 @@ export const LOCKER_HOLD_MS = 2 * 60 * 60 * 1000;
 
 export type LockerView = {
   number: number;
-  pickupPoint: { name: string; address: string };
+  // Con el id, para la URL del QR (US-05.07, #591).
+  pickupPoint: { id: string; name: string; address: string };
   assignedAt: Date;
   expiresAt: Date;
   depositedAt: Date | null;
