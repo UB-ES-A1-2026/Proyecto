@@ -13,9 +13,30 @@ export interface ItemSearchCriteria {
   neighborhoods?: string[];
 }
 
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Vocales y «ç» sin acento, para que «camara» encuentre «Cámara». La «ñ» se respeta.
+const ACCENTED = 'áàäéèëíìïóòöúùüç';
+const PLAIN = 'aaaeeeiiiooouuuc';
+
+// Ids de los objetos cuyo título o descripción contienen el texto, sin mirar acentos ni mayúsculas.
+// Con translate() de Postgres: no hace falta extensión ni migración.
+async function findIdsByText(text: string): Promise<string[]> {
+  // %, _ y \ se buscan tal cual, no como comodines de LIKE.
+  const pattern = `%${text.normalize('NFC').replace(/[\\%_]/g, '\\$&')}%`;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM objeto
+    WHERE translate(lower(titulo), ${ACCENTED}, ${PLAIN})
+            LIKE translate(lower(${pattern}), ${ACCENTED}, ${PLAIN})
+       OR translate(lower(descripcion), ${ACCENTED}, ${PLAIN})
+            LIKE translate(lower(${pattern}), ${ACCENTED}, ${PLAIN})`;
+  return rows.map(({ id }) => id);
+}
+
 // Solo objetos publicados: los pausados y retirados no salen en la búsqueda (#112), y tampoco
 // los de un usuario bloqueado (US-11.01).
-function buildWhere(criteria: ItemSearchCriteria): Prisma.ItemWhereInput {
+async function buildWhere(
+  criteria: ItemSearchCriteria,
+): Promise<Prisma.ItemWhereInput> {
   const where: Prisma.ItemWhereInput = {
     status: 'published',
     owner: { status: 'active' },
@@ -39,10 +60,7 @@ function buildWhere(criteria: ItemSearchCriteria): Prisma.ItemWhereInput {
   }
 
   if (criteria.text) {
-    where.OR = [
-      { title: { contains: criteria.text, mode: 'insensitive' } },
-      { description: { contains: criteria.text, mode: 'insensitive' } },
-    ];
+    where.id = { in: await findIdsByText(criteria.text) };
   }
 
   return where;
@@ -60,9 +78,9 @@ const summarySelect = {
 // Con «Distancia» (US-03.08, #631) el orden depende del barrio, que no está en la BD como número:
 // se traen todos los que cumplen los filtros, solo con lo que hace falta para ordenarlos, y el
 // service los ordena y pagina. Son pocos (los de unos cuantos barrios).
-export function findSearchCandidates(criteria: ItemSearchCriteria) {
+export async function findSearchCandidates(criteria: ItemSearchCriteria) {
   return prisma.item.findMany({
-    where: buildWhere(criteria),
+    where: await buildWhere(criteria),
     select: { id: true, neighborhood: true, createdAt: true },
   });
 }
@@ -83,7 +101,7 @@ export async function countItemsByNeighborhood(
 ): Promise<{ neighborhood: string; count: number }[]> {
   const groups = await prisma.item.groupBy({
     by: ['neighborhood'],
-    where: buildWhere(criteria),
+    where: await buildWhere(criteria),
     _count: { _all: true },
   });
   return groups.map(({ neighborhood, _count }) => ({
@@ -96,7 +114,7 @@ export async function searchItems(
   criteria: ItemSearchCriteria,
   { skip, take }: { skip: number; take: number },
 ) {
-  const where = buildWhere(criteria);
+  const where = await buildWhere(criteria);
 
   const [items, total] = await prisma.$transaction([
     prisma.item.findMany({
