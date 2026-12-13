@@ -7,7 +7,10 @@ export interface ItemSearchCriteria {
   categoryId?: string;
   // Importe en texto con punto decimal («10.50»): Prisma lo compara como Decimal, sin floats.
   maxPrice?: string;
+  // Igualdad exacta con un barrio de la lista (US-03.08, #631).
   neighborhood?: string;
+  // Con «Distancia» (US-03.08, #631): los barrios que están a esa distancia o menos.
+  neighborhoods?: string[];
 }
 
 // Solo objetos publicados: los pausados y retirados no salen en la búsqueda (#112), y tampoco
@@ -26,11 +29,13 @@ function buildWhere(criteria: ItemSearchCriteria): Prisma.ItemWhereInput {
     where.dailyPrice = { lte: criteria.maxPrice };
   }
 
-  if (criteria.neighborhood) {
-    where.neighborhood = {
-      contains: criteria.neighborhood,
-      mode: 'insensitive',
-    };
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // El barrio se elige de la lista (US-03.08, #631): con «contiene», «Poblenou» traía también los
+  // de «Diagonal Mar i el Front Marítim del Poblenou».
+  if (criteria.neighborhoods) {
+    where.neighborhood = { in: criteria.neighborhoods };
+  } else if (criteria.neighborhood) {
+    where.neighborhood = criteria.neighborhood;
   }
 
   if (criteria.text) {
@@ -41,6 +46,33 @@ function buildWhere(criteria: ItemSearchCriteria): Prisma.ItemWhereInput {
   }
 
   return where;
+}
+
+const summarySelect = {
+  id: true,
+  title: true,
+  dailyPrice: true,
+  neighborhood: true,
+  category: { select: { id: true, name: true } },
+} satisfies Prisma.ItemSelect;
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Con «Distancia» (US-03.08, #631) el orden depende del barrio, que no está en la BD como número:
+// se traen todos los que cumplen los filtros, solo con lo que hace falta para ordenarlos, y el
+// service los ordena y pagina. Son pocos (los de unos cuantos barrios).
+export function findSearchCandidates(criteria: ItemSearchCriteria) {
+  return prisma.item.findMany({
+    where: buildWhere(criteria),
+    select: { id: true, neighborhood: true, createdAt: true },
+  });
+}
+
+// Los resúmenes de una página ya elegida, en cualquier orden: el service los reordena.
+export function findItemSummaries(ids: string[]) {
+  return prisma.item.findMany({
+    where: { id: { in: ids } },
+    select: summarySelect,
+  });
 }
 
 export async function searchItems(
@@ -55,13 +87,7 @@ export async function searchItems(
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       skip,
       take,
-      select: {
-        id: true,
-        title: true,
-        dailyPrice: true,
-        neighborhood: true,
-        category: { select: { id: true, name: true } },
-      },
+      select: summarySelect,
     }),
     prisma.item.count({ where }),
   ]);
