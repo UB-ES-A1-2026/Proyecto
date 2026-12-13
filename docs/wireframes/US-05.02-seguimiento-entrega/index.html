@@ -625,5 +625,31 @@
         </li>
       </ol>
     </section>
+    <p class="wf-flecha">Con el código correcto, la entrega queda hecha</p>
+
+    <section class="wf-pantalla" data-captura="12-rider-entregado">
+      <h2><span class="wf-paso">12</span>Rider: confirmación de la entrega hecha <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/71be…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Trabajos</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta wf-centrado">
+              <h3 class="wf-h1">✔ Objeto entregado correctamente</h3><span class="wf-marca">1</span>
+              <p class="wf-texto">Taladro percutor Bosch · entregado a bruno</p>
+              <span class="wf-boton wf-ancho">Volver a mis trabajos</span><span class="wf-marca">2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Mejora tras la prueba (13/12). Al marcar «Entregada» con el código correcto, el rider ve esta confirmación en lugar de la pantalla de pasos sin más botones. Se anuncia a los lectores de pantalla (<code>role="status"</code>).</li>
+        <li>«Volver a mis trabajos» lleva al menú principal del rider, <code>/trabajos</code> (sus trabajos). La confirmación solo sale en el momento de entregar; si el rider vuelve a abrir la entrega, ve los pasos como siempre.</li>
+      </ol>
+    </section>
   </body>
 </html>
