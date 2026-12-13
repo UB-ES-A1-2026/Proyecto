@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-10.02 Ver las entregas que ya he hecho · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-10.02 Ver las entregas que ya he hecho</h1>
+      <p class="wf-historia">
+        Como <strong>rider</strong>, quiero <strong>ver las entregas que ya he hecho</strong> para <strong>tener mi historial a
+        mano</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #79 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">
+        Parte de «Trabajos» (US-10.01). Los totales por semana y por mes van arriba de esta misma pestaña en US-10.04 (#595),
+        con su propio wireframe. Las tarifas son las de US-05.01 (3, 5 o 7 € según la distancia).
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Trabajos» con la pestaña nueva <code>/trabajos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip wf-activo">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip">Hechas (3)</span><span class="wf-marca">1</span>
+            </p>
+            <p class="wf-ayuda"><strong>Lunes, 14 de diciembre</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Escalera plegable</strong> <span style="float:right">Tarifa <strong>3,00 €</strong></span></p>
+              <p class="wf-texto">○ Recogida Sants · ● Entrega Les Corts</p>
+              <span class="wf-boton">Aceptar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: tercera pestaña «Hechas», con el número de entregas terminadas, junto a «Disponibles» y «Mis trabajos».
+          Lleva a <code>/trabajos/hechas</code>. Solo para riders aprobados, como el resto de «Trabajos».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Hechas»</p>
+
+    <section class="wf-pantalla" data-captura="2-hechas">
+      <h2><span class="wf-paso">2</span>Entregas hechas, de la más reciente a la más antigua <code>/trabajos/hechas</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos/hechas">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip wf-activo">Hechas (3)</span>
+            </p>
+            <div class="wf-caja">Ganancias: «Esta semana», «Este mes», «Total» y «Por meses» (US-10.04)</div>
+            <p class="wf-ayuda"><strong>Sábado, 12 de diciembre</strong> <span class="wf-marca">1</span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Taladro percutor Bosch</strong> <span class="wf-chip">Entregada</span> <span class="wf-marca">2</span> <span style="float:right">Tarifa <strong>5,00 €</strong></span></p>
+              <p class="wf-texto">○ Recogida Gràcia · ● Entrega Eixample</p>
+              <p class="wf-ayuda">🕑 De 09:00 a 11:00 · Entregada a las 10:12</p>
+              <span class="wf-boton wf-secundario">Ver seguimiento</span><span class="wf-marca">3</span>
+            </div>
+            <p class="wf-ayuda"><strong>Jueves, 10 de diciembre</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Hidrolimpiadora Kärcher</strong> <span class="wf-chip">Entregada</span> <span style="float:right">Tarifa <strong>7,00 €</strong></span></p>
+              <p class="wf-texto">○ Recogida Sant Andreu · ● Entrega Horta</p>
+              <p class="wf-ayuda">🕑 Lo antes posible · Entregada a las 17:40</p>
+              <span class="wf-boton wf-secundario">Ver seguimiento</span>
+            </div>
+            <p class="wf-ayuda"><strong>Jueves, 3 de diciembre</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Cortacésped eléctrico</strong> <span class="wf-chip">Entregada</span> <span style="float:right">Tarifa <strong>5,00 €</strong></span></p>
+              <p class="wf-texto">○ Recogida Sants · ● Entrega Gràcia</p>
+              <p class="wf-ayuda">🕑 De 11:00 a 13:00 · Entregada a las 12:05</p>
+              <span class="wf-boton wf-secundario">Ver seguimiento</span>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip wf-activo">Hechas (3)</span>
+            </p>
+            <p class="wf-ayuda"><strong>Sábado, 12 de diciembre</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Taladro percutor Bosch</strong> <span class="wf-chip">Entregada</span></p>
+              <p class="wf-texto">○ Recogida Gràcia<br />● Entrega Eixample</p>
+              <p class="wf-ayuda">🕑 De 09:00 a 11:00 · Tarifa <strong>5,00 €</strong></p>
+              <span class="wf-boton wf-secundario wf-ancho">Ver seguimiento</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Trabajos</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 2: sus entregas «Entregada», de la más reciente a la más antigua, agrupadas por el día en que las entregó,
+          como «Disponibles» y «Mis trabajos».
+        </li>
+        <li>
+          Cada una: el objeto, «Recogida» y «Entrega» solo con los barrios (la dirección completa ya no hace falta), la franja
+          que se eligió, la hora a la que se entregó y «Tarifa {X} €». En pantallas anchas, lista y detalle como en las otras
+          dos pestañas.
+        </li>
+        <li>Criterio 2: abre su seguimiento (<code>/entregas/:id</code>, US-05.02), con la entrega ya «Entregada».</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Mientras tanto, en «Mis trabajos»</p>
+
+    <section class="wf-pantalla" data-captura="3-mis-trabajos">
+      <h2><span class="wf-paso">3</span>«Mis trabajos» se queda con las que aún no ha entregado <code>/trabajos/mios</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos/mios">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip wf-activo">Mis trabajos (1)</span><span class="wf-marca">1</span>
+              <span class="wf-chip">Hechas (3)</span>
+            </p>
+            <p class="wf-ayuda"><strong>Domingo, 13 de diciembre</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Tienda de campaña 4 plazas</strong> <span class="wf-chip">En camino</span> <span style="float:right">Tarifa <strong>5,00 €</strong></span></p>
+              <p class="wf-texto">○ Recogida <strong>Carrer de Verdi, 12</strong> (Gràcia)<br />● Entrega <strong>Carrer de Mallorca, 120</strong> (Eixample)</p>
+              <p class="wf-ayuda">🕑 De 17:00 a 19:00</p>
+              <span class="wf-boton wf-secundario">Ver seguimiento</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 3: «Mis trabajos» ya no muestra las entregadas, solo «Asignada», «Recogida» y «En camino». Cuando el rider
+          marca «Entregada» en el seguimiento, pasa de «Mis trabajos» a «Hechas».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si todavía no ha entregado nada</p>
+
+    <section class="wf-pantalla" data-captura="4-sin-entregas">
+      <h2><span class="wf-paso">4</span>Sin entregas hechas <code>/trabajos/hechas</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos/hechas">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (0)</span>
+              <span class="wf-chip wf-activo">Hechas (0)</span>
+            </p>
+            <div class="wf-tarjeta wf-centrado">
+              <p class="wf-texto">Todavía no has hecho ninguna entrega. <span class="wf-marca">1</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 4: el aviso de la historia. Si no carga: «No hemos podido cargar tus entregas. Inténtalo de nuevo más
+          tarde.», como en las otras pestañas.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Desde «Hechas» (paso 2): clic en «Ver seguimiento»</p>
+
+    <section class="wf-pantalla" data-captura="5-destino">
+      <h2><span class="wf-paso">5</span>Destino: seguimiento de la entrega <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/:id">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Entrega de Taladro percutor Bosch</h3>
+            <p class="wf-texto"><span class="wf-chip wf-activo">Entregada</span> <span class="wf-marca">1</span></p>
+            <div class="wf-caja">Línea de tiempo: Asignada → Recogida → En camino → Entregada (US-05.02)</div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>El seguimiento de siempre (US-05.02), ya terminado: no queda ningún paso por avanzar.</li>
+      </ol>
+    </section>
+  </body>
+</html>
