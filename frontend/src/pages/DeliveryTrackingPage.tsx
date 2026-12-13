@@ -127,6 +127,10 @@ export function DeliveryTrackingPage() {
   const [codeError, setCodeError] = useState<string | null>(null);
   // Solo vale la última respuesta: si se piden dos recargas seguidas, la antigua se ignora.
   const lastRequest = useRef(0);
+  // Tras una acción del armario con aviso, el foco va al aviso: el botón pulsado ya no está
+  // (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const successRef = useRef<HTMLParagraphElement>(null);
+  const [focusSuccess, setFocusSuccess] = useState(0);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -159,6 +163,10 @@ export function DeliveryTrackingPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (focusSuccess) successRef.current?.focus();
+  }, [focusSuccess]);
 
   const isRelevant = useCallback(
     (event: StreamEvent) =>
@@ -240,7 +248,10 @@ export function DeliveryTrackingPage() {
   function applyLockerUpdate(updated: DeliveryTracking, message: string | null) {
     lastRequest.current += 1;
     setState(loaded(updated));
-    if (message) setSuccess(message);
+    if (message) {
+      setSuccess(message);
+      setFocusSuccess((count) => count + 1);
+    }
   }
 
   function markOutdated() {
@@ -317,7 +328,7 @@ export function DeliveryTrackingPage() {
             </p>
           )}
           {success && (
-            <p role="status" className="form-success manage-notice">
+            <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
               <Icon name="check_circle" />
               {success}
             </p>
@@ -401,7 +412,7 @@ export function DeliveryTrackingPage() {
           </p>
         )}
         {success && (
-          <p role="status" className="form-success manage-notice">
+          <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
             <Icon name="check_circle" />
             {success}
           </p>

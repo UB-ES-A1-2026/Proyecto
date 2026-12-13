@@ -1,6 +1,6 @@
 // Armario del punto de recogida (US-05.03, #641), según el wireframe validado por Kai el 13/12 y el
 // contrato de #68. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
   collectFromLocker,
@@ -11,6 +11,7 @@ import {
 } from '../services/deliveryTrackingService';
 import {
   formatLockerTime,
+  isLockerExpired,
   LOCKER_EXPIRED_MESSAGE,
   LOCKER_PHOTOS_MESSAGE,
   lockerView,
@@ -21,20 +22,34 @@ import { Modal } from './Modal';
 
 const UNEXPECTED_MESSAGE = 'Ha ocurrido un error inesperado.';
 
+// setTimeout no admite esperas más largas (unos 24 días).
+const MAX_TIMEOUT = 2_147_483_647;
+
 type Action = 'request' | 'deposit' | 'release' | 'collect';
+
+// El error del bloque. `keepOnReload`: llega con una recarga pedida por el propio error (fotos o
+// 2 horas) y tiene que seguir a la vista cuando llegue el seguimiento nuevo.
+type PanelError = { message: string; keepOnReload: boolean };
 
 type LockerPanelProps = {
   tracking: DeliveryTracking;
   token: string;
   // Al empezar una acción, para que la página quite sus avisos.
   onStart: () => void;
-  // La acción ha ido bien: la página pinta el seguimiento nuevo y, si hay, el aviso de éxito.
+  // La acción ha ido bien: la página pinta el seguimiento nuevo y, si hay, el aviso de éxito (y le
+  // pasa el foco).
   onUpdated: (tracking: DeliveryTracking, message: string | null) => void;
   // Un 409 que no es de este bloque (el estado ha cambiado): «Este paso ya no está disponible».
   onOutdated: () => void;
   onReload: () => void;
   onUnauthorized: () => void;
 };
+
+// Lo que, si cambia por tiempo real, deja viejo el error que se estaba enseñando.
+function stateKey(tracking: DeliveryTracking): string {
+  const { reservationStatus, deliveryStatus, deliveryPhotosConfirmed, locker } = tracking;
+  return JSON.stringify([reservationStatus, deliveryStatus, deliveryPhotosConfirmed, locker]);
+}
 
 export function LockerPanel({
   tracking,
@@ -46,17 +61,51 @@ export function LockerPanel({
   onUnauthorized,
 }: LockerPanelProps) {
   const [busy, setBusy] = useState<Action | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PanelError | null>(null);
   const [dialog, setDialog] = useState<'deposit' | 'collect' | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [seenKey, setSeenKey] = useState(() => stateKey(tracking));
+  // El estado de React tarda un render: esto para el segundo clic de un doble clic.
+  const running = useRef(false);
+  // Tras una acción, si el foco se ha quedado en <body> (el botón pulsado ya no está), va al título.
+  const focusAfterAction = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const errorId = useId();
+  const { locker } = tracking;
+
+  // El estado ha cambiado (tiempo real u otra recarga): el error de antes ya no vale, salvo el que
+  // pidió esa recarga.
+  const key = stateKey(tracking);
+  if (key !== seenKey) {
+    setSeenKey(key);
+    if (error) setError(error.keepOnReload ? { ...error, keepOnReload: false } : null);
+  }
+
+  // A su hora, la taquilla guardada pasa a caducada sin que nadie pulse nada.
+  const expiresAt = locker && !locker.depositedAt ? Date.parse(locker.expiresAt) : null;
+  useEffect(() => {
+    if (expiresAt === null || expiresAt <= now) return undefined;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(expiresAt - now + 50, MAX_TIMEOUT));
+    return () => clearTimeout(timer);
+  }, [expiresAt, now]);
+
+  useEffect(() => {
+    if (!focusAfterAction.current) return;
+    focusAfterAction.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) titleRef.current?.focus();
+  });
+
   const view = lockerView(tracking);
   if (!view) return null;
 
-  const { reservationId, locker, item, renter } = tracking;
+  const { reservationId, item, renter } = tracking;
+  const expired = view === 'assigned' && isLockerExpired(locker, now);
 
   async function run(action: Action) {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(action);
     setError(null);
     onStart();
@@ -83,6 +132,8 @@ export function LockerPanel({
     } catch (requestError) {
       handleError(requestError);
     } finally {
+      running.current = false;
+      focusAfterAction.current = true;
       setBusy(null);
       setDialog(null);
     }
@@ -90,7 +141,7 @@ export function LockerPanel({
 
   function handleError(requestError: unknown) {
     if (!(requestError instanceof ApiError)) {
-      setError(UNEXPECTED_MESSAGE);
+      setError({ message: UNEXPECTED_MESSAGE, keepOnReload: false });
       return;
     }
     if (requestError.status === 401) {
@@ -99,29 +150,36 @@ export function LockerPanel({
     }
     const { message } = requestError;
     if (requestError.status !== 409) {
-      setError(message);
+      setError({ message, keepOnReload: false });
     } else if (message === LOCKER_PHOTOS_MESSAGE || message === LOCKER_EXPIRED_MESSAGE) {
       // La pantalla estaba desfasada (otra pestaña, o pasaron las 2 h): se dice por qué y se recarga.
-      setError(message);
+      setError({ message, keepOnReload: true });
       onReload();
     } else if (NO_LOCKERS_PATTERN.test(message)) {
       // No se asigna nada y la pantalla no cambia (criterio 4).
-      setError(message);
+      setError({ message, keepOnReload: false });
     } else {
       onOutdated();
     }
   }
 
-  const errorLine = error && (
+  const errorMessage = error?.message ?? null;
+  const errorLine = errorMessage && (
     <p id={errorId} role="alert" className="field-error">
-      {error}
+      {errorMessage}
     </p>
+  );
+  const describedByError = errorMessage ? errorId : undefined;
+  const title = (text: string) => (
+    <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+      {text}
+    </h2>
   );
 
   if (view === 'collect' && locker) {
     return (
       <section className="tracking-locker" aria-labelledby={titleId}>
-        <h2 id={titleId}>Recoger del armario</h2>
+        {title('Recoger del armario')}
         <p>
           <strong>
             {item.title} sigue en la taquilla {locker.number} de {locker.pickupPoint.name}.
@@ -136,6 +194,7 @@ export function LockerPanel({
           type="button"
           className="button-primary tracking-action"
           disabled={busy !== null}
+          aria-describedby={describedByError}
           onClick={() => setDialog('collect')}
         >
           Ya lo he recogido
@@ -143,7 +202,7 @@ export function LockerPanel({
         {dialog === 'collect' && (
           <Modal
             title="Ya lo he recogido"
-            onClose={() => !busy && setDialog(null)}
+            onClose={() => setDialog(null)}
             closeDisabled={busy !== null}
           >
             <ConfirmBody
@@ -160,11 +219,11 @@ export function LockerPanel({
     );
   }
 
-  if (view === 'assigned' && locker) {
+  if (view === 'assigned' && locker && !expired) {
     return (
       <section className="tracking-locker" aria-labelledby={titleId}>
-        <h2 id={titleId}>Armario del punto de recogida</h2>
-        <p>
+        {title('Armario del punto de recogida')}
+        <p role="status">
           <strong>
             Deja {item.title} en la taquilla {locker.number} de {locker.pickupPoint.name}.
           </strong>
@@ -183,6 +242,7 @@ export function LockerPanel({
             type="button"
             className="button-primary tracking-action"
             disabled={busy !== null}
+            aria-describedby={describedByError}
             onClick={() => setDialog('deposit')}
           >
             Ya lo he dejado
@@ -191,6 +251,7 @@ export function LockerPanel({
             type="button"
             className="button-secondary tracking-action"
             disabled={busy !== null}
+            aria-describedby={describedByError}
             onClick={() => void run('release')}
           >
             {busy === 'release' ? 'Liberando…' : 'Ya no lo dejaré en el armario'}
@@ -199,7 +260,7 @@ export function LockerPanel({
         {dialog === 'deposit' && (
           <Modal
             title="Ya lo he dejado"
-            onClose={() => !busy && setDialog(null)}
+            onClose={() => setDialog(null)}
             closeDisabled={busy !== null}
           >
             <ConfirmBody
@@ -216,19 +277,27 @@ export function LockerPanel({
     );
   }
 
-  // Pedir una taquilla. Sin las fotos del estado (US-09.02), desactivado y con el motivo.
+  // Pedir una taquilla (también cuando la guardada ha pasado su hora). Sin las fotos del estado
+  // (US-09.02), desactivado y con el motivo.
   const waitingPhotos = !tracking.deliveryPhotosConfirmed;
-  const showPhotosLine = waitingPhotos && error !== LOCKER_PHOTOS_MESSAGE;
+  const showPhotosLine = waitingPhotos && errorMessage !== LOCKER_PHOTOS_MESSAGE;
+  const showExpiredLine = expired && errorMessage !== LOCKER_EXPIRED_MESSAGE;
+  const hintId = `${errorId}-aviso`;
+  const hint = showPhotosLine
+    ? LOCKER_PHOTOS_MESSAGE
+    : showExpiredLine
+      ? LOCKER_EXPIRED_MESSAGE
+      : null;
   return (
     <section className="tracking-locker" aria-labelledby={titleId}>
-      <h2 id={titleId}>Armario del punto de recogida</h2>
+      {title('Armario del punto de recogida')}
       <p>
         Si no quieres quedar con {renter.username}, deja el objeto en una taquilla del punto de
-        recogida y lo recogerá cuando quiera.
+        recogida y él lo recogerá cuando quiera.
       </p>
-      {showPhotosLine && (
-        <p id={`${errorId}-fotos`} className="field-error">
-          {LOCKER_PHOTOS_MESSAGE}
+      {hint && (
+        <p id={hintId} className="field-error">
+          {hint}
         </p>
       )}
       {errorLine}
@@ -237,9 +306,7 @@ export function LockerPanel({
         className="button-primary tracking-action"
         disabled={busy !== null || waitingPhotos}
         aria-describedby={
-          [showPhotosLine ? `${errorId}-fotos` : null, error ? errorId : null]
-            .filter(Boolean)
-            .join(' ') || undefined
+          [hint ? hintId : null, describedByError ?? null].filter(Boolean).join(' ') || undefined
         }
         onClick={() => void run('request')}
       >

@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude)
 import type {
+  DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
   RiderStep,
@@ -34,8 +35,8 @@ export const RESERVATION_STATUS_LABELS: Record<TrackingReservationStatus, string
 export function lockerStepLabel(tracking: Pick<DeliveryTracking, 'locker' | 'role'>): string {
   const { locker } = tracking;
   if (!locker) return STEP_LABELS.in_locker;
-  const where = tracking.role === 'renter' ? ` de ${locker.pickupPoint.name}` : '';
-  return `${STEP_LABELS.in_locker} · taquilla ${locker.number}${where}`;
+  // Igual para las dos personas (wireframe validado por Kai, 13/12).
+  return `${STEP_LABELS.in_locker} · taquilla ${locker.number}`;
 }
 
 function stepLabel(tracking: DeliveryTracking, step: TrackingStep): string {
@@ -176,12 +177,14 @@ export function describeMode(tracking: Pick<DeliveryTracking, 'mode' | 'slot'>):
   return 'Punto de recogida';
 }
 
+// Las taquillas están en Barcelona: la hora es la de allí, mire quien lo mire.
 const lockerTimeFormatter = new Intl.DateTimeFormat('es-ES', {
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: 'Europe/Madrid',
 });
 
-// «12:40»: hasta cuándo se guarda la taquilla (US-05.03, #641), en la hora de quien lo mira.
+// «12:40»: hasta cuándo se guarda la taquilla (US-05.03, #641), en la hora de Barcelona.
 export function formatLockerTime(iso: string): string {
   return lockerTimeFormatter.format(new Date(iso));
 }
@@ -196,6 +199,12 @@ export const NO_LOCKERS_PATTERN = /^No quedan taquillas libres en .+\. Inténtal
 // Qué enseña el bloque: pedir una taquilla, la taquilla guardada o, con la reserva cancelada y el
 // objeto dentro, recogerlo. null: nada (con el objeto dentro, ya lo dice la lista de pasos).
 export type LockerView = 'request' | 'assigned' | 'collect';
+
+// La taquilla guardada ya ha pasado su hora (sin el objeto dentro): se enseña como caducada sin
+// esperar a que la API lo diga al pulsar.
+export function isLockerExpired(locker: DeliveryLocker | null, now: number = Date.now()): boolean {
+  return !!locker && !locker.depositedAt && Date.parse(locker.expiresAt) <= now;
+}
 
 export function lockerView(tracking: DeliveryTracking): LockerView | null {
   if (tracking.role !== 'owner' || tracking.mode !== 'pickup_point') return null;

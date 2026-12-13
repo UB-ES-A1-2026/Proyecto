@@ -37,12 +37,23 @@ function error(status: number, message: string): Reply {
 
 // Simula la API: el seguimiento (que cambia tras cada acción que va bien), las cuatro acciones del
 // armario, las fotos (ninguna), la campana y el canal de tiempo real.
-function mockApi(initial: DeliveryTracking, actions: Partial<Record<Action, Reply>> = {}) {
+// `stream`: el canal de tiempo real, para mandar eventos. `get`: si devuelve algo, es la respuesta
+// de ese GET del seguimiento (para retrasarla o cambiarla).
+type Extra = {
+  stream?: ReturnType<typeof sseResponse>;
+  get?: () => Promise<Response> | Response | undefined;
+};
+
+function mockApi(
+  initial: DeliveryTracking,
+  actions: Partial<Record<Action, Reply>> = {},
+  extra: Extra = {},
+) {
   let current = initial;
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
-    if (url.endsWith('/eventos/stream')) return sseResponse().response;
+    if (url.endsWith('/eventos/stream')) return (extra.stream ?? sseResponse()).response;
     if (url.includes('/fotos')) {
       return Response.json({ delivery: { photos: [], confirmedAt: null, canEdit: false } });
     }
@@ -63,6 +74,8 @@ function mockApi(initial: DeliveryTracking, actions: Partial<Record<Action, Repl
       }
       return response;
     }
+    const custom = extra.get?.();
+    if (custom) return custom;
     return Response.json(apiTracking(current));
   });
   return fetchMock;
@@ -90,9 +103,17 @@ async function lockerSection(name = 'Armario del punto de recogida') {
   return within(await screen.findByRole('region', { name }));
 }
 
-beforeEach(() => localStorage.setItem('rentit.session', JSON.stringify(SESSION)));
+// La hora de la prueba: la taquilla de los datos (de 10:40 a 12:40 en Barcelona) sigue guardada.
+const NOW = new Date('2026-12-14T10:00:00.000Z');
+
+beforeEach(() => {
+  localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -108,7 +129,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     const section = await lockerSection();
     expect(
       section.getByText(
-        'Si no quieres quedar con bruno, deja el objeto en una taquilla del punto de recogida y lo recogerá cuando quiera.',
+        'Si no quieres quedar con bruno, deja el objeto en una taquilla del punto de recogida y él lo recogerá cuando quiera.',
       ),
     ).toBeVisible();
     await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
@@ -120,7 +141,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     ).toBeVisible();
     expect(section.getByText('Plaça de Lesseps, 20-22')).toBeVisible();
     expect(
-      section.getByText(/^Te la guardamos hasta las \d{2}:40\. Si no la usas, se libera sola\.$/),
+      section.getByText('Te la guardamos hasta las 12:40. Si no la usas, se libera sola.'),
     ).toBeVisible();
     expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeEnabled();
     expect(section.getByRole('button', { name: 'Ya no lo dejaré en el armario' })).toBeEnabled();
@@ -357,7 +378,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
   });
 
-  it('quien alquila no ve el bloque; con el objeto dentro ve «En el armario · taquilla 3 de …»', async () => {
+  it('quien alquila no ve el bloque; con el objeto dentro ve el mismo paso «En el armario · taquilla 3»', async () => {
     mockApi(
       lockerTracking({
         role: 'renter',
@@ -369,9 +390,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
 
     renderRoute('/entregas/r1');
 
-    expect(
-      await screen.findByText('En el armario · taquilla 3 de Biblioteca Jaume Fuster'),
-    ).toBeVisible();
+    expect(await screen.findByText('En el armario · taquilla 3')).toBeVisible();
     expect(screen.queryByRole('region', { name: /armario/i })).not.toBeInTheDocument();
     // Hasta #591, lo recoge con «Ya tengo el objeto».
     expect(screen.getByRole('button', { name: 'Ya tengo el objeto' })).toBeEnabled();
@@ -464,5 +483,315 @@ describe('Reserva cancelada con el objeto en el armario (US-05.03, #641)', () =>
       ),
     ).toBeVisible();
     expect(screen.queryByRole('region', { name: /armario/i })).not.toBeInTheDocument();
+  });
+});
+
+// Lo que encontró la revisión independiente del 13/12: foco, doble clic, token, respuestas que llegan
+// tarde, tiempo real y la taquilla que caduca con la pantalla abierta.
+describe('Armario: foco, doble clic, token y tiempo real (US-05.03, #641)', () => {
+  function deferred() {
+    let resolve: (response: Response) => void = () => {};
+    const promise = new Promise<Response>((done) => (resolve = done));
+    return { promise, resolve };
+  }
+
+  it('al pedir la taquilla, el foco va al título del bloque y la taquilla se anuncia', async () => {
+    const user = userEvent.setup();
+    mockApi(lockerTracking(), { request: json(lockerTracking({ locker: LOCKER })) });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
+
+    expect(await section.findByRole('status')).toHaveTextContent(
+      'Deja Bicicleta de montaña talla M en la taquilla 3 de Biblioteca Jaume Fuster.',
+    );
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).toBe(
+      section.getByRole('heading', { name: 'Armario del punto de recogida' }),
+    );
+  });
+
+  it.each([
+    {
+      name: '«Ya lo he dejado»',
+      initial: lockerTracking({ locker: LOCKER }),
+      clicks: ['Ya lo he dejado', 'Sí, ya lo he dejado'],
+      action: 'deposit' as const,
+      after: lockerTracking({ locker: DEPOSITED_LOCKER }),
+      message: 'Listo. Hemos avisado a bruno para que lo recoja.',
+    },
+    {
+      name: '«Ya no lo dejaré en el armario»',
+      initial: lockerTracking({ locker: LOCKER }),
+      clicks: ['Ya no lo dejaré en el armario'],
+      action: 'release' as const,
+      after: lockerTracking(),
+      message: 'Hemos liberado la taquilla 3.',
+    },
+    {
+      name: '«Ya lo he recogido»',
+      initial: lockerTracking({ reservationStatus: 'cancelled', locker: DEPOSITED_LOCKER }),
+      clicks: ['Ya lo he recogido', 'Sí, ya lo he recogido'],
+      action: 'collect' as const,
+      after: lockerTracking({ reservationStatus: 'cancelled' }),
+      message: 'Listo. La taquilla 3 ya está libre.',
+    },
+  ])(
+    'tras $name, el foco va al aviso de éxito',
+    async ({ initial, clicks, action, after, message }) => {
+      const user = userEvent.setup();
+      mockApi(initial, { [action]: json(after) });
+
+      renderRoute('/entregas/r1');
+      await screen.findByRole('region', { name: /armario/i });
+      for (const name of clicks) await user.click(screen.getByRole('button', { name }));
+
+      const notice = await screen.findByText(message);
+      await waitFor(() => expect(document.activeElement).toBe(notice));
+    },
+  );
+
+  it.each([
+    {
+      action: 'request',
+      initial: lockerTracking(),
+      clicks: ['Dejar en el armario'],
+      method: 'POST',
+      path: '/entregas/r1/taquilla',
+    },
+    {
+      action: 'deposit',
+      initial: lockerTracking({ locker: LOCKER }),
+      clicks: ['Ya lo he dejado', 'Sí, ya lo he dejado'],
+      method: 'POST',
+      path: '/entregas/r1/taquilla/depositada',
+    },
+    {
+      action: 'release',
+      initial: lockerTracking({ locker: LOCKER }),
+      clicks: ['Ya no lo dejaré en el armario'],
+      method: 'DELETE',
+      path: '/entregas/r1/taquilla',
+    },
+    {
+      action: 'collect',
+      initial: lockerTracking({ reservationStatus: 'cancelled', locker: DEPOSITED_LOCKER }),
+      clicks: ['Ya lo he recogido', 'Sí, ya lo he recogido'],
+      method: 'POST',
+      path: '/entregas/r1/taquilla/recogida',
+    },
+  ] as const)(
+    '$action manda el token de la sesión ($method $path)',
+    async ({ action, initial, clicks, method, path }) => {
+      const user = userEvent.setup();
+      const fetchMock = mockApi(initial, { [action]: json(initial) });
+
+      renderRoute('/entregas/r1');
+      await screen.findByRole('region', { name: /armario/i });
+      for (const name of clicks) await user.click(screen.getByRole('button', { name }));
+
+      await waitFor(() => expect(calls(fetchMock, method, path)).toHaveLength(1));
+      const [, init] = calls(fetchMock, method, path)[0];
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+    },
+  );
+
+  it('doble clic en «Sí, ya lo he dejado»: «Guardando…», sin poder cerrar y un solo POST', async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    const fetchMock = mockApi(lockerTracking({ locker: LOCKER }), {
+      deposit: () => pending.promise,
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.click(section.getByRole('button', { name: 'Ya lo he dejado' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Sí, ya lo he dejado' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Ya lo he dejado' }));
+    expect(dialog.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Cerrar ventana' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+    expect(calls(fetchMock, 'POST', '/taquilla/depositada')).toHaveLength(1);
+
+    pending.resolve(Response.json(apiTracking(lockerTracking({ locker: DEPOSITED_LOCKER }))));
+    expect(
+      await screen.findByText('Listo. Hemos avisado a bruno para que lo recoja.'),
+    ).toBeVisible();
+    expect(calls(fetchMock, 'POST', '/taquilla/depositada')).toHaveLength(1);
+  });
+
+  it('doble clic en «Ya no lo dejaré en el armario»: «Liberando…» y un solo DELETE', async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    const fetchMock = mockApi(lockerTracking({ locker: LOCKER }), {
+      release: () => pending.promise,
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.dblClick(section.getByRole('button', { name: 'Ya no lo dejaré en el armario' }));
+
+    expect(section.getByRole('button', { name: 'Liberando…' })).toBeDisabled();
+    expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeDisabled();
+    expect(calls(fetchMock, 'DELETE', '/taquilla')).toHaveLength(1);
+
+    pending.resolve(Response.json(apiTracking(lockerTracking())));
+    expect(await screen.findByText('Hemos liberado la taquilla 3.')).toBeVisible();
+    expect(calls(fetchMock, 'DELETE', '/taquilla')).toHaveLength(1);
+  });
+
+  it('una recarga que llega tarde no pisa la taquilla que acaba de devolver la acción', async () => {
+    const user = userEvent.setup();
+    const stream = sseResponse();
+    const late = deferred();
+    let holdNextGet = false;
+    let heldGet = false;
+    mockApi(
+      lockerTracking(),
+      { request: json(lockerTracking({ locker: LOCKER })) },
+      {
+        stream,
+        get: () => {
+          if (!holdNextGet) return undefined;
+          holdNextGet = false;
+          heldGet = true;
+          return late.promise;
+        },
+      },
+    );
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    holdNextGet = true;
+    stream.send('id: e-1\nevent: entrega.estado\ndata: {"reservationId":"r1"}\n\n');
+    await waitFor(() => expect(heldGet).toBe(true));
+
+    await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
+    expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
+
+    // La recarga de antes de pedirla llega ahora, todavía sin taquilla: se ignora.
+    late.resolve(Response.json(apiTracking(lockerTracking())));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
+    expect(section.queryByRole('button', { name: 'Dejar en el armario' })).not.toBeInTheDocument();
+  });
+
+  it('al empezar otra acción se quita el aviso de la anterior', async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    mockApi(lockerTracking({ locker: LOCKER }), {
+      release: json(lockerTracking()),
+      request: () => pending.promise,
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.click(section.getByRole('button', { name: 'Ya no lo dejaré en el armario' }));
+    expect(await screen.findByText('Hemos liberado la taquilla 3.')).toBeVisible();
+
+    await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
+    expect(section.getByRole('button', { name: 'Buscando taquilla…' })).toBeDisabled();
+    expect(screen.queryByText('Hemos liberado la taquilla 3.')).not.toBeInTheDocument();
+
+    pending.resolve(Response.json(apiTracking(lockerTracking({ locker: LOCKER }))));
+    expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
+  });
+
+  it('si el estado cambia por tiempo real, el error de antes desaparece', async () => {
+    const user = userEvent.setup();
+    const stream = sseResponse();
+    let fromOtherTab = false;
+    mockApi(
+      lockerTracking(),
+      { request: error(409, NO_LOCKERS) },
+      {
+        stream,
+        get: () =>
+          fromOtherTab ? Response.json(apiTracking(lockerTracking({ locker: LOCKER }))) : undefined,
+      },
+    );
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
+    expect(await section.findByRole('alert')).toHaveTextContent(NO_LOCKERS);
+
+    // La ha pedido desde otra pestaña cuando ha quedado una libre.
+    fromOtherTab = true;
+    stream.send('id: e-1\nevent: entrega.estado\ndata: {"reservationId":"r1"}\n\n');
+
+    expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
+    expect(section.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      section.getByRole('button', { name: 'Ya lo he dejado' }),
+    ).not.toHaveAccessibleDescription();
+  });
+
+  it('un error queda enlazado a los botones del bloque, también a los que abren las ventanas', async () => {
+    const user = userEvent.setup();
+    mockApi(lockerTracking({ locker: LOCKER }), {
+      deposit: error(500, 'Error interno del servidor.'),
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    await user.click(section.getByRole('button', { name: 'Ya lo he dejado' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, ya lo he dejado' }));
+
+    expect(await section.findByRole('alert')).toHaveTextContent('Error interno del servidor.');
+    expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toHaveAccessibleDescription(
+      'Error interno del servidor.',
+    );
+    expect(
+      section.getByRole('button', { name: 'Ya no lo dejaré en el armario' }),
+    ).toHaveAccessibleDescription('Error interno del servidor.');
+  });
+
+  it('«Ya lo he recogido» también enlaza su error', async () => {
+    const user = userEvent.setup();
+    mockApi(lockerTracking({ reservationStatus: 'cancelled', locker: DEPOSITED_LOCKER }), {
+      collect: error(500, 'Error interno del servidor.'),
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection('Recoger del armario');
+    await user.click(section.getByRole('button', { name: 'Ya lo he recogido' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, ya lo he recogido' }));
+
+    expect(await section.findByRole('alert')).toHaveTextContent('Error interno del servidor.');
+    expect(section.getByRole('button', { name: 'Ya lo he recogido' })).toHaveAccessibleDescription(
+      'Error interno del servidor.',
+    );
+  });
+
+  it('si al abrir ya ha pasado su hora, la taquilla sale caducada y se puede pedir otra', async () => {
+    vi.setSystemTime(Date.parse(LOCKER.expiresAt) + 60_000);
+    mockApi(lockerTracking({ locker: LOCKER }), {
+      request: json(lockerTracking({ locker: LOCKER })),
+    });
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+
+    const button = section.getByRole('button', { name: 'Dejar en el armario' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAccessibleDescription(EXPIRED);
+    expect(section.queryByRole('button', { name: 'Ya lo he dejado' })).not.toBeInTheDocument();
+  });
+
+  it('con la pantalla abierta, a su hora la taquilla pasa a caducada sin pulsar nada', async () => {
+    const expiresAt = Date.parse(LOCKER.expiresAt);
+    vi.setSystemTime(expiresAt - 100);
+    mockApi(lockerTracking({ locker: LOCKER }));
+
+    renderRoute('/entregas/r1');
+    const section = await lockerSection();
+    expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeEnabled();
+
+    vi.setSystemTime(expiresAt + 1000);
+    expect(await section.findByText(EXPIRED)).toBeVisible();
+    expect(section.getByRole('button', { name: 'Dejar en el armario' })).toBeEnabled();
   });
 });

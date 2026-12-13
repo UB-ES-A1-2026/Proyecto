@@ -1,11 +1,12 @@
 // Generado con asistencia de IA (Claude)
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildSteps,
   describeMode,
   formatDateRange,
   formatDeliveryCode,
   formatLockerTime,
+  isLockerExpired,
   formatStepTime,
   lockerStepLabel,
   lockerView,
@@ -144,10 +145,10 @@ describe('el armario en la lista de pasos (US-05.03)', () => {
     expect(steps[1].at).toBe(DEPOSITED_LOCKER.depositedAt);
   });
 
-  it('quien alquila ve también el punto', () => {
+  it('quien alquila lo ve igual (wireframe validado: «Lo ven igual las dos personas»)', () => {
     const steps = buildSteps(lockerTracking({ ...inLocker, role: 'renter' }));
 
-    expect(steps[1].label).toBe('En el armario · taquilla 3 de Biblioteca Jaume Fuster');
+    expect(steps[1].label).toBe('En el armario · taquilla 3');
   });
 
   it('con la taquilla solo guardada, la lista no cambia', () => {
@@ -172,8 +173,31 @@ describe('el armario en la lista de pasos (US-05.03)', () => {
     expect(lockerStepLabel({ locker: null, role: 'owner' })).toBe('En el armario');
   });
 
-  it('la hora hasta la que se guarda, en HH:MM', () => {
-    expect(formatLockerTime('2026-12-14T11:40:00.000Z')).toMatch(/^\d{2}:40$/);
+  it('la hora hasta la que se guarda, en HH:MM de Barcelona (UTC+1 en invierno, +2 en verano)', () => {
+    expect(formatLockerTime('2026-12-14T11:40:00.000Z')).toBe('12:40');
+    expect(formatLockerTime('2026-07-14T11:40:00.000Z')).toBe('13:40');
+    expect(formatLockerTime('2026-12-14T23:05:00.000Z')).toBe('00:05');
+  });
+
+  it('mire desde donde mire: con el navegador en otra zona horaria sigue siendo la de Barcelona', async () => {
+    const previous = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      vi.resetModules();
+      const utils = await import('../src/utils/deliveryTracking');
+      expect(utils.formatLockerTime('2026-12-14T11:40:00.000Z')).toBe('12:40');
+    } finally {
+      process.env.TZ = previous;
+      vi.resetModules();
+    }
+  });
+
+  it('la taquilla guardada caduca a su hora; con el objeto dentro o sin taquilla, nunca', () => {
+    const expiresAt = Date.parse(LOCKER.expiresAt);
+    expect(isLockerExpired(LOCKER, expiresAt - 1)).toBe(false);
+    expect(isLockerExpired(LOCKER, expiresAt)).toBe(true);
+    expect(isLockerExpired({ ...DEPOSITED_LOCKER }, expiresAt + 1)).toBe(false);
+    expect(isLockerExpired(null, expiresAt + 1)).toBe(false);
   });
 });
 
