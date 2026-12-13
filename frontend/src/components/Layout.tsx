@@ -16,6 +16,7 @@ import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider
 import { Icon } from './Icon';
 import { NotificationBell } from './NotificationBell';
 
+// Bug #751 (etiquetas cortas y barra del admin en el móvil): generado con asistencia de IA – revisado por Max, 14/12/2026
 // Layout base (#21): cabecera con la navegación entre login, registro, perfil y ayuda.
 // Iconos de la barra con lucide-react (#711): generado con asistencia de IA (Claude) – pendiente de
 // revisar por Kai, 13/12/2026.
@@ -74,13 +75,17 @@ export function Layout() {
               </NavLink>
             ) : session ? (
               <>
-                <NavLink to="/mis-objetos" className="nav-link">
+                <NavLink to="/mis-objetos" className="nav-link" aria-label="Mis objetos">
                   <Package className="nav-icon" aria-hidden="true" />
-                  Mis objetos
+                  <span className="nav-text" data-short="Objetos">
+                    Mis objetos
+                  </span>
                 </NavLink>
-                <NavLink to="/mis-solicitudes" className="nav-link">
+                <NavLink to="/mis-solicitudes" className="nav-link" aria-label="Mis solicitudes">
                   <ReceiptText className="nav-icon" aria-hidden="true" />
-                  Mis solicitudes
+                  <span className="nav-text" data-short="Solicitudes">
+                    Mis solicitudes
+                  </span>
                 </NavLink>
                 {/* Las conversaciones (US-06.02, #526): un rider no usa el chat. */}
                 <NavLink to="/mensajes" className="nav-link">
@@ -88,9 +93,17 @@ export function Layout() {
                   Mensajes
                 </NavLink>
                 {/* Mis favoritos (US-02.07, #711): la página ya existía; ahora tiene su pestaña. */}
-                <NavLink to="/favoritos" className="nav-link">
+                <NavLink
+                  to="/favoritos"
+                  aria-label="Mis favoritos"
+                  className={
+                    session.user.role === 'admin' ? 'nav-link nav-admin-hidden' : 'nav-link'
+                  }
+                >
                   <Heart className="nav-icon" aria-hidden="true" />
-                  Mis favoritos
+                  <span className="nav-text" data-short="Favoritos">
+                    Mis favoritos
+                  </span>
                 </NavLink>
                 {/* Solo el admin tiene panel de administración (US-11.03). */}
                 {session.user.role === 'admin' && (

@@ -183,7 +183,8 @@ function PublicProfileView({ id }: { id: string }) {
                 Editar perfil
               </button>
               {/* «Mis favoritos» (US-02.07): en el perfil y no en la cabecera, porque la barra del
-                  móvil ya tiene cinco enlaces. Un rider no tiene favoritos.
+                  móvil ya tiene seis enlaces (el admin no ve «Mis favoritos» en esa barra por
+                  falta de sitio, #751). Un rider no tiene favoritos.
                   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */}
               {!isRiderSession(session) && (
                 <Link to="/favoritos" className="button-secondary public-profile-favorites">
