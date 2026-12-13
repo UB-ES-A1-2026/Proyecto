@@ -316,6 +316,24 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // Solo para el segundo alquiler «En curso» de DEMO_RESERVATIONS (US-09.04, #642): ningún otro e2e
+  // lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 0,
+    category: 'Hogar y jardín',
+    title: 'Cafetera italiana para 6 tazas',
+    description:
+      'Cafetera de aluminio para 6 tazas, con la junta y el filtro nuevos. Para gas y vitrocerámica.',
+    dailyPrice: 5,
+    deposit: 25,
+    neighborhood: 'Horta',
+    address: 'Carrer d’Horta, 30, 2º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -531,6 +549,19 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
   // confirmadas. Ningún otro e2e debe usarla. Repetir el seed borra la incidencia y la deja igual.
   {
     item: { owner: 2, title: 'Carpa plegable 3x3 para fiestas' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // En curso (US-09.04, #642): empezó ayer y bruno (jordi en la demo) ya tiene la cafetera de ana
+  // (laura), así que puede abrir una incidencia como arrendatario desde «Enviadas» («Ha llegado
+  // dañado» o «No ha llegado»). Es para el e2e de la historia: ningún otro e2e debe usarla. Repetir
+  // el seed borra la incidencia y la deja igual, como la carpa.
+  {
+    item: { owner: 0, title: 'Cafetera italiana para 6 tazas' },
     renter: 1,
     delivery: { mode: 'home' },
     startInDays: -1,
