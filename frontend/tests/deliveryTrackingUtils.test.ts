@@ -1,14 +1,24 @@
 // Generado con asistencia de IA (Claude)
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildSteps,
   describeMode,
   formatDateRange,
   formatDeliveryCode,
+  formatLockerTime,
+  isLockerExpired,
   formatStepTime,
+  lockerStepLabel,
+  lockerView,
   nextRiderStep,
 } from '../src/utils/deliveryTracking';
-import { pickupTracking, tracking } from './trackingFixtures';
+import {
+  DEPOSITED_LOCKER,
+  LOCKER,
+  lockerTracking,
+  pickupTracking,
+  tracking,
+} from './trackingFixtures';
 
 function summary(steps: ReturnType<typeof buildSteps>) {
   return steps.map((step) => `${step.label}:${step.state}${step.at ? ':hora' : ''}`);
@@ -113,5 +123,111 @@ describe('utilidades del seguimiento', () => {
     );
     expect(describeMode({ mode: 'home', slot: null })).toBe('Recoger en casa del propietario');
     expect(describeMode({ mode: 'pickup_point', slot: null })).toBe('Punto de recogida');
+  });
+});
+
+// Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+describe('el armario en la lista de pasos (US-05.03)', () => {
+  const inLocker = {
+    locker: DEPOSITED_LOCKER,
+    history: [{ status: 'in_locker' as const, at: DEPOSITED_LOCKER.depositedAt as string }],
+  };
+
+  it('el propietario ve «En el armario · taquilla 3» entre «Pendiente» y «Entregada»', () => {
+    const steps = buildSteps(lockerTracking(inLocker));
+
+    expect(summary(steps)).toEqual([
+      'Pendiente de entrega:done',
+      'En el armario · taquilla 3:current:hora',
+      'Entregada:todo',
+    ]);
+    expect(steps[1].at).toBe(DEPOSITED_LOCKER.depositedAt);
+  });
+
+  it('quien alquila lo ve igual (wireframe validado: «Lo ven igual las dos personas»)', () => {
+    const steps = buildSteps(lockerTracking({ ...inLocker, role: 'renter' }));
+
+    expect(steps[1].label).toBe('En el armario · taquilla 3');
+  });
+
+  it('con la taquilla solo guardada, la lista no cambia', () => {
+    expect(summary(buildSteps(lockerTracking({ locker: LOCKER })))).toEqual([
+      'Pendiente de entrega:current',
+      'Entregada:todo',
+    ]);
+  });
+
+  it('una vez entregado ya no sale, aunque la API siguiera mandando la taquilla', () => {
+    const steps = buildSteps(
+      lockerTracking({
+        ...inLocker,
+        deliveryStatus: 'delivered',
+        reservationStatus: 'in_progress',
+      }),
+    );
+    expect(steps.map((step) => step.step)).toEqual(['delivered', 'in_progress', 'finished']);
+  });
+
+  it('sin taquilla, la etiqueta es solo «En el armario»', () => {
+    expect(lockerStepLabel({ locker: null, role: 'owner' })).toBe('En el armario');
+  });
+
+  it('la hora hasta la que se guarda, en HH:MM de Barcelona (UTC+1 en invierno, +2 en verano)', () => {
+    expect(formatLockerTime('2026-12-14T11:40:00.000Z')).toBe('12:40');
+    expect(formatLockerTime('2026-07-14T11:40:00.000Z')).toBe('13:40');
+    expect(formatLockerTime('2026-12-14T23:05:00.000Z')).toBe('00:05');
+  });
+
+  it('mire desde donde mire: con el navegador en otra zona horaria sigue siendo la de Barcelona', async () => {
+    const previous = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      vi.resetModules();
+      const utils = await import('../src/utils/deliveryTracking');
+      expect(utils.formatLockerTime('2026-12-14T11:40:00.000Z')).toBe('12:40');
+    } finally {
+      process.env.TZ = previous;
+      vi.resetModules();
+    }
+  });
+
+  it('la taquilla guardada caduca a su hora; con el objeto dentro o sin taquilla, nunca', () => {
+    const expiresAt = Date.parse(LOCKER.expiresAt);
+    expect(isLockerExpired(LOCKER, expiresAt - 1)).toBe(false);
+    expect(isLockerExpired(LOCKER, expiresAt)).toBe(true);
+    expect(isLockerExpired({ ...DEPOSITED_LOCKER }, expiresAt + 1)).toBe(false);
+    expect(isLockerExpired(null, expiresAt + 1)).toBe(false);
+  });
+});
+
+describe('lockerView: qué bloque del armario ve el propietario (US-05.03)', () => {
+  it.each([
+    ['pagada, pendiente y sin taquilla', {}, 'request'],
+    ['sin las fotos, también (desactivado)', { deliveryPhotosConfirmed: false }, 'request'],
+    ['con la taquilla guardada', { locker: LOCKER }, 'assigned'],
+    ['con el objeto dentro: nada (lo dice la lista)', { locker: DEPOSITED_LOCKER }, null],
+    [
+      'cancelada con el objeto dentro',
+      { reservationStatus: 'cancelled', locker: DEPOSITED_LOCKER },
+      'collect',
+    ],
+    ['cancelada sin nada dentro', { reservationStatus: 'cancelled' }, null],
+    [
+      'cancelada con la taquilla solo guardada',
+      { reservationStatus: 'cancelled', locker: LOCKER },
+      null,
+    ],
+    ['ya entregada', { deliveryStatus: 'delivered', reservationStatus: 'in_progress' }, null],
+    ['quien alquila', { role: 'renter' }, null],
+    ['el rider', { role: 'rider' }, null],
+    ['recoger en casa', { mode: 'home' }, null],
+    ['con rider', { mode: 'rider' }, null],
+  ] as const)('%s', (_, overrides, expected) => {
+    expect(lockerView(lockerTracking(overrides))).toBe(expected);
+  });
+
+  it('en curso (ya entregado por otro camino), nada aunque la entrega siga pendiente', () => {
+    expect(lockerView(lockerTracking({ reservationStatus: 'in_progress' }))).toBeNull();
   });
 });

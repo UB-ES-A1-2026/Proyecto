@@ -90,6 +90,9 @@ export type Reservation = {
   // «Ha vuelto en buen estado» (solo el propietario).
   canMarkGoodCondition?: boolean;
   depositStatus?: DepositStatus | null;
+  // Solo en «Recibidas» (US-05.03, #646): cancelada con el objeto aún en el armario, hasta que el
+  // propietario lo saca. Enseña «Ver entrega» para llegar a «Recoger del armario».
+  lockerToCollect?: boolean;
 };
 
 export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
