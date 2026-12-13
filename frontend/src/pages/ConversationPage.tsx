@@ -154,11 +154,12 @@ type ConversationViewProps = {
   // A la derecha de la lista (mejora #716): sin la flecha de volver y con el título como h2, porque
   // la página ya tiene el h1 «Mensajes».
   embedded?: boolean;
-  // Se avisa al enviar un mensaje, para que la lista ponga arriba esta conversación.
-  onSent?: () => void;
+  // Se avisa al enviar o recibir un mensaje, para que la lista ponga arriba esta conversación con
+  // su último mensaje.
+  onActivity?: () => void;
 };
 
-export function ConversationView({ id, embedded = false, onSent }: ConversationViewProps) {
+export function ConversationView({ id, embedded = false, onActivity }: ConversationViewProps) {
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const myId = session?.user.id ?? '';
@@ -249,10 +250,14 @@ export function ConversationView({ id, embedded = false, onSent }: ConversationV
 
   // Mensaje nuevo por el canal: se añade tal cual llega, sin recargar (el id evita duplicados con
   // la recarga). Si la persona está leyendo mensajes antiguos, no se la baja: sale el aviso.
-  const appendIncoming = useCallback((message: ConversationMessage) => {
-    setMessages((current) => appendUnique(current, toChatMessage(message, true)));
-    if (!stickToBottom.current) setShowNewPill(true);
-  }, []);
+  const appendIncoming = useCallback(
+    (message: ConversationMessage) => {
+      setMessages((current) => appendUnique(current, toChatMessage(message, true)));
+      if (!stickToBottom.current) setShowNewPill(true);
+      onActivity?.();
+    },
+    [onActivity],
+  );
 
   // Tiempo real: se reutiliza el hook de US-05.02 (reconexión, `resync` y consulta cada 5 s si el
   // canal falla). Los `mensaje.nuevo` de esta conversación se añaden aquí mismo y se devuelve false
@@ -340,7 +345,7 @@ export function ConversationView({ id, embedded = false, onSent }: ConversationV
             : // Misma clave que el provisional: la burbuja no se vuelve a montar.
               current.map((m) => (m.key === key ? { ...toChatMessage(saved, true), key } : m)),
         );
-        onSent?.();
+        onActivity?.();
       })
       .catch((requestError: unknown) => {
         if (requestError instanceof ApiError && requestError.status === 401) {
@@ -505,7 +510,8 @@ export function ConversationView({ id, embedded = false, onSent }: ConversationV
         }}
         onSubmit={handleSubmit}
         error={sendError}
-        autoFocus
+        // Al lado de la lista, el foco se queda en la fila pulsada: no salta al campo sin elegirlo.
+        autoFocus={!embedded}
       />
     </div>
   );
