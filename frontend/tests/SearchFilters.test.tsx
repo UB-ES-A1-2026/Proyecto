@@ -105,10 +105,11 @@ describe('panel de filtros (US-03.02, #118)', () => {
     const router = renderFilters('/buscar?q=taladro');
 
     await screen.findByRole('option', { name: 'Sants' });
-    await user.selectOptions(screen.getByLabelText('Barrio'), 'Sants');
+    // Una distancia sin barrio no se aplica (sigue solo en el panel).
+    await user.selectOptions(screen.getByLabelText('Distancia'), 'Hasta 3 km');
     await act(() => router.navigate('/buscar?q=escalera'));
 
-    expect(screen.getByLabelText('Barrio')).toHaveValue('Sants');
+    expect(screen.getByLabelText('Distancia')).toHaveValue('3');
   });
 
   // Criterio 2
@@ -125,7 +126,7 @@ describe('panel de filtros (US-03.02, #118)', () => {
   });
 
   // Criterios 3 y 4
-  it('aplica varios filtros a la vez en la URL, mantiene la búsqueda y cierra el panel', async () => {
+  it('aplica varios filtros a la vez en la URL, mantiene la búsqueda y deja el panel abierto', async () => {
     const user = userEvent.setup();
     const router = renderFilters('/buscar?q=taladro&page=2');
 
@@ -135,8 +136,8 @@ describe('panel de filtros (US-03.02, #118)', () => {
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Deporte');
     await user.type(screen.getByLabelText('Precio máximo (€/día)'), '7,5');
     await user.selectOptions(screen.getByLabelText('Barrio'), 'Gràcia');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
+    await waitFor(() => expect(currentParams(router).get('neighborhood')).toBe('Gràcia'));
     const params = currentParams(router);
     expect(params.get('q')).toBe('taladro');
     expect(params.get('categoryId')).toBe('c-deporte');
@@ -144,8 +145,49 @@ describe('panel de filtros (US-03.02, #118)', () => {
     expect(params.get('neighborhood')).toBe('Gràcia');
     expect(params.has('maxDistanceKm')).toBe(false);
     expect(params.has('page')).toBe(false);
-    expect(screen.getByRole('form', { name: 'Filtros' })).toHaveAttribute('data-open', 'false');
+    expect(screen.getByRole('form', { name: 'Filtros' })).toHaveAttribute('data-open', 'true');
     expect(screen.getByRole('button', { name: 'Filtros (3)' })).toBeInTheDocument();
+  });
+
+  // Mejora «los filtros se aplican solos»
+  it('ya no tiene botón «Aplicar filtros» y cada desplegable se aplica al cambiarlo', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?q=taladro');
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    await screen.findByRole('option', { name: 'Deporte' });
+
+    expect(screen.queryByRole('button', { name: 'Aplicar filtros' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Deporte');
+
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?q=taladro&categoryId=c-deporte'),
+    );
+  });
+
+  it('el precio máximo espera unos 300 ms tras la última tecla y aplica una sola vez', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?q=taladro');
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    const navigations: string[] = [];
+    router.subscribe((state) => navigations.push(state.location.search));
+
+    await user.type(screen.getByLabelText('Precio máximo (€/día)'), '12,5');
+    expect(router.state.location.search).toBe('?q=taladro');
+
+    await waitFor(() => expect(router.state.location.search).toBe('?q=taladro&maxPrice=12.5'));
+    expect(navigations.filter((search) => search.includes('maxPrice'))).toHaveLength(1);
+    // Lo escrito no cambia al aplicarlo («12,5» no pasa a «12.5» mientras se escribe).
+    expect(screen.getByLabelText('Precio máximo (€/día)')).toHaveValue('12,5');
+  });
+
+  it('Intro en el precio lo aplica sin esperar', async () => {
+    const user = userEvent.setup();
+    const router = renderFilters('/buscar?q=taladro');
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+
+    await user.type(screen.getByLabelText('Precio máximo (€/día)'), '9{Enter}');
+
+    expect(router.state.location.search).toBe('?q=taladro&maxPrice=9');
   });
 
   it('con un precio máximo no válido muestra el error y no cambia la URL', async () => {
@@ -155,16 +197,16 @@ describe('panel de filtros (US-03.02, #118)', () => {
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     const price = screen.getByLabelText('Precio máximo (€/día)');
     await user.type(price, '-5');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
     expect(
-      screen.getByText('El campo "precio máximo" no es correcto, revísalo.'),
+      await screen.findByText('El campo "precio máximo" no es correcto, revísalo.'),
     ).toBeInTheDocument();
     expect(price).toHaveAttribute('aria-invalid', 'true');
     expect(router.state.location.search).toBe('?q=taladro');
 
     await user.type(price, '0');
     expect(price).toHaveAttribute('aria-invalid', 'false');
+    expect(router.state.location.search).toBe('?q=taladro');
   });
 
   it('muestra un chip por filtro activo y la ✕ quita solo ese filtro', async () => {
@@ -215,9 +257,8 @@ describe('panel de filtros (US-03.02, #118)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Filtros' }));
     await user.type(screen.getByLabelText('Precio máximo (€/día)'), 'diez');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'El campo "precio máximo" no es correcto, revísalo.',
     );
   });
@@ -233,8 +274,9 @@ describe('panel de filtros (US-03.02, #118)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Filtros (1)' }));
     expect(screen.getByLabelText('Categoría')).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+    await user.selectOptions(screen.getByLabelText('Barrio'), 'Sants');
 
+    await waitFor(() => expect(currentParams(router).get('neighborhood')).toBe('Sants'));
     expect(currentParams(router).has('categoryId')).toBe(false);
     expect(currentParams(router).get('maxPrice')).toBe('10');
   });
@@ -305,9 +347,10 @@ describe('barrio y distancia (US-03.08, #629)', () => {
 
     await user.selectOptions(screen.getByLabelText('Barrio'), 'Sants');
     await user.selectOptions(screen.getByLabelText('Distancia'), 'Hasta 3 km');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3');
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3'),
+    );
     const chips = within(screen.getByRole('list', { name: 'Filtros activos' }));
     expect(
       chips.getByRole('button', { name: 'Quitar filtro Sants · hasta 3 km' }),
@@ -321,9 +364,8 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await openPanel(user);
 
     await user.selectOptions(screen.getByLabelText('Barrio'), 'Sants');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(router.state.location.search).toBe('?neighborhood=Sants');
+    await waitFor(() => expect(router.state.location.search).toBe('?neighborhood=Sants'));
     expect(screen.getByRole('button', { name: 'Quitar filtro Sants' })).toBeInTheDocument();
   });
 
@@ -334,7 +376,6 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await openPanel(user);
 
     await user.selectOptions(screen.getByLabelText('Distancia'), 'Hasta 3 km');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
     const neighborhood = screen.getByLabelText('Barrio');
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -348,6 +389,11 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await user.selectOptions(neighborhood, 'Gràcia');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(neighborhood).toHaveAttribute('aria-invalid', 'false');
+    await waitFor(() =>
+      expect(router.state.location.search).toBe(
+        '?q=taladro&neighborhood=Gr%C3%A0cia&maxDistanceKm=3',
+      ),
+    );
   });
 
   it('el error desaparece también al volver a «Solo este barrio»', async () => {
@@ -356,7 +402,6 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await openPanel(user);
 
     await user.selectOptions(screen.getByLabelText('Distancia'), 'Hasta 5 km');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Distancia'), 'Solo este barrio');
@@ -406,12 +451,11 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await openPanel(user, 'Filtros (1)');
     expect(screen.getByLabelText('Barrio')).toHaveValue('');
     expect(screen.getByLabelText('Distancia')).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(router.state.location.search).toBe('?q=taladro&maxPrice=10');
+    await waitFor(() => expect(router.state.location.search).toBe('?q=taladro&maxPrice=10'));
   });
 
-  it('«Limpiar filtros» del panel vacía barrio y distancia aunque no se hayan aplicado', async () => {
+  it('«Limpiar filtros» del panel vacía barrio y distancia y los quita de la URL', async () => {
     const user = userEvent.setup();
     const router = renderFilters('/buscar?q=taladro');
     await openPanel(user);
@@ -447,9 +491,8 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     await openPanel(user, 'Filtros (1)');
 
     await user.selectOptions(screen.getByLabelText('Distancia'), 'Solo este barrio');
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(router.state.location.search).toBe('?neighborhood=Sants');
+    await waitFor(() => expect(router.state.location.search).toBe('?neighborhood=Sants'));
     expect(screen.getByRole('button', { name: 'Quitar filtro Sants' })).toBeInTheDocument();
   });
 
@@ -472,9 +515,10 @@ describe('barrio y distancia (US-03.08, #629)', () => {
     expect(await screen.findByText('No se han podido cargar los barrios.')).toBeInTheDocument();
     expect(screen.getByLabelText('Barrio')).toHaveDisplayValue('Sants');
     await user.clear(screen.getByLabelText('Precio máximo (€/día)'));
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
 
-    expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3');
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?neighborhood=Sants&maxDistanceKm=3'),
+    );
   });
 
   it('si no se pueden cargar los barrios, avisa y deja usar el resto de filtros', async () => {

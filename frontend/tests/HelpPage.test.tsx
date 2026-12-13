@@ -106,6 +106,16 @@ describe('página de ayuda (#89)', () => {
     expect(section).toHaveTextContent('«Elige un barrio para filtrar por distancia.»');
   });
 
+  it('«Filtrar los resultados» dice que se aplican solos, sin botón «Aplicar filtros»', () => {
+    renderRoute('/ayuda');
+
+    for (const name of ['Filtrar los resultados', 'Buscar cerca de un barrio']) {
+      const section = screen.getByRole('region', { name });
+      expect(section).toHaveTextContent('se actualizan solos');
+      expect(section).not.toHaveTextContent('Aplicar filtros');
+    }
+  });
+
   it('«Consultar tus solicitudes» nombra todos los estados de «Mis solicitudes»', () => {
     renderRoute('/ayuda');
 
