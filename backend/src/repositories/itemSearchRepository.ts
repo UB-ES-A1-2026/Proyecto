@@ -75,6 +75,23 @@ export function findItemSummaries(ids: string[]) {
   });
 }
 
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Mapa de «Buscar» (US-03.04, #667): cuántos objetos hay de cada barrio con los mismos filtros que
+// la lista, así que la suma es el `total` de searchItems.
+export async function countItemsByNeighborhood(
+  criteria: ItemSearchCriteria,
+): Promise<{ neighborhood: string; count: number }[]> {
+  const groups = await prisma.item.groupBy({
+    by: ['neighborhood'],
+    where: buildWhere(criteria),
+    _count: { _all: true },
+  });
+  return groups.map(({ neighborhood, _count }) => ({
+    neighborhood,
+    count: _count._all,
+  }));
+}
+
 export async function searchItems(
   criteria: ItemSearchCriteria,
   { skip, take }: { skip: number; take: number },

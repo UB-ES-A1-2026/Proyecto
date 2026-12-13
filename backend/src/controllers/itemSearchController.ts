@@ -127,15 +127,22 @@ function assertDistanceHasNeighborhood(
   }
 }
 
+// Los filtros de la búsqueda, con sus validaciones: los comparten la lista y el mapa (US-03.04).
+function readCriteria(query: Record<string, unknown>) {
+  return {
+    text: readText(query.q),
+    categoryId: readCategoryId(query.categoryId),
+    maxPrice: readMaxPrice(query.maxPrice),
+    neighborhood: readNeighborhood(query.neighborhood),
+  };
+}
+
 // GET /api/objetos?q=&categoryId=&maxPrice=&neighborhood=&maxDistanceKm=&page= (US-03.01 #114, US-03.02 #117).
 // Público. Los criterios se combinan con AND. Sin ninguno devuelve todos los objetos
 // publicados, que es lo que necesita «Limpiar filtros».
 export const searchItems: RequestHandler = async (request, response) => {
   const criteria = {
-    text: readText(request.query.q),
-    categoryId: readCategoryId(request.query.categoryId),
-    maxPrice: readMaxPrice(request.query.maxPrice),
-    neighborhood: readNeighborhood(request.query.neighborhood),
+    ...readCriteria(request.query),
     maxDistanceKm: readMaxDistanceKm(request.query.maxDistanceKm),
   };
   assertDistanceHasNeighborhood(criteria.neighborhood, criteria.maxDistanceKm);
@@ -144,4 +151,13 @@ export const searchItems: RequestHandler = async (request, response) => {
   const result = await itemSearchService.searchItems(criteria, page);
 
   response.status(200).json(result);
+};
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// GET /api/objetos/mapa?q=&categoryId=&maxPrice=&neighborhood= (US-03.04, #667). Público, con los
+// mismos filtros y errores que la lista y sin `page`: cuenta todos los objetos que encajan.
+export const getSearchMap: RequestHandler = async (request, response) => {
+  response
+    .status(200)
+    .json(await itemSearchService.getSearchMap(readCriteria(request.query)));
 };
