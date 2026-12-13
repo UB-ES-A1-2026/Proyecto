@@ -13,8 +13,12 @@ export function findUserByEmail(email: string) {
   });
 }
 
+// Bug #741: el nombre de usuario no distingue mayúsculas («Ana» ocupa también «ana»), igual que el
+// índice único sobre lower(nombre_usuario). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export function findUserByUsername(username: string) {
-  return prisma.user.findUnique({ where: { username } });
+  return prisma.user.findFirst({
+    where: { username: { equals: username, mode: 'insensitive' } },
+  });
 }
 
 export function createUser(data: {

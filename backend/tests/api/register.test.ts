@@ -188,6 +188,30 @@ describe('POST /api/auth/register', () => {
     });
   });
 
+  // Bug #741: «Ana» y «ana» eran dos cuentas distintas. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('returns 409 when the username is taken with different case', async () => {
+    await prisma.user.create({
+      data: {
+        username: 'ana',
+        email: 'existing@rentit.test',
+        passwordHash: 'not-used',
+      },
+    });
+
+    const response = await request(app).post('/api/auth/register').send({
+      username: 'Ana',
+      email: 'another@rentit.test',
+      password: '12345678',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: 'Este nombre de usuario ya está en uso.',
+      field: 'username',
+    });
+    expect(await prisma.user.count()).toBe(1);
+  });
+
   it('returns 400 when the body is not valid JSON', async () => {
     const response = await request(app)
       .post('/api/auth/register')
