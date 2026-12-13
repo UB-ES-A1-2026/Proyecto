@@ -564,3 +564,161 @@ describe('franjas de «Entrega por rider» en la ficha (US-02.05, #613)', () => 
     ).toBeInTheDocument();
   });
 });
+
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+// Wireframe: docs/wireframes/US-05.06-franjas-arrendatario (pantallas 5 a 7).
+describe('hora de entrega rechazada al confirmar (US-05.06, #587)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 12, 0));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(SESSION));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const SLOT_UNAVAILABLE = 'Esa hora de entrega no está disponible.';
+
+  // La primera vez el propietario acepta 17:00-19:00; al volver, ya la ha quitado.
+  function mockRiderApi() {
+    let slots = ['17:00-19:00', '19:00-21:00'];
+    let rejectPost = true;
+    const fetchMock = mockFetch((url, init) => {
+      if (url.includes('/reservas/disponibilidad')) return Response.json({ available: true });
+      if (url.includes('/entrega/tarifa')) return Response.json({ distanceKm: 3.2, fee: '5.00' });
+      if (url.includes('/entrega?')) {
+        return Response.json({
+          modes: { home: true, rider: true, pickupPoint: false },
+          pickupPoints: [],
+          slots,
+          asap: false,
+        });
+      }
+      if (url.endsWith('/barrios')) return Response.json(['Gràcia', 'Sants']);
+      if (url.endsWith('/reservas') && init?.method === 'POST') {
+        if (rejectPost) {
+          rejectPost = false;
+          slots = ['19:00-21:00'];
+          return Response.json({ error: SLOT_UNAVAILABLE, field: 'slot' }, { status: 400 });
+        }
+        return Response.json(RESERVATION, { status: 201 });
+      }
+      if (url.endsWith('/usuarios/me/reservas')) return Response.json({ sent: [], received: [] });
+      return Response.json(ITEM);
+    });
+    return fetchMock;
+  }
+
+  async function payAndSend(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText('Número de tarjeta'), '4242424242424242');
+    await user.type(screen.getByLabelText('Caducidad'), '1230');
+    await user.type(screen.getByLabelText('CVC'), '123');
+    await user.click(screen.getByRole('button', { name: 'Confirmar y enviar solicitud' }));
+  }
+
+  it('«Cambiar la entrega» abre el paso «Entrega» con el error en la hora y deja elegir otra', async () => {
+    const fetchMock = mockRiderApi();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/objetos/taladro-1');
+
+    fireEvent.change(await screen.findByLabelText('Fecha de inicio'), {
+      target: { value: '10/11/2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Fecha de fin'), { target: { value: '12/11/2026' } });
+    const request = screen.getByRole('button', { name: 'Solicitar alquiler' });
+    await waitFor(() => expect(request).toBeEnabled());
+    await user.click(request);
+    await user.click(await screen.findByRole('radio', { name: 'Entrega por rider' }));
+    await user.selectOptions(
+      screen.getByLabelText('Hora de entrega (10/11/2026)'),
+      '17:00 – 19:00',
+    );
+    await user.type(screen.getByLabelText('Dirección de entrega'), 'Carrer de Sants, 140');
+    await waitFor(() => expect(screen.getByLabelText('Barrio de entrega')).toBeEnabled());
+    await user.selectOptions(screen.getByLabelText('Barrio de entrega'), 'Sants');
+    await screen.findByText('Entrega por rider: 5,00 €');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    await payAndSend(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(SLOT_UNAVAILABLE);
+    await user.click(within(alert).getByRole('link', { name: 'Cambiar la entrega' }));
+
+    // Vuelve a la ficha, directamente en el paso «Entrega», con lo que había elegido.
+    expect(router.state.location.pathname).toBe('/objetos/taladro-1');
+    expect(router.state.location.search).toBe('?inicio=2026-11-10&fin=2026-11-12');
+    const slot = await screen.findByLabelText('Hora de entrega (10/11/2026)');
+    expect(slot).toHaveValue('');
+    expect(slot).toHaveAccessibleDescription(SLOT_UNAVAILABLE);
+    expect(slot).toHaveFocus();
+    expect(
+      within(slot)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Elige una hora', '19:00 – 21:00']);
+    expect(screen.getByRole('radio', { name: 'Entrega por rider' })).toBeChecked();
+    expect(screen.getByLabelText('Dirección de entrega')).toHaveValue('Carrer de Sants, 140');
+    await waitFor(() => expect(screen.getByLabelText('Barrio de entrega')).toHaveValue('Sants'));
+
+    // Al elegir otra hora el error desaparece y se vuelve a «Confirmar y pagar».
+    await user.selectOptions(slot, '19:00 – 21:00');
+    expect(slot).not.toHaveAccessibleDescription();
+    await screen.findByText('Entrega por rider: 5,00 €');
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    const summary = within(await screen.findByRole('region', { name: 'Tu solicitud' }));
+    expect(summary.getByText('Entrega por rider · 19:00 – 21:00')).toBeInTheDocument();
+    await payAndSend(user);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/mis-solicitudes'));
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(posts.at(-1)?.[1]?.body))).toMatchObject({
+      deliveryMode: 'rider',
+      slot: '19:00-21:00',
+      deliveryAddress: 'Carrer de Sants, 140',
+      deliveryNeighborhood: 'Sants',
+    });
+  });
+
+  it('el error solo sale la primera vez: tras «Volver» a las fechas ya no está', async () => {
+    mockRiderApi();
+    const user = userEvent.setup();
+    renderRoute({
+      pathname: '/objetos/taladro-1',
+      search: '?inicio=2026-11-10&fin=2026-11-12',
+      state: {
+        deliveryDraft: {
+          mode: 'rider',
+          slot: '',
+          address: 'Carrer de Sants, 140',
+          neighborhood: 'Sants',
+          pickupPointId: '',
+        },
+        deliveryErrors: { slot: SLOT_UNAVAILABLE },
+      },
+    });
+
+    const slot = await screen.findByLabelText('Hora de entrega (10/11/2026)');
+    expect(slot).toHaveAccessibleDescription(SLOT_UNAVAILABLE);
+
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    const request = await screen.findByRole('button', { name: 'Solicitar alquiler' });
+    await waitFor(() => expect(request).toBeEnabled());
+    await user.click(request);
+
+    expect(
+      await screen.findByLabelText('Hora de entrega (10/11/2026)'),
+    ).not.toHaveAccessibleDescription();
+  });
+
+  it('con fechas que ya han pasado no abre el paso «Entrega»', async () => {
+    mockRiderApi();
+    renderRoute({
+      pathname: '/objetos/taladro-1',
+      search: '?inicio=2026-11-01&fin=2026-11-02',
+      state: { deliveryErrors: { slot: SLOT_UNAVAILABLE } },
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Elige las fechas' })).toBeInTheDocument();
+    expect(screen.queryByText(SLOT_UNAVAILABLE)).not.toBeInTheDocument();
+  });
+});

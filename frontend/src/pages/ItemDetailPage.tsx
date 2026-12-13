@@ -13,7 +13,12 @@ import { categoryIcon } from '../utils/categoryIcons';
 import { formatRiderSlots } from '../utils/delivery';
 import { formatPrice } from '../utils/rental';
 import { isRiderSession } from '../utils/rider';
-import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
+import {
+  deliveryDraftFrom,
+  deliveryErrorsFrom,
+  rentalDatesFrom,
+  rentalDatesSearch,
+} from '../utils/rentalDates';
 
 type ItemDetailState =
   | { requestKey: string; status: 'success'; item: ItemDetail }
@@ -101,6 +106,8 @@ function RentalAction({ item }: { item: ItemDetail }) {
   // entrega de quien alquila).
   const location = useLocation();
   const initialDraft = deliveryDraftFrom(location.state);
+  // US-05.06 (#587): con «Cambiar la entrega» desde «Confirmar y pagar», el error de la API.
+  const initialDeliveryErrors = deliveryErrorsFrom(location.state);
 
   const goToLogin = useCallback(() => {
     navigate('/login', { state: { from: itemPath } });
@@ -147,6 +154,7 @@ function RentalAction({ item }: { item: ItemDetail }) {
       }}
       initialDates={initialDates ?? undefined}
       initialDraft={initialDraft}
+      initialDeliveryErrors={initialDeliveryErrors}
       // Las fechas se guardan en la dirección de la ficha y la entrega en el historial, para que
       // «Atrás» desde la página de pago vuelva con ellas, y se abre «Confirmar y pagar» (US-07.01).
       onContinue={({ delivery, draft, ...dates }) => {

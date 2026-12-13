@@ -1,6 +1,11 @@
 // Generado con asistencia de IA (Claude)
 import type { RentalDates } from '../components/RentalRequest';
-import type { DeliveryDraft, DeliverySelection } from './deliveryDraft';
+import {
+  isDeliveryErrorField,
+  type DeliveryDraft,
+  type DeliveryErrors,
+  type DeliverySelection,
+} from './deliveryDraft';
 
 // Las fechas elegidas viajan en la dirección (`?inicio=2026-12-05&fin=2026-12-06`) entre la ficha y
 // la página «Confirmar y pagar» (US-07.01): recargar o volver atrás no las pierde.
@@ -43,4 +48,18 @@ export function deliveryDraftFrom(state: unknown): DeliveryDraft | undefined {
   return typeof deliveryDraft === 'object' && deliveryDraft !== null
     ? (deliveryDraft as DeliveryDraft)
     : undefined;
+}
+
+// US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+// El error de la entrega con el que «Confirmar y pagar» vuelve a la ficha («Cambiar la entrega»):
+// la ficha abre el paso «Entrega» con el error debajo de su campo.
+export function deliveryErrorsFrom(state: unknown): DeliveryErrors | undefined {
+  if (typeof state !== 'object' || state === null || !('deliveryErrors' in state)) return undefined;
+  const { deliveryErrors } = state as { deliveryErrors: unknown };
+  if (typeof deliveryErrors !== 'object' || deliveryErrors === null) return undefined;
+  const errors: DeliveryErrors = {};
+  for (const [field, message] of Object.entries(deliveryErrors)) {
+    if (isDeliveryErrorField(field) && typeof message === 'string') errors[field] = message;
+  }
+  return Object.keys(errors).length > 0 ? errors : undefined;
 }
