@@ -197,7 +197,14 @@ test.describe('US-03.08 Filtrar los objetos por distancia a un barrio', () => {
     page,
     request,
   }) => {
-    expect((await searchFromApi(request, 'El Raval', 3)).total).toBe(0);
+    // Con un precio máximo que no cumple nada, no depende de lo que publiquen otros specs.
+    const params = new URLSearchParams({
+      neighborhood: 'El Raval',
+      maxDistanceKm: '3',
+      maxPrice: '0.01',
+    });
+    expect((await (await request.get(`${API_URL}/objetos?${params}`)).json()).total).toBe(0);
+    await page.getByLabel('Precio máximo (€/día)').fill('0.01');
 
     await filterBy(page, 'El Raval', 'Hasta 3 km');
 
