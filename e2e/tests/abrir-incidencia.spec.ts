@@ -366,6 +366,8 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
 
       await expect(dialog).toHaveCount(0);
       await expect(received.getByRole('status')).toContainText('Incidencia abierta · Daño');
+      // La tarjeta lleva la etiqueta «Incidencia abierta» (mejora #713)
+      await expect(received.getByText('Incidencia abierta', { exact: true })).toBeVisible();
       await expect(received.getByRole('status')).toContainText('Fianza: Retenida');
       await expect(received.getByRole('button', { name: 'Abrir incidencia' })).toHaveCount(0);
 
