@@ -91,11 +91,19 @@
   color: var(--color-text-muted);
 }
 
-/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
-.public-profile-header .public-profile-edit {
-  align-self: flex-start;
-  width: auto;
+/* «Editar perfil» y «Mis favoritos» (US-02.07), uno junto al otro.
+   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */
+.public-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
   margin-top: var(--space-md);
+}
+
+/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
+.public-profile-header .public-profile-edit,
+.public-profile-header .public-profile-favorites {
+  width: auto;
 }
 
 /* Lo que solo ve su dueño: aviso, correo, publicar y cerrar sesión */
@@ -266,8 +274,8 @@
     font-size: 1.75rem;
   }
 
-  .public-profile-header .public-profile-edit {
-    align-self: center;
+  .public-profile-actions {
+    justify-content: center;
   }
 
   .public-profile-skeleton-text {

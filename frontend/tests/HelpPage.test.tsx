@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'filtrar', title: 'Filtrar los resultados' },
   { id: 'ver-objeto', title: 'Ver la ficha de un objeto' },
   { id: 'favoritos', title: 'Guardar un objeto en favoritos' },
+  { id: 'mis-favoritos', title: 'Ver tus favoritos' },
   { id: 'solicitar', title: 'Solicitar un alquiler' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },

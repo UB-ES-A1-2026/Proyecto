@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-02.07 Ver mis objetos favoritos · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* El mismo corazón que en US-02.06, con los grises del wireframe. */
+      .wf-tarjeta-objeto { position: relative; padding: 12px; }
+      .wf-tarjeta-objeto .wf-imagen { min-height: 100px; }
+      .wf-tarjeta-objeto .wf-texto { margin: 6px 0 0; }
+      .wf-corazon { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid var(--tinta); border-radius: 50%; background: var(--pantalla); font-size: 16px; line-height: 1; }
+      .wf-corazon.wf-guardado { background: var(--tinta); color: var(--pantalla); }
+      .wf-corazon-ficha { position: static; flex: none; }
+      .wf-avatar { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--relleno); border: 1.5px solid var(--gris); font-size: 22px; font-weight: bold; }
+      .wf-perfil { display: flex; gap: 18px; align-items: flex-start; }
+      .wf-perfil .wf-texto { margin: 4px 0; }
+      .wf-perfil-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      /* En el móvil, dos columnas, como la portada. */
+      .wf-movil .wf-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .wf-movil .wf-tarjeta-objeto { padding: 8px; }
+      .wf-movil .wf-tarjeta-objeto .wf-imagen { min-height: 70px; }
+      .wf-movil .wf-corazon { top: 12px; right: 12px; width: 24px; height: 24px; font-size: 13px; }
+      .wf-vacio { padding: 28px 16px; text-align: center; color: var(--gris); }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-02.07 Ver mis objetos favoritos</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>ver todos los objetos que he guardado</strong> para
+        <strong>volver a ellos y alquilarlos cuando me haga falta</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #588 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">Guardar un favorito es otra historia (US-02.06, #55), con su propio wireframe y el mismo corazón.</p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: su propio perfil <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/:id">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta wf-perfil">
+              <span class="wf-avatar">B</span>
+              <div>
+                <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+                <h3 class="wf-h1">bruno</h3>
+                <p class="wf-texto">Miembro desde noviembre de 2026</p>
+                <p class="wf-texto">bruno@rentit.test · solo lo ves tú</p>
+                <p class="wf-texto">★ Valoración media: 4,5 de 5 · 2 valoraciones</p>
+                <div class="wf-perfil-botones">
+                  <span class="wf-boton wf-secundario">Editar perfil</span>
+                  <span class="wf-boton wf-secundario">♥ Mis favoritos</span><span class="wf-marca">1</span>
+                </div>
+              </div>
+            </div>
+            <p></p>
+            <h4>Objetos publicados</h4>
+            <div class="wf-caja">Sus objetos, como hasta ahora (US-01.4)</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <span class="wf-avatar">B</span>
+              <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+              <h3 class="wf-h1">bruno</h3>
+              <p class="wf-texto">Miembro desde noviembre de 2026</p>
+              <div class="wf-perfil-botones">
+                <span class="wf-boton wf-secundario">Editar perfil</span>
+                <span class="wf-boton wf-secundario">♥ Mis favoritos</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: el enlace «Mis favoritos» va junto a «Editar perfil», solo en el perfil propio. No va en la
+          cabecera porque la barra del móvil ya tiene cinco enlaces. No sale en el perfil de otra persona ni en las
+          cuentas de rider.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Mis favoritos»</p>
+
+    <section class="wf-pantalla" data-captura="2-lista">
+      <h2><span class="wf-paso">2</span>«Mis favoritos» <code>/favoritos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/favoritos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis favoritos</h3>
+            <p class="wf-texto">Los objetos que has guardado, del último al primero. <span class="wf-marca">1</span></p>
+            <div class="wf-rejilla">
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> <span class="wf-marca">2</span></p>
+                <p class="wf-texto">6,00 € / día</p>
+                <p class="wf-texto">Gràcia · Bricolaje</p>
+              </div>
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Cortacésped eléctrico</strong></p>
+                <p class="wf-texto">12,00 € / día</p>
+                <p class="wf-texto">Sants · Jardín</p>
+              </div>
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Tienda de campaña 4 plazas</strong> <span class="wf-chip">Pausado</span> <span class="wf-marca">3</span></p>
+                <p class="wf-texto">9,00 € / día</p>
+                <p class="wf-texto">Horta · Deporte</p>
+                <p class="wf-ayuda">Ahora no se puede alquilar.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis favoritos</h3>
+            <p class="wf-texto">Los objetos que has guardado, del último al primero.</p>
+            <div class="wf-rejilla">
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong></p>
+                <p class="wf-texto">6,00 € / día</p>
+                <p class="wf-texto">Gràcia · Bricolaje</p>
+              </div>
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Cortacésped eléctrico</strong></p>
+                <p class="wf-texto">12,00 € / día</p>
+                <p class="wf-texto">Sants · Jardín</p>
+              </div>
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Tienda de campaña 4 plazas</strong></p>
+                <p class="wf-texto"><span class="wf-chip">Pausado</span></p>
+                <p class="wf-texto">9,00 € / día</p>
+                <p class="wf-ayuda">Ahora no se puede alquilar.</p>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: la misma tarjeta que la portada, ordenadas del último guardado al primero. Solo para quien tiene
+          sesión: sin sesión pasa por «Iniciar sesión» y vuelve aquí. Las cuentas de rider no tienen esta página. Mientras
+          carga, la cuadrícula de tarjetas vacías de la portada.
+        </li>
+        <li>Criterio 2: al pulsar la tarjeta se abre la ficha del objeto. El corazón no lleva a la ficha: quita el favorito.</li>
+        <li>
+          Criterio 4: los objetos pausados salen con la etiqueta «Pausado» y «Ahora no se puede alquilar.». Se pueden
+          quitar, pero su tarjeta no lleva a la ficha: mientras está pausado, la ficha solo la ve su dueño (a los demás la
+          API responde «No hemos encontrado este objeto.»). Los retirados no salen.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en el corazón del «Cortacésped eléctrico»</p>
+
+    <section class="wf-pantalla" data-captura="3-quitado">
+      <h2><span class="wf-paso">3</span>Quitado: desaparece de la lista <code>/favoritos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/favoritos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis favoritos</h3>
+            <p class="wf-texto">Los objetos que has guardado, del último al primero.</p>
+            <div class="wf-rejilla">
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong></p>
+                <p class="wf-texto">6,00 € / día</p>
+                <p class="wf-texto">Gràcia · Bricolaje</p>
+              </div>
+              <div class="wf-tarjeta wf-tarjeta-objeto">
+                <div class="wf-imagen"></div>
+                <span class="wf-corazon wf-guardado" title="Quitar de favoritos">♥</span>
+                <p class="wf-texto"><strong>Tienda de campaña 4 plazas</strong> <span class="wf-chip">Pausado</span></p>
+                <p class="wf-texto">9,00 € / día</p>
+                <p class="wf-texto">Horta · Deporte</p>
+                <p class="wf-ayuda">Ahora no se puede alquilar.</p>
+              </div>
+            </div>
+            <p class="wf-ayuda">Se ha quitado «Cortacésped eléctrico» de tus favoritos. <span class="wf-marca">1</span></p>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 3: la tarjeta desaparece al momento, sin recargar. El texto «Se ha quitado “{objeto}” de tus
+          favoritos.» no se ve en pantalla: lo lee el lector de pantalla, porque el foco no puede quedarse en una tarjeta
+          que ya no existe (pasa al título «Mis favoritos», sin mover la página). Si falla: «No se ha podido guardar. Inténtalo de nuevo.» y la
+          tarjeta vuelve, como en US-02.06.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si no tiene ningún favorito</p>
+
+    <section class="wf-pantalla" data-captura="4-vacia">
+      <h2><span class="wf-paso">4</span>Sin favoritos <code>/favoritos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/favoritos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis favoritos</h3>
+            <div class="wf-tarjeta wf-vacio">
+              <p class="wf-texto">♡</p>
+              <p class="wf-texto">Todavía no tienes favoritos. Pulsa el corazón de un objeto para guardarlo aquí. <span class="wf-marca">1</span></p>
+              <span class="wf-boton wf-secundario">Buscar objetos</span> <span class="wf-marca">2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 4: el aviso, con el texto de la historia. También sale al quitar el último favorito de la lista.</li>
+        <li>Propuesta (no está en la historia): «Buscar objetos» lleva a <code>/buscar</code>.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si no se puede cargar la lista</p>
+
+    <section class="wf-pantalla" data-captura="5-error">
+      <h2><span class="wf-paso">5</span>No se ha podido cargar <code>/favoritos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/favoritos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis favoritos</h3>
+            <div class="wf-aviso">
+              ⚠ No hemos podido cargar tus favoritos. Inténtalo de nuevo más tarde. <span class="wf-marca">1</span>
+            </div>
+            <span class="wf-boton wf-secundario">Reintentar</span> <span class="wf-marca">2</span>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Propuesta (no está en la historia): el mismo aviso que «Mis solicitudes». Sin conexión, el aviso de siempre de la
+          web. Si la sesión ha caducado, se cierra y pasa por «Iniciar sesión».
+        </li>
+        <li>«Reintentar» vuelve a pedir la lista sin recargar la página.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Desde la lista (paso 2): clic en una tarjeta</p>
+
+    <section class="wf-pantalla" data-captura="6-destino">
+      <h2><span class="wf-paso">6</span>Destino: la ficha del objeto <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/:id">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-fila">
+              <h3 class="wf-h1">Taladro percutor Bosch</h3>
+              <span class="wf-corazon wf-corazon-ficha wf-guardado" title="Quitar de favoritos">♥</span><span class="wf-marca">1</span>
+            </div>
+            <div class="wf-columnas">
+              <div>
+                <div class="wf-imagen"></div>
+                <h4>Descripción</h4>
+                <div class="wf-lineas"><span></span><span></span></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>6,00 €</strong> / día <span class="wf-chip">Disponible</span></p>
+                <div class="wf-caja">Fechas y calendario (US-04.01)</div>
+                <p class="wf-texto"></p>
+                <span class="wf-boton wf-desactivado wf-ancho">Solicitar alquiler</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La ficha de siempre, con el corazón ya relleno (US-02.06). Desde aquí se puede pedir el alquiler.</li>
+      </ol>
+    </section>
+  </body>
+</html>

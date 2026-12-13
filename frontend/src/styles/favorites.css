@@ -63,3 +63,40 @@
 .favorite-error {
   margin-bottom: var(--space-md);
 }
+
+/* «Mis favoritos» (US-02.07, #588): la cuadrícula de la portada. Un pausado sale con «Pausado» y
+   atenuado, sin enlace a la ficha.
+   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */
+.my-favorites .page-title:focus {
+  outline: none;
+}
+
+.my-favorites > .favorite-error {
+  margin-bottom: var(--space-md);
+}
+
+.my-favorites-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+
+.my-favorites-error .button-secondary,
+.my-favorites .my-favorites-search {
+  width: auto;
+}
+
+.item-card-status {
+  margin: 0;
+}
+
+.item-card-paused .item-card-media {
+  opacity: 0.6;
+}
+
+.item-card-paused-hint {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
