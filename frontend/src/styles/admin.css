@@ -221,9 +221,9 @@
   text-transform: uppercase;
 }
 
-/* Cifras del resumen. En el ordenador, tres columnas fijas: las tres de siempre arriba y las de
-   alquileres (US-11.02) debajo. Con menos ancho, tantas como quepan sin que un importe largo
-   («1284,50 €») se salga de su tarjeta: dos en tablet y una en el móvil (US-11.05).
+/* Cifras del resumen. En el ordenador (desde 1024 px), tres columnas: las tres de siempre arriba y
+   las de alquileres (US-11.02) debajo. Dos en tablet y una en el móvil (US-11.05). Cada cifra encoge
+   con el ancho de su tarjeta (.admin-metric-value) para que un importe largo («123.456,78 €») quepa.
    Generado con asistencia de IA (Claude) – pendiente de revisar por Kai */
 .admin-metrics {
   display: grid;
@@ -232,9 +232,15 @@
   margin-bottom: var(--space-lg);
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1023px) {
   .admin-metrics {
-    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-metrics {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -245,6 +251,8 @@
 }
 
 .admin-metric.card {
+  /* La cifra se mide con el ancho de la tarjeta (cqi). */
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -292,7 +300,8 @@
 }
 
 .admin-metric-value {
-  font-size: 2.5rem;
+  /* Hasta 2,5rem, como siempre (en el móvil no cambia); en tarjetas estrechas, más pequeña. */
+  font-size: clamp(1.25rem, 15cqi, 2.5rem);
   font-weight: var(--font-weight-bold);
   line-height: 1.1;
   letter-spacing: -0.03em;

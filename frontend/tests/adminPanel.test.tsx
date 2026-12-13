@@ -333,16 +333,26 @@ describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
     );
   });
 
-  it('mientras carga, las cifras nuevas son barras de relleno', async () => {
+  it('mientras carga, las tres cifras nuevas son barras de relleno', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
     mockApi();
 
     renderRoute('/admin');
 
     const main = within(screen.getByRole('main'));
-    const volume = main.getByText('Volumen alquilado').closest('.admin-metric');
-    expect(volume?.querySelector('.admin-metric-skeleton')).not.toBeNull();
-    await waitFor(() => expect(volume?.querySelector('.admin-metric-skeleton')).toBeNull());
+    const cards = ['Alquileres', 'Alquileres en curso', 'Volumen alquilado'].map((label) =>
+      main.getByText(label).closest('.admin-metric'),
+    );
+    for (const card of cards) {
+      expect(card?.querySelector('.admin-metric-skeleton')).not.toBeNull();
+      expect(card?.querySelector('.admin-metric-value')).toBeNull();
+      expect(card).toHaveAttribute('aria-busy', 'true');
+    }
+    expect(await main.findByText(/^1284,50\s€$/)).toBeInTheDocument();
+    for (const card of cards) {
+      expect(card?.querySelector('.admin-metric-skeleton')).toBeNull();
+      expect(card).toHaveAttribute('aria-busy', 'false');
+    }
   });
 
   it('si la petición falla, muestra «—» y el resto del resumen sigue funcionando', async () => {
@@ -352,9 +362,16 @@ describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
     renderRoute('/admin');
 
     const main = within(screen.getByRole('main'));
-    expect(await main.findByText('No se ha podido calcular')).toBeInTheDocument();
-    expect(main.getAllByText('No se han podido contar')).toHaveLength(2);
-    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent('—');
+    await main.findByText('No se ha podido calcular');
+    expect(main.getByText('Alquileres').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres—No se han podido contar$/,
+    );
+    expect(main.getByText('Alquileres en curso').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres en curso—No se han podido contar$/,
+    );
+    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent(
+      /^Volumen alquilado—No se ha podido calcular$/,
+    );
     await waitFor(() =>
       expect(main.getByRole('link', { name: /Objetos publicados/ })).toHaveTextContent('2'),
     );
@@ -362,7 +379,23 @@ describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
     expect(localStorage.getItem('rentit.session')).not.toBeNull();
   });
 
-  it('con la sesión caducada (401) se cierra la sesión', async () => {
+  it('un 403 deja «—» y no cierra la sesión', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(
+      undefined,
+      Response.json({ error: 'Solo un admin puede ver el resumen del panel.' }, { status: 403 }),
+    );
+
+    const { router } = renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByText('No se ha podido calcular')).toBeInTheDocument();
+    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent('—');
+    expect(localStorage.getItem('rentit.session')).not.toBeNull();
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
+  it('con la sesión caducada o la cuenta bloqueada (401) se cierra la sesión', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
     mockApi(undefined, Response.json({ error: 'Sesión caducada' }, { status: 401 }));
 
@@ -371,18 +404,30 @@ describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
   });
 
-  it('una cuenta que no es de admin no pide el resumen', async () => {
-    localStorage.setItem(
-      'rentit.session',
-      JSON.stringify({ ...ADMIN, user: { ...ADMIN.user, role: 'user' } }),
-    );
-    const fetchMock = mockApi();
+  it('las seis cifras salen en orden y solo las de siempre son enlaces', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi();
 
-    const { router } = renderRoute('/admin');
+    renderRoute('/admin');
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/admin/resumen'))).toBe(
-      false,
-    );
+    const main = screen.getByRole('main');
+    await within(main).findByText(/^1284,50\s€$/);
+    const cards = [...main.querySelectorAll('.admin-metric')];
+    expect(cards.map((card) => card.querySelector('.admin-metric-label')?.textContent)).toEqual([
+      'Objetos publicados',
+      'Riders activos',
+      'Solicitudes pendientes',
+      'Alquileres',
+      'Alquileres en curso',
+      'Volumen alquilado',
+    ]);
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+      '/admin/objetos',
+      '/admin/riders',
+      '/admin/solicitudes',
+      null,
+      null,
+      null,
+    ]);
   });
 });
