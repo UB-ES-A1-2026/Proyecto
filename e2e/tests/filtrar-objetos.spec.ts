@@ -112,7 +112,8 @@ test.describe('US-03.02 Filtrar objetos', () => {
     await page.goto('/buscar');
     const filters = filtersPanel(page);
 
-    await filters.getByLabel('Barrio').fill('sant andreu');
+    // Desde US-03.08 (#631) la API compara el barrio exacto, con su nombre de la lista.
+    await filters.getByLabel('Barrio').fill('Sant Andreu');
     await applyFilters(page);
 
     await expect(cards(page)).toHaveCount(4);
