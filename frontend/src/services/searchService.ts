@@ -77,6 +77,7 @@ export function searchMap(params: Omit<SearchParams, 'page'>): Promise<MapRespon
     ['categoryId', params.categoryId],
     ['maxPrice', params.maxPrice],
     ['neighborhood', params.neighborhood],
+    ['maxDistanceKm', params.maxDistanceKm],
   ]);
   return apiRequest<MapResponse>(`/objetos/mapa${query}`);
 }
