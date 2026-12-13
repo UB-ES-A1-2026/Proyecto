@@ -274,7 +274,9 @@ test.describe('US-05.01 Elegir modo y hora de entrega', () => {
     await login(page, BRUNO);
 
     await openDeliveryStep(page, cortacespedPath, requestDate());
-    await expect(page.getByRole('radio', { name: 'Recoger en casa del propietario' })).toBeVisible();
+    await expect(
+      page.getByRole('radio', { name: 'Recoger en casa del propietario' }),
+    ).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Entrega por rider' })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Punto de recogida' })).toHaveCount(0);
     await expect(page.getByRole('radio')).toHaveCount(1);
@@ -348,7 +350,6 @@ test.describe('US-05.01 Elegir modo y hora de entrega', () => {
     await page.getByRole('radio', { name: 'Entrega por rider' }).check();
 
     const slot = page.getByLabel(/Hora de entrega/);
-    await expect(slot.getByRole('option', { name: 'Lo antes posible' })).toBeAttached();
     const slotLabels = await slot.getByRole('option').allTextContents();
     const hasTwoHourSlot = slotLabels.some((label) => {
       const match = /^(\d{2}):(\d{2})\s*[–-]\s*(\d{2}):(\d{2})$/.exec(label.trim());
@@ -367,7 +368,8 @@ test.describe('US-05.01 Elegir modo y hora de entrega', () => {
       page.getByText('El campo "barrio de entrega" no es correcto, revísalo.', { exact: true }),
     ).toBeVisible();
 
-    await slot.selectOption({ label: 'Lo antes posible' });
+    // Otro día no hay «Lo antes posible» (US-05.06): se elige una franja.
+    await slot.selectOption({ label: '09:00 – 11:00' });
     await page.getByLabel('Dirección de entrega').fill('Carrer de Prova, 1');
     await page.getByLabel('Barrio de entrega').selectOption({ label: 'Gràcia' });
     await expect(page.locator('.rental-delivery-price')).toContainText(
@@ -392,15 +394,13 @@ test.describe('US-05.01 Elegir modo y hora de entrega', () => {
     const card = reservationCard(page, 'Enviadas', SILLA, startDate);
     await card.getByRole('button').click();
     const detail = card.locator('.reservation-card-detail');
-    const deliveryLine = detail.getByText(
-      /^Entrega por rider · Lo antes posible · ([\d.,]+)\s*€$/,
-    );
+    const deliveryLine = detail.getByText(/^Entrega por rider · 09:00 – 11:00 · ([\d.,]+)\s*€$/);
     await expect(deliveryLine).toBeVisible();
     expect(priceCents(await deliveryLine.innerText(), /([\d.,]+)\s*€/)).toBe(feeCents);
     const amountLine = detail.getByText(/^Alquiler:/);
-    await expect(
-      amountLine,
-    ).toHaveText(/^Alquiler:\s*[\d.,]+\s*€ · Entrega:\s*[\d.,]+\s*€ · Total:\s*[\d.,]+\s*€$/);
+    await expect(amountLine).toHaveText(
+      /^Alquiler:\s*[\d.,]+\s*€ · Entrega:\s*[\d.,]+\s*€ · Total:\s*[\d.,]+\s*€$/,
+    );
     const cardAmounts = await amountLine.innerText();
     expect(priceCents(cardAmounts, /Alquiler:\s*([\d.,]+)\s*€/)).toBe(rentalCents);
     expect(priceCents(cardAmounts, /Entrega:\s*([\d.,]+)\s*€/)).toBe(feeCents);
