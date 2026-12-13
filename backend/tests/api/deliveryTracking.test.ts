@@ -198,6 +198,63 @@ describe('GET /api/entregas/:id', () => {
     },
   );
 
+  // Bug #735: la dirección del propietario solo con la reserva pagada, como en «Mis solicitudes»,
+  // y el estado de la reserva siempre uno de los que conoce el frontend.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each(['pending', 'accepted', 'rejected', 'expired'] as const)(
+    'returns 409 without the address while the reservation is %s',
+    async (status) => {
+      const { reservation, renterToken, ownerToken } = await setUp('home');
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status },
+      });
+
+      for (const token of [renterToken, ownerToken]) {
+        const response = await track(reservation.id, token);
+
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual({
+          error: 'La entrega empieza cuando la reserva está pagada.',
+        });
+      }
+    },
+  );
+
+  it.each(['in_progress', 'finished'] as const)(
+    'still tells the renter the address with the reservation %s',
+    async (status) => {
+      const { reservation, renterToken } = await setUp('home');
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status },
+      });
+
+      const response = await track(reservation.id, renterToken);
+
+      expect(response.status).toBe(200);
+      expect(response.body.reservationStatus).toBe(status);
+      expect(response.body.pickupAddress).toBe('Carrer de Prova, 1');
+    },
+  );
+
+  it.each(['home', 'pickup_point'] as const)(
+    'with a cancelled reservation and %s delivery, the renter no longer sees the address',
+    async (mode) => {
+      const { reservation, renterToken } = await setUp(mode);
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status: 'cancelled' },
+      });
+
+      const response = await track(reservation.id, renterToken);
+
+      expect(response.status).toBe(200);
+      expect(response.body.reservationStatus).toBe('cancelled');
+      expect(response.body.pickupAddress).toBeNull();
+    },
+  );
+
   it('returns 401 without a session', async () => {
     const { reservation } = await setUp();
 
