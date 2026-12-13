@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatDistance } from '../services/deliveryService';
 import type { SearchItem } from '../services/searchService';
@@ -28,13 +29,25 @@ type ItemCardProps = {
   headingLevel?: 'h2' | 'h3';
   // Sin corazón en los objetos propios (US-02.06): en el perfil propio son todos suyos.
   favorite?: boolean;
+  // «Mis favoritos» (US-02.07) pone su propio corazón, que quita el objeto de la lista.
+  heart?: ReactNode;
+  // Pausado (US-02.07): sale con «Pausado» y sin enlace, porque su ficha solo la ve su dueño.
+  paused?: boolean;
 };
 
 // Tarjeta de objeto del inicio y de la búsqueda. El enlace está en el título y se estira por CSS
 // a toda la tarjeta, para que su nombre accesible siga siendo solo el título del objeto.
-export function ItemCard({ item, headingLevel: Heading = 'h2', favorite = true }: ItemCardProps) {
+export function ItemCard({
+  item,
+  headingLevel: Heading = 'h2',
+  favorite = true,
+  heart,
+  paused = false,
+}: ItemCardProps) {
   return (
-    <li className="search-result-card card card-hover item-card">
+    <li
+      className={`search-result-card card item-card ${paused ? 'item-card-paused' : 'card-hover'}`}
+    >
       <div className="item-card-media">
         {item.photo ? (
           <img src={item.photo} alt={item.title} loading="lazy" />
@@ -44,13 +57,25 @@ export function ItemCard({ item, headingLevel: Heading = 'h2', favorite = true }
           </div>
         )}
       </div>
-      {favorite && <FavoriteButton itemId={item.id} className="item-card-favorite" />}
+      {heart ?? (favorite && <FavoriteButton itemId={item.id} className="item-card-favorite" />)}
       <div className="item-card-body">
         <Heading className="item-card-title">
-          <Link to={`/objetos/${item.id}`} className="item-card-link">
-            {item.title}
-          </Link>
+          {paused ? (
+            item.title
+          ) : (
+            <Link to={`/objetos/${item.id}`} className="item-card-link">
+              {item.title}
+            </Link>
+          )}
         </Heading>
+        {paused && (
+          <p className="item-card-status">
+            <span className="badge badge-warning">
+              <Icon name="pause" />
+              Pausado
+            </span>
+          </p>
+        )}
         <p className="item-card-price">{priceFormatter.format(Number(item.dailyPrice))} / día</p>
         {typeof item.distanceKm === 'number' ? (
           // Con distancia, la categoría baja a otra línea para que quepa.
@@ -71,6 +96,7 @@ export function ItemCard({ item, headingLevel: Heading = 'h2', favorite = true }
             </span>
           </p>
         )}
+        {paused && <p className="item-card-paused-hint">Ahora no se puede alquilar.</p>}
       </div>
     </li>
   );

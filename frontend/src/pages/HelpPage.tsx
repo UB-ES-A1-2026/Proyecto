@@ -154,6 +154,17 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Tus favoritos solo los ves tú. En tus propios objetos no sale el corazón.',
   },
+  // «Ver tus favoritos» (US-02.07, #588). Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+  {
+    id: 'mis-favoritos',
+    title: 'Ver tus favoritos',
+    steps: [
+      'Con la sesión iniciada, pulsa «Mi perfil» en la cabecera y después «Mis favoritos».',
+      'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
+      'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
+    ],
+    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su dueño los reanude. Los retirados ya no salen.',
+  },
   {
     id: 'solicitar',
     title: 'Solicitar un alquiler',
