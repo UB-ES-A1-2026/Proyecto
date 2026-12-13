@@ -89,8 +89,8 @@ export function SearchFilters({ serverError = null }: SearchFiltersProps) {
   }, [unknownNeighborhood, setSearchParams]);
 
   function applyFilters(next: Filters) {
-    setSearchParams(writeFilters(searchParams, next));
-    setOpen(false);
+    // Se aplica solo al cambiar un filtro: el panel se queda abierto para seguir cambiándolos.
+    setSearchParams((current) => writeFilters(current, next));
   }
 
   function clearFilters() {

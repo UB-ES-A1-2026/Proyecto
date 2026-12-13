@@ -27,10 +27,6 @@ function activeFilterChips(page: Page) {
     .getByRole('button', { name: /^Quitar filtro/ });
 }
 
-async function applyFilters(page: Page) {
-  await page.getByRole('button', { name: 'Aplicar filtros' }).click();
-}
-
 function cards(page: Page) {
   return page.locator('.search-result-card');
 }
@@ -74,7 +70,6 @@ test.describe('US-03.02 Filtrar objetos', () => {
     const filters = filtersPanel(page);
 
     await filters.getByLabel('Categoría').selectOption({ label: 'Deporte' });
-    await applyFilters(page);
 
     await expect(page).toHaveURL(/categoryId=[0-9a-f-]{36}/);
     expect(await resultTitles(page)).toEqual([
@@ -93,8 +88,8 @@ test.describe('US-03.02 Filtrar objetos', () => {
     await page.goto('/buscar');
     const filters = filtersPanel(page);
 
+    // El precio se aplica solo, unos 300 ms después de dejar de escribir
     await filters.getByLabel(PRICE_LABEL).fill('4');
-    await applyFilters(page);
 
     await expect(page).toHaveURL(/maxPrice=4/);
     expect(await resultTitles(page)).toEqual([
@@ -114,7 +109,6 @@ test.describe('US-03.02 Filtrar objetos', () => {
 
     // Desde US-03.08 el barrio se elige de la lista y la API lo compara exacto.
     await filters.getByLabel('Barrio').selectOption({ label: 'Sant Andreu' });
-    await applyFilters(page);
 
     await expect(cards(page)).toHaveCount(4);
     for (const card of await cards(page).all()) {
@@ -129,7 +123,6 @@ test.describe('US-03.02 Filtrar objetos', () => {
 
     await filters.getByLabel('Categoría').selectOption({ label: 'Deporte' });
     await filters.getByLabel(PRICE_LABEL).fill('10');
-    await applyFilters(page);
 
     await expect(activeFilterChips(page)).toHaveCount(2);
     await expect(cards(page)).toHaveCount(1);
@@ -155,7 +148,6 @@ test.describe('US-03.02 Filtrar objetos', () => {
     await page.goto('/buscar?q=taladro');
     const filters = filtersPanel(page);
     await filters.getByLabel(PRICE_LABEL).fill('2');
-    await applyFilters(page);
     await expect(page.getByText('No hay objetos que cumplan estos filtros.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Limpiar filtros' }).last().click();
@@ -186,7 +178,6 @@ test.describe('US-03.02 Filtrar objetos', () => {
     const filters = filtersPanel(page);
 
     await filters.getByLabel(PRICE_LABEL).fill('-5');
-    await applyFilters(page);
 
     await expect(filters.getByRole('alert')).toHaveText(
       'El campo "precio máximo" no es correcto, revísalo.',
@@ -199,7 +190,9 @@ test.describe('US-03.02 Filtrar objetos', () => {
   test.describe('en móvil', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('el botón «Filtros» abre el panel y se cierra al aplicar', async ({ page }) => {
+    test('el botón «Filtros» abre y cierra el panel, y el filtro se aplica solo', async ({
+      page,
+    }) => {
       await page.goto('/buscar?q=taladro');
       const filters = filtersPanel(page);
 
@@ -214,9 +207,11 @@ test.describe('US-03.02 Filtrar objetos', () => {
       await expect(filters.getByLabel('Barrio')).toBeVisible();
 
       await filters.getByLabel(PRICE_LABEL).fill('10');
-      await applyFilters(page);
 
       await expect(page).toHaveURL(/maxPrice=10/);
+      // El panel sigue abierto para cambiar más filtros; el botón lo cierra
+      await expect(filters).toBeVisible();
+      await filtersToggle(page).click();
       await expect(filters).toBeHidden();
       await expect(page.getByRole('button', { name: 'Filtros (1)' })).toBeVisible();
       await expect(activeFilterChips(page)).toHaveCount(1);

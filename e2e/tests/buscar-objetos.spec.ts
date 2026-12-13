@@ -95,4 +95,38 @@ test.describe('US-03.01 Buscar objetos', () => {
     await expect(page.getByText('No hemos encontrado ningún objeto para «tienda».')).toBeVisible();
     await expect(page.getByRole('link', { name: PAUSED_ITEM })).toHaveCount(0);
   });
+
+  // Mejora: la búsqueda se actualiza sola en /buscar
+  test('en los resultados, al escribir se busca solo, sin llenar el historial', async ({
+    page,
+  }) => {
+    await page.goto(HOME_PATH);
+    await search(page, 'taladro');
+    await expect(results(page).getByRole('link', { name: PUBLISHED_ITEM })).toBeVisible();
+
+    // Sin pulsar «Buscar»: los resultados siguen al texto, unos 300 ms después de la última tecla
+    const input = page.getByLabel(SEARCH_LABEL);
+    await input.fill('');
+    await input.pressSequentially('tienda');
+
+    await expect(page).toHaveURL('/buscar?q=tienda');
+    await expect(page.getByText('No hemos encontrado ningún objeto para «tienda».')).toBeVisible();
+
+    // La URL se cambió con replace: «Atrás» sale de la búsqueda, no vuelve a «taladro»
+    await page.goBack();
+    await expect(page).toHaveURL(HOME_PATH);
+  });
+
+  test('en los resultados, con el campo vacío vuelve la pantalla sin búsqueda', async ({
+    page,
+  }) => {
+    await page.goto('/buscar?q=taladro');
+    await expect(results(page).getByRole('link', { name: PUBLISHED_ITEM })).toBeVisible();
+
+    await page.getByLabel(SEARCH_LABEL).fill('');
+
+    await expect(page).toHaveURL('/buscar');
+    await expect(page.getByRole('heading', { name: 'Buscar objetos' })).toBeVisible();
+    await expect(results(page)).toHaveCount(0);
+  });
 });
