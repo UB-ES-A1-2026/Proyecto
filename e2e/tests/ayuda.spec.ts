@@ -30,6 +30,7 @@ const DELIVERED_FLOWS = [
   "Consultar tus solicitudes",
   "Aceptar o rechazar una solicitud",
   "Seguir la entrega",
+  "Ver tus notificaciones",
   "Valorar un alquiler",
   "Valorar a quien te ha alquilado un objeto",
   "Cancelar una reserva",

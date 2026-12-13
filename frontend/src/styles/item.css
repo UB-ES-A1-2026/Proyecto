@@ -127,13 +127,17 @@
   background-color: var(--color-background);
 }
 
+/* Sin fotos el hueco es más bajo que la galería (3 / 2): ya no es un bloque vacío enorme. */
 .item-gallery-empty {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
   align-items: center;
   justify-content: center;
-  aspect-ratio: 16 / 9;
+  /* width: 100% evita que min-height × aspect-ratio ensanche el hueco más que la pantalla (432 px). */
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  min-height: 9rem;
   padding: var(--space-lg);
   color: var(--color-primary);
   text-align: center;
@@ -204,18 +208,10 @@
   font-weight: var(--font-weight-medium);
 }
 
-.item-owner-avatar {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  font-size: var(--font-size-section);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-on-primary);
-  background-color: var(--color-primary);
-  border-radius: var(--radius-small);
+/* Foto de quien publica (UserAvatar), redonda como el icono de «Mi perfil» de la cabecera
+   (US-03.05, wireframe pantalla 2). */
+.item-owner .user-avatar {
+  border-radius: 50%;
 }
 
 /* Panel de alquiler. .card se define después de este archivo: por eso el selector doble. */
@@ -467,6 +463,25 @@
 
 .rental-delivery-details {
   margin-bottom: var(--space-md);
+}
+
+/* US-05.06 (#587): con rider, si ese día no queda ninguna franja del propietario. Mismo aspecto que
+   el aviso de «Empieza en menos de 3 días» (.rental-last-minute). */
+.rental-delivery-warning {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-small);
+  background-color: var(--color-warning-soft);
+  border-radius: var(--radius);
+}
+
+.rental-delivery-warning .icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  color: var(--color-warning);
 }
 
 .rental-delivery-price p {

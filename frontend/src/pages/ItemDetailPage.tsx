@@ -1,13 +1,24 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
+import { FavoriteButton, FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { OpenConversationButton } from '../components/OpenConversationButton';
 import { RentalRequest } from '../components/RentalRequest';
+import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { getItemDetail, type ItemDetail } from '../services/itemService';
+import { categoryIcon } from '../utils/categoryIcons';
+import { formatRiderSlots } from '../utils/delivery';
 import { formatPrice } from '../utils/rental';
-import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
+import { isRiderSession } from '../utils/rider';
+import {
+  deliveryDraftFrom,
+  deliveryErrorsFrom,
+  rentalDatesFrom,
+  rentalDatesSearch,
+} from '../utils/rentalDates';
 
 type ItemDetailState =
   | { requestKey: string; status: 'success'; item: ItemDetail }
@@ -33,13 +44,17 @@ const DELIVERY_METHODS = [
 ] as const;
 
 // Las fotos están apiladas para fundirse al cambiar; solo la activa se anuncia como imagen.
-function ItemGallery({ title, photos }: Pick<ItemDetail, 'title' | 'photos'>) {
+function ItemGallery({
+  title,
+  photos,
+  category,
+}: Pick<ItemDetail, 'title' | 'photos' | 'category'>) {
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (photos.length === 0) {
     return (
       <div className="item-gallery-empty">
-        <Icon name="image" size="3rem" />
+        <Icon name={categoryIcon(category.name)} size="3rem" />
         <p>Este objeto no tiene fotos.</p>
       </div>
     );
@@ -91,6 +106,8 @@ function RentalAction({ item }: { item: ItemDetail }) {
   // entrega de quien alquila).
   const location = useLocation();
   const initialDraft = deliveryDraftFrom(location.state);
+  // US-05.06 (#587): con «Cambiar la entrega» desde «Confirmar y pagar», el error de la API.
+  const initialDeliveryErrors = deliveryErrorsFrom(location.state);
 
   const goToLogin = useCallback(() => {
     navigate('/login', { state: { from: itemPath } });
@@ -137,6 +154,7 @@ function RentalAction({ item }: { item: ItemDetail }) {
       }}
       initialDates={initialDates ?? undefined}
       initialDraft={initialDraft}
+      initialDeliveryErrors={initialDeliveryErrors}
       // Las fechas se guardan en la dirección de la ficha y la entrega en el historial, para que
       // «Atrás» desde la página de pago vuelva con ellas, y se abre «Confirmar y pagar» (US-07.01).
       onContinue={({ delivery, draft, ...dates }) => {
@@ -241,12 +259,17 @@ export function ItemDetailPage() {
 
   const { item } = currentResult;
   const availability = AVAILABILITY[item.status];
+  // Con rider, sus franjas juntando las seguidas (US-02.05, #613): «Entrega por rider: de 17:00 a 21:00».
   const deliveryMethods = DELIVERY_METHODS.filter(({ field }) => item[field]);
 
   return (
     <article className="item-detail stagger">
       <header className="item-heading">
-        <h1>{item.title}</h1>
+        <FavoriteError />
+        <div className="item-heading-title">
+          <h1>{item.title}</h1>
+          <FavoriteButton itemId={item.id} ownerId={item.owner.id} />
+        </div>
         <div className="item-tags">
           <span className="item-neighborhood">
             <Icon name="location_on" />
@@ -260,7 +283,12 @@ export function ItemDetailPage() {
       </header>
 
       <div className="item-gallery">
-        <ItemGallery key={item.id} title={item.title} photos={item.photos} />
+        <ItemGallery
+          key={item.id}
+          title={item.title}
+          photos={item.photos}
+          category={item.category}
+        />
       </div>
 
       <aside className="card rental-panel" aria-label="Alquiler de este objeto">
@@ -298,7 +326,11 @@ export function ItemDetailPage() {
               deliveryMethods.map((method) => (
                 <li key={method.field}>
                   <Icon name={method.icon} />
-                  <span>{method.label}</span>
+                  <span>
+                    {method.field === 'riderDelivery'
+                      ? `${method.label}: ${formatRiderSlots(item.riderSlots)}`
+                      : method.label}
+                  </span>
                 </li>
               ))
             ) : (
@@ -311,15 +343,26 @@ export function ItemDetailPage() {
         </section>
 
         <section className="card item-owner" aria-label="Propietario">
-          <span className="item-owner-avatar" aria-hidden="true">
-            {item.owner.username.charAt(0).toUpperCase()}
-          </span>
+          {/* Su foto de perfil, o su inicial si no tiene (US-03.05, wireframe pantalla 2). Generado
+              con asistencia de IA (Claude), pendiente de revisión. */}
+          <UserAvatar username={item.owner.username} photo={item.owner.photo} size={3} />
           <p>
             Publicado por{' '}
             <Link to={`/usuarios/${encodeURIComponent(item.owner.id)}`} className="item-owner-link">
               {item.owner.username}
             </Link>
           </p>
+          {/* «Enviar mensaje» (US-06.01, #525): no para su propietario, ni para una cuenta de rider,
+              ni si el objeto ya no está publicado. Sin sesión lleva al login y vuelve aquí. */}
+          {item.status === 'published' &&
+            session?.user.id !== item.owner.id &&
+            !isRiderSession(session) && (
+              <OpenConversationButton
+                target={{ itemId: item.id }}
+                returnTo={`/objetos/${encodeURIComponent(item.id)}`}
+                label={`Enviar mensaje a ${item.owner.username}`}
+              />
+            )}
         </section>
       </div>
     </article>

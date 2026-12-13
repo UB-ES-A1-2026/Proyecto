@@ -8,20 +8,34 @@ const SECTIONS = [
   { id: 'crear-cuenta', title: 'Crear una cuenta' },
   { id: 'hazte-rider', title: 'Hacerte rider' },
   { id: 'trabajos', title: 'Aceptar trabajos de entrega' },
+  { id: 'entregas-hechas', title: 'Ver las entregas que ya has hecho' },
+  { id: 'ganancias', title: 'Ver cuánto has ganado' },
   { id: 'iniciar-sesion', title: 'Iniciar sesión' },
   { id: 'ver-perfil', title: 'Ver y editar tu perfil' },
   { id: 'cerrar-sesion', title: 'Cerrar sesión' },
   { id: 'buscar', title: 'Buscar un objeto' },
   { id: 'filtrar', title: 'Filtrar los resultados' },
+  { id: 'distancia', title: 'Buscar cerca de un barrio' },
+  { id: 'mapa', title: 'Ver los resultados en un mapa' },
   { id: 'ver-objeto', title: 'Ver la ficha de un objeto' },
+  { id: 'favoritos', title: 'Guardar un objeto en favoritos' },
+  { id: 'mis-favoritos', title: 'Ver tus favoritos' },
   { id: 'solicitar', title: 'Solicitar un alquiler' },
+  { id: 'hora-entrega', title: 'Elegir la hora de entrega por rider' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
+  { id: 'mensajes', title: 'Leer y responder tus mensajes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
+  { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
+  { id: 'devolver-armario', title: 'Devolver el objeto en el armario' },
+  { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
+  { id: 'incidencia-arrendatario', title: 'Abrir una incidencia de un objeto que has alquilado' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
+  { id: 'mis-pagos', title: 'Ver tus pagos' },
   { id: 'publicar', title: 'Publicar un objeto' },
   { id: 'editar', title: 'Editar un objeto' },
+  { id: 'franjas-rider', title: 'Elegir a qué horas entregas por rider' },
   { id: 'pausar', title: 'Pausar o reanudar un objeto' },
   { id: 'retirar', title: 'Retirar un objeto' },
 ];
@@ -81,6 +95,28 @@ describe('página de ayuda (#89)', () => {
     expect(section).not.toHaveTextContent('no se pueden cambiar');
   });
 
+  // US-03.08 (#629): la ayuda cuenta las opciones de distancia y el error de la historia.
+  it('«Buscar cerca de un barrio» explica las distancias y el error sin barrio', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Buscar cerca de un barrio' });
+    expect(section).toHaveTextContent(
+      'deja «Solo este barrio» o elige «Hasta 1 km», «Hasta 3 km» o «Hasta 5 km».',
+    );
+    expect(section).toHaveTextContent('Verás primero los objetos más cercanos');
+    expect(section).toHaveTextContent('«Elige un barrio para filtrar por distancia.»');
+  });
+
+  it('«Filtrar los resultados» dice que se aplican solos, sin botón «Aplicar filtros»', () => {
+    renderRoute('/ayuda');
+
+    for (const name of ['Filtrar los resultados', 'Buscar cerca de un barrio']) {
+      const section = screen.getByRole('region', { name });
+      expect(section).toHaveTextContent('se actualizan solos');
+      expect(section).not.toHaveTextContent('Aplicar filtros');
+    }
+  });
+
   it('«Consultar tus solicitudes» nombra todos los estados de «Mis solicitudes»', () => {
     renderRoute('/ayuda');
 
@@ -99,6 +135,19 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+  it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Elegir la hora de entrega por rider' });
+    expect(section).toHaveTextContent(
+      'Solo salen las franjas de dos horas a las que el propietario',
+    );
+    expect(section).toHaveTextContent('«Lo antes posible» solo sale si el alquiler empieza hoy');
+    expect(section).toHaveTextContent('elige otra forma de entrega o cambia las fechas');
+    expect(section).toHaveTextContent('«Cambiar la entrega»');
+  });
+
   it('el índice enlaza a cada sección', () => {
     renderRoute('/ayuda');
 
@@ -109,6 +158,84 @@ describe('página de ayuda (#89)', () => {
         `#${section.id}`,
       );
     }
+  });
+
+  // US-09.02 (#464): las fotos del estado son obligatorias antes de entregar.
+  it('«Seguir la entrega» explica las fotos de la entrega del propietario', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
+  // por Kai.
+  it('«Ver tus pagos» enlaza a «Mis pagos»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
+    expect(section.getByRole('link', { name: 'Mis pagos' })).toHaveAttribute('href', '/mis-pagos');
+  });
+
+  // US-05.03 (#641): el armario del punto de recogida. Generado con asistencia de IA (Claude) –
+  // pendiente de revisar por Kai.
+  it('«Dejar el objeto en el armario» explica los botones, las 2 horas y la cancelación', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
+    expect(
+      section.getByText(/Pulsa «Dejar en el armario»: te guardamos una taquilla/),
+    ).toBeVisible();
+    expect(section.getByText(/pulsa «Ya lo he dejado»/)).toBeVisible();
+    expect(section.getByText(/Si pasan las 2 horas sin confirmar/)).toBeVisible();
+    expect(section.getByText(/pulsa «Ya lo he recogido»/)).toBeVisible();
+  });
+
+  // US-05.08 (#647): devolver en el armario. Generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai.
+  it('«Devolver el objeto en el armario» explica los dos lados y que sustituye a «He devuelto»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(
+      screen.getByRole('region', { name: 'Devolver el objeto en el armario' }),
+    );
+    expect(
+      section.getByText(/Pulsa «Devolver en el armario»: te guardamos una taquilla/),
+    ).toBeVisible();
+    expect(section.getByText(/«Devuelto en el armario · esperando a …»/)).toBeVisible();
+    expect(
+      section.getByText(
+        /pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto\./,
+      ),
+    ).toBeVisible();
+    expect(
+      section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
+    ).toBeVisible();
+    expect(
+      section.getByText(/En un punto de recogida no hay «He devuelto el objeto»/),
+    ).toBeVisible();
+
+    const tracking = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(tracking.getByText(/En un punto de recogida se devuelve en el armario/)).toBeVisible();
+  });
+
+  // US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+  it('«Abrir una incidencia de un objeto que has alquilado» explica dónde, los tipos y que solo hay una', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', {
+      name: 'Abrir una incidencia de un objeto que has alquilado',
+    });
+    expect(section).toHaveTextContent('abre en «Enviadas» el alquiler');
+    expect(section).toHaveTextContent('«En curso»');
+    expect(section).toHaveTextContent('«Ha llegado dañado» o «No ha llegado»');
+    expect(section).toHaveTextContent('«¿Abrir una incidencia?»');
+    expect(section).toHaveTextContent('«Incidencia abierta»');
+    expect(section).toHaveTextContent('Cada alquiler tiene una sola incidencia');
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {

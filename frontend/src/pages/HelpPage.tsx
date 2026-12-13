@@ -54,6 +54,26 @@ const SECTIONS: HelpSection[] = [
     note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista.',
   },
   {
+    id: 'entregas-hechas',
+    title: 'Ver las entregas que ya has hecho',
+    steps: [
+      'En «Trabajos», pulsa la pestaña «Hechas». Al lado verás cuántas entregas has hecho.',
+      'Salen de la más reciente a la más antigua, agrupadas por el día en que las entregaste. Cada una muestra el objeto, el barrio de recogida y el de entrega, la franja, la hora a la que la entregaste y la tarifa.',
+      'Pulsa «Ver seguimiento» para abrir el seguimiento de esa entrega.',
+    ],
+    note: 'Cuando marcas una entrega como «Entregada», ves «Objeto entregado correctamente» con un botón para volver a tus trabajos. La entrega sale de «Mis trabajos» y pasa a «Hechas».',
+  },
+  {
+    id: 'ganancias',
+    title: 'Ver cuánto has ganado',
+    steps: [
+      'En «Trabajos», pulsa la pestaña «Hechas».',
+      'Arriba verás «Esta semana», «Este mes» y «Total»: lo que has ganado en euros y cuántas entregas has hecho.',
+      'Debajo, en «Por meses», cada mes con sus entregas y lo ganado, del más reciente al más antiguo.',
+    ],
+    note: 'Lo que ganas por cada entrega es su tarifa. Cuenta el día en que la marcaste como «Entregada» y la semana va de lunes a domingo. Rentit no hace pagos reales a los riders: es solo el registro.',
+  },
+  {
     id: 'iniciar-sesion',
     title: 'Iniciar sesión',
     steps: [
@@ -95,7 +115,7 @@ const SECTIONS: HelpSection[] = [
         En la <Link to="/">página de inicio</Link>, escribe en «¿Qué quieres alquilar?» lo que
         necesitas, por ejemplo «taladro».
       </>,
-      'Pulsa «Buscar». Verás los objetos disponibles cuyo nombre o descripción contienen ese texto, con su precio por día y su barrio.',
+      'Pulsa «Buscar». Verás los objetos disponibles cuyo nombre o descripción contienen ese texto, con su precio por día y su barrio. Si cambias el texto en la página de resultados, se actualizan solos unos instantes después de dejar de escribir.',
       'Pulsa el nombre de un objeto para abrir su ficha.',
     ],
     note: 'Si no hay ningún objeto con ese texto, verás un aviso. Los objetos que su propietario ha pausado o retirado no salen en la búsqueda.',
@@ -105,11 +125,37 @@ const SECTIONS: HelpSection[] = [
     title: 'Filtrar los resultados',
     steps: [
       'En los resultados de la búsqueda, usa el panel de filtros. En el móvil, ábrelo con el botón «Filtros».',
-      'Elige una categoría, un precio máximo por día, un barrio o varios a la vez.',
-      'Pulsa «Aplicar filtros». Solo verás los objetos que cumplen todo, y cada filtro activo aparece sobre los resultados.',
+      'Elige una categoría, un precio máximo por día, un barrio de la lista o varios a la vez.',
+      'Los resultados se actualizan solos al cambiar cada filtro (el precio, cuando dejas de escribir). Solo verás los objetos que cumplen todo, y cada filtro activo aparece sobre los resultados.',
       'Para quitar un filtro, pulsa su ✕. Para quitarlos todos, pulsa «Limpiar filtros» y volverás a los resultados de tu búsqueda.',
     ],
     note: 'El precio máximo tiene que ser mayor que 0. Si no es válido, verás el error debajo del campo y el filtro no se aplica.',
+  },
+  // «Buscar cerca de un barrio» (US-03.08, #629): generado con asistencia de IA (Claude) – revisado
+  // por Kai Oliveros, 13/12/2026.
+  {
+    id: 'distancia',
+    title: 'Buscar cerca de un barrio',
+    steps: [
+      'En el panel de filtros de la búsqueda, elige tu barrio en «Barrio».',
+      'En «Distancia», deja «Solo este barrio» o elige «Hasta 1 km», «Hasta 3 km» o «Hasta 5 km».',
+      'Los resultados se actualizan solos. Verás primero los objetos más cercanos, y cada uno dice si está en ese barrio o a cuántos kilómetros.',
+      'Para dejar de filtrar por distancia, pulsa la ✕ del filtro del barrio o «Limpiar filtros».',
+    ],
+    note: 'La distancia es aproximada: se mide de centro a centro de los barrios, igual que la tarifa del rider. Si eliges una distancia sin barrio, verás «Elige un barrio para filtrar por distancia.» y el filtro no se aplica.',
+  },
+  // «Ver los resultados en un mapa» (US-03.04, #659): generado con asistencia de IA (Claude) –
+  // pendiente de revisar por Kai.
+  {
+    id: 'mapa',
+    title: 'Ver los resultados en un mapa',
+    steps: [
+      'En los resultados de la búsqueda, pulsa «Mapa», encima de los objetos.',
+      'Verás un mapa de Barcelona con un círculo en cada barrio que tiene resultados y, dentro, cuántos objetos hay. Debajo del mapa están los mismos barrios en una lista.',
+      'Pulsa un círculo o un barrio de la lista: debajo salen los objetos de ese barrio. Si hay muchos, pulsa «Ver más».',
+      'Los filtros funcionan igual que en la lista. Para volver a la lista con los mismos filtros, pulsa «Lista».',
+    ],
+    note: 'El círculo está en el centro del barrio, nunca en la dirección del propietario. Si el mapa no carga, verás «No se ha podido cargar el mapa.» y podrás seguir con la lista.',
   },
   {
     id: 'ver-objeto',
@@ -120,6 +166,27 @@ const SECTIONS: HelpSection[] = [
       'Para pedirlo, usa el panel de alquiler de la ficha. Si no has iniciado sesión, pulsa «Alquilar»: primero se te pedirá que lo hagas y después volverás a la ficha.',
     ],
     note: 'De quien publica el objeto solo se ve su nombre de usuario. Si el objeto es tuyo, verás «Este anuncio es tuyo.» y no podrás alquilarlo.',
+  },
+  {
+    id: 'favoritos',
+    title: 'Guardar un objeto en favoritos',
+    steps: [
+      'En la portada, en los resultados de la búsqueda o en la ficha de un objeto, pulsa el corazón «Guardar en favoritos». Se rellena y el objeto queda guardado.',
+      'Para quitarlo, vuelve a pulsar el corazón («Quitar de favoritos»).',
+      'Si no has iniciado sesión, primero se te pedirá que lo hagas; al volver, el objeto ya estará guardado.',
+    ],
+    note: 'Tus favoritos solo los ves tú. En tus propios objetos no sale el corazón.',
+  },
+  // «Ver tus favoritos» (US-02.07, #588). Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+  {
+    id: 'mis-favoritos',
+    title: 'Ver tus favoritos',
+    steps: [
+      'Con la sesión iniciada, pulsa «Mis favoritos» en la barra superior (también está en tu perfil, junto a «Editar perfil»).',
+      'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
+      'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
+    ],
+    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su dueño los reanude. Los retirados ya no salen.',
   },
   {
     id: 'solicitar',
@@ -133,7 +200,19 @@ const SECTIONS: HelpSection[] = [
       'En «Confirmar y pagar», revisa «Tu solicitud» (fechas, entrega e importe), escribe los datos de la tarjeta y pulsa «Confirmar y enviar solicitud».',
       'Irás a «Mis solicitudes», donde verás tu solicitud como «Pendiente» hasta que responda el propietario.',
     ],
-    note: 'El importe se bloquea en tu tarjeta, pero solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza se bloquea el día antes de empezar y se libera al terminar; si el alquiler dura más de 6 días, se cobra el día antes y se devuelve al terminar. Es un pago de prueba: usa la tarjeta 4242 4242 4242 4242 (se acepta) o 4000 0000 0000 0002 (se rechaza). Con «Volver» puedes cambiar la entrega o las fechas antes de pagar. No puedes alquilar un objeto que has publicado tú.',
+    note: 'El importe se bloquea en tu tarjeta, pero solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza se bloquea el día antes de empezar y se libera al terminar; si el alquiler dura más de 1 día, se cobra el día antes y se devuelve al terminar. Es un pago de prueba: usa la tarjeta 4242 4242 4242 4242 (se acepta) o 4000 0000 0000 0002 (se rechaza). Con «Volver» puedes cambiar la entrega o las fechas antes de pagar. No puedes alquilar un objeto que has publicado tú.',
+  },
+  // Hora de entrega por rider (US-05.06, #587): generado con asistencia de IA (Claude) – revisado
+  // por Kai Oliveros, 12/12/2026.
+  {
+    id: 'hora-entrega',
+    title: 'Elegir la hora de entrega por rider',
+    steps: [
+      'En el paso «Entrega» de la solicitud, elige «Entrega por rider» y abre «Hora de entrega».',
+      'Solo salen las franjas de dos horas a las que el propietario puede entregar. «Lo antes posible» solo sale si el alquiler empieza hoy y el propietario entrega a esta hora.',
+      'Elige una y pulsa «Continuar».',
+    ],
+    note: 'Si ese día ya no queda ninguna hora del propietario, verás un aviso y no podrás continuar con rider: elige otra forma de entrega o cambia las fechas. Si al confirmar la hora ya no está disponible, pulsa «Cambiar la entrega» y elige otra.',
   },
   {
     id: 'mis-solicitudes',
@@ -145,6 +224,20 @@ const SECTIONS: HelpSection[] = [
       </>,
       'En «Enviadas» están las que has pedido tú, y en «Recibidas», las que te han pedido por tus objetos.',
       'Pulsa una solicitud para ver el detalle: las fechas, cómo es la entrega y el desglose del importe (alquiler, entrega y total). Su estado puede ser «Pendiente», «Aceptada», «Pagada», «En curso», «Finalizada», «Rechazada», «Cancelada» o «Caducada».',
+    ],
+  },
+  // Mensajes (US-06.01 y US-06.02) con la mejora #716: generado con asistencia de IA – revisado por
+  // Max, 13/12/2026.
+  {
+    id: 'mensajes',
+    title: 'Leer y responder tus mensajes',
+    steps: [
+      <>
+        Con la sesión iniciada, pulsa «<Link to="/mensajes">Mensajes</Link>» en el menú. Verás tus
+        conversaciones, de la más reciente a la más antigua.
+      </>,
+      'En un ordenador con la pantalla ancha, la conversación elegida se abre a la derecha de la lista: pulsa otra para cambiarla sin salir de la pantalla. En el móvil, pulsa una conversación para abrirla y la flecha para volver a la lista.',
+      'Escribe en el campo de abajo y pulsa «Enviar» o Enter. Con Mayús + Enter saltas de línea: el campo crece hasta unas 6 líneas y, si escribes más, puedes desplazarte dentro de él.',
     ],
   },
   {
@@ -166,10 +259,54 @@ const SECTIONS: HelpSection[] = [
       'En «Mis solicitudes», abre una reserva pagada y pulsa «Ver entrega». La ven el arrendatario, el propietario y el rider.',
       'Verás los pasos de la entrega con su fecha y hora. Con rider: «Asignada», «Recogida», «En camino» y «Entregada». Sin rider: «Pendiente de entrega» y «Entregada». Después siguen «En curso» y «Finalizada». La pantalla se actualiza sola cuando cambia algo.',
       'Con rider, si eres quien alquila, verás «Tu código de entrega». Enséñaselo al rider cuando te dé el objeto: lo necesita para marcar «Entregada».',
+      // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
+      'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
-      'Cuando lo devuelvas, pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada».',
+      // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
+      // (Claude) – pendiente de revisar por Kai
+      'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
+      // Fotos de la devolución (US-09.03, #498): generado con asistencia de IA (Claude) – pendiente de revisión
+      'Si eres el propietario, en las 48 horas siguientes puedes subir de 1 a 5 fotos de cómo ha vuelto en «Fotos de la devolución», al lado de las de la entrega, y pulsar «Confirmar fotos». Son opcionales, y con la fianza ya resuelta no se pueden subir. Quien alquila también las ve.',
     ],
     note: 'El rider marca cada paso en orden con «Marcar como…»; no se puede saltar ninguno ni volver atrás. Si el rider escribe mal el código 5 veces, se bloquea: quien alquila pulsa «Generar un código nuevo» y el anterior deja de valer.',
+  },
+  // Armario del punto de recogida (US-05.03, #641): generado con asistencia de IA (Claude) – pendiente
+  // de revisar por Kai
+  {
+    id: 'dejar-armario',
+    title: 'Dejar el objeto en el armario',
+    steps: [
+      'Si alquilas un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Recibidas» la reserva pagada y pulsa «Ver entrega».',
+      'Sube y confirma las fotos del estado del objeto. Sin ellas, «Dejar en el armario» está desactivado.',
+      'Pulsa «Dejar en el armario»: te guardamos una taquilla libre del punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «En el armario · taquilla …» y avisaremos a quien lo alquila para que lo recoja cuando quiera.',
+    ],
+    note: 'Si no quedan taquillas libres en el punto, inténtalo más tarde. Si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra. Si la reserva se cancela con el objeto dentro, en «Ver entrega» verás «Recoger del armario»: cuando lo saques, pulsa «Ya lo he recogido».',
+  },
+  // Devolver en el armario (US-05.08, #647): generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai
+  {
+    id: 'devolver-armario',
+    title: 'Devolver el objeto en el armario',
+    steps: [
+      'Si alquilaste un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Enviadas» el alquiler «En curso» y pulsa «Ver entrega».',
+      'Pulsa «Devolver en el armario»: te guardamos una taquilla libre del mismo punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «Devuelto en el armario · esperando a …» y avisaremos al propietario.',
+      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto.',
+    ],
+    note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
+  },
+  // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
+  // de revisión
+  {
+    id: 'notificaciones',
+    title: 'Ver tus notificaciones',
+    steps: [
+      'Con la sesión iniciada, en la cabecera verás una campana. El número es cuántas notificaciones tienes sin leer; sin número, ninguna. Cambia sin recargar.',
+      'Pulsa la campana: verás primero, en «Nuevas», las que no has leído y debajo, en «Leídas», las demás, de la más reciente a la más antigua.',
+      'Pulsa una notificación: se marca como leída y te lleva a su pantalla, por ejemplo «Ver entrega» o la solicitud en «Mis solicitudes».',
+    ],
+    note: 'Te avisamos cuando te llega, te aceptan, te rechazan o se cancela una solicitud, cuando la entrega cambia de estado y cuando te valoran.',
   },
   // Valorar un alquiler (US-08.01, #296): generado con asistencia de IA (Claude)
   {
@@ -192,6 +329,18 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Publicar». Volverás a «Mis solicitudes» y en ese alquiler verás tu valoración.',
     ],
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria. La valoración la verá esa persona en sus solicitudes, y otras personas en su perfil.',
+  },
+  // Abrir una incidencia como arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) –
+  // revisado por Kai Oliveros, 12/12/2026.
+  {
+    id: 'incidencia-arrendatario',
+    title: 'Abrir una incidencia de un objeto que has alquilado',
+    steps: [
+      'En «Mis solicitudes», abre en «Enviadas» el alquiler, que tiene que estar «En curso», y pulsa «Abrir incidencia».',
+      'Elige el tipo: «Ha llegado dañado» o «No ha llegado», y explica lo que ha pasado en «Descripción» (hasta 2000 caracteres).',
+      'Pulsa «Abrir incidencia» y confírmalo en la ventana «¿Abrir una incidencia?». El alquiler mostrará «Incidencia abierta».',
+    ],
+    note: 'Avisamos al propietario y el admin revisa la incidencia y decide qué pasa con el pago. Cada alquiler tiene una sola incidencia: si ya la ha abierto el propietario, no verás el botón.',
   },
   {
     id: 'cancelar',
@@ -229,6 +378,21 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
   },
+  // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
+  // por Kai.
+  {
+    id: 'mis-pagos',
+    title: 'Ver tus pagos',
+    steps: [
+      <>
+        Con la sesión iniciada, pulsa «Mi perfil» y después «<Link to="/mis-pagos">Mis pagos</Link>
+        ».
+      </>,
+      'Verás lo que has pagado por cada alquiler, del más reciente al más antiguo: el objeto, las fechas, el alquiler, la entrega, el total y la fianza con su estado. En las reservas canceladas, también la penalización y lo que se te devolvió.',
+      'Pulsa un pago para abrir su solicitud en «Mis solicitudes».',
+    ],
+    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada.',
+  },
   {
     id: 'publicar',
     title: 'Publicar un objeto',
@@ -256,6 +420,16 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Guardar». Verás «Los cambios se han guardado.».',
     ],
     note: 'Por ahora las fotos se pueden añadir, hasta 5 en total, pero no borrar. La categoría no se puede cambiar.',
+  },
+  {
+    id: 'franjas-rider',
+    title: 'Elegir a qué horas entregas por rider',
+    steps: [
+      'Al publicar un objeto, o en «Editar» desde «Mis objetos», marca «Entrega por rider» en «Entrega».',
+      'Debajo verás «Franjas en que puedes entregar», con las seis franjas de dos horas de 09:00 a 21:00, todas marcadas.',
+      'Desmarca las horas en que no estás en casa y pulsa «Publicar» o «Guardar».',
+    ],
+    note: 'Las franjas valen para todos los días y tiene que quedar al menos una. En la ficha del objeto se verán en «Formas de entrega». Cambiarlas no afecta a las solicitudes que ya te han hecho.',
   },
   {
     id: 'pausar',

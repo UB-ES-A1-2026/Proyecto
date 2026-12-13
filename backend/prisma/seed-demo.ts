@@ -13,11 +13,18 @@ import {
   upsertDemoDemand,
   upsertDemoItems,
   upsertDemoModerations,
+  upsertDemoNotifications,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
   assignDemoRider,
+  upsertDemoOfferedDeliveries,
+  upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
+  upsertDemoConversation,
+  upsertDemoFavorites,
+  blockedDemoUser,
+  upsertDemoBlock,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -33,6 +40,12 @@ async function main(): Promise<void> {
   const ownerIds = await upsertUsers(prisma, DEMO_USERS, password, rounds);
   const items = await upsertDemoItems(prisma, ownerIds);
   const reservations = await upsertDemoReservations(prisma, ownerIds);
+  // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
+  await upsertDemoNotifications(prisma, ownerIds);
+  // El segundo usuario de la demo pregunta al primero por el taladro (US-06.01).
+  await upsertDemoConversation(prisma, ownerIds);
+  // El segundo usuario de la demo ha guardado tres objetos en favoritos (US-02.06).
+  await upsertDemoFavorites(prisma, ownerIds);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,
@@ -43,11 +56,27 @@ async function main(): Promise<void> {
   const demand = await upsertDemoDemand(prisma, ownerIds, neighbourIds);
   // Dos trabajos de rider disponibles, de vecino5 y vecino6 a marta (US-10.01, #292).
   const riderJobs = await upsertDemoRiderJobs(prisma, ownerIds, neighbourIds);
+  // Una reserva con otra entrega ya ofrecida, de vecino4 a marta (US-05.05, #480).
+  const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    ownerIds,
+    neighbourIds,
+  );
 
   // El admin revisa los riders de la demo: se crea antes que ellos.
   await upsertUsers(prisma, [DEMO_ADMIN], password, rounds);
   // El admin retira de la demo un objeto sospechoso (US-11.03).
   await upsertDemoModerations(prisma, ownerIds, DEMO_ADMIN.email);
+
+  // nacho, bloqueado por el admin con su motivo (US-11.01).
+  const [nachoId] = await upsertUsers(
+    prisma,
+    [blockedDemoUser('demo.rentit.test')],
+    password,
+    rounds,
+  );
+  await upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email);
+
   const riders = await upsertDemoRiders(
     prisma,
     password,
@@ -58,10 +87,17 @@ async function main(): Promise<void> {
   // pau, el rider aceptado de la demo, ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher»
   // (US-05.02, #288).
   await assignDemoRider(prisma, ownerIds, 'pau@demo.rentit.test');
+  // pau ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
+  await upsertDemoRiderDeliveries(
+    prisma,
+    ownerIds,
+    neighbourIds,
+    'pau@demo.rentit.test',
+  );
 
   // Nunca se escribe la contraseña en el log.
   console.info(
-    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs} solicitudes`,
+    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
   );
 }
 

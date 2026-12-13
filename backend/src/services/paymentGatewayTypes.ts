@@ -2,6 +2,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Jaume, 17/11/2026
 import type { Prisma } from '@prisma/client';
 
+export type RefundKind = 'delivery_fee';
+
 export class PaymentDeclinedError extends Error {}
 
 // El banco pide verificar el pago (3D Secure): el navegador debe llamar a
@@ -39,13 +41,24 @@ export interface PaymentGateway {
   getAuthorization(paymentIntentId: string): Promise<AuthorizationInfo>;
   capture(reference: string): Promise<void>;
   release(reference: string): Promise<void>;
-  refund(reference: string, amountCents?: number): Promise<void>;
+  // `kind` distingue un reembolso parcial de otro con el mismo importe en el mismo PaymentIntent
+  // (p. ej. la tarifa del rider de US-05.05): entra en la clave de idempotencia y en la búsqueda
+  // de un reembolso ya hecho.
+  refund(
+    reference: string,
+    amountCents?: number,
+    kind?: RefundKind,
+  ): Promise<void>;
   authorizeDeposit(
     rentalReference: string,
     amountCents: number,
-    options: { capture: boolean },
+    options: DepositOptions,
   ): Promise<{ reference: string }>;
 }
+
+// purpose 'incident': el cobro que ordena el admin al resolver una incidencia (US-11.04). Lleva su
+// propia clave de idempotencia para no chocar con la del cobro automático de la fianza.
+export type DepositOptions = { capture: boolean; purpose?: 'incident' };
 
 // Importe de la BD (DECIMAL(10,2)) a céntimos enteros, sin pasar por coma flotante.
 export function toCents(amount: Prisma.Decimal): number {

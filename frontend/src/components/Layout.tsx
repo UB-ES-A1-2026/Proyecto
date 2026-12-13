@@ -1,9 +1,24 @@
+import {
+  Bike,
+  Heart,
+  House,
+  LayoutDashboard,
+  LogIn,
+  MessageCircle,
+  Package,
+  ReceiptText,
+  User,
+  UserPlus,
+} from 'lucide-react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider';
 import { Icon } from './Icon';
+import { NotificationBell } from './NotificationBell';
 
 // Layout base (#21): cabecera con la navegación entre login, registro, perfil y ayuda.
+// Iconos de la barra con lucide-react (#711): generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai, 13/12/2026.
 // Cabecera de rider (US-10.03, T35 #315): generado con asistencia de IA (Claude) – revisado por
 // Marc Sanz, 13/11/2026. «Hazte rider» está en Crear cuenta, no en la cabecera (#355).
 export function Layout() {
@@ -42,35 +57,45 @@ export function Layout() {
           <nav aria-label="Principal" className="app-nav">
             {approvedRider ? (
               <NavLink to={RIDER_JOBS_PATH} className="nav-link">
-                <Icon name="pedal_bike" />
+                <Bike className="nav-icon" aria-hidden="true" />
                 Trabajos
               </NavLink>
             ) : (
               <NavLink to="/" end className={rider ? 'nav-link' : 'nav-link nav-home'}>
-                <Icon name="home" />
+                <House className="nav-icon" aria-hidden="true" />
                 Inicio
               </NavLink>
             )}
             {rider ? (
               // Un rider solo ve el estado de su solicitud o «Trabajos», y su perfil (US-10.03).
               <NavLink to="/perfil" className="nav-link nav-profile" title="Mi perfil">
-                <Icon name="person" />
+                <User className="nav-icon" aria-hidden="true" />
                 <span className="nav-label">Mi perfil</span>
               </NavLink>
             ) : session ? (
               <>
                 <NavLink to="/mis-objetos" className="nav-link">
-                  <Icon name="inventory_2" />
+                  <Package className="nav-icon" aria-hidden="true" />
                   Mis objetos
                 </NavLink>
                 <NavLink to="/mis-solicitudes" className="nav-link">
-                  <Icon name="receipt_long" />
+                  <ReceiptText className="nav-icon" aria-hidden="true" />
                   Mis solicitudes
+                </NavLink>
+                {/* Las conversaciones (US-06.02, #526): un rider no usa el chat. */}
+                <NavLink to="/mensajes" className="nav-link">
+                  <MessageCircle className="nav-icon" aria-hidden="true" />
+                  Mensajes
+                </NavLink>
+                {/* Mis favoritos (US-02.07, #711): la página ya existía; ahora tiene su pestaña. */}
+                <NavLink to="/favoritos" className="nav-link">
+                  <Heart className="nav-icon" aria-hidden="true" />
+                  Mis favoritos
                 </NavLink>
                 {/* Solo el admin tiene panel de administración (US-11.03). */}
                 {session.user.role === 'admin' && (
                   <NavLink to="/admin" className="nav-link">
-                    <Icon name="dashboard" />
+                    <LayoutDashboard className="nav-icon" aria-hidden="true" />
                     Panel
                   </NavLink>
                 )}
@@ -79,23 +104,25 @@ export function Layout() {
                   className="nav-link nav-profile"
                   title="Mi perfil"
                 >
-                  <Icon name="person" />
+                  <User className="nav-icon" aria-hidden="true" />
                   <span className="nav-label">Mi perfil</span>
                 </NavLink>
               </>
             ) : (
               <>
                 <NavLink to="/login" state={loginState} className="nav-link nav-account">
-                  <Icon name="login" />
+                  <LogIn className="nav-icon" aria-hidden="true" />
                   Iniciar sesión
                 </NavLink>
                 <NavLink to="/registro" className="nav-link nav-account">
-                  <Icon name="person_add" />
+                  <UserPlus className="nav-icon" aria-hidden="true" />
                   Crear cuenta
                 </NavLink>
               </>
             )}
           </nav>
+          {/* La campana (US-06.03, #481), con sesión. Otra sesión empieza de cero. */}
+          {session && <NotificationBell key={session.token} token={session.token} />}
           {/* La ayuda (#89) se ve con y sin sesión. */}
           <NavLink to="/ayuda" className="nav-link nav-help" aria-label="Ayuda" title="Ayuda">
             <Icon name="help" size="1.5rem" />

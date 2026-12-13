@@ -2,13 +2,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceDelivery,
+  collectFromLocker,
   confirmItemReceived,
+  confirmLockerDeposit,
   getDeliveryTracking,
+  releaseLocker,
+  requestLocker,
   requestNewDeliveryCode,
   returnItem,
   toDeliveryTracking,
 } from '../src/services/deliveryTrackingService';
-import { apiTracking, pickupTracking, tracking } from './trackingFixtures';
+import {
+  apiTracking,
+  DEPOSITED_LOCKER,
+  LOCKER,
+  lockerTracking,
+  pickupTracking,
+  RETURNED_LOCKER,
+  returnTracking,
+  tracking,
+} from './trackingFixtures';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -125,5 +138,82 @@ describe('toDeliveryTracking: de la respuesta de la API a la vista', () => {
       { status: 'in_progress', at: delivered },
       { status: 'finished', at: returned },
     ]);
+  });
+});
+
+// Armario del punto de recogida (US-05.03, #641; contrato en #68). Generado con asistencia de IA
+// (Claude) – pendiente de revisar por Kai.
+describe('deliveryTrackingService: el armario (US-05.03)', () => {
+  it.each([
+    ['pedir taquilla', requestLocker, 'POST', '/taquilla'],
+    ['«Ya lo he dejado»', confirmLockerDeposit, 'POST', '/taquilla/depositada'],
+    ['soltarla', releaseLocker, 'DELETE', '/taquilla'],
+    ['«Ya lo he recogido»', collectFromLocker, 'POST', '/taquilla/recogida'],
+  ] as const)('%s: %s sin cuerpo, con el token', async (_, action, method, path) => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json(apiTracking(lockerTracking({ locker: LOCKER }))));
+
+    const view = await action('token-de-prueba', 'r 1');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`http://localhost:3000/api/entregas/r%201${path}`);
+    expect(init?.method).toBe(method);
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(view.locker).toEqual(LOCKER);
+  });
+
+  it('sin `locker` en la respuesta (backend anterior), no hay taquilla', () => {
+    const { locker: _locker, ...api } = apiTracking(lockerTracking());
+
+    expect(toDeliveryTracking(api).locker).toBeNull();
+  });
+
+  it('con el objeto dentro, «En el armario» entra en el historial con la hora de dejarlo', () => {
+    const view = toDeliveryTracking(apiTracking(lockerTracking({ locker: DEPOSITED_LOCKER })));
+
+    expect(view.locker).toEqual(DEPOSITED_LOCKER);
+    expect(view.history).toContainEqual({ status: 'in_locker', at: DEPOSITED_LOCKER.depositedAt });
+  });
+
+  it('con la taquilla solo guardada, no hay paso en el historial', () => {
+    const view = toDeliveryTracking(apiTracking(lockerTracking({ locker: LOCKER })));
+
+    expect(view.history.some((entry) => entry.status === 'in_locker')).toBe(false);
+  });
+});
+
+// La vuelta (US-05.08, #647). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('toDeliveryTracking: la taquilla de la vuelta (US-05.08)', () => {
+  it('con el objeto devuelto, el paso «returned_to_locker» con la hora en que lo dejó', () => {
+    const view = toDeliveryTracking(apiTracking(returnTracking({ locker: RETURNED_LOCKER })));
+
+    expect(view.locker).toEqual(RETURNED_LOCKER);
+    expect(view.history).toContainEqual({
+      status: 'returned_to_locker',
+      at: RETURNED_LOCKER.depositedAt,
+    });
+    expect(view.history.some((entry) => entry.status === 'in_locker')).toBe(false);
+  });
+
+  it('sin `leg` en la respuesta, se deduce del estado: en curso es la vuelta y pagada la ida', () => {
+    const { leg: _returnLeg, ...returned } = RETURNED_LOCKER;
+    const inProgress = apiTracking(returnTracking());
+    expect(toDeliveryTracking({ ...inProgress, locker: returned }).locker?.leg).toBe('return');
+
+    const { leg: _outboundLeg, ...outbound } = DEPOSITED_LOCKER;
+    const paid = apiTracking(lockerTracking());
+    expect(toDeliveryTracking({ ...paid, locker: outbound }).locker?.leg).toBe('outbound');
+  });
+
+  it('sin `leg`, una reserva cancelada con el objeto dentro es la ida («En el armario»)', () => {
+    const { leg: _leg, ...outbound } = DEPOSITED_LOCKER;
+    const cancelled = apiTracking(lockerTracking({ reservationStatus: 'cancelled' }));
+    const view = toDeliveryTracking({ ...cancelled, locker: outbound });
+
+    expect(view.locker?.leg).toBe('outbound');
+    expect(view.history).toContainEqual({ status: 'in_locker', at: DEPOSITED_LOCKER.depositedAt });
+    expect(view.history.some((entry) => entry.status === 'returned_to_locker')).toBe(false);
   });
 });

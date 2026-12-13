@@ -63,7 +63,15 @@ describe('POST /api/objetos (US-02.01, #14)', () => {
       homeDelivery: true,
       riderDelivery: false,
       pickupPointDelivery: true,
-      owner: { id: ana.id, username: 'ana' },
+      riderSlots: [
+        '09:00-11:00',
+        '11:00-13:00',
+        '13:00-15:00',
+        '15:00-17:00',
+        '17:00-19:00',
+        '19:00-21:00',
+      ],
+      owner: { id: ana.id, username: 'ana', photo: null },
       createdAt: expect.any(String),
     });
     expect(JSON.stringify(response.body)).not.toContain('ana@rentit.test');

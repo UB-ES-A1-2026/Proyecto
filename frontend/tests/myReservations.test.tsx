@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -487,6 +487,71 @@ describe('«Ver entrega» en Mis solicitudes (US-05.02, #67)', () => {
   });
 });
 
+// US-05.03 (#641): con la reserva cancelada, el propietario puede tener el objeto en el armario.
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('«Ver entrega» en canceladas con el objeto en el armario (US-05.03, #641)', () => {
+  const delivery = {
+    mode: 'pickup_point' as const,
+    slot: null,
+    pickupPoint: {
+      id: 'p1',
+      name: 'Biblioteca Jaume Fuster',
+      address: 'Plaça de Lesseps, 20-22',
+      neighborhood: 'Gràcia',
+    },
+    fee: null,
+    deliveryNeighborhood: null,
+    deliveryAddress: null,
+    ownerAddress: null,
+  };
+  const cancelled = (id: string, title: string, overrides: Partial<Reservation> = {}) =>
+    reservation({
+      id,
+      item: { id: `item-${id}`, title },
+      status: 'cancelled',
+      delivery,
+      ...overrides,
+    });
+
+  it('solo en «Recibidas» y solo si la API dice que hay algo que recoger (lockerToCollect)', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      // En «Enviadas» no lo manda la API, pero aunque llegara no es quien lo recoge.
+      sent: [cancelled('sent', 'Escalera plegable', { lockerToCollect: true })],
+      received: [
+        cancelled('inside', 'Bicicleta de montaña talla M', { lockerToCollect: true }),
+        // Cancelada ya pagada y con penalización, pero sin nada en el armario (la tienda del seed).
+        cancelled('nothing-inside', 'Tienda de campaña', {
+          lockerToCollect: false,
+          cancellation: {
+            by: { id: 'u2', username: 'bruno' },
+            at: '2026-12-13T09:00:00.000Z',
+            penaltyPercent: 35,
+            penaltyAmount: '7.00',
+            refundAmount: '13.00',
+          },
+        }),
+        // Sin el campo (API anterior a #646): tampoco.
+        cancelled('no-field', 'Proyector'),
+      ],
+    });
+
+    renderRoute('/mis-solicitudes');
+
+    for (const title of [
+      'Escalera plegable',
+      'Bicicleta de montaña talla M',
+      'Tienda de campaña',
+      'Proyector',
+    ]) {
+      await user.click(await screen.findByRole('button', { name: new RegExp(title) }));
+    }
+    const links = screen.getAllByRole('link', { name: 'Ver entrega' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/entregas/inside']);
+  });
+});
+
 // Lista y detalle en pantallas anchas (decisión de Kai, 20/11). Generado con asistencia de IA (Claude).
 describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
   function wideScreen(matches = true) {
@@ -555,5 +620,246 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'false',
     );
     expect(screen.queryByRole('region', { name: 'Solicitud elegida' })).toBeNull();
+  });
+
+  // Desde un aviso de la campana (US-06.03, #481): «?solicitud=<id>» abre esa solicitud.
+  // Generado con asistencia de IA (Claude) – pendiente de revisión
+  const FROM_BELL = {
+    sent: [reservation({ id: 'sent', item: { id: 'i1', title: 'Bicicleta de paseo' } })],
+    received: [
+      reservation({ id: 'received' }),
+      reservation({
+        id: 'rejected',
+        item: { id: 'i2', title: 'Escalera plegable' },
+        status: 'rejected',
+      }),
+    ],
+  };
+
+  function mockFresh(data: () => { sent: Reservation[]; received: Reservation[] }) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(data()));
+  }
+
+  it('con «?solicitud» elige esa, y al llegar a otra la cambia y vuelve a pedir la lista', async () => {
+    wideScreen();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    let data = { ...FROM_BELL };
+    const fetchMock = mockFresh(() => data);
+
+    const { router } = renderRoute('/mis-solicitudes?pestana=recibidas&solicitud=rejected');
+
+    expect(await screen.findByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    // Una que aún no estaba en la lista: acaba de llegar.
+    data = {
+      ...FROM_BELL,
+      received: [
+        reservation({ id: 'nueva', item: { id: 'i9', title: 'Proyector Full HD' } }),
+        ...FROM_BELL.received,
+      ],
+    };
+    await act(() => router.navigate('/mis-solicitudes?pestana=recibidas&solicitud=nueva'));
+
+    expect(await screen.findByRole('button', { name: /Proyector Full HD/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('si la solicitud del aviso ya no está, elige la primera, como siempre', async () => {
+    wideScreen();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockFresh(() => FROM_BELL);
+
+    renderRoute('/mis-solicitudes?solicitud=no-existe');
+
+    expect(await screen.findByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('en pantallas estrechas sale desplegada y a la vista, aunque se hubiera plegado', async () => {
+    wideScreen(false);
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockFresh(() => FROM_BELL);
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this.textContent);
+    };
+    const user = userEvent.setup();
+
+    const { router } = renderRoute('/mis-solicitudes?solicitud=rejected');
+
+    const card = () => screen.getByRole('button', { name: /Escalera plegable/ });
+    expect(await screen.findByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]);
+
+    await user.click(card());
+    expect(card()).toHaveAttribute('aria-expanded', 'false');
+    await act(() => router.navigate('/mis-solicitudes?solicitud=rejected'));
+    expect(card()).toHaveAttribute('aria-expanded', 'true');
+
+    // jsdom no lo tiene: se deja como estaba.
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+});
+
+describe('Recibidas: pendientes primero (US-04.08, #539)', () => {
+  const titles = (region: HTMLElement) =>
+    within(region)
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '');
+
+  function received() {
+    return [
+      reservation({
+        id: 'fin',
+        item: { id: 'i1', title: 'Objeto terminado' },
+        status: 'finished',
+        createdAt: '2026-12-06T10:00:00Z',
+      }),
+      reservation({
+        id: 'late',
+        item: { id: 'i2', title: 'Pendiente tardia' },
+        expiresAt: '2099-01-03T10:00:00Z',
+      }),
+      reservation({
+        id: 'paid',
+        item: { id: 'i3', title: 'Objeto pagado' },
+        status: 'paid',
+      }),
+      reservation({
+        id: 'soon',
+        item: { id: 'i4', title: 'Pendiente urgente' },
+        expiresAt: '2099-01-02T10:00:00Z',
+      }),
+    ];
+  }
+
+  it('ordena Recibidas y muestra el aviso en plural', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received() });
+    renderRoute('/mis-solicitudes');
+
+    const region = await screen.findByRole('region', { name: 'Recibidas' });
+    const order = titles(region).map((text) =>
+      ['Pendiente urgente', 'Pendiente tardia', 'Objeto pagado', 'Objeto terminado'].findIndex(
+        (title) => text.includes(title),
+      ),
+    );
+    expect(order).toEqual([0, 1, 2, 3]);
+    expect(within(region).getByText('Tienes 2 solicitudes por responder.')).toBeInTheDocument();
+  });
+
+  it('con una pendiente, el aviso va en singular', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({ sent: [], received: received().filter((item) => item.id !== 'late') });
+    renderRoute('/mis-solicitudes');
+
+    expect(await screen.findByText('Tienes 1 solicitud por responder.')).toBeInTheDocument();
+  });
+
+  it('sin pendientes no sale el aviso y Enviadas no lo lleva', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      sent: [reservation({ id: 's', item: { id: 'x', title: 'Enviada pendiente' } })],
+      received: received().filter((item) => item.status !== 'pending'),
+    });
+    renderRoute('/mis-solicitudes');
+
+    await screen.findByRole('region', { name: 'Recibidas' });
+    expect(screen.queryByText(/por responder/)).not.toBeInTheDocument();
+  });
+
+  // Kai, PR #543: en pantalla ancha, al responder la primera el detalle no salta a la siguiente.
+  describe('en pantallas anchas', () => {
+    function wide() {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockImplementation((query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })),
+      );
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('ordena Recibidas y muestra el aviso', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      mockReservations({ sent: [], received: received() });
+      renderRoute('/mis-solicitudes');
+
+      const region = await screen.findByRole('region', { name: 'Recibidas' });
+      const texts = titles(region);
+      expect(texts[0]).toContain('Pendiente urgente');
+      expect(texts[1]).toContain('Pendiente tardia');
+      expect(texts[2]).toContain('Objeto pagado');
+      expect(texts[3]).toContain('Objeto terminado');
+      expect(within(region).getByText('Tienes 2 solicitudes por responder.')).toBeInTheDocument();
+    });
+
+    it('al aceptar la primera pendiente, el detalle sigue en ella y no salta a la siguiente', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      const data = { sent: [], received: received().filter((item) => item.status === 'pending') };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) =>
+        init?.method === 'POST'
+          ? Response.json(reservation({ id: 'soon', status: 'accepted' }))
+          : Response.json(data),
+      );
+      const user = userEvent.setup();
+      renderRoute('/mis-solicitudes');
+
+      const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+      expect(within(detail).getAllByText(/Pendiente urgente/).length).toBeGreaterThan(0);
+      await user.click(within(detail).getByRole('button', { name: 'Aceptar' }));
+
+      expect(await within(detail).findByText('Has aceptado la solicitud.')).toBeInTheDocument();
+      expect(within(detail).getAllByText(/Pendiente urgente/).length).toBeGreaterThan(0);
+      expect(within(detail).queryByText(/Pendiente tardia/)).toBeNull();
+      expect(within(detail).queryByRole('button', { name: 'Aceptar' })).toBeNull();
+    });
+
+    it('«Enviadas» no se reordena', async () => {
+      wide();
+      localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+      mockReservations({
+        sent: [
+          reservation({
+            id: 's1',
+            item: { id: 'a', title: 'Enviada terminada' },
+            status: 'finished',
+          }),
+          reservation({ id: 's2', item: { id: 'b', title: 'Enviada pendiente' } }),
+        ],
+        received: [],
+      });
+      renderRoute('/mis-solicitudes');
+
+      const region = await screen.findByRole('region', { name: 'Enviadas' });
+      const texts = titles(region);
+      expect(texts[0]).toContain('Enviada terminada');
+      expect(texts[1]).toContain('Enviada pendiente');
+    });
   });
 });

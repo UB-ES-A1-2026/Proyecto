@@ -73,8 +73,8 @@ describe.each(ACTIONS)('POST /api/reservas/:id/%s', (action, finalStatus) => {
     expect(response.body).toEqual({
       id: reservation.id,
       item: { id: item.id, title: item.title },
-      startDate: '2026-12-01',
-      endDate: '2026-12-03',
+      startDate: '2036-12-01',
+      endDate: '2036-12-03',
       totalPrice: '15.00',
       deposit: '30.00',
       deliveryAmount: '0.00',
@@ -148,9 +148,9 @@ describe.each(ACTIONS)('POST /api/reservas/:id/%s', (action, finalStatus) => {
 
 describe('aceptar: fechas solapadas', () => {
   it.each([
-    ['accepted', '2026-12-03', '2026-12-05'],
-    ['paid', '2026-11-29', '2026-12-01'],
-    ['in_progress', '2026-12-02', '2026-12-02'],
+    ['accepted', '2036-12-03', '2036-12-05'],
+    ['paid', '2036-11-29', '2036-12-01'],
+    ['in_progress', '2036-12-02', '2036-12-02'],
   ] as const)(
     'responde 409 si se solapa con una reserva %s y sigue pendiente',
     async (status, startDate, endDate) => {
@@ -173,10 +173,10 @@ describe('aceptar: fechas solapadas', () => {
   );
 
   it.each([
-    ['pending', '2026-12-01', '2026-12-03'],
-    ['rejected', '2026-12-01', '2026-12-03'],
-    ['cancelled', '2026-12-01', '2026-12-03'],
-    ['accepted', '2026-12-04', '2026-12-06'],
+    ['pending', '2036-12-01', '2036-12-03'],
+    ['rejected', '2036-12-01', '2036-12-03'],
+    ['cancelled', '2036-12-01', '2036-12-03'],
+    ['accepted', '2036-12-04', '2036-12-06'],
   ] as const)(
     'deja aceptar si la otra reserva está en %s del %s al %s',
     async (status, startDate, endDate) => {

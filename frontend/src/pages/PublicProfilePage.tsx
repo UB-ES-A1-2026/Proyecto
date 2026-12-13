@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude)
+import { FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EditProfileDialog } from '../components/EditProfileDialog';
@@ -169,17 +170,36 @@ function PublicProfileView({ id }: { id: string }) {
             )
           )}
           {profile.isOwnProfile && (
-            <button
-              type="button"
-              className="button-secondary public-profile-edit"
-              onClick={() => {
-                setNotice(null);
-                setEditing(true);
-              }}
-            >
-              <Icon name="edit" />
-              Editar perfil
-            </button>
+            <div className="public-profile-actions">
+              <button
+                type="button"
+                className="button-secondary public-profile-edit"
+                onClick={() => {
+                  setNotice(null);
+                  setEditing(true);
+                }}
+              >
+                <Icon name="edit" />
+                Editar perfil
+              </button>
+              {/* «Mis favoritos» (US-02.07): en el perfil y no en la cabecera, porque la barra del
+                  móvil ya tiene cinco enlaces. Un rider no tiene favoritos.
+                  Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */}
+              {!isRiderSession(session) && (
+                <Link to="/favoritos" className="button-secondary public-profile-favorites">
+                  <Icon name="favorite" />
+                  Mis favoritos
+                </Link>
+              )}
+              {/* «Mis pagos» (US-07.02, #657): solo quien alquila; un rider no alquila. Generado
+                  con asistencia de IA (Claude) – pendiente de revisar por Kai. */}
+              {!riderOwnProfile && (
+                <Link to="/mis-pagos" className="button-secondary public-profile-edit">
+                  <Icon name="receipt_long" />
+                  Mis pagos
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -214,6 +234,7 @@ function PublicProfileView({ id }: { id: string }) {
               </Link>
             )}
           </div>
+          <FavoriteError />
           {profile.items.length === 0 ? (
             <div className="empty-state card">
               <Icon name="inventory_2" />
@@ -226,7 +247,12 @@ function PublicProfileView({ id }: { id: string }) {
           ) : (
             <ul className="item-grid stagger">
               {profile.items.map((item) => (
-                <ItemCard key={item.id} item={item} headingLevel="h3" />
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  headingLevel="h3"
+                  favorite={!profile.isOwnProfile}
+                />
               ))}
             </ul>
           )}

@@ -1,0 +1,231 @@
+// Armario del punto de recogida (US-05.03, #68 · tarea #646). Contrato en el comentario de Kai en #68.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+import type { LockerLeg, Prisma } from '@prisma/client';
+import { prisma } from './prisma.js';
+
+const lockerUseSelect = {
+  id: true,
+  leg: true,
+  assignedAt: true,
+  expiresAt: true,
+  depositedAt: true,
+  locker: {
+    select: {
+      number: true,
+      pickupPoint: { select: { name: true, address: true } },
+    },
+  },
+} satisfies Prisma.LockerUseSelect;
+
+export type ActiveLockerUse = Prisma.LockerUseGetPayload<{
+  select: typeof lockerUseSelect;
+}>;
+
+// El uso de la taquilla que la entrega tiene en marcha, o null. Sin `leg`, el de cualquier tramo
+// (nunca hay dos a la vez: «Ya tengo el objeto» cierra el de la ida antes de que empiece la vuelta).
+// Puede estar caducado: lo decide el service con la hora.
+export function findActiveLockerUse(
+  deliveryId: string,
+  leg?: LockerLeg,
+): Promise<ActiveLockerUse | null> {
+  return prisma.lockerUse.findFirst({
+    where: { deliveryId, active: true, ...(leg && { leg }) },
+    orderBy: { assignedAt: 'desc' },
+    select: lockerUseSelect,
+  });
+}
+
+export type AssignResult =
+  { kind: 'assigned'; use: ActiveLockerUse } | { kind: 'full' };
+
+// Guarda una taquilla para la entrega: la libre de número más bajo del punto. Si la entrega ya tiene
+// una (sin caducar), devuelve esa. Bloquea la fila del punto, así dos peticiones del mismo punto van
+// una detrás de otra y nunca se llevan la misma taquilla; los índices únicos lo garantizan igualmente.
+// Antes suelta las asignaciones caducadas del punto: la caducidad se aplica aquí, sin tareas
+// programadas, y la taquilla queda «liberada» a la hora en que caducó.
+export function assignLocker(
+  deliveryId: string,
+  pickupPointId: string,
+  leg: LockerLeg,
+  now: Date,
+  expiresAt: Date,
+): Promise<AssignResult> {
+  return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM punto_recogida WHERE id = ${pickupPointId}::uuid FOR UPDATE`;
+    await transaction.$executeRaw`
+      UPDATE uso_taquilla
+      SET liberada_en = caduca_en, activa = NULL
+      WHERE activa
+        AND depositada_en IS NULL
+        AND caduca_en <= ${now}
+        AND (
+          entrega_id = ${deliveryId}::uuid
+          OR taquilla_id IN (SELECT id FROM taquilla WHERE punto_recogida_id = ${pickupPointId}::uuid)
+        )`;
+
+    const current = await transaction.lockerUse.findFirst({
+      where: { deliveryId, leg, active: true },
+      select: lockerUseSelect,
+    });
+    if (current) return { kind: 'assigned', use: current };
+
+    const [free] = await transaction.$queryRaw<{ id: string }[]>`
+      SELECT t.id
+      FROM taquilla t
+      WHERE t.punto_recogida_id = ${pickupPointId}::uuid
+        AND NOT EXISTS (SELECT 1 FROM uso_taquilla u WHERE u.taquilla_id = t.id AND u.activa)
+      ORDER BY t.numero
+      LIMIT 1`;
+    if (!free) return { kind: 'full' };
+
+    const use = await transaction.lockerUse.create({
+      data: {
+        lockerId: free.id,
+        deliveryId,
+        leg,
+        assignedAt: now,
+        expiresAt,
+      },
+      select: lockerUseSelect,
+    });
+    return { kind: 'assigned', use };
+  });
+}
+
+// «Ya lo he dejado». Solo si sigue guardada, sin caducar y vacía: con un doble clic o dos peticiones
+// a la vez, la segunda no la encuentra y devuelve false.
+export async function markLockerDeposited(
+  useId: string,
+  now: Date,
+): Promise<boolean> {
+  const { count } = await prisma.lockerUse.updateMany({
+    where: {
+      id: useId,
+      active: true,
+      depositedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { depositedAt: now },
+  });
+  return count === 1;
+}
+
+// «Ya no lo dejaré en el armario»: suelta la taquilla, solo si sigue guardada y vacía.
+export async function releaseLockerUse(
+  useId: string,
+  now: Date,
+): Promise<boolean> {
+  const { count } = await prisma.lockerUse.updateMany({
+    where: {
+      id: useId,
+      active: true,
+      depositedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { releasedAt: now, active: null },
+  });
+  return count === 1;
+}
+
+// Saca el objeto de la taquilla (reserva cancelada con el objeto dentro).
+export async function withdrawLockerUse(
+  useId: string,
+  now: Date,
+): Promise<boolean> {
+  const { count } = await prisma.lockerUse.updateMany({
+    where: { id: useId, active: true, depositedAt: { not: null } },
+    data: { withdrawnAt: now, active: null },
+  });
+  return count === 1;
+}
+
+// Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
+// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida; en
+// US-05.08 (#650), las en curso con el objeto ya devuelto en la taquilla de la vuelta.
+export async function findReservationsWithLockerToCollect(
+  reservationIds: string[],
+): Promise<Set<string>> {
+  if (reservationIds.length === 0) return new Set();
+  const uses = await prisma.lockerUse.findMany({
+    where: {
+      active: true,
+      depositedAt: { not: null },
+      delivery: { reservationId: { in: reservationIds } },
+      OR: [
+        { leg: 'outbound', delivery: { reservation: { status: 'cancelled' } } },
+        {
+          leg: 'inbound',
+          delivery: { reservation: { status: 'in_progress' } },
+        },
+      ],
+    },
+    select: { delivery: { select: { reservationId: true } } },
+  });
+  return new Set(uses.map(({ delivery }) => delivery.reservationId));
+}
+
+class LockerConflict extends Error {}
+
+// La vuelta (US-05.08, #650): el propietario saca el objeto que dejó el arrendatario y el alquiler
+// acaba como con «He devuelto el objeto» (reserva «Finalizada» y la hora de la devolución), todo en
+// la misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
+export async function withdrawReturnAndFinish(
+  useId: string,
+  reservationId: string,
+  at: Date,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          leg: 'inbound',
+          active: true,
+          depositedAt: { not: null },
+        },
+        data: { withdrawnAt: at, active: null },
+      });
+      const reservation = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'in_progress' },
+        data: { status: 'finished' },
+      });
+      const delivery = await transaction.delivery.updateMany({
+        where: { reservationId, status: 'delivered', returnedAt: null },
+        data: { returnedAt: at },
+      });
+      if (use.count !== 1 || reservation.count !== 1 || delivery.count !== 1) {
+        // Deshace lo que se haya cambiado dentro de la transacción.
+        throw new LockerConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerConflict) return false;
+    throw error;
+  }
+}
+
+// Cierra los usos en marcha de la entrega de una reserva dentro de otra transacción: lo que estaba
+// dentro queda retirado y lo que solo estaba guardado, liberado. Con `onlyEmpty`, solo libera (al
+// cancelar, el objeto que ya está dentro lo saca después el propietario).
+export async function settleLockerUses(
+  transaction: Prisma.TransactionClient,
+  reservationId: string,
+  at: Date,
+  { onlyEmpty = false }: { onlyEmpty?: boolean } = {},
+): Promise<void> {
+  if (!onlyEmpty) {
+    await transaction.lockerUse.updateMany({
+      where: {
+        delivery: { reservationId },
+        active: true,
+        depositedAt: { not: null },
+      },
+      data: { withdrawnAt: at, active: null },
+    });
+  }
+  await transaction.lockerUse.updateMany({
+    where: { delivery: { reservationId }, active: true, depositedAt: null },
+    data: { releasedAt: at, active: null },
+  });
+}

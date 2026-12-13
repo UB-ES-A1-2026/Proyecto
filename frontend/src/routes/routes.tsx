@@ -4,14 +4,18 @@ import { MyProfileRedirect } from '../components/MyProfileRedirect';
 import { PrivateRoute } from '../components/PrivateRoute';
 import { ApprovedRiderRoute, GuestOnlyRoute, RenterOnlyRoute } from '../components/RiderRoutes';
 import { AuthProvider } from '../context/AuthContext';
+import { FavoritesProvider } from '../context/FavoritesContext';
 import { BecomeRiderPage } from '../pages/BecomeRiderPage';
 import { ConfirmRentalPage } from '../pages/ConfirmRentalPage';
+import { ConversationsPage } from '../pages/ConversationsPage';
 import { DeliveryTrackingPage } from '../pages/DeliveryTrackingPage';
 import { HelpPage } from '../pages/HelpPage';
 import { HomePage } from '../pages/HomePage';
 import { ItemDetailPage } from '../pages/ItemDetailPage';
 import { LoginPage } from '../pages/LoginPage';
+import { MyFavoritesPage } from '../pages/MyFavoritesPage';
 import { MyItemsPage } from '../pages/MyItemsPage';
+import { MyPaymentsPage } from '../pages/MyPaymentsPage';
 import { MyReservationsPage } from '../pages/MyReservationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PublicProfilePage } from '../pages/PublicProfilePage';
@@ -22,7 +26,9 @@ import { RiderJobsPage } from '../pages/RiderJobsPage';
 import { SearchPage } from '../pages/SearchPage';
 import { AdminActiveRidersPage } from '../pages/AdminActiveRidersPage';
 import { AdminDashboardPage } from '../pages/AdminDashboardPage';
+import { AdminIncidentsPage } from '../pages/AdminIncidentsPage';
 import { AdminItemsPage } from '../pages/AdminItemsPage';
+import { AdminUsersPage } from '../pages/AdminUsersPage';
 import { AdminRiderApplicationsPage } from '../pages/AdminRiderApplicationsPage';
 import { AdminLayout } from '../components/AdminLayout';
 import { AdminRoute } from '../components/AdminRoute';
@@ -32,7 +38,9 @@ export const routes: RouteObject[] = [
     path: '/',
     element: (
       <AuthProvider>
-        <Layout />
+        <FavoritesProvider>
+          <Layout />
+        </FavoritesProvider>
       </AuthProvider>
     ),
     children: [
@@ -59,7 +67,16 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'mis-objetos', element: <MyItemsPage /> },
               { path: 'mis-solicitudes', element: <MyReservationsPage /> },
+              // «Mis favoritos» (US-02.07): se llega desde «Mi perfil». Un rider no tiene favoritos.
+              { path: 'favoritos', element: <MyFavoritesPage /> },
               { path: 'mis-solicitudes/:id/valorar', element: <RateReservationPage /> },
+              // «Mis pagos» (US-07.02): lo que ha pagado quien alquila, solo de lectura.
+              { path: 'mis-pagos', element: <MyPaymentsPage /> },
+              // «Mensajes» (US-06.02): las conversaciones de la persona con sesión.
+              { path: 'mensajes', element: <ConversationsPage /> },
+              // Conversación sobre un objeto (US-06.01): solo la ven las dos personas. En pantallas
+              // anchas, a la derecha de la lista (mejora #716); en el móvil, a pantalla completa.
+              { path: 'mensajes/:id', element: <ConversationsPage /> },
               { path: 'objetos/nuevo', element: <PublishItemPage /> },
               // «Confirmar y pagar» (US-07.01): el resumen y el pago, con las fechas en la dirección.
               { path: 'objetos/:id/solicitar', element: <ConfirmRentalPage /> },
@@ -76,7 +93,11 @@ export const routes: RouteObject[] = [
           {
             element: <ApprovedRiderRoute />,
             // «Disponibles» (/trabajos) y «Mis trabajos» (/trabajos/mios) son la misma página (US-10.01).
-            children: [{ path: 'trabajos/mios?', element: <RiderJobsPage /> }],
+            // «Hechas» (/trabajos/hechas, US-10.02) también.
+            children: [
+              { path: 'trabajos/mios?', element: <RiderJobsPage /> },
+              { path: 'trabajos/hechas', element: <RiderJobsPage /> },
+            ],
           },
           // Seguimiento de la entrega (US-05.02): el id es el de la reserva. Lo ven el arrendatario,
           // el propietario y el rider de la entrega.
@@ -91,7 +112,9 @@ export const routes: RouteObject[] = [
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminDashboardPage /> },
+              { path: 'usuarios', element: <AdminUsersPage /> },
               { path: 'objetos', element: <AdminItemsPage /> },
+              { path: 'incidencias', element: <AdminIncidentsPage /> },
               { path: 'riders', element: <AdminActiveRidersPage /> },
               { path: 'solicitudes', element: <AdminRiderApplicationsPage /> },
             ],

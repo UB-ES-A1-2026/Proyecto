@@ -16,6 +16,8 @@ erDiagram
   USUARIO ||--o{ OBJETO : "publica"
   OBJETO ||--o| RETIRADA_OBJETO : "retira (admin)"
   USUARIO ||--o{ RETIRADA_OBJETO : "retira (admin)"
+  USUARIO ||--o| BLOQUEO_USUARIO : "es bloqueado"
+  USUARIO ||--o{ BLOQUEO_USUARIO : "bloquea (admin)"
   CATEGORIA ||--o{ OBJETO : "clasifica"
   OBJETO ||--o{ FOTO_OBJETO : "tiene"
   USUARIO ||--o{ RESERVA : "solicita (arrendatario)"
@@ -32,6 +34,7 @@ erDiagram
   USUARIO ||--o{ VALORACION : "recibe"
   RESERVA ||--o| INCIDENCIA : "puede tener"
   OBJETO ||--o{ CONVERSACION : "se habla de"
+  USUARIO ||--o{ CONVERSACION : "pregunta (interesado)"
   CONVERSACION ||--o{ MENSAJE : "contiene"
   USUARIO ||--o{ MENSAJE : "envía"
   USUARIO ||--o{ NOTIFICACION : "recibe"
@@ -92,6 +95,7 @@ erDiagram
     booleano entrega_domicilio
     booleano entrega_rider
     booleano entrega_punto_recogida
+    texto_lista franjas_rider "las seis franjas de 2 h por defecto"
     enum estado "publicado | pausado | retirado"
     fecha_hora creado_en
     fecha_hora actualizado_en
@@ -112,7 +116,7 @@ erDiagram
     enum modo_entrega "domicilio | rider | punto_recogida"
     enum estado "pendiente | aceptada | rechazada | cancelada | pagada | en_curso | finalizada | caducada"
     fecha_hora caduca_en "solo en las pendientes"
-    enum motivo_cancelacion "objeto_retirado, opcional, solo si cancelada por el sistema"
+    enum motivo_cancelacion "objeto_retirado | entrega_sin_elegir, opcional, solo si cancelada por el sistema"
     fecha_hora creada_en
     fecha_hora actualizada_en
   }
@@ -123,6 +127,13 @@ erDiagram
     enum motivo "posible_estafa | prohibido | enganoso | otro"
     texto detalles "≤ 500, obligatorio si motivo = otro"
     fecha_hora retirado_en
+  }
+  BLOQUEO_USUARIO {
+    id id PK
+    id usuario_id FK,UK
+    id admin_id FK
+    texto motivo "1-500, no en blanco"
+    fecha_hora bloqueado_en
   }
   PAGO {
     id id PK
@@ -171,16 +182,20 @@ erDiagram
     fecha_hora en_camino_en
     fecha_hora entregada_en
     fecha_hora devuelta_en
+    lista modos_ofrecidos "otra entrega: domicilio | punto_recogida; vacia = sin oferta"
+    fecha_hora oferta_en "cuando se ofrecio; null = sin oferta"
+    fecha_hora aviso_sin_rider_en "cuando se aviso al propietario"
     fecha_hora creada_en
   }
   FOTO_ESTADO {
     id id PK
     id reserva_id FK
     id subida_por FK
-    enum fase "check_in | check_out"
-    texto clave "clave del fichero en el bucket (ADR 0002)"
-    booleano bloqueada
+    enum fase "entrega | devolucion"
+    texto clave UK "clave del fichero en el bucket (ADR 0002)"
+    entero orden "1 a 5 por fase (CHECK)"
     fecha_hora creada_en
+    fecha_hora confirmada_en "null hasta «Confirmar fotos»"
   }
   VALORACION {
     id id PK
@@ -196,34 +211,41 @@ erDiagram
     id id PK
     id reserva_id FK,UK
     id abierta_por FK
-    enum tipo "danio | retraso | no_devolucion"
-    texto descripcion
+    enum tipo "danio | retraso_devolucion | no_devolucion"
+    texto descripcion "1 a 2000, no vacía (CHECK)"
     enum estado "abierta | resuelta"
-    texto resolucion
     fecha_hora creada_en
+    enum decision "devolver_arrendatario | dar_propietario, null abierta"
+    texto comentario_resolucion "1 a 1000, no vacío (CHECK)"
+    id resuelta_por FK
+    fecha_hora resuelta_en
   }
   CONVERSACION {
     id id PK
-    id objeto_id FK
-    id reserva_id FK "opcional"
-    id usuario_a_id FK
-    id usuario_b_id FK
+    id objeto_id FK "UK con interesado_id"
+    id interesado_id FK "el propietario es el del objeto"
     fecha_hora creada_en
   }
   MENSAJE {
     id id PK
     id conversacion_id FK
     id autor_id FK
-    texto contenido
+    texto contenido "1-1000, no en blanco"
     fecha_hora enviado_en
   }
   NOTIFICACION {
     id id PK
     id usuario_id FK
-    texto tipo
+    enum tipo
     texto mensaje
+    id reserva_id FK "opcional"
     booleano leida
     fecha_hora creada_en
+  }
+  FAVORITO {
+    id usuario_id PK "FK, PK con objeto_id"
+    id objeto_id PK "FK"
+    fecha_hora creado_en
   }
 ```
 
@@ -347,7 +369,7 @@ Lo que no se ve en el diagrama:
 | `reserva_id` es **único** | Una reserva tiene como mucho un pago: la BD impide **registrar** dos pagos de la misma reserva. Que no se bloquee dinero de más lo evita el backend: comprueba los conflictos antes de llamar a la pasarela y, si la reserva no se llega a guardar, suelta el bloqueo. |
 | Los importes se **copian** de la reserva y del objeto al solicitar | Si el propietario cambia la fianza después, el pago conserva lo que se bloqueó. |
 | `importe_entrega` vale 0 por defecto | Con recogida no hay coste, y hasta que la tabla `entrega` (US-05.01) esté en `develop` tampoco. El importe bloqueado es el total: alquiler + entrega. |
-| `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de hasta 6 días) o se cobra (más de 6 días) el día antes de empezar (T10). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. Al marcar «He devuelto el objeto» (US-05.02), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
+| `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de 1 día) o se cobra (más largo) el día antes de empezar (T10; el límite era de 6 días hasta US-09.01, ver el ADR 0003). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. 48 h después de «He devuelto el objeto» y sin incidencia abierta (US-09.01), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
 | Dos referencias, `referencia_alquiler` y `referencia_fianza`, **únicas** | En Stripe el alquiler y la fianza son dos PaymentIntent distintos, y hacen falta los dos para liberar o reembolsar. Que sean únicas permite encontrar el pago desde un webhook. En los datos de demo valen `null`: son pagos **sin pasarela**, y la T10 no debe llamar a Stripe con ellos: al aceptar o rechazar una solicitud de demo, el pago pasa a «pagado» o «liberado» sin llamar a la pasarela (#343). |
 | `CHECK` en la BD: `importe_alquiler > 0` y los demás `>= 0` | El backend también lo valida, pero así la BD nunca guarda datos imposibles. |
 | Una reserva con pago **no se puede borrar** | El pago es el historial de lo que se bloqueó y se cobró. |
@@ -471,7 +493,7 @@ Las crea la migración `retirada_objeto_por_admin` como parte de US-11.03 (#305)
 | `detalles` | texto (≤ 500) | no | `CHECK`: obligatorio y no en blanco si `motivo = otro` | Explicación para el propietario |
 | `retirado_en` | fecha y hora | sí | por defecto «ahora» | Cuándo se retiró |
 
-Además, `reserva` gana la columna `motivo_cancelacion` (enum `motivo_cancelacion`, por ahora solo `objeto_retirado`; opcional, `null` en el resto de reservas) para que las dos partes sepan por qué se canceló una reserva sin que nadie la cancelase.
+Además, `reserva` gana la columna `motivo_cancelacion` (enum `motivo_cancelacion`, `objeto_retirado` y, desde US-05.05, `entrega_sin_elegir`; opcional, `null` en el resto de reservas) para que las dos partes sepan por qué se canceló una reserva sin que nadie la cancelase.
 
 | Decisión | Por qué |
 |---|---|
@@ -535,7 +557,9 @@ No añade tablas ni columnas: usa `entrega.rider_id`, `estado` y `asignada_en` d
 **API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`):
 - `GET /api/trabajos`: `{ jobs: [{ id, item: { id, title }, startDate, slot, fee, pickupNeighborhood, deliveryNeighborhood }] }`, sin direcciones. Por `startDate`; el mismo día, `"asap"` primero y luego por franja.
 - `POST /api/trabajos/:id/aceptar`, sin cuerpo: `{ job }` como en «mios», con `status: "assigned"`. Guarda `rider_id`, pasa la entrega a `asignada` y guarda `asignada_en`. Avisa con `entrega.estado` (como US-05.02) al arrendatario, al propietario y al rider. Aceptar otra vez uno propio devuelve `200` sin cambiar nada.
-- `GET /api/trabajos/mios`: los del rider, con `pickupAddress` (`objeto.direccion`), `deliveryAddress` y `status` de la entrega. Por `startDate`. Sin las reservas canceladas.
+- `GET /api/trabajos/mios`: los del rider que aún no ha entregado, con `pickupAddress` (`objeto.direccion`), `deliveryAddress` y `status` de la entrega. Por `startDate`. Sin las reservas canceladas ni, desde US-10.02 (#604), las entregadas.
+- `GET /api/trabajos/hechos` (US-10.02, #604): las entregas del rider en estado `entregada` (`entrega.entregada_en`), de la más reciente a la más antigua. Misma forma que la lista de trabajos más `deliveredAt`, sin direcciones.
+- `GET /api/trabajos/ganancias` (US-10.04, #605): `{ week, month, total, byMonth }`, cada cifra como `{ amount: "12.00", deliveries: 3 }` y `byMonth` como `[{ month: "2026-12", amount, deliveries }]`, del mes más reciente al más antiguo. Suma `entrega.tarifa` de sus entregas `entregada`, por el día de `entrega.entregada_en` en hora de Madrid; la semana va de lunes a domingo. No guarda nada: se calcula en cada consulta.
 
 Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los trabajos.» a cualquier otra cuenta; **404** si la reserva no existe, el id no es válido o no es un trabajo de rider (no va con rider, nunca se pagó o es del propio rider); **409** «Ya asignado a otro rider.» si otro rider se ha adelantado o ya no está disponible (cancelada o ya empezada).
 
@@ -546,6 +570,538 @@ Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los
 
 **Datos de demo:** dos trabajos disponibles (`DEMO_RIDER_JOBS`) sobre objetos que no usa ningún otro e2e: la «Máquina de coser Singer» (Sants → Gràcia, «Lo antes posible», mañana) y la «Barbacoa de carbón portátil» (Les Corts → Poblenou, 17:00-19:00, pasado mañana), de ana en local (marta en producción), solicitadas por vecino5 y vecino6. Hay un segundo rider aceptado para el caso de dos riders con el mismo trabajo: oscar en local (con dani) y ona en producción (con pau). Repetir el seed los deja otra vez sin rider.
 
+## Tabla `notificacion` (Sprint 3 · US-06.03 · #71)
+
+Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea S3-T7 #466). Una fila por aviso de la campana.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | |
+| `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05) | Qué ha pasado; decide a qué pantalla lleva |
+| `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
+| `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
+| `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
+| `creada_en` | `timestamp` | sí | por defecto ahora; índice con `usuario_id` | Orden de la lista |
+
+**Qué genera una notificación** (lo dice la historia; nadie recibe aviso de lo que acaba de hacer él mismo):
+
+| Acción | Recibe | Texto |
+|---|---|---|
+| Solicitar (`POST /api/reservas`) | Propietario | «{arrendatario} te ha enviado una solicitud de {objeto}» |
+| Aceptar | Arrendatario | «Han aceptado tu solicitud de {objeto}» |
+| Rechazar, o aceptar otra con fechas solapadas | Arrendatario | «Han rechazado tu solicitud de {objeto}» |
+| Cancelar | La otra parte | «{quien cancela} ha cancelado la solicitud de {objeto}» |
+| El rider acepta, recoge, va de camino o entrega | Los dos | «Un rider ha aceptado la entrega de…», «El rider ha recogido…», «… va de camino», «Se ha entregado…» |
+| «Ya tengo el objeto» / «He devuelto el objeto» | Propietario | «{arrendatario} ya tiene tu {objeto}» / «{arrendatario} ha devuelto tu {objeto}» (los mismos que los correos de US-06.04) |
+| Valorar | Quien recibe la valoración | «{autor} te ha valorado por el alquiler de {objeto}» |
+| Abrir una incidencia (US-09.01) | Arrendatario | «{propietario} ha abierto una incidencia en el alquiler de {objeto}» |
+| Un admin resuelve una incidencia (US-11.04) | Los dos | «Incidencia de {objeto} resuelta: …» con la decisión y el comentario (ver la tabla `incidencia`) |
+| Pasan 24 h sin que ningún rider acepte la entrega (US-05.04) | Propietario | «Ningún rider ha aceptado la entrega de {objeto}» (`entrega_sin_rider`) |
+| El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
+| El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / el punto de recogida {punto}} para {objeto}.» (`entrega_elegida`) |
+| Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega.» y, si había pago, « Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
+| «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
+
+Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
+
+**API** (con sesión; cada usuario solo ve y toca las suyas):
+- `GET /api/notificaciones`: `{ unreadCount, notifications: [{ id, type, message, read, createdAt, reservationId, link }] }`, de la más reciente a la más antigua, como mucho las 50 últimas. `unreadCount` cuenta todas las no leídas. `link` es la pantalla a la que lleva: `/entregas/:id` si es de la entrega; `/mis-solicitudes?pestana=enviadas|recibidas&solicitud=:id` (la pestaña de quien la recibe) si es de una solicitud; `/mis-solicitudes` si no tiene reserva.
+- `PATCH /api/notificaciones/:id/leida`, sin cuerpo: **204**, también si ya estaba leída. **404** «No existe esa notificación.» si no existe, es de otro usuario o el id no es válido.
+- Tiempo real (ADR 0004): al crearse, se publica `notificacion.nueva` con `{ unreadCount, notification }` (el mismo formato que la lista) solo a quien la recibe, por `GET /api/eventos/stream`.
+
+| Decisión | Por qué |
+|---|---|
+| `link` no se guarda: lo calcula la API con `tipo` y `reserva_id` | Así la BD no guarda rutas del frontend; si cambian, solo cambia `notificationService`. |
+| Se crean después de guardar la acción y si fallan no la hacen fallar | El aviso es secundario: aceptar, cancelar o valorar no puede fallar porque no se guarde la notificación (se registra en el log). Lo mismo pedirá US-06.04 para los correos. |
+| El mensaje se guarda ya montado | Es el texto del momento: si el objeto cambia de nombre después, el aviso sigue diciendo lo que pasó. |
+
+**Datos de demo:** `upsertDemoNotifications` crea los avisos de las solicitudes de `DEMO_RESERVATIONS`, con los mismos textos que la API: las pendientes y aceptadas sin leer, y el resto leídas. Repetir el seed los vuelve a dejar igual.
+
+## Tabla `foto_estado` (Sprint 3 · US-09.02 · #454)
+
+Fotos del estado del objeto, en la migración `fotos_estado`. El propietario las sube en «Entrega de {objeto}» (el seguimiento de US-05.02) antes de que el objeto salga de sus manos, para tener pruebas si vuelve dañado (US-09.01). Con la fase `devolucion` (US-09.03, #448, tarea #455) puede subir otras cuando se lo devuelven, para compararlas; estas son opcionales.
+
+| Columna | Qué guarda |
+|---|---|
+| `reserva_id` | La reserva (`ON DELETE RESTRICT`: son pruebas de una posible incidencia). |
+| `subida_por` | Quién la subió: siempre el propietario del objeto. |
+| `fase` | `entrega` (antes de entregar) o `devolucion` (al recibirlo de vuelta). |
+| `clave` | Clave del fichero en el bucket, única, como `foto_objeto.clave` (ADR 0002). Las subidas van a `reservas/<id>/<fase>/<uuid>.<ext>`. |
+| `orden` | De 1 a 5 (`CHECK`), único por reserva y fase: como mucho 5 fotos por fase. |
+| `confirmada_en` | `null` mientras se pueden quitar fotos. Al pulsar «Confirmar fotos» se rellena en todas las de la fase a la vez, y desde entonces no se pueden cambiar. |
+
+En Prisma es `StatePhoto` (`reservationId`, `uploadedById`, `phase`, `key`, `order`, `createdAt`, `confirmedAt`) con el enum `StatePhotoPhase` (`delivery`, `return`).
+
+**API** (con sesión; `:id` es el de la reserva, como en `/entregas/:id`; `:fase` es `entrega` o `devolucion`):
+- `GET /api/entregas/:id/fotos`: `{ delivery: { photos: [{ id, order, url, createdAt }], confirmedAt, canEdit }, return: { …lo mismo, editableUntil } }`. `editableUntil` es hasta cuándo puede cambiarlas quien mira (48 h desde la devolución), o `null` si ahora no puede. La ven el propietario y el arrendatario, no el rider; el arrendatario, solo las fotos ya confirmadas. `url` es la URL de lectura (1 h) o `null` sin almacenamiento. `canEdit` dice si quien mira puede subir, quitar o confirmar ahora.
+- `POST /api/entregas/:id/fotos/:fase/subida` con `{ contentType, size }`: `{ key, uploadUrl, expiresIn }`, como la subida de las fotos de un objeto.
+- `POST /api/entregas/:id/fotos/:fase` con `{ key }`: comprueba el fichero subido (tipo real, tamaño) y guarda la foto con el siguiente orden libre.
+- `DELETE /api/entregas/:id/fotos/:fase/:fotoId`: quita una foto sin confirmar (también del bucket).
+- `POST /api/entregas/:id/fotos/:fase/confirmar`: «Confirmar fotos». Devuelve lo mismo que el `GET`.
+
+Solo el propietario cambia las fotos. Las de la **entrega**, con la reserva `aceptada` o `pagada` y la entrega `pendiente` o `asignada` (antes de que el rider la recoja o de «Ya tengo el objeto»). Las de la **devolución**, con la reserva `finalizada` y en las 48 h siguientes a `devuelta_en`: con una incidencia abierta se pueden subir (son sus pruebas), pero no con la fianza ya liberada, devuelta o ejecutada (decisión del 02/12); sin fianza, sí. Errores: **400** sin fotos al confirmar («Sube al menos una foto.»), tipo o tamaño no válidos, o clave de otra carpeta; **403** a quien no es el propietario («Solo el propietario puede subir las fotos del estado.») o, en el `GET`, al rider y a cualquier otra persona; **404** reserva, fase o foto que no existe; **409** fotos ya confirmadas, el objeto ya ha salido («Las fotos de la entrega se suben antes de entregar el objeto.»), fuera del plazo de la devolución («Las fotos de la devolución se suben en las 48 h siguientes a la devolución.»), con la fianza resuelta («La fianza ya está resuelta: no se pueden subir más fotos de la devolución.») o ya hay 5.
+
+**Obligatorias (decisión del 27/11, aceptada por Kai en la revisión de #459):** sin las fotos de la entrega confirmadas, «Ya tengo el objeto» (`POST /api/entregas/:id/recibida`) y el paso del rider a `picked_up` responden **409** «El propietario todavía no ha subido las fotos del estado.». Para avisarlo antes de pulsar, `GET /api/entregas/:id` devuelve `deliveryPhotosConfirmed` a las tres personas (también al rider, que no ve las fotos). Si una foto se guarda justo después de «Confirmar fotos», se deshace (también del bucket) con **409**: si no, quedaría sin confirmar y ya no se podría quitar.
+
+Al desplegarlo, las reservas pagadas que ya existan con la entrega pendiente necesitan que su propietario suba las fotos antes de entregar: hay que decirlo en la release.
+
+| Decisión | Por qué |
+|---|---|
+| Una fila por foto, con `confirmada_en` en cada una | Las fotos de una fase se confirman juntas con un solo `UPDATE … WHERE confirmada_en IS NULL`: con un doble clic, el segundo no cambia nada. |
+| La clave la decide el backend | Como en las fotos de los objetos (ADR 0002): el cliente no puede escribir en otra carpeta. |
+| `orden` único por reserva y fase | Si se guardan dos fotos a la vez, el índice para a la segunda (409) en lugar de pasar de 5. |
+
+**Datos de demo:** la bici, el cortacésped y la hidrolimpiadora pagadas (las del seguimiento) tienen las fotos de la entrega confirmadas desde el día antes, con las claves de las fotos del propio objeto para que se vean imágenes reales (en local, una clave de ejemplo sin imagen). La «Tabla de paddle surf hinchable» de marta (ana en local), pagada por jordi, no tiene fotos: sirve para enseñar cómo se suben. Repetir el seed vuelve a dejarlas así.
+
+## Tabla `incidencia` y fianza retenida 48 h (Sprint 3 · US-09.01 · #456)
+
+Migración `incidencias`. El propietario abre una incidencia desde «Mis solicitudes» → «Recibidas» con el alquiler `en_curso` o `finalizada` hace menos de 48 h.
+
+| Columna | Qué guarda |
+|---|---|
+| `reserva_id` | La reserva, **única**: una incidencia por alquiler, como prevé el diagrama. `ON DELETE RESTRICT`. |
+| `abierta_por` | Quién la abrió: el propietario (la del arrendatario es US-09.04). |
+| `tipo` | `danio`, `retraso_devolucion` o `no_devolucion` («Daño», «Retraso en la devolución», «No devolución»). |
+| `descripcion` | De 1 a 2000 caracteres, sin espacios en los extremos; `CHECK` de que no está en blanco. |
+| `estado` | `abierta` al crearla; `resuelta` la pone el admin (US-11.04). |
+| `decision`, `comentario_resolucion`, `resuelta_por`, `resuelta_en` | La resolución del admin (US-11.04, #457, migración `resolucion_incidencia`): `devolver_arrendatario` o `dar_propietario`, un comentario de 1 a 1000 caracteres, quién y cuándo. Un `CHECK` obliga a que una resuelta tenga las cuatro y una abierta, ninguna. |
+
+En Prisma es `Incident` (`reservationId`, `openedById`, `type`, `description`, `status`, `createdAt`) con los enums `IncidentType` (`damage`, `late_return`, `no_return`) e `IncidentStatus` (`open`, `resolved`).
+
+**Fianza (cambio del 28/11, decidido por Marc):** «He devuelto el objeto» ya no libera la fianza. Se queda como esté (`retenida`, `cobrada` o `pendiente`) 48 h, el plazo para abrir una incidencia. Pasadas las 48 h sin incidencia abierta, al leer «Mis solicitudes» se libera o se devuelve (`releaseReturnedDeposits`), como la retención del día antes. Con una incidencia abierta no se libera. Con «Ha vuelto en buen estado» (US-09.05, #477) el propietario la libera antes: `POST /api/reservas/:id/buen-estado`, sin cuerpo, con el alquiler `finalizada` hace menos de 48 h, sin incidencia y con la fianza `pendiente`, `retenida` o `cobrada`. Responde 200 con la solicitud como en «Mis solicitudes»; **403** a quien no es el propietario, **404**, **409** si ya no se puede y **502** si falla Stripe (no cambia nada). «Mis solicitudes» lleva `canMarkGoodCondition`, con la misma regla. Después de liberarla avisa al arrendatario en la campana (tipo `fianza_liberada`, migración `aviso_buen_estado`); si el aviso no se guarda, la fianza sigue liberada. Ver el ADR 0003.
+
+**API** (con sesión; `:id` es el de la reserva):
+- `POST /api/reservas/:id/incidencia` con `{ type: "damage" | "late_return" | "no_return", description }`: `201` con `{ id, type, description, status, createdAt }`.
+- `GET /api/usuarios/me/reservas`: cada solicitud lleva `incident` (`{ id, type, status, createdAt }` o `null`), `canOpenIncident` (solo el propietario, sin incidencia, en plazo y con la fianza sin liberar: las mismas reglas que el `POST`) y `depositStatus` (`held` es «Retenida»).
+
+Errores: **400** sin tipo o con uno desconocido («Elige el tipo de incidencia.», `field: "type"`) o descripción vacía o de más de 2000 («El campo "descripción" no es correcto, revísalo.», `field: "description"`); **401** sin sesión; **403** a quien no es el propietario; **404** si el alquiler no existe; **409** si ya tiene incidencia o está fuera de plazo (antes de empezar, más de 48 h después de devolverlo o con la fianza ya liberada).
+
+| Decisión | Por qué |
+|---|---|
+| Liberar la fianza y abrir una incidencia bloquean la misma fila de `pago` (`SELECT … FOR UPDATE`) | Si las dos cosas pasan a la vez, una espera a la otra: nunca se libera una fianza con una incidencia recién abierta, ni se abre una incidencia sobre una fianza ya liberada. |
+| Sin tarea programada | Como la retención del día antes: se comprueba al leer «Mis solicitudes» (de cualquiera de las dos personas). |
+
+**Resolver (US-11.04, #457).** Solo un admin (`assertAdmin` en el servicio); si no, **403** «Solo un admin puede ver y resolver las incidencias.».
+- `GET /api/admin/incidencias`: `{ incidents: [{ id, item, owner, renter, type, createdAt, status }] }`, las abiertas primero y, dentro de cada estado, la más nueva arriba.
+- `GET /api/admin/incidencias/:id`: además, `description`, `photos: { delivery, return }` (`{ id, url, createdAt }`; `url` es `null` sin almacenamiento) y `resolution` (`{ decision, comment, resolvedAt }` o `null`).
+- `POST /api/admin/incidencias/:id/resolver` con `{ decision: "refund_renter" | "pay_owner", comment }`: devuelve el detalle actualizado. Errores: **400** («Elige qué pasa con la fianza.», «Explica la decisión.»), **404**, **409** «Esta incidencia ya está resuelta.» y **502** «No se ha podido mover la fianza. Inténtalo de nuevo.» (no cambia nada).
+
+| Fianza | Devolver al arrendatario | Dar al propietario |
+|---|---|---|
+| `retenida` | Se suelta: `liberada` | Se cobra lo bloqueado: `ejecutada` |
+| `cobrada` | Se reembolsa: `devuelta` | Ya está cobrada: `ejecutada` |
+| `pendiente` (no se llegó a retener) | `liberada` | Se cobra ahora con la tarjeta del alquiler: `ejecutada` |
+| Sin fianza, o ya liberada, devuelta o ejecutada | No cambia | No cambia |
+
+Todo va en una transacción que bloquea la misma fila de `pago`: o se resuelve y se mueve la fianza, o no cambia nada; si dos admins resuelven a la vez, gana uno. Como en el resto de la app, «dar la fianza al propietario» la cobra y queda registrada como `ejecutada`; no hay una transferencia al propietario (Stripe en modo de prueba). Los pagos de demo, sin referencia, no llaman a la pasarela.
+
+**Aviso al resolver (campana, US-06.03; migración `aviso_incidencia_resuelta`):** después de resolverla y mover la fianza, las dos personas reciben un aviso de tipo `incidencia_resuelta` con la decisión y el comentario del admin. Si el aviso falla, la resolución no se deshace. Si la pasarela falla (502) o ya estaba resuelta (409), no se avisa a nadie. El mensaje cabe en `mensaje` (300 caracteres): si el comentario es largo, se recorta con «…».
+
+| Decisión | Propietario | Arrendatario |
+|---|---|---|
+| `devolver_arrendatario` | «Incidencia de {objeto} resuelta: la fianza se devuelve a {arrendatario}. «{comentario}»» | «Incidencia de {objeto} resuelta: te devolvemos la fianza. «{comentario}»» |
+| `dar_propietario` | «Incidencia de {objeto} resuelta: la fianza es para ti. «{comentario}»» | «Incidencia de {objeto} resuelta: la fianza es para {propietario}. «{comentario}»» |
+
+**Aviso al arrendatario (US-06.03, 08/12):** al abrirse, el arrendatario recibe en la campana «{propietario} ha abierto una incidencia en el alquiler de {objeto}» (tipo `incidencia_abierta`, migración `aviso_incidencia`), que lleva a «Mis solicitudes» → «Enviadas» con ese alquiler. Se crea después de guardar la incidencia y, si no se puede guardar, la incidencia se abre igual. **Datos de demo:** no hacen falta datos nuevos: en la demo, jordi marca «Ya tengo el objeto» del cortacésped (queda «En curso») y marta abre la incidencia desde «Recibidas». Para resolver, la «Máquina de palomitas» finalizada de jordi (bruno en local), alquilada por laura (ana en local), está devuelta desde ayer y con una incidencia abierta y la fianza cobrada; repetir el seed la vuelve a abrir.
+
+## Otra entrega si ningún rider acepta (Sprint 3 · US-05.04 · #479)
+
+Tres columnas nuevas de `entrega` y dos tipos nuevos de `tipo_notificacion`, en la migración `otra_entrega`. No hay tabla nueva.
+
+| Campo | Tipo | Obligatorio | Para qué |
+|---|---|---|---|
+| `modos_ofrecidos` | `modo_entrega[]` | no, por defecto vacío | Los modos que el propietario ofrece en lugar del rider: `domicilio` («Recoger en casa del propietario») y/o `punto_recogida`. Vacío = no hay oferta. Nunca `rider`. |
+| `oferta_en` | `timestamp` | no | Cuándo los ofreció. No nulo = espera a que el arrendatario elija (US-05.05, #446) y el trabajo ya no sale en «Trabajos». |
+| `aviso_sin_rider_en` | `timestamp` | no | Cuándo se avisó al propietario de que ningún rider aceptó. Solo se avisa una vez por entrega. |
+
+En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider` y `delivery_offered` en `NotificationType`. US-05.05 leerá `modos_ofrecidos` para enseñar solo esos modos al arrendatario y, al elegir uno, cambiará `reserva.modo_entrega` y conservará la oferta (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida».
+
+**Cuándo una solicitud está «sin rider»:** reserva `aceptada` o `pagada`, con `modo_entrega = rider`, sin `entrega.rider_id`, sin `oferta_en` y con inicio **hoy o mañana** (fecha de España). El inicio es un día entero (`DATE`), así que «a 24 h» se cuenta desde las 00:00 del día anterior, y a partir del propio día de inicio ya no hay tiempo de aceptar el trabajo… pero sigue pudiéndose ofrecer otra entrega ese día.
+
+**API** (con sesión):
+- Aviso: no hay tarea programada (el backend duerme en Render), así que se detecta al leer. `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` crean, para las solicitudes del propietario que lo necesiten, el aviso «Ningún rider ha aceptado la entrega de {objeto}». Se marca `aviso_sin_rider_en` con un `UPDATE` condicional (`IS NULL`): solo quien lo consigue avisa, así dos lecturas a la vez crean un solo aviso. Si falla, se registra en el log y la lectura sigue.
+- `GET /api/usuarios/me/reservas`: todas las solicitudes llevan `deliveryOffer`: `{ modes: ["home" | "pickup_point"], offeredAt }` o `null`. Las de `received` llevan además `noRider` (cumple las condiciones de arriba), `canOfferDelivery` (`noRider`; el propietario es quien las lee) y `canOfferHome` (el objeto tiene dirección).
+- `POST /api/reservas/:id/otra-entrega/ofrecer`, solo el propietario, con `{ "modes": ["home", "pickup_point"] }`. Devuelve **200** con la solicitud como sale en `received` (con `deliveryOffer`, `noRider: false`) y avisa al arrendatario. Errores:
+  - **400** «Elige al menos un modo de entrega.» (`field: "modes"`): vacío, no es una lista, repetidos o con otro modo (también `rider`);
+  - **400** «Añade tu dirección en "Editar" para ofrecer este modo.» (`field: "modes"`): con `home` y el objeto sin dirección;
+  - **401** sin sesión; **403** si no es el propietario; **404** si no existe o el id no es válido;
+  - **409** «Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.» si ya hay rider; **409** «Ya has ofrecido otra entrega. Espera a que el arrendatario elija.» si ya se ofreció; **409** «Esta solicitud ya no necesita otra entrega.» en el resto (cancelada, no es por rider, ya empezó o aún faltan más de 24 h).
+- Riders: una entrega con `oferta_en` no sale en `GET /api/trabajos` y `POST /api/trabajos/:id/aceptar` da el **409** de siempre («Ya asignado a otro rider.»).
+
+| Decisión | Por qué |
+|---|---|
+| Ofrecer y aceptar el trabajo son sentencias `UPDATE` condicionales sobre la misma fila (`rider_id IS NULL AND oferta_en IS NULL`) | Si el propietario ofrece y un rider acepta a la vez, PostgreSQL vuelve a comprobar la condición al obtener el bloqueo: gana uno y el otro recibe el 409. Nunca hay rider y oferta a la vez. |
+| `modos_ofrecidos` es un array de `modo_entrega`, no una tabla | Son como mucho dos valores y siempre se leen juntos con la entrega. |
+| `oferta_en` y `modos_ofrecidos` juntos | `oferta_en` dice que hay oferta (US-05.05 no la borra al elegir, para que el propietario vea qué se eligió); el aviso va aparte para que ofrecer no repita el aviso. |
+
+**Datos de demo:** los trabajos de `DEMO_RIDER_JOBS` empiezan mañana y no tienen rider, así que cumplen las condiciones: al abrir la campana o «Mis solicitudes» el propietario recibe el aviso. Repetir el seed borra la oferta y el aviso (y su notificación), y vuelven a salir.
+
+## Elegir la otra entrega (Sprint 3 · US-05.05 · #480)
+
+La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tabla ni columna nueva: `motivo_cancelacion.entrega_sin_elegir` y `tipo_notificacion.entrega_elegida` y `entrega_sin_elegir`. En Prisma: `CancellationReason.delivery_not_chosen` y `NotificationType.delivery_chosen` y `delivery_not_chosen`.
+
+**Elegir** (`POST /api/reservas/:id/otra-entrega/elegir`, solo el arrendatario; contrato en el [README](../README.md#post-reservasidotra-entregaelegir-privado-solo-el-arrendatario)). Solo con una oferta pendiente: reserva `aceptada` o `pagada`, `modo_entrega = rider`, sin rider y con `modos_ofrecidos`, y mientras no haya empezado (se puede elegir hasta el propio día de inicio). En una sola transacción, con el objeto y la reserva bloqueados (como al cancelar):
+- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino` y `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida; `tarifa` a `NULL` salvo que se devuelva: entonces se conserva, y sale como `deliveryOffer.refundedDeliveryAmount`, nunca como tarifa de la entrega) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
+- Se devuelve **toda la tarifa del rider** (`pago.importe_entrega`) como reembolso parcial del cobro del alquiler (`refund(referencia_alquiler, tarifa)`), `pago.importe_entrega` pasa a 0 y el pago sigue `pagado`; la fianza no se toca. Si la pasarela falla, se deshace todo (502) y se puede reintentar.
+- Se avisa al propietario en la campana (con el nombre del punto si es de recogida).
+- `GET /api/reservas/:id/otra-entrega/puntos` lista los puntos de recogida entre los que elegir (misma forma y orden que US-05.01), porque el propietario puede ofrecer ese modo aunque el objeto no lo tenga activado.
+
+**Cancelación automática** (decisión de Marc, 02/12): si el arrendatario no ha elegido y el inicio ya ha pasado (`fecha_inicio` anterior a hoy en España), la reserva pasa a `cancelada` con `motivo_cancelacion = entrega_sin_elegir`, **sin penalización** (no se crea fila en `cancelacion`) y con todo devuelto: reembolso del alquiler y la tarifa juntos y la fianza según su estado (`retenida` se libera, de los alquileres de un día; `cobrada` se devuelve, de los más largos; `pendiente` queda `liberada`). No hay tarea programada (el backend duerme en Render): lo hace `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` para cualquiera de las dos partes, igual que el aviso de «sin rider». No hace falta columna de marca: la propia transacción (con la reserva bloqueada y vuelta a comprobar) es la marca; la reserva deja de ser `aceptada` o `pagada` y la segunda lectura no encuentra nada, así que el reembolso y los avisos salen una sola vez. Si la pasarela falla, no cambia nada y la siguiente lectura lo reintenta. De mejor esfuerzo: nunca rompe la lectura.
+
+`GET /api/usuarios/me/reservas`: cada solicitud lleva `canChooseDelivery`, verdadero solo para el arrendatario con la oferta sin elegir y el alquiler sin empezar. `deliveryOffer` (US-05.04) trae los modos entre los que elegir.
+
+**Datos de demo:** `DEMO_OFFERED_DELIVERIES` (el «Proyector Epson Full HD», de ana en local y marta en producción, alquilado por vecino4): pagada, por rider, sin rider, empieza mañana y con `home` y `pickup_point` ofrecidos, con su aviso en la campana de vecino4. Repetir el seed deshace la elección o la cancelación.
+
+## Tablas `conversacion` y `mensaje` (Sprint 3 · US-06.01 · #487)
+
+Las crea la migración `crea_conversacion_y_mensaje`. Una conversación es entre **quien se interesa por un objeto y su propietario**; los riders no usan el chat. Se llega con «Enviar mensaje» desde la ficha del objeto o desde una reserva de «Mis solicitudes», y las dos entradas llevan **a la misma conversación**.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `conversacion.id` | UUID | sí | PK | Identificador |
+| `conversacion.objeto_id` | UUID | sí | FK → `objeto.id`, borrado restringido; único junto con `interesado_id` | Objeto del que se habla |
+| `conversacion.interesado_id` | UUID | sí | FK → `usuario.id`, borrado restringido | Quien pregunta o alquila. La otra persona es el propietario del objeto |
+| `conversacion.creada_en` | fecha y hora | sí | por defecto «ahora» | Cuándo se abrió |
+| `mensaje.id` | UUID | sí | PK | Identificador |
+| `mensaje.conversacion_id` | UUID | sí | FK → `conversacion.id`, se borra con ella; índice con `enviado_en` | Conversación |
+| `mensaje.autor_id` | UUID | sí | FK → `usuario.id`, borrado restringido | Quien lo escribió |
+| `mensaje.contenido` | texto (≤ 1000) | sí | `CHECK`: no en blanco | El mensaje, ya recortado |
+| `mensaje.enviado_en` | fecha y hora | sí | por defecto «ahora» | Fecha que se enseña y orden |
+
+| Decisión | Por qué |
+|---|---|
+| `interesado_id` en lugar de `usuario_a_id`/`usuario_b_id` y `reserva_id` (lo que preveía el diagrama) | Con a/b la misma pareja podía guardarse en los dos órdenes y duplicar la conversación. Con la reserva, la misma pareja tendría una conversación por la ficha y otra por cada reserva del mismo objeto. El propietario sale del objeto. |
+| Una conversación por objeto e interesado | `UNIQUE (objeto_id, interesado_id)` y un `upsert` (`INSERT … ON CONFLICT`): si se abre dos veces a la vez, sale la misma. |
+| Para quien no participa, no existe | Leer o escribir en una conversación ajena da 404 (no 403), como en el wireframe: no se dice si existe. |
+| Tiempo real | Después de guardar un mensaje se publica `mensaje.nuevo` solo a la otra persona, con `{ conversationId, message }` (ADR 0004, `realtimeService`). |
+
+**API** (con sesión; una cuenta de rider recibe 403 al abrirla):
+
+- `POST /api/conversaciones` con `{ "itemId": "…" }` (desde la ficha) o `{ "reservationId": "…" }` (desde una reserva) → **200** `{ id }`, la conversación nueva o la que ya existía. Errores:
+  - **400** «Indica el objeto o la reserva de la conversación.» sin ninguno de los dos;
+  - desde la ficha, **404** «No hemos encontrado este objeto.» si no existe, no está publicado o su propietario está bloqueado, y **403** «No puedes enviarte mensajes a ti mismo.» si es tuyo;
+  - desde una reserva, **404** «No hemos encontrado esta reserva.» si no participas en ella (el propietario abre la conversación con el arrendatario).
+- `GET /api/conversaciones` (US-06.02, #488) → **200** `[{ id, item: { id, title }, otherUser: { id, username, photo }, lastMessage: { text, sentAt, author: { id, username } } }]`: las conversaciones en las que participas, como interesado o como propietario del objeto, de la del mensaje más reciente a la más antigua. Las que aún no tienen mensajes no salen (se crean al pulsar «Enviar mensaje», aunque no se llegue a escribir). Sin ninguna, `[]`. `otherUser.photo` es la URL firmada de su foto de perfil, o `null` (bug #619). Los mensajes se ordenan por `sentAt` y, si empatan, por `id`, igual que en la conversación, así que `lastMessage` es siempre su último mensaje.
+- `GET /api/conversaciones/:id` → `{ id, item: { id, title }, otherUser: { id, username }, messages: [{ id, text, sentAt, author: { id, username } }] }`, los mensajes del más antiguo al más reciente.
+- `POST /api/conversaciones/:id/mensajes` con `{ "text": "…" }` → **201** con el mensaje. Primero se comprueba que participas (si no, 404) y después el texto: **400** `field: "text"` con «Escribe un mensaje.» (vacío o en blanco) o «El mensaje puede tener como máximo 1000 caracteres.».
+- Una conversación que no existe o es ajena, en cualquiera de los dos últimos: **404** «No hemos encontrado esta conversación.».
+
+**Datos de demo:** `DEMO_CONVERSATION`: bruno pregunta a ana por el «Taladro percutor Bosch», con tres mensajes (en producción, el segundo usuario de la demo al primero). Repetir el seed borra los mensajes escritos al probar y deja otra vez los tres, con las horas contadas desde ahora.
+
+En Prisma, los modelos son `Conversation` (relaciones `Item.conversations` y `User.conversations`) y `Message` (`User.messagesSent`).
+
+## Tabla `bloqueo_usuario` (Sprint 3 · US-11.01 · #486)
+
+La crea la migración `crea_bloqueo_usuario`. El admin bloquea desde el panel («Usuarios») a quien incumple las normas, con un motivo. El estado sigue en `usuario.estado` (`bloqueado`), que ya existía; esta tabla guarda quién lo bloqueó, por qué y cuándo. No se puede desbloquear (fuera del alcance de la historia).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | UUID | sí | PK | Identificador |
+| `usuario_id` | UUID | sí | FK → `usuario.id`, único, borrado restringido | Un solo bloqueo por usuario |
+| `admin_id` | UUID | sí | FK → `usuario.id`, borrado restringido; `CHECK` distinto de `usuario_id` | Admin que lo bloqueó |
+| `motivo` | texto (≤ 500) | sí | `CHECK`: no en blanco | Por qué se bloqueó |
+| `bloqueado_en` | fecha y hora | sí | por defecto «ahora» | Cuándo |
+
+| Decisión | Por qué |
+|---|---|
+| El bloqueo es una transición única | El backend pasa al usuario a `bloqueado` con `WHERE estado = 'activo' AND rol = 'usuario'` y guarda el motivo en la misma transacción: si dos admins bloquean a la vez, solo uno lo consigue y el otro recibe un 409. |
+| Ni a uno mismo ni a otro admin | Uno mismo lo impide también un `CHECK`; otro admin, el backend (depende del rol, que está en otra tabla). En la lista esas filas salen con `canBlock: false`. |
+| Se cierran todas sus sesiones | Justo después de la transacción, con `revokeAllSessions` de `sessionService`. Además, `findValidSession` rechaza la sesión de un usuario bloqueado: si cerrarlas falla, o un login que ya estaba en marcha crea una justo después, esa sesión tampoco sirve (ni para la API ni para el canal en tiempo real). |
+| Deja de verse | Su perfil público (ya desde US-01.4) y sus objetos: la búsqueda solo devuelve objetos de usuarios `activo` y la ficha de un objeto suyo da 404, como si no existiera. |
+| Sus objetos no se pueden pedir | `GET /api/reservas/disponibilidad` y `POST /api/reservas` dan 404 «No hemos encontrado este objeto.» si el propietario está bloqueado, aunque se tenga la ficha abierta o el id. |
+| `bloqueo_usuario` es historial | Un usuario bloqueado o el admin que bloqueó **no se pueden borrar**. |
+
+**API** (solo admin; sin rol de admin, 403 «Solo un admin puede gestionar usuarios.», antes de validar nada):
+
+- `GET /api/admin/usuarios?busqueda=`: todos los usuarios, del alta más reciente a la más antigua, cada uno `{ id, username, email, createdAt, status, canBlock }`. `busqueda` es opcional (recortada, hasta 100 caracteres) y busca en el nombre de usuario o el correo sin distinguir mayúsculas. Sin resultados, `[]`.
+- `POST /api/admin/usuarios/:id/bloquear` con `{ "reason": "…" }` → **200** con la fila del usuario ya `blocked`. Errores:
+  - **400** `field: "reason"`: «Explica el motivo del bloqueo.» (sin motivo o en blanco) o «El motivo puede tener como máximo 500 caracteres.».
+  - **403**: «No puedes bloquearte a ti mismo.» o «No se puede bloquear a otro admin.».
+  - **404**: «No hemos encontrado este usuario.».
+  - **409**: «Este usuario ya está bloqueado.».
+
+Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta con el administrador.».
+
+**Datos de demo:** nacho (`nacho@rentit.test` en local, `nacho@demo.rentit.test` en producción) ya está bloqueado por el admin con el motivo «Pedía pagos fuera de Rentit con anuncios falsos.». Para bloquear a alguien en directo, cualquiera de los vecinos (`vecino1`…`vecino6`). Repetir el seed lo deja igual.
+
+En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
+
+## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
+
+La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objetos que le interesan desde el corazón de la ficha y de las tarjetas (US-02.06); «Mis favoritos» (US-02.07) los lista. Es **privada**: nadie más ve quién ha guardado qué.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `usuario_id` | UUID | sí | PK junto con `objeto_id`; FK → `usuario.id`, se borra con él; índice con `creado_en` | Quien lo guarda |
+| `objeto_id` | UUID | sí | PK junto con `usuario_id`; FK → `objeto.id`, se borra con él | Objeto guardado |
+| `creado_en` | fecha y hora | sí | por defecto «ahora» | Orden de «Mis favoritos», del último guardado al primero |
+
+| Decisión | Por qué |
+|---|---|
+| Clave primaria (usuario, objeto) | Una fila por pareja: guardarlo otra vez no duplica nada (`upsert`) ni cambia la fecha. |
+| Borrado en cascada | El favorito no es historial. Los objetos y los usuarios no se borran (se retiran o se bloquean), pero si alguno desapareciera, el favorito sobraría. |
+| Pausado sí, retirado no | Un objeto pausado se puede guardar porque su ficha se sigue viendo. Uno retirado o de un usuario bloqueado da 404, como en la ficha. Quitar un favorito siempre se puede. |
+| Ni riders ni el propio objeto | Las cuentas de rider no alquilan (US-10.03) y no tiene sentido guardar lo que es tuyo. |
+
+**API** (con sesión; sin ella, 401):
+
+- `PUT /api/objetos/:id/favorito` → **204** sin cuerpo, también si ya estaba guardado. Errores:
+  - **403** «Las cuentas de rider no pueden guardar favoritos.» o «No puedes guardar tus propios objetos en favoritos.».
+  - **404** «No hemos encontrado este objeto.»: no existe, está retirado o su propietario está bloqueado.
+- `DELETE /api/objetos/:id/favorito` → **204**, también si no estaba guardado. **404** solo si el id no es de ningún objeto.
+- `GET /api/usuarios/me/favoritos/ids` → `{ "itemIds": ["…"] }`, del último guardado al primero. El frontend lo usa para pintar el corazón relleno.
+- `GET /api/usuarios/me/favoritos` (US-02.07, #600) → `{ "items": [{ id, title, dailyPrice, neighborhood, category: { id, name }, photo, status, savedAt }] }`, del último guardado al primero, para «Mis favoritos». Es la tarjeta de la búsqueda más `status` (`published` o `paused`) y `savedAt`. No salen los retirados ni los objetos de usuarios bloqueados.
+
+**Datos de demo:** bruno (el segundo usuario de la demo) tiene guardados la escalera de aluminio, el cortacésped eléctrico y la tienda de campaña (pausada), en ese orden. Repetir el seed los deja igual.
+
+En Prisma, el modelo es `Favorite` (relaciones `User.favorites` e `Item.favoritedBy`).
+
+## `objeto.franjas_rider` (Sprint 3 · US-02.05 · #54 · tarea #620)
+
+La añade la migración `franjas_rider_objeto`. Son las franjas en que el propietario acepta entregas por rider. Se marcan en la sección «Entrega» de «Publicar un objeto» y de «Editar objeto», solo si ofrece «Entrega por rider».
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `franjas_rider` | lista de texto | sí | por defecto las seis: `09:00-11:00`, `11:00-13:00`, `13:00-15:00`, `15:00-17:00`, `17:00-19:00` y `19:00-21:00` | Las franjas en que acepta entregas por rider |
+
+| Decisión | Por qué |
+|---|---|
+| Por defecto, las seis | Al añadir la columna, los objetos que ya existían reciben el valor por defecto, así que aceptan todas las franjas (criterio 4). Sin datos que migrar a mano. |
+| Una lista en el objeto y no una tabla aparte | Son como mucho seis valores fijos (los de `services/deliverySlots.ts`), siempre se leen junto al objeto y no tienen datos propios. Una tabla `franja_objeto` solo añadiría un join. |
+| Las mismas franjas todos los días | Es la decisión de la historia, para que sea pequeña. |
+| Se guardan aunque no haya rider | Si el propietario quita «Entrega por rider» y la vuelve a marcar, salen como estaban. Solo con rider se exige al menos una. |
+| Siempre ordenadas y sin repetidas | El backend las guarda en el orden del día, así la ficha y la solicitud (US-05.06, #587) no tienen que ordenarlas. |
+
+**API** (contrato en #54):
+
+- `POST /api/objetos`: `riderSlots` es opcional y, si no se envía, se guardan las seis. `PATCH /api/objetos/:id`: también es opcional y, si no se envía, no cambia.
+- Errores, los dos con `field: "riderSlots"`:
+  - **400** «Elige al menos una franja de entrega.»: con «Entrega por rider» y ninguna franja, también si se marca el rider y las guardadas están vacías.
+  - **400** «El campo "franjas de entrega" no es correcto, revísalo.»: si no es una lista o trae una franja que no es de las seis.
+- La ficha (`GET /api/objetos/:id`), «Mis objetos» (`GET /api/usuarios/me/objetos`) y las respuestas de publicar y editar devuelven `riderSlots`.
+
+Cambiar las franjas no afecta a las solicitudes que ya existen. Que la solicitud solo ofrezca estas franjas es US-05.06 (#587).
+
+En Prisma, el campo es `Item.riderSlots`.
+
+## Cifras del Resumen del panel (Sprint 3 · US-11.02 · #81 · tarea #636)
+
+No añade tablas ni columnas: se calcula en la consulta, sin almacén de datos aparte.
+
+| Decisión | Por qué |
+|---|---|
+| Un alquiler es una reserva `pagada`, `en_curso` o `finalizada` | Es cuando se ha cobrado. Las `pendiente`, las `aceptada` sin pago del flujo antiguo, las `rechazada`, las `cancelada` (aunque se pagaran antes) y las `caducada` no cuentan. |
+| El volumen es `reserva.precio_total` | Solo el alquiler. La tarifa de entrega y la fianza están en `pago` y no se suman, ni tampoco las penalizaciones o los reembolsos. |
+| La suma se hace en la BD con `Decimal` | Sin floats: 0,10 + 0,20 da 0,30. |
+
+**API** (solo admin: sin sesión, 401; un admin bloqueado ya no tiene sesión válida, así que también 401; cualquier otro usuario, 403 «Solo un admin puede ver el resumen del panel.»):
+
+- `GET /api/admin/resumen` → `{ "rentals": 9, "rentalsInProgress": 2, "rentalVolume": "486.50" }`. `rentals` son los alquileres, `rentalsInProgress` los que están `en_curso` y `rentalVolume` la suma de su `precio_total` con 2 decimales (`"0.00"` sin ninguno).
+
+## Buscar por distancia a un barrio (Sprint 3 · US-03.08 · #589 · tarea #631)
+
+No añade tablas ni columnas: usa `objeto.barrio` y los centros de los barrios de `services/neighborhoods.ts` (ADR 0005).
+
+| Decisión | Por qué |
+|---|---|
+| La misma distancia que la tarifa del rider | De centro a centro de barrio × 1,3 (`routeDistanceKm`), redondeada a 1 decimal. Así «a 2,2 km» en la búsqueda y la tarifa de la entrega cuadran. El límite entra: «Hasta 1 km» incluye 1,0. |
+| El barrio se compara exacto | Se elige de la lista de `GET /api/barrios`. Con «contiene», «Poblenou» traía también los de «Diagonal Mar i el Front Marítim del Poblenou». |
+| Se ordena en el backend, no en SQL | El orden depende de la distancia entre barrios, que no está en la BD. Se traen los objetos de los barrios cercanos (solo id, barrio y fecha), se ordenan y se pagina; después se cargan los de la página. Son pocos. |
+| Los barrios escritos a mano no salen al filtrar por distancia | Sin centro no se sabe a qué distancia están. Sin distancia, un barrio que no es de la lista da 0 objetos, para que los enlaces antiguos no den error. |
+
+**API:** `GET /api/objetos` acepta `maxDistanceKm` (`1`, `3` o `5`), junto a los filtros de siempre.
+
+- Con `maxDistanceKm`, salen los objetos cuyo barrio está a esa distancia o menos de `neighborhood` (el propio barrio cuenta como 0), del más cercano al más lejano. Si empatan, del más nuevo al más antiguo y por id. `page` y `total` funcionan igual.
+- Cada objeto lleva `distanceKm`: con 1 decimal (`0` en el mismo barrio), o `null` si no se ha pedido `maxDistanceKm`.
+- Errores **400**:
+  - «Elige un barrio para filtrar por distancia.» (`field: "neighborhood"`): `maxDistanceKm` sin barrio;
+  - «El campo "distancia" no es correcto, revísalo.» (`field: "maxDistanceKm"`): un valor que no es 1, 3 ni 5;
+  - «El campo "barrio" no es correcto, revísalo.» (`field: "neighborhood"`): con `maxDistanceKm`, un barrio que no está en la lista.
+
+## Historial de pagos (Sprint 3 · US-07.02 · #73 · tarea #666)
+
+No toca el esquema: lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73.
+
+`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del pago más reciente al más antiguo (`pago.creado_en` desc y `id` para desempatar), o `[]`:
+
+| Campo | De dónde sale |
+|---|---|
+| `id`, `reservationId`, `item { id, title }` | El pago, su reserva y el objeto |
+| `startDate`, `endDate` | `reserva.fecha_inicio` y `fecha_fin`, `YYYY-MM-DD` |
+| `paidAt` | `pago.creado_en`: no hay columna de cuándo se cobró y no hace falta |
+| `reservationStatus` | `reserva.estado`, con los valores de «Mis solicitudes» |
+| `rentalAmount`, `deliveryAmount`, `totalAmount` | `importe_alquiler`, `importe_entrega` y su suma con `Decimal`, como texto con 2 decimales |
+| `deposit` | `{ amount: importe_fianza, status: estado_fianza }`, o `null` sin fianza |
+| `deliveryRefundAmount` | La tarifa del rider devuelta al elegir otra entrega (US-05.05), como `deliveryOffer.refundedDeliveryAmount`; si no, `null` |
+| `cancellation` | Solo en las canceladas: `{ penaltyAmount: penalizacion, refundAmount: reembolso }` de `cancelacion`; sin fila (cancelada por `entrega_sin_elegir`, que lo devuelve todo), `{ "0.00", alquiler + entrega }` |
+
+| Decisión | Por qué |
+|---|---|
+| Solo `pago.estado` `pagado` o `reembolsado` | `autorizado` es una solicitud pendiente (solo hay un bloqueo) y `liberado` nunca se cobró. |
+| Solo las reservas en que es arrendatario | Lo que cobra como propietario no es un pago suyo. Un rider o quien no alquila recibe `[]`. |
+| Solo lectura | No llama a la pasarela ni a las fianzas o la caducidad de `/usuarios/me/reservas`: enseña lo que hay en la BD. |
+| Nunca `referencia_alquiler` ni `referencia_fianza` | Son ids de Stripe: no le sirven al usuario y no tienen que salir del backend. |
+
+## Armario del punto de recogida (Sprint 3 · US-05.03 · #68 · tarea #646)
+
+La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_taquilla` (`ida`, `vuelta`). Sigue el contrato del comentario de Kai en #68 y sirve también para #591, #592 y #593.
+
+**`taquilla`** (`Locker`): 4 por punto de recogida, numeradas del 1 al 4. Las 24 filas las crea la propia migración con UUID fijos, como los puntos, y `resetDb()` las conserva.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | Fijo, de la migración |
+| `punto_recogida_id` | UUID → `punto_recogida` | Restrict |
+| `numero` | SMALLINT | 1 a 4 (CHECK). Único por punto |
+
+**`uso_taquilla`** (`LockerUse`): cada vez que una entrega usa una taquilla.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | |
+| `taquilla_id` | UUID → `taquilla` | Restrict: es historial |
+| `entrega_id` | UUID → `entrega` | Restrict |
+| `tramo` | `tramo_taquilla` | `ida`: del propietario al arrendatario (esta historia y #591). `vuelta`: #592 y #593 |
+| `asignada_en` | TIMESTAMP | Cuándo se guardó |
+| `caduca_en` | TIMESTAMP | `asignada_en` + 2 h. Sin dejar nada antes, la taquilla deja de contar |
+| `depositada_en` | TIMESTAMP? | «Ya lo he dejado» |
+| `retirada_en` | TIMESTAMP? | Se sacó el objeto: «Ya tengo el objeto» o «Recoger del armario» |
+| `liberada_en` | TIMESTAMP? | Se soltó sin dejar nada: a mano, al cancelar, al recibir sin usarla o al caducar (con la hora de `caduca_en`) |
+| `activa` | BOOLEAN? | `true` mientras el uso no ha acabado; NULL cuando hay `retirada_en` o `liberada_en` |
+
+| Decisión | Por qué |
+|---|---|
+| Únicos `(taquilla_id, activa)` y `(entrega_id, tramo, activa)` | Una taquilla solo tiene un uso activo y una entrega uno por tramo. Como en PostgreSQL dos NULL no chocan, los usos acabados no cuentan: es un índice único parcial que Prisma sí sabe representar (uno de verdad lo borraría un `migrate dev`). |
+| La caducidad se aplica al pedir taquilla | Sin tareas programadas: al pedir, se liberan las caducadas del punto con `liberada_en = caduca_en`; al consultar, una caducada no se enseña ni se puede confirmar. |
+| Pedir bloquea la fila del punto | Dos propietarios del mismo punto van uno detrás de otro y nunca se llevan la misma taquilla; los índices únicos lo garantizan igualmente. |
+| Dejarlo no cambia estados | La entrega sigue pendiente y la reserva pagada (ADR 0006). Hasta #591, el arrendatario lo recoge con «Ya tengo el objeto», que la deja retirada (o liberada si nunca se dejó nada). |
+| Cancelar con el objeto dentro se puede | Con la penalización de siempre. Cancelar libera la taquilla si estaba vacía; si el objeto está dentro, el propietario lo saca con «Recoger del armario». |
+| CHECK | `retirada_en` solo con `depositada_en`; `liberada_en` nunca con `depositada_en`; `caduca_en` > `asignada_en`; `activa` coherente con las dos fechas finales. |
+
+**API.** `:id` es el de la reserva. Ninguno lleva cuerpo y todos devuelven el seguimiento completo (`DeliveryTracking`) con `200`:
+
+- `POST /api/entregas/:id/taquilla`: guarda la taquilla libre de número más bajo del punto, o devuelve la que ya tenía. Solo el propietario, con la reserva pagada, la entrega pendiente en un punto de recogida y las fotos de la entrega confirmadas.
+- `POST /api/entregas/:id/taquilla/depositada`: «Ya lo he dejado». Avisa al arrendatario (`estado_entrega`: «{objeto} ya está en el armario de {punto}») y publica `entrega.estado` con `status: "in_locker"` (la entrega sigue en su estado; el front solo mira `reservationId` para recargar).
+- `DELETE /api/entregas/:id/taquilla`: la suelta antes de dejar nada.
+- `POST /api/entregas/:id/taquilla/recogida`: el propietario saca el objeto de una reserva cancelada.
+
+Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, address }, assignedAt, expiresAt, depositedAt } | null`.
+
+- El propietario lo recibe desde que la guarda hasta que se saca el objeto.
+- El arrendatario lo recibe solo con el objeto dentro y la reserva sin cancelar.
+- El rider, nunca.
+- Una taquilla caducada o un objeto ya retirado dan `null`.
+
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` en una reserva en curso con el objeto ya devuelto en la taquilla de la vuelta, hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
+
+Errores (`{ error }`, sin `field`):
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | Solo el propietario puede dejar el objeto en el armario. | Lo pide el arrendatario o el rider |
+| 409 | El armario solo está en las entregas en un punto de recogida. | Domicilio o rider |
+| 409 | Primero sube las fotos del estado del objeto. | Sin las fotos de la entrega confirmadas |
+| 409 | No quedan taquillas libres en {punto}. Inténtalo más tarde. | Las 4 ocupadas |
+| 409 | El objeto ya está en el armario. | Pedir o confirmar después de dejarlo |
+| 409 | El objeto ya está en el armario: ya no se puede cambiar. | Soltarla después de dejarlo |
+| 409 | Ya no tienes ninguna taquilla guardada: han pasado 2 horas. Pide otra. | Confirmar o soltar sin taquilla o con ella caducada |
+
+Además siguen los de siempre: `404`, el `403` de quien no es de la reserva, «La entrega empieza cuando la reserva está pagada.» y «La entrega no puede pasar a ese estado…» (también al recoger sin cancelar o sin nada dentro).
+
+**Datos de demo:** la «Nevera portátil de 24 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Mercat de Sant Antoni y las fotos confirmadas. Es el único alquiler en ese punto, así que tiene las 4 taquillas libres. Repetir el seed borra sus usos.
+
+### Las franjas en la solicitud (US-05.06 · #587 · tarea #621)
+
+No añade columnas: la solicitud lee `objeto.franjas_rider`.
+
+- `GET /api/objetos/:id/entrega?startDate=…`: `slots` solo trae las franjas del propietario, en el orden del día. Si el alquiler empieza hoy (hora de España), sin las que ya han empezado. Campo nuevo `asap`: `true` solo si empieza hoy y la franja en curso (de 9:00 a 21:00) es una de las suyas.
+- `POST /api/reservas` con una franja que el propietario no acepta → **400** `{ "error": "Esa hora de entrega no está disponible.", "field": "slot" }`. Lo mismo con `asap` si empieza hoy y la franja en curso no es suya, o si ya no hay franja en curso.
+- Una franja que no es de las seis, o una suya que ya ha empezado hoy, siguen dando «Elige una hora de entrega.».
+
+| Decisión | Por qué |
+|---|---|
+| Para otro día, `asap` se sigue aceptando al solicitar | Es lo que hacía US-05.01, y lo usan tests de API y e2e de otras historias. El front ya no lo ofrece, porque `asap` llega a `false`. |
+| Sin franjas libres, `slots` llega vacío | El aviso «El propietario no entrega por rider a ninguna hora que quede libre ese día…» es del front. |
+
+Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. Repetir el seed lo deja así, y deja las seis franjas a los demás objetos.
+
+### Devolver en el armario (Sprint 3 · US-05.08 · #592 · tarea #650)
+
+No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mismos endpoints, con el cambio de Kai en #592.
+
+- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla. La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
+- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "in_locker"`.
+- **`recogida` en la vuelta:** con la reserva en curso y el objeto dentro, en una sola transacción pone `retirada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = ahora. Las 48 h de revisión y la fianza empiezan entonces. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409.
+- **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
+- **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
+- **Errores nuevos:**
+  - 403 «Solo el arrendatario puede devolver el objeto en el armario.» (pedir, dejar o soltar con el alquiler en curso);
+  - 403 «Solo el propietario puede recoger el objeto del armario.» (`recogida`, en la ida cancelada y en la vuelta).
+- **Riesgo, sin resolver (lo apuntó Kai):** mientras el objeto está en el armario la reserva sigue en curso y la fianza retenida. Si el propietario tarda días en sacarlo, la retención de la tarjeta podría caducar antes. No se hace nada automático.
+
+**Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
+
+## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
+
+No añade tablas ni columnas: se calcula en la consulta, con un `findMany` del rango que devuelve solo `fecha_inicio` y se agrupa por semanas en el servicio.
+
+| Decisión | Por qué |
+|---|---|
+| Un alquiler es una reserva `pagada`, `en_curso` o `finalizada` | Los mismos que «Alquileres» de US-11.02. Las `pendiente`, `aceptada`, `rechazada`, `cancelada` (aunque se pagaran) y `caducada` no cuentan. |
+| Cuenta en la semana en que empieza (`fecha_inicio`) | Decisión al partir la historia (12/12). `fecha_inicio` es solo fecha, así que se compara con fechas, sin horas. |
+| Semanas de lunes a domingo en hora de España | «Hoy» es `todayInSpain(now)`: el domingo a las 23:30 UTC ya es lunes en España y la última semana pasa a ser la nueva. |
+| Siempre 8 semanas, también las que están a 0 | La última es la semana en curso, aunque no haya acabado. El front dibuja las 8 barras sin rellenar huecos. |
+| El seed no cambia | Las entregas hechas del rider (US-10.02) ya caen en semanas anteriores, así que se ven varias barras. |
+
+**API** (solo admin: sin sesión, 401; cualquier otro usuario, 403 «Solo un admin puede ver el resumen del panel.», el mismo texto que US-11.02):
+
+- `GET /api/admin/resumen/semanas` → `{ "weeks": [{ "weekStart": "2026-10-19", "rentals": 2 }, …, { "weekStart": "2026-12-07", "rentals": 2 }] }`, de la semana más antigua a la actual. `weekStart` es el lunes (`AAAA-MM-DD`) y `rentals`, los alquileres que empiezan entre ese lunes y el domingo, los dos incluidos.
+
+## Objetos por barrio para el mapa (Sprint 3 · US-03.04 · #59 · tarea #667)
+
+No toca el esquema: se calcula en la consulta, agrupando `objeto` por `barrio`.
+
+**API** (contrato en #59):
+
+- `GET /api/objetos/mapa`: público, como `GET /api/objetos`, con los mismos filtros (`q`, `categoryId`, `maxPrice`, `neighborhood` y `maxDistanceKm`), las mismas validaciones y los mismos errores 400 con `{ error, field }`. No lleva `page`.
+- Respuesta: `{ "pins": [{ "neighborhood", "lat", "lng", "count" }], "total", "unmapped" }`.
+  - Un pin por cada barrio de la lista (`NEIGHBORHOOD_CENTRES`) con al menos un objeto. `lat` y `lng` son el centro del barrio, nunca datos del objeto, así que el mapa no se acerca a la dirección del propietario.
+  - Orden: `count` de mayor a menor y, si empatan, por nombre.
+  - `unmapped`: objetos con un barrio escrito a mano que no está en la lista; no tienen pin.
+  - `total` es lo mismo que `total` de `GET /api/objetos` con esos filtros (publicados y de usuarios activos), y siempre es la suma de `count` + `unmapped`.
+  - Sin resultados: `{ "pins": [], "total": 0, "unmapped": 0 }`.
+- Con `maxDistanceKm` (US-03.08) salen los pins de los mismos barrios cercanos que la lista, así que el mapa y la lista cuadran.
+- Desde esta tarea, `neighborhood` en `GET /api/objetos` y en el mapa es **igualdad exacta**, no «contiene»: las tarjetas de un pin se piden a `GET /api/objetos` con ese barrio y tienen que ser solo las suyas (con «contiene», «Poblenou» traía también «Diagonal Mar i el Front Marítim del Poblenou»). Es el mismo cambio que hace US-03.08 (#631).
+
+## Incidencias que abre el arrendatario (Sprint 3 · US-09.04 · #449 · tarea #642)
+
+La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_incidencia`. No hay tablas ni columnas nuevas: la tabla `incidencia` ya guarda quién la abre (`abierta_por`) y solo deja una por alquiler.
+
+| Valor | En Prisma | Quién lo usa |
+|---|---|---|
+| `llegado_daniado` | `arrived_damaged` | El arrendatario: «Ha llegado dañado» |
+| `no_llegado` | `not_arrived` | El arrendatario: «No ha llegado» |
+
+| Decisión | Por qué |
+|---|---|
+| Cada parte, sus tipos | El propietario sigue con `danio`, `retraso_devolucion` y `no_devolucion` (lo que pasa con la devolución); el arrendatario, con los dos nuevos (lo que pasa con la entrega). Un tipo de la otra parte da el mismo 400 que no elegir ninguno. |
+| El arrendatario, solo con el alquiler en curso | Es cuando le acaba de llegar el objeto. El propietario sigue pudiendo hasta 48 h después de la devolución. |
+| Una por alquiler, la abra quien la abra | Lo impone el índice único de `reserva_id`: si dos la abren a la vez, la segunda recibe 409. |
+| Mismo endpoint y misma resolución | El admin la ve y la resuelve igual en US-11.04: solo cambia el tipo. |
+
+**API** (`POST /api/reservas/:id/incidencia`, el mismo de US-09.01):
+
+- El arrendatario manda `{ "type": "arrived_damaged" | "not_arrived", "description": "…" }` y recibe la misma respuesta 201.
+- Errores nuevos o que cambian:
+  - **400** «Elige el tipo de incidencia.» (`field: "type"`) si usa un tipo de la otra parte;
+  - **409** «Solo se puede abrir una incidencia con el alquiler en curso.» al arrendatario fuera de plazo;
+  - **403** «Solo el propietario o el arrendatario pueden abrir una incidencia de este alquiler.» para cualquier otra persona (antes también recibía 403 el arrendatario).
+- En «Enviadas», `canOpenIncident` es `true` con el alquiler en curso y sin incidencia.
+- Aviso `incidencia_abierta` al propietario: «{arrendatario} ha abierto una incidencia en el alquiler de {objeto}», que lleva a «Recibidas».
+
+**Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -553,4 +1109,4 @@ Errores: **401** sin sesión; **403** «Solo los riders aceptados pueden ver los
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `conversacion`, `mensaje`, `notificacion`, `incidencia`, `foto_estado` | US-06.x, US-09.x, US-11.01 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |

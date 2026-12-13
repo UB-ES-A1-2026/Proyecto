@@ -7,6 +7,7 @@ import {
   PaymentDeclinedError,
   PaymentGatewayError,
   PaymentNotFoundError,
+  type DepositOptions,
   type PaymentGateway,
 } from './paymentGatewayTypes.js';
 
@@ -46,6 +47,15 @@ function toAuthorizationStatus(
   return status === 'requires_capture' || status === 'requires_action'
     ? status
     : 'other';
+}
+
+function depositIdempotencyKey(
+  rentalReference: string,
+  options: DepositOptions,
+): string {
+  return options.purpose === 'incident'
+    ? `deposit_incident_${rentalReference}`
+    : `deposit_${rentalReference}`;
 }
 
 function stringOrNull(
@@ -151,7 +161,7 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // Idempotente: el reembolso se hace dentro de una transacción de BD y, si Stripe devuelve el
     // dinero pero falla el commit, el reintento no debe devolverlo otra vez. Dos defensas: una
     // clave de idempotencia determinista y, antes de crear, buscar un reembolso igual ya hecho.
-    async refund(reference, amountCents) {
+    async refund(reference, amountCents, kind) {
       try {
         const existing = await client.refunds.list({
           payment_intent: reference,
@@ -173,7 +183,15 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           ) {
             return;
           }
-        } else if (active.some((refund) => refund.amount === amountCents)) {
+        } else if (
+          // Solo cuenta un reembolso del mismo tipo: la tarifa del rider devuelta antes no es el
+          // reembolso del alquiler aunque tenga el mismo importe.
+          active.some(
+            (refund) =>
+              refund.amount === amountCents &&
+              (refund.metadata?.kind ?? undefined) === kind,
+          )
+        ) {
           return;
         }
 
@@ -181,8 +199,11 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           {
             payment_intent: reference,
             ...(amountCents === undefined ? {} : { amount: amountCents }),
+            ...(kind ? { metadata: { kind } } : {}),
           },
-          { idempotencyKey: `refund_${reference}_${amountCents ?? 'full'}` },
+          {
+            idempotencyKey: `refund_${reference}_${amountCents ?? 'full'}${kind ? `_${kind}` : ''}`,
+          },
         );
       } catch (error) {
         throw translateError(error);
@@ -195,6 +216,8 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // la llamada: dentro de las 24 h la clave devuelve el mismo PaymentIntent y no se duplica;
     // pasado ese plazo habría una fianza duplicada (en modo de prueba, sin dinero real).
     // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro.
+    // El cobro por incidencia usa otra clave: si el cobro automático ya se intentó con la misma
+    // y falló, Stripe rechazaría la clave repetida con otros parámetros durante 24 h.
     async authorizeDeposit(rentalReference, amountCents, options) {
       try {
         const rental = await client.paymentIntents.retrieve(rentalReference);
@@ -216,7 +239,7 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
             capture_method: options.capture ? 'automatic' : 'manual',
             metadata: { ...rental.metadata, type: 'deposit' },
           },
-          { idempotencyKey: `deposit_${rentalReference}` },
+          { idempotencyKey: depositIdempotencyKey(rentalReference, options) },
         );
         const expected = options.capture ? 'succeeded' : 'requires_capture';
         if (intent.status !== expected) {

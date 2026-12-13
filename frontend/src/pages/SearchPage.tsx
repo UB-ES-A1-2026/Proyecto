@@ -1,14 +1,24 @@
-import { useEffect, useState } from 'react';
+import { FavoriteError } from '../components/FavoriteButton';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { countActiveFilters, readFilters } from '../components/filterParams';
+import {
+  countActiveFilters,
+  FILTER_KEYS,
+  readFilters,
+  type FilterKey,
+} from '../components/filterParams';
+import type { FilterFieldError } from '../components/FiltersPanel';
 import { Icon } from '../components/Icon';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { NoResultsWithFilters, SearchFilters } from '../components/SearchFilters';
 import { SearchBar } from '../components/SearchBar';
+import { SearchMapView } from '../components/SearchMapView';
+import { readView, writeView, type SearchView } from '../utils/searchMap';
 import { ApiError } from '../services/apiClient';
 import { searchItems, type SearchParams, type SearchResponse } from '../services/searchService';
 
-// Generado con asistencia de IA – revisado por Danyal, 31/10/2026
+// Generado con asistencia de IA – revisado por Danyal, 31/10/2026. Vista «Mapa» (US-03.04, #659):
+// generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 export function SearchPage() {
   const location = useLocation();
   const [, setSearchParams] = useSearchParams();
@@ -19,15 +29,31 @@ export function SearchPage() {
   const categoryId = filters.categoryId ?? '';
   const maxPrice = filters.maxPrice ?? '';
   const neighborhood = filters.neighborhood ?? '';
+  const maxDistanceKm = filters.maxDistanceKm ?? '';
   const page = Math.max(1, Number.parseInt(pageParam, 10) || 1);
   // «?q=» vacío viene de limpiar los filtros sin texto: se muestran todos los objetos.
   const hasCriteria = urlParams.has('q') || countActiveFilters(filters) > 0;
+  // «Lista» o «Mapa» (US-03.04, #659): en la URL, para que los filtros sigan al cambiar de vista.
+  const view = readView(urlParams);
+  // Lo que cambia los resultados (sin la vista ni la página): con esto se recarga el mapa.
+  const criteriaParams = new URLSearchParams({
+    q,
+    categoryId,
+    maxPrice,
+    neighborhood,
+    maxDistanceKm,
+  });
+  const criteriaKey = criteriaParams.toString();
 
   const [result, setResult] = useState<{ search: string; data: SearchResponse } | null>(null);
-  const [errorState, setErrorState] = useState<{ search: string; message: string } | null>(null);
+  const [errorState, setErrorState] = useState<{
+    search: string;
+    message: string;
+    field?: FilterKey;
+  } | null>(null);
 
   useEffect(() => {
-    if (!hasCriteria) return;
+    if (!hasCriteria || view === 'map') return;
 
     let ignore = false;
     const currentSearch = location.search;
@@ -37,6 +63,7 @@ export function SearchPage() {
       categoryId: categoryId || undefined,
       maxPrice: maxPrice || undefined,
       neighborhood: neighborhood || undefined,
+      maxDistanceKm: maxDistanceKm || undefined,
     };
 
     searchItems(params)
@@ -45,24 +72,84 @@ export function SearchPage() {
       })
       .catch((requestError: unknown) => {
         if (ignore) return;
+        const known =
+          requestError instanceof ApiError &&
+          (requestError.status === 0 || requestError.status === 400);
         setErrorState({
           search: currentSearch,
-          message:
-            requestError instanceof ApiError &&
-            (requestError.status === 0 || requestError.status === 400)
-              ? requestError.message
-              : 'No hemos podido cargar los resultados. Inténtalo de nuevo más tarde.',
+          message: known
+            ? requestError.message
+            : 'No hemos podido cargar los resultados. Inténtalo de nuevo más tarde.',
+          // Un 400 de un filtro (p. ej. «Elige un barrio para filtrar por distancia.») se enseña
+          // también debajo de su campo del panel (US-03.08, #629).
+          field: known ? filterField(requestError.field) : undefined,
         });
       });
 
     return () => {
       ignore = true;
     };
-  }, [location.search, hasCriteria, q, pageParam, categoryId, maxPrice, neighborhood]);
+  }, [
+    location.search,
+    hasCriteria,
+    view,
+    q,
+    pageParam,
+    categoryId,
+    maxPrice,
+    neighborhood,
+    maxDistanceKm,
+  ]);
 
   const response = result?.search === location.search ? result.data : null;
-  const error = errorState?.search === location.search ? errorState.message : null;
+  const currentError = errorState?.search === location.search ? errorState : null;
+  const error = currentError?.message ?? null;
+  // Mismo objeto mientras no llegue otro error: el panel lo usa para saber si es un 400 nuevo.
+  const fieldError = useMemo<FilterFieldError | null>(
+    () =>
+      currentError?.field !== undefined
+        ? { field: currentError.field, message: currentError.message }
+        : null,
+    [currentError],
+  );
   const loading = hasCriteria && !response && !error;
+
+  // Búsqueda automática: el texto va a la URL con replace (no llena el historial). Sin texto se quita
+  // «q»: sin filtros vuelve la pantalla de ayuda y con filtros siguen sus resultados. La página
+  // vuelve a la primera. Los filtros y la vista se mantienen.
+  function changeQuery(next: string) {
+    if (next === q) return;
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next) params.set('q', next);
+        else params.delete('q');
+        params.delete('page');
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
+  function changeView(next: SearchView) {
+    if (next === view) return;
+    setSearchParams((current) => writeView(current, next));
+  }
+
+  // Si hay filtros, la causa son ellos: se ofrece quitarlos (US-03.02, #118). Igual en el mapa.
+  const emptyNotice =
+    countActiveFilters(filters) > 0 ? (
+      <NoResultsWithFilters />
+    ) : (
+      <div className="card empty-state">
+        <Icon name="search_off" />
+        <p>
+          {q
+            ? `No hemos encontrado ningún objeto para «${q}».`
+            : 'No hemos encontrado ningún objeto.'}
+        </p>
+      </div>
+    );
 
   function navigateToPage(nextPage: number) {
     setSearchParams((current) => {
@@ -77,10 +164,10 @@ export function SearchPage() {
 
   return (
     <section className="search-page">
-      <SearchBar key={q} initialQuery={q} />
+      <SearchBar initialQuery={q} onQueryChange={changeQuery} />
 
       <div className="search-layout">
-        <SearchFilters />
+        <SearchFilters serverError={fieldError} />
 
         <div className="search-content">
           {!hasCriteria ? (
@@ -94,7 +181,39 @@ export function SearchPage() {
           ) : (
             <>
               <h1 className="page-title">{q ? `Resultados para «${q}»` : 'Resultados'}</h1>
-              {loading ? (
+              <div className="filter-chips search-view-toggle" role="group" aria-label="Vista">
+                <button
+                  type="button"
+                  className="filter-chip"
+                  aria-pressed={view === 'list'}
+                  onClick={() => changeView('list')}
+                >
+                  Lista
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip"
+                  aria-pressed={view === 'map'}
+                  onClick={() => changeView('map')}
+                >
+                  Mapa
+                </button>
+              </div>
+              {view === 'map' ? (
+                <SearchMapView
+                  key={criteriaKey}
+                  criteria={{
+                    q: q || undefined,
+                    categoryId: categoryId || undefined,
+                    maxPrice: maxPrice || undefined,
+                    neighborhood: neighborhood || undefined,
+                    maxDistanceKm: maxDistanceKm || undefined,
+                  }}
+                  searchKey={criteriaKey}
+                  emptyNotice={emptyNotice}
+                  onShowList={() => changeView('list')}
+                />
+              ) : loading ? (
                 <>
                   <p role="status" className="page-subtitle">
                     Buscando…
@@ -106,25 +225,14 @@ export function SearchPage() {
                   {error}
                 </p>
               ) : response && response.items.length === 0 ? (
-                // Si hay filtros, la causa son ellos: se ofrece quitarlos (US-03.02, #118)
-                countActiveFilters(filters) > 0 ? (
-                  <NoResultsWithFilters />
-                ) : (
-                  <div className="card empty-state">
-                    <Icon name="search_off" />
-                    <p>
-                      {q
-                        ? `No hemos encontrado ningún objeto para «${q}».`
-                        : 'No hemos encontrado ningún objeto.'}
-                    </p>
-                  </div>
-                )
+                emptyNotice
               ) : response ? (
                 <>
                   <p className="page-subtitle">
                     {response.total}{' '}
                     {response.total === 1 ? 'objeto encontrado' : 'objetos encontrados'}
                   </p>
+                  <FavoriteError />
                   <ul className="search-results item-grid stagger">
                     {response.items.map((item) => (
                       <ItemCard item={item} key={item.id} />
@@ -163,4 +271,8 @@ export function SearchPage() {
       </div>
     </section>
   );
+}
+
+function filterField(field: string | undefined): FilterKey | undefined {
+  return FILTER_KEYS.find((key) => key === field);
 }

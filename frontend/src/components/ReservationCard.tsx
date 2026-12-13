@@ -6,7 +6,16 @@ import {
   formatSlot,
   type ReservationDelivery,
 } from '../services/deliveryService';
-import type { Rating, Reservation, ReservationStatus } from '../services/reservationService';
+import { INCIDENT_TYPE_LABELS } from '../services/incidentService';
+import {
+  DEPOSIT_STATUS_LABELS,
+  type Rating,
+  type Reservation,
+  type ReservationStatus,
+} from '../services/reservationService';
+import { TRACKABLE_STATUSES } from '../utils/deliveryChoice';
+import { getDeliveryOfferState } from '../utils/deliveryOffer';
+import { statusLabels, statusStyles, UNKNOWN_STATUS_STYLE } from '../utils/reservationStatus';
 import { Icon, type IconName } from './Icon';
 import { StarsDisplay } from './StarRating';
 
@@ -32,35 +41,6 @@ const priceFormatter = new Intl.NumberFormat('es-ES', {
   style: 'currency',
   currency: 'EUR',
 });
-
-const statusLabels: Record<ReservationStatus, string> = {
-  pending: 'Pendiente',
-  accepted: 'Aceptada',
-  rejected: 'Rechazada',
-  cancelled: 'Cancelada',
-  expired: 'Caducada',
-  paid: 'Pagada',
-  in_progress: 'En curso',
-  finished: 'Finalizada',
-};
-
-type StatusStyle = { badge: string; icon: IconName };
-
-const statusStyles: Record<ReservationStatus, StatusStyle> = {
-  pending: { badge: 'badge-warning', icon: 'hourglass_top' },
-  accepted: { badge: 'badge-success', icon: 'check_circle' },
-  rejected: { badge: 'badge-error', icon: 'cancel' },
-  cancelled: { badge: 'badge-neutral', icon: 'do_not_disturb_on' },
-  expired: { badge: 'badge-neutral', icon: 'schedule' },
-  paid: { badge: 'badge-success', icon: 'payments' },
-  in_progress: { badge: 'badge-success', icon: 'swap_horiz' },
-  finished: { badge: 'badge-neutral', icon: 'task_alt' },
-};
-
-// «Ver entrega» (US-05.02): solo con el alquiler pagado, en curso o finalizado.
-const TRACKABLE_STATUSES: ReservationStatus[] = ['paid', 'in_progress', 'finished'];
-
-const UNKNOWN_STATUS_STYLE: StatusStyle = { badge: 'badge-neutral', icon: 'info' };
 
 function parseLocalDate(date: string): Date {
   const [year, month, day] = date.slice(0, 10).split('-').map(Number);
@@ -203,10 +183,18 @@ function ReservationSummary({
   reservation,
   status,
   badge,
+  actionChip,
+  incidentOpen = false,
 }: {
   reservation: Reservation;
   status: string;
   badge: string;
+  // Algo que hacer en la solicitud: «Sin rider» o «Esperando elección» (US-05.04) y «Elige otra
+  // entrega» (US-05.05).
+  actionChip?: { label: string; tone: 'accent' | 'neutral' } | null;
+  // Hay una incidencia abierta (mejora #713; generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai).
+  incidentOpen?: boolean;
 }) {
   return (
     <>
@@ -218,8 +206,24 @@ function ReservationSummary({
         </span>
       </span>{' '}
       <span className="manage-visually-hidden">·</span>{' '}
-      <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
-        {status}
+      <span className="reservation-card-badges">
+        <span key={reservation.status} className={`badge ${badge} reservation-card-status`}>
+          {status}
+        </span>
+        {actionChip && (
+          <>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className={`badge delivery-chip is-${actionChip.tone}`}>{actionChip.label}</span>
+          </>
+        )}
+        {incidentOpen && (
+          <>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className="badge delivery-chip is-accent">Incidencia abierta</span>
+          </>
+        )}
       </span>
     </>
   );
@@ -233,6 +237,10 @@ export function ReservationCard({
   view = 'toggle',
   selected = false,
   onSelect,
+  deliveryOffer,
+  hideTrackLink = false,
+  requested = false,
+  defaultExpanded = false,
 }: {
   reservation: Reservation;
   role: 'sent' | 'received';
@@ -245,26 +253,74 @@ export function ReservationCard({
   view?: 'toggle' | 'row' | 'detail';
   selected?: boolean;
   onSelect?: () => void;
+  // Línea de tiempo y aviso de «otra entrega» (US-05.04, #509), encima de los datos.
+  deliveryOffer?: ReactNode;
+  // El resumen de «otra entrega» ya lleva su «Ver entrega» (US-05.05, #510).
+  hideTrackLink?: boolean;
+  // La del aviso de la campana (US-06.03, #481): sale desplegada y a la vista.
+  requested?: boolean;
+  // Desplegada al abrirse la lista: «Ver solicitud» de la conversación (US-06.01).
+  defaultExpanded?: boolean;
 }) {
-  const [expandedState, setExpanded] = useState(false);
+  const [expandedState, setExpanded] = useState(requested || defaultExpanded);
   const expanded = view === 'detail' || (view === 'toggle' && expandedState);
   const cancellationRef = useRef<HTMLParagraphElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (requested) cardRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [requested]);
+
+  const incidentRef = useRef<HTMLParagraphElement>(null);
+  const hadIncident = useRef(Boolean(reservation.incident));
 
   useEffect(() => {
     if (justCancelled) cancellationRef.current?.focus();
   }, [justCancelled]);
+
+  // Al abrir una incidencia, el botón desaparece: el foco va al aviso de «Incidencia abierta»
+  // (US-09.01, #468).
+  const hasIncident = Boolean(reservation.incident);
+  useEffect(() => {
+    if (hasIncident && !hadIncident.current) incidentRef.current?.focus();
+    hadIncident.current = hasIncident;
+  }, [hasIncident]);
   const detailId = useId();
   const status =
     statusLabels[reservation.status as ReservationStatus] ?? String(reservation.status);
   const statusStyle = statusStyles[reservation.status as ReservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const requester = role === 'sent' ? reservation.owner.username : reservation.renter.username;
+  const offerState = role === 'received' ? getDeliveryOfferState(reservation) : null;
+  // El arrendatario tiene que elegir otra entrega (US-05.05, #510).
+  const mustChoose =
+    role === 'sent' && Boolean(reservation.canChooseDelivery && reservation.deliveryOffer);
+  const actionChip =
+    offerState === 'notice'
+      ? ({ label: 'Sin rider', tone: 'accent' } as const)
+      : offerState === 'waiting'
+        ? ({ label: 'Esperando elección', tone: 'neutral' } as const)
+        : mustChoose
+          ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
+          : null;
+  const incidentOpen = reservation.incident?.status === 'open';
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
+  // Con la reserva cancelada y el objeto aún en el armario del punto de recogida, el propietario
+  // tiene que entrar a recogerlo (US-05.03, #641): lo dice `lockerToCollect` (API de #646).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const canTrack =
+    TRACKABLE_STATUSES.includes(reservation.status) ||
+    (role === 'received' && reservation.status === 'cancelled' && !!reservation.lockerToCollect);
 
   return (
-    <article className={`reservation-card card${selected ? ' is-selected' : ''}`}>
+    <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>
       {view === 'detail' ? (
         <div className="reservation-card-toggle reservation-card-heading">
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            incidentOpen={incidentOpen}
+          />
         </div>
       ) : (
         // El botón se lee «<objeto> · <fechas> · <estado>»: los puntos solo son para el lector.
@@ -276,7 +332,13 @@ export function ReservationCard({
           aria-pressed={view === 'row' ? selected : undefined}
           onClick={() => (view === 'row' ? onSelect?.() : setExpanded((isExpanded) => !isExpanded))}
         >
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            actionChip={actionChip}
+            incidentOpen={incidentOpen}
+          />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
           </span>
@@ -286,6 +348,7 @@ export function ReservationCard({
         <div id={detailId} className="reservation-card-detail" hidden={!expanded}>
           <div className="reservation-card-clip">
             <div className="reservation-card-body">
+              {deliveryOffer}
               <div className="reservation-facts">
                 <ReservationFact icon="inventory_2">
                   Objeto:{' '}
@@ -338,7 +401,7 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
-              {TRACKABLE_STATUSES.includes(reservation.status) && (
+              {!hideTrackLink && canTrack && (
                 <Link
                   to={`/entregas/${reservation.id}`}
                   className="button-secondary reservation-track"
@@ -388,6 +451,32 @@ export function ReservationCard({
                   <span>{cancellationText(reservation, role)}</span>
                 </p>
               )}
+              {/* US-09.01 (#468): el propietario ve la incidencia abierta y el estado de la fianza.
+                  US-09.04 (#449): el arrendatario también ve «Incidencia abierta», la haya abierto él
+                  o el propietario, pero no la fianza (el pago lo decide el admin, US-11.04).
+                  Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026. */}
+              {reservation.incident && (
+                <p ref={incidentRef} role="status" tabIndex={-1} className="reservation-incident">
+                  <Icon name="warning" size="1.125rem" />
+                  <span>
+                    Incidencia abierta · {INCIDENT_TYPE_LABELS[reservation.incident.type]}
+                    {role === 'received' && reservation.depositStatus && (
+                      <>
+                        <br />
+                        Fianza: {DEPOSIT_STATUS_LABELS[reservation.depositStatus]}
+                      </>
+                    )}
+                  </span>
+                </p>
+              )}
+              {/* US-09.05 (#469): sin incidencia, la fianza de un alquiler finalizado. */}
+              {reservation.status === 'finished' &&
+                !reservation.incident &&
+                reservation.depositStatus && (
+                  <p className="reservation-deposit">
+                    Fianza: <strong>{DEPOSIT_STATUS_LABELS[reservation.depositStatus]}</strong>
+                  </p>
+                )}
               {children}
             </div>
           </div>

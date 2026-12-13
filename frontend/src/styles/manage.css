@@ -607,6 +607,12 @@
   border-radius: var(--radius-small);
 }
 
+.reservation-pending-notice {
+  margin: 0 0 var(--space-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
 .reservation-list {
   display: grid;
   gap: var(--space-sm);

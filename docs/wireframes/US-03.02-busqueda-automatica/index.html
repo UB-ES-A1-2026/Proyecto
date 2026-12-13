@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-03.02 Filtrar objetos · búsqueda automática · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-03.02 Filtrar objetos · búsqueda automática</h1>
+      <p class="wf-historia">Como <strong>vecino</strong>, quiero <strong>que los resultados se actualicen solos al escribir y al cambiar un filtro</strong> para <strong>no tener que pulsar botones</strong>.</p>
+      <p class="wf-meta">Mejora de US-03.01 y US-03.02 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 13/12/2026</p>
+      <p class="wf-meta">Cambia solo «Buscar»: el panel de filtros pierde el botón «Aplicar filtros» y se mantiene «Limpiar filtros». El resto de pantallas de US-03.02 y US-03.08 no cambia.</p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-resultados-automaticos">
+      <h2><span class="wf-paso">1</span>Resultados que se actualizan solos <code>/buscar</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo"><label>¿Qué quieres alquilar? <span class="wf-marca">1</span></label><div class="wf-input">bici</div></div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Deporte ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día) <span class="wf-marca">2</span></label><div class="wf-input">10</div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Todos ▾</div></div>
+                  <div class="wf-campo"><label>Distancia</label><div class="wf-input">Solo este barrio ▾</div></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros <span class="wf-marca">3</span></span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados para «bici»</h3>
+                <p class="wf-texto">3 objetos encontrados</p>
+                <div class="wf-rejilla"><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Tabla de paddle surf</strong></p></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Al escribir, los resultados se actualizan unos 300 ms después de la última tecla. La URL cambia sin añadir entradas al historial. Si el campo se vacía, vuelve la pantalla «Buscar objetos» sin búsqueda. «Buscar» o Intro buscan al momento.</li>
+        <li>Cada desplegable (categoría, barrio, distancia) se aplica al elegirlo; el precio máximo, unos 300 ms después de dejar de escribir. Ya no hay botón «Aplicar filtros» y el panel sigue abierto en el móvil.</li>
+        <li>«Limpiar filtros» se mantiene: vacía los campos y quita los filtros.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Elegir «Hasta 3 km» con «Barrio» en «Todos»</p>
+
+    <section class="wf-pantalla" data-captura="2-error-sin-barrio">
+      <h2><span class="wf-paso">2</span>El filtro no se aplica si hay un error <code>/buscar</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas">
+                <div class="wf-campo"><label>¿Qué quieres alquilar? <span class="wf-marca">1</span></label><div class="wf-input">bici</div></div>
+                <div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div>
+              </div>
+            </div>
+            <p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Deporte ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día) <span class="wf-marca">2</span></label><div class="wf-input">10</div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Todos ▾</div></div>
+                  <div class="wf-campo"><label>Distancia</label><div class="wf-input">Hasta 3 km ▾</div><p class="wf-ayuda">Elige un barrio para filtrar por distancia.</p></div>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros <span class="wf-marca">3</span></span>
+                </div>
+              </div>
+              <div>
+                <h3 class="wf-h1">Resultados para «bici»</h3>
+                <p class="wf-texto">3 objetos encontrados</p>
+                <div class="wf-rejilla"><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Tabla de paddle surf</strong></p></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Los errores de validación salen igual que antes (distancia sin barrio, precio no válido) y el filtro no se aplica: los resultados y la URL no cambian hasta que el campo es válido.</li>
+      </ol>
+    </section>
+  </body>
+</html>

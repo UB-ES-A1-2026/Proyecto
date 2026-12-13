@@ -73,6 +73,7 @@
 
 .tracking-code,
 .tracking-address,
+.tracking-waiting,
 .tracking-finished {
   display: flex;
   gap: var(--space-sm);
@@ -127,4 +128,209 @@
     align-self: stretch;
     width: 100%;
   }
+}
+
+/* Fotos del estado antes de entregar (US-09.02, #464). Generado con asistencia de IA (Claude) –
+   pendiente de revisión. */
+.tracking-waiting {
+  color: var(--color-text);
+}
+
+/* Las de la entrega y las de la devolución, una al lado de la otra si caben (US-09.03, #498). */
+.tracking-photo-phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.tracking-photo-phases:empty {
+  display: none;
+}
+
+.tracking-photos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.tracking-photos p {
+  margin: 0;
+}
+
+.tracking-photos-header {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.tracking-photos-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tracking-photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-md);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tracking-photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.tracking-photo img,
+.tracking-photo-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: var(--space-xs);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+}
+
+.tracking-photo img {
+  padding: 0;
+  background-color: var(--color-background);
+}
+
+.tracking-photo-time {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking-photo .button-secondary,
+.tracking-photos-actions .button-primary,
+.tracking-photos-actions .button-secondary {
+  width: auto;
+}
+
+.tracking-photo .button-secondary {
+  padding: 0.3rem 0.6rem;
+  font-size: var(--font-size-small);
+}
+
+.tracking-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.tracking-photos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* «Subir fotos»: una etiqueta con el aspecto del botón y el selector de archivos invisible encima. */
+.tracking-photos-picker {
+  position: relative;
+}
+
+.tracking-photos-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tracking-photos-picker:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tracking-photos-picker.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.tracking-photos-picker.is-disabled input {
+  cursor: not-allowed;
+}
+
+/* Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente
+   de revisar por Kai. */
+.tracking-locker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+.tracking-locker h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.tracking-locker p {
+  margin: 0;
+}
+
+.tracking-locker-address {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  color: var(--color-text-muted);
+}
+
+.tracking-locker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* Más específico que el ancho completo de los botones (styles.css), que si no gana según el orden. */
+.tracking-locker .tracking-action {
+  align-self: flex-start;
+  width: auto;
+}
+
+@media (max-width: 480px) {
+  .tracking-locker .tracking-action,
+  .tracking-locker-actions {
+    align-self: stretch;
+    width: 100%;
+  }
+}
+
+/* «En el armario · taquilla 3 de {punto}» no cabe en una línea en el móvil: la marca se queda a la
+   izquierda de la primera línea en vez de bajar sola (US-05.03, #641). */
+@media (max-width: 480px) {
+  .tracking-step {
+    position: relative;
+    padding-left: calc(1.25rem + var(--space-sm));
+  }
+
+  .tracking-step-mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+
+/* Confirmación del rider al entregar (mejora #712). Generado con asistencia de IA (Claude) –
+   pendiente de revisar por Kai. */
+.tracking-delivered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  text-align: center;
 }

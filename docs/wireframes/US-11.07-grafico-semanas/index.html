@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-11.07 Ver los alquileres por semana en un gráfico · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-11.07 Ver los alquileres por semana en un gráfico</h1>
+      <p class="wf-historia">
+        Como <strong>admin</strong>, quiero <strong>ver en un gráfico los alquileres de las últimas semanas</strong>, para
+        <strong>saber si el negocio crece o baja</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #596 · Tarea #658 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+      </p>
+      <p class="wf-meta">
+        Solo cambia la sección «Resumen» del panel: un panel nuevo «Alquileres por semana» entre las tarjetas de cifras (US-11.02, #81) y las
+        listas «Solicitudes por revisar» y «Últimos objetos publicados», que no cambian. El gráfico es un SVG hecho a mano, sin librerías.
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: cualquier página con sesión de admin <code>/</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/">
+        <nav class="wf-nav">
+          <span class="wf-logo">Rentit</span>
+          <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Panel</span><span class="wf-marca">1</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+        </nav>
+        <div class="wf-contenido">
+          <h3 class="wf-h1">Hola, admin</h3>
+          <div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Solo lo ve quien tiene el rol de admin. Lleva a <code>/admin</code>, que abre directamente «Resumen».</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en «Panel»</p>
+
+    <section class="wf-pantalla" data-captura="2-resumen">
+      <h2><span class="wf-paso">2</span>Resumen con «Alquileres por semana» <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-ayuda">Administración</span>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion wf-activo"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion"><span>Incidencias</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span></span>
+            </div>
+            <div class="wf-admin-pie">
+              <span class="wf-enlace">Ver la web</span>
+              <span><strong>admin</strong><br />Administrador</span>
+              <span class="wf-enlace">Cerrar sesión</span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Resumen</h3>
+            <p class="wf-texto">Domingo, 13 de diciembre de 2026</p>
+            <div class="wf-caja">Tarjetas de cifras (sin cambios)</div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Alquileres por semana</strong> <span class="wf-marca">1</span></p>
+              <p class="wf-ayuda">Últimas 8 semanas, por el día en que empieza cada alquiler · 26 en total <span class="wf-marca">2</span></p>
+              <svg viewBox="0 0 620 190" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="inherit" font-size="13"><line x1="10" y1="160" x2="610" y2="160" stroke="#555" stroke-width="1.5"/><rect x="25.0" y="116.7" width="45.0" height="43.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="47.5" y="110.7" text-anchor="middle" font-weight="700" fill="#222">2</text><text x="47.5" y="178" text-anchor="middle" fill="#555">19/10</text><rect x="100.0" y="95.0" width="45.0" height="65.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="122.5" y="89.0" text-anchor="middle" font-weight="700" fill="#222">3</text><text x="122.5" y="178" text-anchor="middle" fill="#555">26/10</text><rect x="175.0" y="138.3" width="45.0" height="21.7" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="197.5" y="132.3" text-anchor="middle" font-weight="700" fill="#222">1</text><text x="197.5" y="178" text-anchor="middle" fill="#555">2/11</text><rect x="250.0" y="73.3" width="45.0" height="86.7" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="272.5" y="67.3" text-anchor="middle" font-weight="700" fill="#222">4</text><text x="272.5" y="178" text-anchor="middle" fill="#555">9/11</text><rect x="325.0" y="95.0" width="45.0" height="65.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="347.5" y="89.0" text-anchor="middle" font-weight="700" fill="#222">3</text><text x="347.5" y="178" text-anchor="middle" fill="#555">16/11</text><rect x="400.0" y="51.7" width="45.0" height="108.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="422.5" y="45.7" text-anchor="middle" font-weight="700" fill="#222">5</text><text x="422.5" y="178" text-anchor="middle" fill="#555">23/11</text><rect x="475.0" y="30.0" width="45.0" height="130.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="497.5" y="24.0" text-anchor="middle" font-weight="700" fill="#222">6</text><text x="497.5" y="178" text-anchor="middle" fill="#555">30/11</text><rect x="550.0" y="116.7" width="45.0" height="43.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="572.5" y="110.7" text-anchor="middle" font-weight="700" fill="#222">2</text><text x="572.5" y="178" text-anchor="middle" fill="#555">7/12</text></svg>
+              <p class="wf-ayuda">▸ Ver las cifras en una tabla <span class="wf-marca">3</span></p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-columnas wf-iguales">
+              <div class="wf-caja">Solicitudes por revisar (sin cambios)</div>
+              <div class="wf-caja">Últimos objetos publicados (sin cambios)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Panel nuevo a todo el ancho, debajo de las tarjetas. Una barra por semana, de lunes a domingo (hora de España), de la más antigua a la izquierda a la actual a la derecha. La última es la semana en curso, entera: también cuenta las que empiezan más adelante esta semana.</li>
+        <li>Cuenta las reservas pagadas, en curso o finalizadas (lo mismo que la tarjeta «Alquileres»), cada una en la semana en que empieza. Las semanas sin alquileres salen con 0 y sin barra.</li>
+        <li>Criterio 3: encima de cada barra va su número y debajo el lunes de la semana («30/11»), siempre visibles: no hace falta el color ni pasar el ratón. El gráfico tiene título y descripción para el lector de pantalla, y «Ver las cifras en una tabla» despliega las mismas cifras en una tabla (pantalla 3).</li>
+        <li>Las cifras salen de una petición nueva a la API al abrir el Resumen. No se actualizan solas.</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en «Ver las cifras en una tabla»</p>
+
+    <section class="wf-pantalla" data-captura="3-tabla">
+      <h2><span class="wf-paso">3</span>Las cifras en una tabla <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin">
+        <div class="wf-contenido">
+          <div class="wf-tarjeta">
+            <p class="wf-texto"><strong>Alquileres por semana</strong></p>
+            <p class="wf-ayuda">▾ Ver las cifras en una tabla</p>
+            <table class="wf-tabla">
+              <thead><tr><th>Semana <span class="wf-marca">1</span></th><th class="wf-num">Alquileres</th></tr></thead>
+              <tbody>
+                <tr><td>Del 19/10 al 25/10</td><td class="wf-num">2</td></tr>
+                <tr><td>Del 26/10 al 1/11</td><td class="wf-num">3</td></tr>
+                <tr><td>Del 2/11 al 8/11</td><td class="wf-num">1</td></tr>
+                <tr><td>Del 9/11 al 15/11</td><td class="wf-num">4</td></tr>
+                <tr><td>Del 16/11 al 22/11</td><td class="wf-num">3</td></tr>
+                <tr><td>Del 23/11 al 29/11</td><td class="wf-num">5</td></tr>
+                <tr><td>Del 30/11 al 6/12</td><td class="wf-num">6</td></tr>
+                <tr><td>Del 7/12 al 13/12 (esta semana)</td><td class="wf-num">2</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Una fila por semana, en el mismo orden que las barras, con el lunes y el domingo de cada una. Se pliega otra vez con el mismo enlace. Está plegada al entrar para que el Resumen no crezca.</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Si no hay alquileres en las últimas 8 semanas</p>
+
+    <section class="wf-pantalla" data-captura="4-sin-alquileres">
+      <h2><span class="wf-paso">4</span>Sin alquileres, cargando y error <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-escritorio" data-url="rentit.app/admin">
+        <div class="wf-contenido">
+          <div class="wf-tarjeta">
+            <p class="wf-texto"><strong>Alquileres por semana</strong></p>
+            <p class="wf-texto">Todavía no hay alquileres. <span class="wf-marca">1</span></p>
+          </div>
+          <p class="wf-texto"></p>
+          <div class="wf-tarjeta">
+            <p class="wf-texto"><strong>Alquileres por semana</strong></p>
+            <div class="wf-lineas"><span></span><span></span><span></span></div>
+            <p class="wf-ayuda">Cargando <span class="wf-marca">2</span></p>
+          </div>
+          <p class="wf-texto"></p>
+          <div class="wf-tarjeta">
+            <p class="wf-texto"><strong>Alquileres por semana</strong></p>
+            <p class="wf-texto">No hemos podido cargar el gráfico. <span class="wf-marca">3</span></p>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto exacto de la historia, en lugar del gráfico y del enlace a la tabla, cuando las 8 semanas están a 0.</li>
+        <li>Mientras carga, un bloque de relleno del tamaño del gráfico, como el resto de paneles del Resumen.</li>
+        <li>Si la petición falla (sin conexión, error del servidor o la sesión ya no es de admin), este texto en el panel; el resto del Resumen sigue funcionando. Con la sesión caducada (401), se cierra la sesión, como en las cifras. No hay «Reintentar»: se vuelve a pedir al volver a la sección.</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Si abre el panel desde el móvil (menos de 760 px de ancho)</p>
+
+    <section class="wf-pantalla" data-captura="5-movil">
+      <h2><span class="wf-paso">5</span>En el móvil: el mismo gráfico, más estrecho <code>/admin</code></h2>
+      <div class="wf-dispositivos">
+      <div class="wf-movil">
+        <div class="wf-admin">
+          <div class="wf-admin-menu">
+            <span class="wf-logo">Rentit</span>
+            <div class="wf-admin-pie"><span class="wf-enlace">Ver la web</span><span class="wf-enlace">Cerrar sesión</span></div>
+            <div class="wf-admin-secciones">
+              <span class="wf-admin-opcion wf-activo"><span>Resumen</span></span>
+              <span class="wf-admin-opcion"><span>Usuarios</span></span>
+              <span class="wf-admin-opcion"><span>Objetos</span></span>
+              <span class="wf-admin-opcion"><span>Incidencias</span></span>
+              <span class="wf-admin-opcion"><span>Riders activos</span></span>
+              <span class="wf-admin-opcion"><span>Solicitudes</span></span>
+            </div>
+          </div>
+          <div class="wf-admin-contenido">
+            <h3 class="wf-h1">Resumen</h3>
+            <div class="wf-caja">Tarjetas de cifras, una debajo de otra (sin cambios)</div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Alquileres por semana</strong></p>
+              <p class="wf-ayuda">Últimas 8 semanas · 26 en total</p>
+              <svg viewBox="0 0 330 190" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="inherit" font-size="13"><line x1="10" y1="160" x2="320" y2="160" stroke="#555" stroke-width="1.5"/><rect x="17.8" y="116.7" width="23.3" height="43.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="29.4" y="110.7" text-anchor="middle" font-weight="700" fill="#222">2</text><text x="29.4" y="178" text-anchor="middle" fill="#555">19/10</text><rect x="56.5" y="95.0" width="23.3" height="65.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="68.1" y="89.0" text-anchor="middle" font-weight="700" fill="#222">3</text><text x="68.1" y="178" text-anchor="middle" fill="#555">26/10</text><rect x="95.3" y="138.3" width="23.3" height="21.7" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="106.9" y="132.3" text-anchor="middle" font-weight="700" fill="#222">1</text><text x="106.9" y="178" text-anchor="middle" fill="#555">2/11</text><rect x="134.0" y="73.3" width="23.3" height="86.7" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="145.6" y="67.3" text-anchor="middle" font-weight="700" fill="#222">4</text><text x="145.6" y="178" text-anchor="middle" fill="#555">9/11</text><rect x="172.8" y="95.0" width="23.3" height="65.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="184.4" y="89.0" text-anchor="middle" font-weight="700" fill="#222">3</text><text x="184.4" y="178" text-anchor="middle" fill="#555">16/11</text><rect x="211.5" y="51.7" width="23.3" height="108.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="223.1" y="45.7" text-anchor="middle" font-weight="700" fill="#222">5</text><text x="223.1" y="178" text-anchor="middle" fill="#555">23/11</text><rect x="250.3" y="30.0" width="23.3" height="130.0" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="261.9" y="24.0" text-anchor="middle" font-weight="700" fill="#222">6</text><text x="261.9" y="178" text-anchor="middle" fill="#555">30/11</text><rect x="289.0" y="116.7" width="23.3" height="43.3" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/><text x="300.6" y="110.7" text-anchor="middle" font-weight="700" fill="#222">2</text><text x="300.6" y="178" text-anchor="middle" fill="#555">7/12</text></svg>
+              <p class="wf-ayuda">▸ Ver las cifras en una tabla</p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Solicitudes por revisar y últimos objetos publicados (sin cambios)</div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Siguen las 8 barras: el gráfico se encoge al ancho del panel y los números y las fechas mantienen un tamaño legible. Sin desplazamiento horizontal.</li>
+      </ol>
+    </section>
+  </body>
+</html>

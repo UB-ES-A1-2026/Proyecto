@@ -261,6 +261,21 @@ describe('GET /api/reservas/disponibilidad', () => {
       expect(response.status).toBe(404);
     },
   );
+  it('returns 404 when the owner of the item is blocked (US-11.01)', async () => {
+    const { owner, item, token } = await setUp();
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { status: 'blocked' },
+    });
+
+    const response = await getAvailability(token, {
+      itemId: item.id,
+      startDate: daysFromToday(10),
+      endDate: daysFromToday(12),
+    });
+
+    expect(response.status).toBe(404);
+  });
 });
 
 describe('POST /api/reservas', () => {
@@ -460,7 +475,22 @@ describe('POST /api/reservas', () => {
       expect(response.status).toBe(404);
     },
   );
+  it('returns 404 when the owner of the item is blocked (US-11.01)', async () => {
+    const { owner, item, token } = await setUp();
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { status: 'blocked' },
+    });
 
+    const response = await postReservation(token, {
+      itemId: item.id,
+      startDate: daysFromToday(1),
+      endDate: daysFromToday(2),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await prisma.reservation.count()).toBe(0);
+  });
   it.each(['accepted', 'paid', 'in_progress'] as const)(
     'returns 409 when the dates overlap a reservation that is %s',
     async (status) => {

@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude)
 import type {
+  DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
   RiderStep,
@@ -15,7 +16,9 @@ export const STEP_LABELS: Record<TrackingStep, string> = {
   picked_up: 'Recogida',
   on_the_way: 'En camino',
   delivered: 'Entregada',
+  in_locker: 'En el armario',
   in_progress: 'En curso',
+  returned_to_locker: 'Devuelto en el armario',
   finished: 'Finalizada',
 };
 
@@ -28,6 +31,43 @@ export const RESERVATION_STATUS_LABELS: Record<TrackingReservationStatus, string
   finished: 'Finalizada',
   cancelled: 'Cancelada',
 };
+
+// «En el armario · taquilla 3»; quien alquila ve también dónde: «… de Biblioteca Jaume Fuster».
+export function lockerStepLabel(tracking: Pick<DeliveryTracking, 'locker' | 'role'>): string {
+  const { locker } = tracking;
+  if (!locker) return STEP_LABELS.in_locker;
+  // Igual para las dos personas (wireframe validado por Kai, 13/12).
+  return `${STEP_LABELS.in_locker} · taquilla ${locker.number}`;
+}
+
+// Devuelto en el armario (US-05.08, #647): quien alquila ve «… · esperando a ana» (texto de la
+// historia); el propietario, el número de taquilla. Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+export function returnedStepLabel(
+  tracking: Pick<DeliveryTracking, 'locker' | 'role' | 'owner'>,
+): string {
+  const label = STEP_LABELS.returned_to_locker;
+  if (tracking.role === 'renter') return `${label} · esperando a ${tracking.owner.username}`;
+  return tracking.locker ? `${label} · taquilla ${tracking.locker.number}` : label;
+}
+
+function stepLabel(tracking: DeliveryTracking, step: TrackingStep): string {
+  if (step === 'pending' && tracking.mode === 'rider') return RIDER_PENDING_LABEL;
+  if (step === 'in_locker') return lockerStepLabel(tracking);
+  if (step === 'returned_to_locker') return returnedStepLabel(tracking);
+  return STEP_LABELS[step];
+}
+
+// El objeto ya está devuelto en el armario y el propietario aún no lo ha sacado (US-05.08, #647).
+export function isReturnedToLocker(tracking: DeliveryTracking): boolean {
+  const { mode, reservationStatus, locker } = tracking;
+  return (
+    mode === 'pickup_point' &&
+    reservationStatus === 'in_progress' &&
+    locker?.leg === 'return' &&
+    !!locker.depositedAt
+  );
+}
 
 export type StepState = 'done' | 'current' | 'todo';
 
@@ -48,19 +88,35 @@ export function isDelivered(tracking: DeliveryTracking): boolean {
 // van con ✔, el actual con ● y los que faltan con ○. «Finalizada» es el último: va con ✔.
 export function buildSteps(tracking: DeliveryTracking): StepView[] {
   const delivered = isDelivered(tracking);
+  // Con el objeto en el armario (US-05.03, #641), entre «Pendiente de entrega» y «Entregada». Al
+  // sacarlo, la API devuelve `locker: null` y el paso deja de salir.
+  const inLocker = !delivered && tracking.mode === 'pickup_point' && !!tracking.locker?.depositedAt;
   let steps: TrackingStep[];
   if (tracking.mode === 'rider') {
     steps = tracking.deliveryStatus === 'pending' ? ['pending', ...RIDER_STEPS] : [...RIDER_STEPS];
+  } else if (inLocker) {
+    steps = ['pending', 'in_locker', 'delivered'];
   } else {
     // Una vez entregado, «Pendiente de entrega» ya no aporta nada (pantalla 6 del wireframe).
     steps = delivered ? ['delivered'] : [...NO_RIDER_STEPS];
   }
-  if (delivered) steps.push('in_progress', 'finished');
+  // Devuelto en el armario (US-05.08, #647), entre «En curso» y «Finalizada»; al sacarlo, la reserva
+  // pasa a «Finalizada» y la API devuelve `locker: null`.
+  const returnedToLocker = isReturnedToLocker(tracking);
+  if (delivered) {
+    steps.push(
+      'in_progress',
+      ...(returnedToLocker ? ['returned_to_locker' as const] : []),
+      'finished',
+    );
+  }
 
-  const current: TrackingStep =
+  let current: TrackingStep =
     tracking.reservationStatus === 'paid' || tracking.reservationStatus === 'cancelled'
       ? tracking.deliveryStatus
       : tracking.reservationStatus;
+  if (inLocker) current = 'in_locker';
+  if (returnedToLocker) current = 'returned_to_locker';
   const currentIndex = steps.indexOf(current);
 
   return steps.map((step, index) => {
@@ -70,8 +126,7 @@ export function buildSteps(tracking: DeliveryTracking): StepView[] {
     const reached = tracking.history.filter((entry) => entry.status === step);
     return {
       step,
-      label:
-        step === 'pending' && tracking.mode === 'rider' ? RIDER_PENDING_LABEL : STEP_LABELS[step],
+      label: stepLabel(tracking, step),
       state,
       at: state === 'todo' ? null : (reached[reached.length - 1]?.at ?? null),
     };
@@ -97,6 +152,23 @@ const stepTimeFormatter = new Intl.DateTimeFormat('es-ES', {
 // «18/11/2026, 10:02», en la hora de quien lo mira.
 export function formatStepTime(iso: string): string {
   return stepTimeFormatter.format(new Date(iso));
+}
+
+// Plazo tras «He devuelto el objeto» para las fotos de la devolución (US-09.03, #498): el mismo en que
+// se puede abrir una incidencia. Generado con asistencia de IA (Claude) – pendiente de revisión
+const RETURN_REVIEW_MS = 48 * 60 * 60 * 1000;
+
+// Cuándo acaba; null si el objeto no se ha devuelto.
+export function returnDeadline({ history }: Pick<DeliveryTracking, 'history'>): string | null {
+  const returnedAt = history.find(({ status }) => status === 'finished')?.at;
+  return returnedAt ? new Date(Date.parse(returnedAt) + RETURN_REVIEW_MS).toISOString() : null;
+}
+
+export function isReturnOpen(tracking: DeliveryTracking, now: number): boolean {
+  const deadline = returnDeadline(tracking);
+  return (
+    tracking.reservationStatus === 'finished' && deadline !== null && now < Date.parse(deadline)
+  );
 }
 
 // «482193» → «482 193»: se lee mejor en voz alta al rider.
@@ -137,4 +209,62 @@ export function describeMode(tracking: Pick<DeliveryTracking, 'mode' | 'slot'>):
   }
   if (tracking.mode === 'home') return 'Recoger en casa del propietario';
   return 'Punto de recogida';
+}
+
+// Las taquillas están en Barcelona: la hora es la de allí, mire quien lo mire.
+const lockerTimeFormatter = new Intl.DateTimeFormat('es-ES', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Madrid',
+});
+
+// «12:40»: hasta cuándo se guarda la taquilla (US-05.03, #641), en la hora de Barcelona.
+export function formatLockerTime(iso: string): string {
+  return lockerTimeFormatter.format(new Date(iso));
+}
+
+// Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+export const LOCKER_PHOTOS_MESSAGE = 'Primero sube las fotos del estado del objeto.';
+export const LOCKER_EXPIRED_MESSAGE =
+  'Ya no tienes ninguna taquilla guardada: han pasado 2 horas. Pide otra.';
+export const NO_LOCKERS_PATTERN = /^No quedan taquillas libres en .+\. Inténtalo más tarde\.$/;
+
+// Qué enseña el bloque: pedir una taquilla, la taquilla guardada, recogerlo (reserva cancelada con el
+// objeto dentro, o devuelto en el armario) o, a quien lo ha devuelto, dónde está ('returned'). null:
+// nada (con el objeto dentro, ya lo dice la lista de pasos).
+export type LockerView = 'request' | 'assigned' | 'collect' | 'returned';
+
+// En curso, el armario es el de la vuelta (US-05.08, #647): lo usa quien alquila y lo saca el propietario.
+export function isReturnLeg(tracking: Pick<DeliveryTracking, 'reservationStatus'>): boolean {
+  return tracking.reservationStatus === 'in_progress';
+}
+
+// En un punto de recogida solo se devuelve en el armario (decisión de Kai, 13/12): la API responde
+// este 409 a «He devuelto el objeto».
+export const RETURN_IN_LOCKER_MESSAGE =
+  'En un punto de recogida, el objeto se devuelve en el armario.';
+
+// La taquilla guardada ya ha pasado su hora (sin el objeto dentro): se enseña como caducada sin
+// esperar a que la API lo diga al pulsar.
+export function isLockerExpired(locker: DeliveryLocker | null, now: number = Date.now()): boolean {
+  return !!locker && !locker.depositedAt && Date.parse(locker.expiresAt) <= now;
+}
+
+export function lockerView(tracking: DeliveryTracking): LockerView | null {
+  if (tracking.mode !== 'pickup_point') return null;
+  const { locker, reservationStatus, deliveryStatus } = tracking;
+  if (isReturnLeg(tracking)) {
+    if (locker && locker.leg !== 'return') return null;
+    if (tracking.role === 'renter') {
+      if (!locker) return 'request';
+      return locker.depositedAt ? 'returned' : 'assigned';
+    }
+    return tracking.role === 'owner' && locker?.depositedAt ? 'collect' : null;
+  }
+  if (tracking.role !== 'owner') return null;
+  if (reservationStatus === 'cancelled') return locker?.depositedAt ? 'collect' : null;
+  if (reservationStatus !== 'paid' || deliveryStatus !== 'pending') return null;
+  if (!locker) return 'request';
+  return locker.depositedAt ? null : 'assigned';
 }

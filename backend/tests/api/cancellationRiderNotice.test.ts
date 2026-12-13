@@ -95,6 +95,13 @@ function cancel(id: string, token: string) {
     .set('Authorization', `Bearer ${token}`);
 }
 
+// Solo los avisos del seguimiento: desde US-06.03 (#71) también sale «notificacion.nueva».
+function deliveryEvents() {
+  return vi
+    .mocked(publish)
+    .mock.calls.filter(([, type]) => type === 'entrega.estado');
+}
+
 describe('cancelar una reserva con rider asignado (#406)', () => {
   it('avisa al arrendatario, al propietario y al rider', async () => {
     const { reservation, owner, renter, rider, renterToken } =
@@ -102,8 +109,8 @@ describe('cancelar una reserva con rider asignado (#406)', () => {
 
     expect((await cancel(reservation.id, renterToken)).status).toBe(200);
 
-    expect(publish).toHaveBeenCalledTimes(1);
-    const [userIds, type, data] = vi.mocked(publish).mock.calls[0]!;
+    expect(deliveryEvents()).toHaveLength(1);
+    const [userIds, type, data] = deliveryEvents()[0]!;
     expect([...userIds].sort()).toEqual([renter.id, owner.id, rider.id].sort());
     expect(type).toBe('entrega.estado');
     expect(data).toEqual({

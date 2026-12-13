@@ -9,13 +9,20 @@ import {
   DEV_USERS,
   upsertDemoItems,
   upsertDemoModerations,
+  upsertDemoNotifications,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
+  upsertDemoOfferedDeliveries,
+  upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
+  upsertDemoConversation,
+  upsertDemoFavorites,
+  blockedDemoUser,
+  upsertDemoBlock,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -33,6 +40,16 @@ async function main(): Promise<void> {
   const items = await upsertDemoItems(prisma, [anaId, brunoId, anaId]);
   // El admin retira un objeto de bruno con motivo (US-11.03).
   await upsertDemoModerations(prisma, [anaId, brunoId, anaId], DEV_ADMIN_EMAIL);
+
+  // nacho, bloqueado por el admin con su motivo (US-11.01).
+  const [nachoId] = await upsertUsers(
+    prisma,
+    [blockedDemoUser('rentit.test')],
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoBlock(prisma, nachoId!, DEV_ADMIN_EMAIL);
+
   // Las solicitudes son entre ana (0 y 2) y bruno (1), con los mismos dueños que los objetos: así
   // también se pueden usar los objetos del tercer dueño (US-05.02, #288).
   const reservations = await upsertDemoReservations(prisma, [
@@ -40,6 +57,12 @@ async function main(): Promise<void> {
     brunoId,
     anaId,
   ]);
+  // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
+  await upsertDemoNotifications(prisma, [anaId, brunoId, anaId]);
+  // bruno pregunta a ana por el taladro (US-06.01).
+  await upsertDemoConversation(prisma, [anaId, brunoId, anaId]);
+  // bruno ha guardado tres objetos en favoritos (US-02.06).
+  await upsertDemoFavorites(prisma, [anaId, brunoId, anaId]);
   // Seis vecinos con solicitudes pendientes en las mismas fechas (US-04.07).
   const neighbourIds = await upsertUsers(
     prisma,
@@ -54,6 +77,12 @@ async function main(): Promise<void> {
     [anaId, brunoId, anaId],
     neighbourIds,
   );
+  // Una reserva con otra entrega ya ofrecida, de vecino4 a ana (US-05.05, #480).
+  const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+  );
 
   // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
   // Cuatro cuentas de rider (US-10.03, US-11.03 y US-10.01): carla pendiente, dani y oscar
@@ -61,9 +90,16 @@ async function main(): Promise<void> {
   const riders = await upsertDemoRiders(prisma, DEV_PASSWORD, rounds);
   // dani ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher» (US-05.02, #288).
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
+  // dani ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
+  await upsertDemoRiderDeliveries(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+    'dani@rentit.test',
+  );
 
   console.info(
-    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs} solicitudes`,
+    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
   );
 }
 

@@ -26,9 +26,14 @@ export type ItemDetail = {
   pickupPointDelivery: boolean;
   // Solo llega cuando lo pide su propietario (US-05.01, #281).
   address?: string | null;
+  // Franjas en que acepta entregas por rider (US-02.05, #613). Contrato propuesto en #54; si no
+  // llega (objeto antiguo o backend sin la historia), las acepta todas.
+  riderSlots?: string[];
   owner: {
     id: string;
     username: string;
+    // URL de su foto de perfil, o null si no tiene (US-03.05): sale junto a su nombre.
+    photo: string | null;
   };
   createdAt: string;
 };
@@ -71,6 +76,7 @@ export type ItemChanges = {
   riderDelivery?: boolean;
   pickupPointDelivery?: boolean;
   address?: string;
+  riderSlots?: string[];
 };
 
 export function getMyItems(token: string): Promise<MyItem[]> {

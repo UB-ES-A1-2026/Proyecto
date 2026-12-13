@@ -1,9 +1,13 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 21/11/2026
 // Trabajos del rider (US-10.01, #292). Contrato en el issue.
+import { findReservationForTracking } from '../repositories/deliveryTrackingRepository.js';
+import { notify } from './notificationService.js';
+import { deliveryChanged } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import {
   claimJob,
   findAvailableJobs,
+  findDeliveredJobsOfRider,
   findJob,
   findJobsOfRider,
   type JobRecord,
@@ -13,15 +17,20 @@ import { todayInSpain } from './reservationService.js';
 import {
   compareJobs,
   toAvailableJob,
+  toDoneJob,
   toMyJob,
   type AvailableJob,
+  type DoneJob,
   type MyJob,
 } from './riderJob.js';
+import { computeEarnings, type RiderEarnings } from './riderEarnings.js';
 import { isApprovedRider } from './riderService.js';
 
 export const NOT_APPROVED_RIDER_MESSAGE =
   'Solo los riders aceptados pueden ver los trabajos.';
 export const ALREADY_TAKEN_MESSAGE = 'Ya asignado a otro rider.';
+export const OFFERED_MESSAGE =
+  'El propietario ha ofrecido otra entrega. Este trabajo ya no está disponible.';
 export const JOB_NOT_FOUND_MESSAGE = 'No hemos encontrado este trabajo.';
 
 const UUID_PATTERN =
@@ -56,6 +65,31 @@ export async function listMyJobs(userId: string): Promise<MyJob[]> {
   return jobs.map(toMyJob).sort(compareJobs);
 }
 
+// GET /api/trabajos/hechos (US-10.02, #604): ya vienen ordenadas, de la más reciente a la más antigua.
+export async function listDoneJobs(userId: string): Promise<DoneJob[]> {
+  await assertApprovedRider(userId);
+
+  const jobs = await findDeliveredJobsOfRider(userId);
+  return jobs.map(toDoneJob);
+}
+
+// GET /api/trabajos/ganancias (US-10.04, #605): semana, mes y total, y la lista por meses.
+export async function getEarnings(
+  userId: string,
+  now: Date = new Date(),
+): Promise<RiderEarnings> {
+  await assertApprovedRider(userId);
+
+  const jobs = await findDeliveredJobsOfRider(userId);
+  return computeEarnings(
+    jobs.map(({ delivery }) => ({
+      fee: delivery?.fee ?? null,
+      deliveredAt: delivery?.deliveredAt ?? null,
+    })),
+    now,
+  );
+}
+
 // 404 si no es un trabajo de rider: no existe, no va con rider, nunca se pagó o es del propio
 // rider (su objeto o su reserva).
 function isRiderJob(job: JobRecord | null, userId: string): job is JobRecord {
@@ -83,6 +117,20 @@ function notifyAssigned(job: JobRecord, riderId: string, at: Date): void {
   }
 }
 
+// Aviso de la campana a las dos partes (US-06.03, #71). El trabajo ya es suyo: si leer la reserva
+// falla, se registra y la respuesta sigue siendo 200 (un reintento no volvería a avisar).
+async function notifyAssignedInBell(reservationId: string): Promise<void> {
+  try {
+    const reservation = await findReservationForTracking(reservationId);
+    if (reservation) await notify(deliveryChanged(reservation, 'assigned'));
+  } catch (error) {
+    console.error(
+      'No se ha podido avisar en la campana de la asignación',
+      error,
+    );
+  }
+}
+
 // POST /api/trabajos/:id/aceptar (:id es el de la reserva). Si otro rider se ha adelantado o el
 // trabajo ya no está disponible (cancelado o ya empezado), 409.
 export async function acceptJob(
@@ -105,9 +153,12 @@ export async function acceptJob(
   if (!claimed) {
     // Aceptarlo otra vez (un doble clic) no es un error: ya es suyo.
     if (current?.delivery?.riderId === userId) return toMyJob(current);
+    // El propietario ofreció otra entrega (US-05.04) antes de que un rider lo aceptara.
+    if (current?.delivery?.offeredAt) throw new AppError(409, OFFERED_MESSAGE);
     throw new AppError(409, ALREADY_TAKEN_MESSAGE);
   }
 
   notifyAssigned(job, userId, now);
+  await notifyAssignedInBell(job.id);
   return toMyJob(current ?? job);
 }

@@ -11,7 +11,11 @@ import {
   SIMULATED_PREFIX,
 } from './simulatedPaymentGateway.js';
 import { createStripePaymentGateway } from './stripePaymentGateway.js';
-import type { PaymentGateway } from './paymentGatewayTypes.js';
+import type {
+  DepositOptions,
+  PaymentGateway,
+  RefundKind,
+} from './paymentGatewayTypes.js';
 
 export {
   PaymentActionRequiredError,
@@ -21,6 +25,7 @@ export {
   toCents,
   type AuthorizationInfo,
   type PaymentGateway,
+  type RefundKind,
 } from './paymentGatewayTypes.js';
 export {
   DECLINED_TEST_TOKEN,
@@ -90,18 +95,22 @@ export function release(reference: string): Promise<void> {
 }
 
 // Devuelve lo cobrado: todo o, si se indica, solo amountCents.
-export function refund(reference: string, amountCents?: number): Promise<void> {
+export function refund(
+  reference: string,
+  amountCents?: number,
+  kind?: RefundKind,
+): Promise<void> {
   if (isStoredSimulatedReference(reference)) {
     return Promise.resolve();
   }
-  return gateway.refund(reference, amountCents);
+  return gateway.refund(reference, amountCents, kind);
 }
 
 // Fianza con la tarjeta guardada del alquiler: la bloquea (capture: false) o la cobra (true).
 export function authorizeDeposit(
   rentalReference: string,
   amountCents: number,
-  options: { capture: boolean },
+  options: DepositOptions,
 ): Promise<{ reference: string }> {
   if (isStoredSimulatedReference(rentalReference)) {
     return simulatedPaymentGateway.authorizeDeposit(

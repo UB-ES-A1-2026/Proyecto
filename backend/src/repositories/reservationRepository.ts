@@ -17,6 +17,10 @@ export function findItemForReservation(itemId: string) {
       homeDelivery: true,
       riderDelivery: true,
       pickupPointDelivery: true,
+      // Franjas del rider que acepta el propietario (US-05.06, #621).
+      riderSlots: true,
+      // Los objetos de un usuario bloqueado no se pueden pedir (US-11.01).
+      owner: { select: { status: true } },
     },
   });
 }

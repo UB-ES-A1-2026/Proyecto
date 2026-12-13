@@ -128,7 +128,18 @@ describe('layout y navegación (#21)', () => {
     const links = mainNav()
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(links).toEqual(['Inicio', 'Mis objetos', 'Mis solicitudes', 'Mi perfil']);
+    expect(links).toEqual([
+      'Inicio',
+      'Mis objetos',
+      'Mis solicitudes',
+      'Mensajes',
+      'Mis favoritos',
+      'Mi perfil',
+    ]);
+    expect(mainNav().getByRole('link', { name: 'Mis favoritos' })).toHaveAttribute(
+      'href',
+      '/favoritos',
+    );
   });
 
   it('solo el admin ve «Panel», antes de «Mi perfil»', () => {
@@ -141,7 +152,15 @@ describe('layout y navegación (#21)', () => {
     const links = mainNav()
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(links).toEqual(['Inicio', 'Mis objetos', 'Mis solicitudes', 'Panel', 'Mi perfil']);
+    expect(links).toEqual([
+      'Inicio',
+      'Mis objetos',
+      'Mis solicitudes',
+      'Mensajes',
+      'Mis favoritos',
+      'Panel',
+      'Mi perfil',
+    ]);
     expect(mainNav().getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/admin');
   });
 });

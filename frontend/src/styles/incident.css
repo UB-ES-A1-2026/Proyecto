@@ -1,0 +1,74 @@
+/*
+ * Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/12/2026
+ * Abrir una incidencia como propietario (US-09.01, #468): botón y formulario en el detalle de la
+ * solicitud, y la incidencia abierta. Solo usa los tokens de :root de styles.css.
+ */
+
+.open-incident {
+  margin-top: var(--space-md);
+}
+
+/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
+.open-incident > .button-secondary {
+  width: auto;
+}
+
+.incident-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.incident-form-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.incident-types {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.incident-types legend {
+  padding: 0;
+  margin-bottom: var(--space-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.incident-type {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  cursor: pointer;
+}
+
+.incident-form .form-actions {
+  margin-top: 0;
+}
+
+.incident-summary-description {
+  margin: 0 0 var(--space-md);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* La incidencia abierta y la fianza, en el detalle del alquiler */
+.reservation-incident {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  margin: var(--space-md) 0 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-small);
+  background-color: var(--color-warning-soft);
+  border-radius: var(--radius);
+}
+
+.reservation-incident .icon {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}

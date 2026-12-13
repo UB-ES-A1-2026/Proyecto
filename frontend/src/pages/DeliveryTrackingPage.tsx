@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { LockerPanel } from '../components/LockerPanel';
 import { Modal } from '../components/Modal';
+import { StatePhotos } from '../components/StatePhotos';
 import { useAuth } from '../context/useAuth';
 import { useLiveRefresh, type LiveStatus } from '../hooks/useLiveRefresh';
 import { ApiError } from '../services/apiClient';
@@ -15,6 +17,7 @@ import {
   type DeliveryTracking,
 } from '../services/deliveryTrackingService';
 import type { StreamEvent } from '../services/eventStreamService';
+import { NO_STATE_PHOTOS_MESSAGE } from '../services/statePhotoService';
 import {
   buildSteps,
   describeMode,
@@ -22,8 +25,10 @@ import {
   formatDeliveryCode,
   formatStepTime,
   isDelivered,
+  isReturnOpen,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
+  RETURN_IN_LOCKER_MESSAGE,
   STEP_LABELS,
   type StepView,
 } from '../utils/deliveryTracking';
@@ -40,7 +45,12 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'error'; message: string }
-  | { status: 'success'; tracking: DeliveryTracking };
+  // returnOpen: si aún se pueden subir las fotos de la devolución (US-09.03, #498).
+  | { status: 'success'; tracking: DeliveryTracking; returnOpen: boolean };
+
+function loaded(tracking: DeliveryTracking): LoadState {
+  return { status: 'success', tracking, returnOpen: isReturnOpen(tracking, Date.now()) };
+}
 
 type RenterAction = 'received' | 'returned';
 
@@ -110,6 +120,9 @@ export function DeliveryTrackingPage() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [notice, setNotice] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // El rider acaba de marcar «Entregada»: se le enseña la confirmación (mejora #712).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const [riderDelivered, setRiderDelivered] = useState(false);
   const [renewingCode, setRenewingCode] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -118,13 +131,17 @@ export function DeliveryTrackingPage() {
   const [codeError, setCodeError] = useState<string | null>(null);
   // Solo vale la última respuesta: si se piden dos recargas seguidas, la antigua se ignora.
   const lastRequest = useRef(0);
+  // Tras una acción del armario con aviso, el foco va al aviso: el botón pulsado ya no está
+  // (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const successRef = useRef<HTMLParagraphElement>(null);
+  const [focusSuccess, setFocusSuccess] = useState(0);
 
   const load = useCallback(() => {
     if (!token) return;
     const request = ++lastRequest.current;
     getDeliveryTracking(token, id)
       .then((tracking) => {
-        if (request === lastRequest.current) setState({ status: 'success', tracking });
+        if (request === lastRequest.current) setState(loaded(tracking));
       })
       .catch((requestError: unknown) => {
         if (request !== lastRequest.current) return;
@@ -151,6 +168,10 @@ export function DeliveryTrackingPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (focusSuccess) successRef.current?.focus();
+  }, [focusSuccess]);
+
   const isRelevant = useCallback(
     (event: StreamEvent) =>
       event.type === 'entrega.estado' &&
@@ -162,17 +183,23 @@ export function DeliveryTrackingPage() {
   );
 
   const tracking = state.status === 'success' ? state.tracking : null;
+  const returnOpen = state.status === 'success' && state.returnOpen;
   const liveStatus = useLiveRefresh({
     token,
     refresh: load,
     isRelevant,
     onUnauthorized: clearSession,
-    // Con el alquiler finalizado o cancelado ya no puede cambiar nada.
+    // Cancelado ya no puede cambiar nada. Finalizado, solo las fotos de la devolución, en su plazo.
     enabled:
-      tracking?.reservationStatus !== 'finished' && tracking?.reservationStatus !== 'cancelled',
+      (tracking?.reservationStatus !== 'finished' || returnOpen) &&
+      tracking?.reservationStatus !== 'cancelled',
   });
 
-  async function runAction(action: () => Promise<DeliveryTracking>, successMessage?: string) {
+  async function runAction(
+    action: () => Promise<DeliveryTracking>,
+    successMessage?: string,
+    onDone?: () => void,
+  ) {
     if (submitting) return;
     setSubmitting(true);
     setNotice(null);
@@ -181,10 +208,11 @@ export function DeliveryTrackingPage() {
     try {
       const updated = await action();
       lastRequest.current += 1;
-      setState({ status: 'success', tracking: updated });
+      setState(loaded(updated));
       setCode('');
       setCodeError(null);
       if (successMessage) setSuccess(successMessage);
+      onDone?.();
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         clearSession();
@@ -194,6 +222,17 @@ export function DeliveryTrackingPage() {
       // field "code"): si no, el rider vería «Este paso ya no está disponible».
       if (requestError instanceof ApiError && requestError.field === 'code') {
         setCodeError(requestError.message);
+      } else if (
+        requestError instanceof ApiError &&
+        requestError.status === 409 &&
+        (requestError.message === NO_STATE_PHOTOS_MESSAGE ||
+          requestError.message === RETURN_IN_LOCKER_MESSAGE)
+      ) {
+        // Faltan las fotos del estado (US-09.02), o en un punto de recogida se devuelve en el armario
+        // (US-05.08, #647; generado con asistencia de IA (Claude) – pendiente de revisar por Kai): se
+        // dice eso, no que el paso ya no está disponible.
+        setActionError(requestError.message);
+        load();
       } else if (requestError instanceof ApiError && requestError.status === 409) {
         // Alguien ya ha cambiado el estado (otra pestaña, doble clic): se enseña el actual.
         setNotice(OUTDATED_MESSAGE);
@@ -208,6 +247,28 @@ export function DeliveryTrackingPage() {
       setRenewingCode(false);
       setDialog(null);
     }
+  }
+
+  // Lo que ha hecho el bloque del armario (US-05.03, #641): se pinta como el resto de acciones.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  function clearMessages() {
+    setNotice(null);
+    setSuccess(null);
+    setActionError(null);
+  }
+
+  function applyLockerUpdate(updated: DeliveryTracking, message: string | null) {
+    lastRequest.current += 1;
+    setState(loaded(updated));
+    if (message) {
+      setSuccess(message);
+      setFocusSuccess((count) => count + 1);
+    }
+  }
+
+  function markOutdated() {
+    setNotice(OUTDATED_MESSAGE);
+    load();
   }
 
   if (state.status === 'loading') {
@@ -243,6 +304,9 @@ export function DeliveryTrackingPage() {
   const delivered = isDelivered(current);
   const isRenter = current.role === 'renter';
   const riderStep = current.role === 'rider' ? nextRiderStep(current.deliveryStatus) : null;
+  // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
+  const waitingPhotos = !current.deliveryPhotosConfirmed;
+  const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
   const facts = [
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
@@ -269,10 +333,59 @@ export function DeliveryTrackingPage() {
         </h1>
         <p className="page-subtitle">{facts.join(' · ')}</p>
         <div className="card tracking-card">
+          {notice && (
+            <p role="alert" className="form-error manage-notice">
+              <Icon name="error" />
+              {notice}
+            </p>
+          )}
+          {success && (
+            <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
+              <Icon name="check_circle" />
+              {success}
+            </p>
+          )}
           <p role="status" className="manage-notice">
             <Icon name="do_not_disturb_on" />
             Este alquiler se ha cancelado: ya no hay ninguna entrega que hacer.
           </p>
+          {/* Con el objeto aún en el armario, el propietario lo recoge (US-05.03, #641). */}
+          {token && (
+            <LockerPanel
+              tracking={current}
+              token={token}
+              onStart={clearMessages}
+              onUpdated={applyLockerUpdate}
+              onOutdated={markOutdated}
+              onReload={load}
+              onUnauthorized={clearSession}
+            />
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // Confirmación tras entregar, solo para el rider y solo en el momento de entregar (mejora #712).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  if (riderDelivered && current.role === 'rider') {
+    return (
+      <section className="tracking" aria-labelledby="tracking-title">
+        <div className="card tracking-delivered" role="status">
+          <h1
+            id="tracking-title"
+            className="page-title"
+            tabIndex={-1}
+            ref={(heading) => heading?.focus()}
+          >
+            <Icon name="check_circle" /> Objeto entregado correctamente
+          </h1>
+          <p>
+            {current.item.title} · entregado a {current.renter.username}
+          </p>
+          <Link to="/trabajos" className="button-primary tracking-action">
+            Volver a mis trabajos
+          </Link>
         </div>
       </section>
     );
@@ -290,7 +403,11 @@ export function DeliveryTrackingPage() {
       setCodeError(CODE_FORMAT_MESSAGE);
       return;
     }
-    void runAction(() => advanceDelivery(token, id, 'delivered', digits));
+    void runAction(
+      () => advanceDelivery(token, id, 'delivered', digits),
+      undefined,
+      () => setRiderDelivered(true),
+    );
   }
 
   function confirmRenterAction(action: RenterAction) {
@@ -336,13 +453,31 @@ export function DeliveryTrackingPage() {
           </p>
         )}
         {success && (
-          <p role="status" className="form-success manage-notice">
+          <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
             <Icon name="check_circle" />
             {success}
           </p>
         )}
 
         <StepList steps={steps} />
+
+        {current.role !== 'rider' && (
+          <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
+        )}
+
+        {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
+            quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
+        {token && (
+          <LockerPanel
+            tracking={current}
+            token={token}
+            onStart={clearMessages}
+            onUpdated={applyLockerUpdate}
+            onOutdated={markOutdated}
+            onReload={load}
+            onUnauthorized={clearSession}
+          />
+        )}
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}
         {isRenter && current.mode === 'rider' && current.deliveryCode && !delivered && (
@@ -373,10 +508,19 @@ export function DeliveryTrackingPage() {
                 <span>Recógela en: {current.pickupAddress}</span>
               </p>
             )}
+            {waitingPhotos && (
+              <p className="tracking-waiting">
+                <Icon name="photo_camera" />
+                <span>
+                  {current.owner.username} todavía no ha subido las fotos del estado. Cuando las
+                  confirme, podrás marcar que ya tienes el objeto.
+                </span>
+              </p>
+            )}
             <button
               type="button"
               className="button-primary tracking-action"
-              disabled={submitting}
+              disabled={submitting || waitingPhotos}
               onClick={() => setDialog('received')}
             >
               Ya tengo el objeto
@@ -384,19 +528,24 @@ export function DeliveryTrackingPage() {
           </>
         )}
 
-        {isRenter && current.reservationStatus === 'in_progress' && (
-          <>
-            <p className="field-hint">Cuando se lo hayas devuelto al propietario, márcalo aquí.</p>
-            <button
-              type="button"
-              className="button-primary tracking-action"
-              disabled={submitting}
-              onClick={() => setDialog('returned')}
-            >
-              He devuelto el objeto
-            </button>
-          </>
-        )}
+        {/* En un punto de recogida, «Devolver en el armario» lo sustituye (US-05.08, #647). */}
+        {isRenter &&
+          current.reservationStatus === 'in_progress' &&
+          current.mode !== 'pickup_point' && (
+            <>
+              <p className="field-hint">
+                Cuando se lo hayas devuelto al propietario, márcalo aquí.
+              </p>
+              <button
+                type="button"
+                className="button-primary tracking-action"
+                disabled={submitting}
+                onClick={() => setDialog('returned')}
+              >
+                He devuelto el objeto
+              </button>
+            </>
+          )}
 
         {/* «Valorar» se enseñará cuando US-08.01 y US-08.02 estén en develop (decisión de Marc). */}
         {current.reservationStatus === 'finished' && (
@@ -436,14 +585,29 @@ export function DeliveryTrackingPage() {
                 )}
               </div>
             )}
-            <button type="submit" className="button-primary tracking-action" disabled={submitting}>
+            {riderWaiting && (
+              <p className="tracking-waiting">
+                <Icon name="photo_camera" />
+                <span>
+                  El propietario todavía no ha subido las fotos del estado. Espera a que las
+                  confirme antes de ir a recogerlo.
+                </span>
+              </p>
+            )}
+            <button
+              type="submit"
+              className="button-primary tracking-action"
+              disabled={submitting || riderWaiting}
+            >
               {submitting ? 'Guardando…' : `Marcar como ${STEP_LABELS[riderStep]}`}
             </button>
           </form>
         )}
       </div>
 
-      {current.reservationStatus !== 'finished' && <LiveIndicator status={liveStatus} />}
+      {(current.reservationStatus !== 'finished' || returnOpen) && (
+        <LiveIndicator status={liveStatus} />
+      )}
 
       {dialog && dialogTexts && (
         <Modal title={dialogTexts.title} onClose={() => !submitting && setDialog(null)}>

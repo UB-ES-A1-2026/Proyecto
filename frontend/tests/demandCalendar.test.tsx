@@ -1,6 +1,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
 // Demanda de fechas en el calendario de la solicitud (US-04.07, #312).
 // Wireframe: docs/wireframes/US-04.07-demanda-calendario.
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -247,5 +249,96 @@ describe('calendario con la demanda (US-04.07, #312)', () => {
 
     await waitFor(() => expect(clearSession).toHaveBeenCalled());
     expect(onSessionExpired).toHaveBeenCalled();
+  });
+});
+
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
+describe('demanda sin depender del color (US-04.09, #541)', () => {
+  const dots = (element: HTMLElement) => element.querySelectorAll('.calendar-dot').length;
+
+  async function renderWithDemand() {
+    mockFetch();
+    renderRentalRequest();
+    await waitFor(() => expect(day('23 de noviembre')).toHaveClass('has-demand-3'));
+    return within(screen.getByRole('list', { name: 'Leyenda de la demanda' }));
+  }
+
+  it('cada nivel lleva sus puntos en el día: 1, 2 y 3, y ninguno si está libre (criterio 2)', async () => {
+    await renderWithDemand();
+
+    expect(dots(day('21 de noviembre'))).toBe(1);
+    expect(dots(day('24 de noviembre'))).toBe(2);
+    expect(dots(day('23 de noviembre'))).toBe(3);
+    expect(dots(day('25 de noviembre'))).toBe(0);
+    expect(dots(day('27 de noviembre'))).toBe(0);
+  });
+
+  it('la leyenda usa la misma marca que los días y «Poca demanda» se distingue de «Libre» (criterios 2 y 3)', async () => {
+    const legend = await renderWithDemand();
+    const items = legend.getAllByRole('listitem');
+
+    expect(items.map(dots)).toEqual([0, 1, 2, 3, 0]);
+    const swatchDots = (item: HTMLElement) => item.querySelector('.calendar-dots');
+    expect(swatchDots(items[0])).toBeNull();
+    expect(swatchDots(items[1])).not.toBeNull();
+    [1, 2, 3].forEach((level) => {
+      const inDay = day(['21', '24', '23'][level - 1] + ' de noviembre').querySelector(
+        '.calendar-dots',
+      );
+      expect(inDay?.className).toBe(swatchDots(items[level])?.className);
+      expect(inDay?.getAttribute('data-level')).toBe(String(level));
+    });
+  });
+
+  it('las marcas son decorativas: el nombre accesible del día no cambia', async () => {
+    await renderWithDemand();
+
+    expect(document.querySelectorAll('.calendar-dots:not([aria-hidden="true"])')).toHaveLength(0);
+    expect(day('23 de noviembre')).toHaveAccessibleName(
+      '23 de noviembre de 2026, 6 solicitudes para este día',
+    );
+    expect(day('21 de noviembre')).toHaveAccessibleName(
+      '21 de noviembre de 2026, 1 solicitud para este día',
+    );
+  });
+
+  it('elegir un día con demanda conserva la marca y la selección como hasta ahora', async () => {
+    const user = userEvent.setup();
+    await renderWithDemand();
+
+    await user.click(day('23 de noviembre'));
+    expect(day('23 de noviembre')).toHaveAttribute('aria-pressed', 'true');
+    expect(dots(day('23 de noviembre'))).toBe(3);
+    expect(day('26 de noviembre')).toBeDisabled();
+  });
+
+  it('con los colores forzados los puntos se siguen viendo (alto contraste)', () => {
+    const css = readFileSync('src/styles/calendar.css', 'utf8');
+    const media = css.slice(css.indexOf('@media (forced-colors: active)'));
+    const rule = media.slice(0, media.indexOf('\n}\n'));
+
+    expect(rule).toContain('.calendar-dot');
+    expect(rule).toContain('background-color: CanvasText');
+    expect(rule).toContain('forced-color-adjust: none');
+  });
+
+  it('hoy se marca con una raya y no con un punto, para que los puntos solo signifiquen demanda', async () => {
+    await renderWithDemand();
+
+    expect(day('13 de noviembre')).toHaveClass('is-today');
+    expect(dots(day('13 de noviembre'))).toBe(0);
+    const css = readFileSync('src/styles/calendar.css', 'utf8');
+    const start = css.indexOf('.calendar-day.is-today::after');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('border-bottom');
+    expect(rule).not.toMatch(/border-radius|background-color/);
+  });
+
+  it('la leyenda es una rejilla de una o dos columnas (criterio 1)', () => {
+    const css = readFileSync('src/styles/calendar.css', 'utf8');
+    const legendRule = css.slice(css.indexOf('.calendar-legend {'));
+
+    expect(legendRule).toMatch(/display:\s*grid/);
+    expect(legendRule).toMatch(/grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(max\(/);
   });
 });

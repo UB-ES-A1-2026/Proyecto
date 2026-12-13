@@ -128,3 +128,34 @@ export function uploadProfilePhoto(
     resize,
   );
 }
+
+// Foto del estado del objeto, antes de entregarlo (US-09.02, #464) o al devolverlo (US-09.03, #498):
+// mismo recorrido en tres pasos, en la carpeta de la reserva y de la fase. Devuelve la foto guardada,
+// aún sin confirmar.
+// Generado con asistencia de IA (Claude) – pendiente de revisión
+export type StatePhoto = {
+  id: string;
+  order: number;
+  // URL de lectura, o null si el almacenamiento no está configurado (en local).
+  url: string | null;
+  createdAt: string;
+};
+
+// La fase en la URL va en español, como en la API.
+export type PhotoPhaseSlug = 'entrega' | 'devolucion';
+
+export function uploadStatePhoto(
+  reservationId: string,
+  file: File,
+  token: string,
+  phase: PhotoPhaseSlug,
+  resize: (file: File) => Promise<Blob> = resizePhoto,
+): Promise<StatePhoto> {
+  const base = `/entregas/${encodeURIComponent(reservationId)}/fotos/${phase}`;
+  return uploadPhoto<StatePhoto>(
+    file,
+    token,
+    { upload: `${base}/subida`, confirm: base, field: 'photos' },
+    resize,
+  );
+}

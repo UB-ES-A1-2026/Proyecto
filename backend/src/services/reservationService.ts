@@ -1,5 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 03/11/2026
 import { Prisma, type ReservationStatus } from '@prisma/client';
+import { notify } from './notificationService.js';
+import { requestReceived } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import { findPickupPointById } from '../repositories/pickupPointRepository.js';
 import {
@@ -12,7 +14,12 @@ import {
   type ReservationDeliveryData,
 } from '../repositories/reservationRepository.js';
 import { quoteRiderFee } from './deliveryFee.js';
-import { ASAP_SLOT, availableSlots } from './deliverySlots.js';
+import {
+  ASAP_SLOT,
+  availableSlots,
+  DELIVERY_SLOTS,
+  isAsapAvailable,
+} from './deliverySlots.js';
 import {
   authorize,
   getAuthorization,
@@ -52,6 +59,9 @@ export const PAYMENT_NOT_FOUND_MESSAGE =
 export const PAYMENT_ALREADY_USED_MESSAGE =
   'Este pago ya se ha usado en otra solicitud.';
 export const INVALID_SLOT_MESSAGE = 'Elige una hora de entrega.';
+// Una franja que el propietario no acepta (US-05.06, #621).
+export const SLOT_NOT_ACCEPTED_MESSAGE =
+  'Esa hora de entrega no está disponible.';
 export const MODE_NOT_OFFERED_MESSAGE =
   'Este objeto no ofrece ese modo de entrega.';
 export const INVALID_PICKUP_POINT_MESSAGE = 'Elige un punto de recogida.';
@@ -110,7 +120,7 @@ export async function checkAvailability(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -140,6 +150,7 @@ async function resolveDelivery(
     homeDelivery: boolean;
     riderDelivery: boolean;
     pickupPointDelivery: boolean;
+    riderSlots: string[];
   },
   delivery: ReservationDeliveryInput,
   startDate: string,
@@ -165,8 +176,19 @@ async function resolveDelivery(
       return { mode: 'pickup_point', pickupPointId: delivery.pickupPointId };
     }
     case 'rider': {
-      const slots = availableSlots(startDate === todayInSpain(now), now);
-      if (delivery.slot !== ASAP_SLOT && !slots.includes(delivery.slot)) {
+      const startsToday = startDate === todayInSpain(now);
+      // Solo las franjas que acepta el propietario (US-05.06, #621). «Lo antes posible» se
+      // rechaza si empieza hoy y la franja en curso no es suya; para otro día se sigue aceptando,
+      // como en US-05.01 (el front ya no lo ofrece: `asap` de las opciones de entrega).
+      if (delivery.slot === ASAP_SLOT) {
+        if (startsToday && !isAsapAvailable(true, item.riderSlots, now)) {
+          throw new AppError(400, SLOT_NOT_ACCEPTED_MESSAGE, 'slot');
+        }
+      } else if (!DELIVERY_SLOTS.includes(delivery.slot)) {
+        throw new AppError(400, INVALID_SLOT_MESSAGE, 'slot');
+      } else if (!item.riderSlots.includes(delivery.slot)) {
+        throw new AppError(400, SLOT_NOT_ACCEPTED_MESSAGE, 'slot');
+      } else if (!availableSlots(startsToday, now).includes(delivery.slot)) {
         throw new AppError(400, INVALID_SLOT_MESSAGE, 'slot');
       }
       return {
@@ -224,7 +246,7 @@ export async function createReservation(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -326,6 +348,7 @@ export async function createReservation(
     throw conflictError(result.outcome);
   }
 
+  await notify(requestReceived(result.reservation));
   return toReservationDetail(result.reservation, 'renter');
 }
 

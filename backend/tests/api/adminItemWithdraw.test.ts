@@ -71,7 +71,7 @@ describe('acceso: solo un admin', () => {
     ).toBe('published');
   });
 
-  it('403 si el admin está bloqueado', async () => {
+  it('401 si el admin está bloqueado', async () => {
     const { admin, item, token } = await setup();
     await prisma.user.update({
       where: { id: admin.id },
@@ -80,7 +80,7 @@ describe('acceso: solo un admin', () => {
 
     const response = await withdraw(item.id, token, { reason: 'scam' });
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(401);
   });
 });
 

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-02.05 Elegir en qué franjas acepto entregas por rider · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Las seis franjas en una cuadrícula de dos columnas, cada una en una línea. */
+      .wf-franjas {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 6px 0 4px;
+      }
+      .wf-movil .wf-franjas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .wf-franjas .wf-input {
+        justify-content: space-between;
+        white-space: nowrap;
+      }
+      .wf-movil .wf-franjas .wf-input {
+        font-size: 13px;
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+      .wf-sangria {
+        margin-left: 18px;
+        padding-left: 12px;
+        border-left: 2px solid #ccc;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-02.05 Elegir en qué franjas acepto entregas por rider</h1>
+      <p class="wf-historia">
+        Como <strong>propietario</strong>, quiero <strong>elegir en qué franjas horarias acepto entregas por rider</strong>
+        para <strong>que no me pidan una entrega cuando no estoy en casa</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #54 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">
+        Va en la sección «Entrega» de «Publicar un objeto» (US-02.01) y de la ventana «Editar objeto» (US-02.02), tal como
+        quedaron con US-05.01. Las franjas son las seis de 2 horas que ya usa la solicitud (US-05.01). Lo que ve el
+        arrendatario al solicitar es US-05.06 (#587), con su propio wireframe.
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Entrega» al publicar, sin rider <code>/objetos/nuevo</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/nuevo">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Publicar un objeto</h3>
+            <div class="wf-columnas">
+              <div class="wf-caja">Datos del objeto, descripción, precio y fotos (US-02.01, sin cambios)</div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Entrega</strong></p>
+                <p class="wf-ayuda">Marca todas las formas que ofreces. El arrendatario elegirá una.</p>
+                <div class="wf-campo"><div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div></div>
+                <div class="wf-campo"><div class="wf-input">Entrega por rider <input type="checkbox" /></div><span class="wf-marca">1</span></div>
+                <div class="wf-campo"><div class="wf-input">Punto de recogida <input type="checkbox" /></div></div>
+                <div class="wf-caja">Dirección (US-05.01, sin cambios)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Sin «Entrega por rider» marcada no sale nada nuevo: la sección queda como en US-05.01.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Marca «Entrega por rider»</p>
+
+    <section class="wf-pantalla" data-captura="2-franjas">
+      <h2><span class="wf-paso">2</span>Salen las franjas, todas marcadas <code>/objetos/nuevo</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/nuevo">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Publicar un objeto</h3>
+            <div class="wf-columnas">
+              <div class="wf-caja">Datos del objeto, descripción, precio y fotos (US-02.01, sin cambios)</div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Entrega</strong></p>
+                <p class="wf-ayuda">Marca todas las formas que ofreces. El arrendatario elegirá una.</p>
+                <div class="wf-campo"><div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div></div>
+                <div class="wf-campo"><div class="wf-input">Entrega por rider <input type="checkbox" checked /></div></div>
+                <div class="wf-sangria">
+                  <p class="wf-texto"><strong>Franjas en que puedes entregar</strong> <span class="wf-marca">1</span></p>
+                  <p class="wf-ayuda">Quita las horas en que no estás en casa. Valen para todos los días.</p>
+                  <div class="wf-franjas">
+                    <div class="wf-input">09:00-11:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">11:00-13:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">13:00-15:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">15:00-17:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">17:00-19:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">19:00-21:00 <input type="checkbox" checked /></div>
+                  </div>
+                </div>
+                <div class="wf-campo"><div class="wf-input">Punto de recogida <input type="checkbox" /></div></div>
+                <div class="wf-caja">Dirección (US-05.01, sin cambios)</div>
+                <p class="wf-texto"></p>
+                <span class="wf-boton wf-ancho">Publicar</span><span class="wf-marca">2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Publicar un objeto</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>Entrega</strong></p>
+              <div class="wf-campo"><div class="wf-input">Entrega por rider <input type="checkbox" checked /></div></div>
+              <div class="wf-sangria">
+                <p class="wf-texto"><strong>Franjas en que puedes entregar</strong></p>
+                <div class="wf-franjas">
+                  <div class="wf-input">09:00-11:00 <input type="checkbox" /></div>
+                  <div class="wf-input">11:00-13:00 <input type="checkbox" /></div>
+                  <div class="wf-input">13:00-15:00 <input type="checkbox" /></div>
+                  <div class="wf-input">15:00-17:00 <input type="checkbox" /></div>
+                  <div class="wf-input">17:00-19:00 <input type="checkbox" checked /></div>
+                  <div class="wf-input">19:00-21:00 <input type="checkbox" checked /></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: al marcar «Entrega por rider» salen, justo debajo, las seis franjas de 2 horas, todas marcadas. Desmarca
+          las que no le van bien (en el móvil, ya solo de 17:00 a 21:00). Son las mismas todos los días. Al desmarcar «Entrega
+          por rider» se esconden, y al volver a marcarla salen como las dejó.
+        </li>
+        <li>
+          Se envían con el objeto (campo propuesto: <code>riderSlots</code>, la lista de franjas «HH:MM-HH:MM»). Sin rider no se
+          envían. Si todo va bien, va al destino de US-02.01.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Desmarca todas las franjas y pulsa «Publicar»</p>
+
+    <section class="wf-pantalla" data-captura="3-sin-franjas">
+      <h2><span class="wf-paso">3</span>Sin ninguna franja <code>/objetos/nuevo</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/nuevo">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Publicar un objeto</h3>
+            <div class="wf-columnas">
+              <div class="wf-caja">Datos del objeto, descripción, precio y fotos</div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Entrega</strong></p>
+                <div class="wf-campo"><div class="wf-input">Entrega por rider <input type="checkbox" checked /></div></div>
+                <div class="wf-sangria">
+                  <p class="wf-texto"><strong>Franjas en que puedes entregar</strong></p>
+                  <div class="wf-franjas">
+                    <div class="wf-input wf-con-error">09:00-11:00 <input type="checkbox" /></div>
+                    <div class="wf-input wf-con-error">11:00-13:00 <input type="checkbox" /></div>
+                    <div class="wf-input wf-con-error">13:00-15:00 <input type="checkbox" /></div>
+                    <div class="wf-input wf-con-error">15:00-17:00 <input type="checkbox" /></div>
+                    <div class="wf-input wf-con-error">17:00-19:00 <input type="checkbox" /></div>
+                    <div class="wf-input wf-con-error">19:00-21:00 <input type="checkbox" /></div>
+                  </div>
+                  <p class="wf-error">Elige al menos una franja de entrega. <span class="wf-marca">1</span></p>
+                </div>
+                <p class="wf-texto"></p>
+                <span class="wf-boton wf-ancho">Publicar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 2: el error de la historia, debajo de las franjas, y no se publica. El foco va a la primera franja, como los
+          demás errores del formulario. Al marcar una, el error desaparece.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Editando un objeto: «Mis objetos» → «Editar»</p>
+
+    <section class="wf-pantalla" data-captura="4-editar">
+      <h2><span class="wf-paso">4</span>«Editar objeto» con las franjas guardadas <code>/mis-objetos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-objetos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Editar objeto</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <div class="wf-caja">Nombre, descripción, precio, fianza, fotos y barrio (US-02.02 y US-05.01, sin cambios)</div>
+                <p class="wf-texto"><strong>Entrega</strong></p>
+                <div class="wf-campo"><div class="wf-input">Recoger en casa del propietario <input type="checkbox" checked /></div></div>
+                <div class="wf-campo"><div class="wf-input">Entrega por rider <input type="checkbox" checked /></div></div>
+                <div class="wf-sangria">
+                  <p class="wf-texto"><strong>Franjas en que puedes entregar</strong> <span class="wf-marca">1</span></p>
+                  <p class="wf-ayuda">Quita las horas en que no estás en casa. Valen para todos los días.</p>
+                  <div class="wf-franjas">
+                    <div class="wf-input">09:00-11:00 <input type="checkbox" /></div>
+                    <div class="wf-input">11:00-13:00 <input type="checkbox" /></div>
+                    <div class="wf-input">13:00-15:00 <input type="checkbox" /></div>
+                    <div class="wf-input">15:00-17:00 <input type="checkbox" /></div>
+                    <div class="wf-input">17:00-19:00 <input type="checkbox" checked /></div>
+                    <div class="wf-input">19:00-21:00 <input type="checkbox" checked /></div>
+                  </div>
+                </div>
+                <div class="wf-campo"><div class="wf-input">Punto de recogida <input type="checkbox" /></div></div>
+                <div class="wf-caja">Dirección (US-05.01, sin cambios)</div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-ancho">Guardar</span><span class="wf-marca">2</span>
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Las franjas llegan marcadas como estén guardadas. Criterio 4: los objetos que ya existían aceptan todas, así que salen
+          las seis marcadas.
+        </li>
+        <li>
+          Solo se envían si han cambiado, como el resto de «Entrega» en el <code>PATCH</code>. Mismo error que en el paso 3.
+          Cambiarlas no afecta a las solicitudes ya hechas. Con éxito, vuelve a «Mis objetos» con el aviso de guardado.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Después de publicar o guardar</p>
+
+    <section class="wf-pantalla" data-captura="5-destino">
+      <h2><span class="wf-paso">5</span>Destino: la ficha muestra las franjas <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/:id">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Taladro percutor Bosch</h3>
+            <div class="wf-columnas">
+              <div>
+                <div class="wf-caja">Fotos y descripción (sin cambios)</div>
+                <p class="wf-texto"><strong>Formas de entrega</strong></p>
+                <p class="wf-texto">⌂ Recoger en casa del propietario<br />🚲 Entrega por rider: de 17:00 a 21:00 <span class="wf-marca">1</span></p>
+              </div>
+              <div class="wf-caja">Panel de alquiler (sin cambios)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 3: las franjas seguidas se juntan: «de 17:00 a 21:00». Si no son seguidas: «de 09:00 a 11:00 y de 17:00 a
+          21:00». Con las seis: «de 09:00 a 21:00». La ven todos, con y sin sesión.
+        </li>
+      </ol>
+    </section>
+  </body>
+</html>

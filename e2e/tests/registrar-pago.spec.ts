@@ -147,7 +147,8 @@ test.describe('US-07.01 Registrar un pago', () => {
     await expect(summary.getByText('Desde')).toBeVisible();
     await expect(summary.getByText('Hasta')).toBeVisible();
     await expect(summary.locator('.rental-total')).toHaveText(/27,00\s€/);
-    await expect(summary.getByText('Fianza (se retiene, no se cobra)')).toBeVisible();
+    // 3 días: a partir de 2 la fianza se cobra y se devuelve (límite de US-09.01).
+    await expect(summary.getByText('Fianza (se cobra y se devuelve al terminar)')).toBeVisible();
     await expect(summary.locator('.checkout-deposit')).toHaveText(/Total con fianza\s*87,00\s€/);
 
     await expect(page.getByText(/Bloquearemos 27,00\s€ en tu tarjeta/)).toBeVisible();

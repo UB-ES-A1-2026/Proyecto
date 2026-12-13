@@ -1,0 +1,250 @@
+<!doctype html>
+<!--
+  US-06.04: el correo no es una pantalla de la app. Se dibuja dentro de un marco de escritorio con la barra
+  «Correo» para que se vea que es un correo y no Rentit. Solo clases de wireframe.css.
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-06.04 Correo cuando mi solicitud se acepta, se entrega o se devuelve · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-06.04 Correo cuando mi solicitud se acepta, se entrega o se devuelve</h1>
+      <p class="wf-historia">
+        Como <strong>usuario con una solicitud</strong>, quiero <strong>recibir un correo cuando mi solicitud se acepta,
+        se entrega o se devuelve</strong>, para <strong>enterarme aunque no tenga Rentit abierto</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #447 · Tarea #472 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de
+        revisar por el equipo, 01/12/2026
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: la bandeja de entrada del usuario <code>correo electrónico</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="Correo · Recibidos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Correo</span>
+            <span class="wf-enlaces"><strong class="wf-enlace">Recibidos</strong><span class="wf-enlace">Enviados</span><span class="wf-enlace">Spam</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Recibidos</h3>
+            <div class="wf-tarjeta">
+              <div class="wf-fila"><strong>Rentit</strong><strong>Han aceptado tu solicitud de Taladro percutor Bosch</strong><span class="wf-ayuda">10:20</span><span class="wf-marca">1</span></div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila"><span class="wf-texto">Otra persona</span><span class="wf-texto">Asunto de otro correo</span><span class="wf-ayuda">ayer</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>El usuario no hace nada: el correo le llega solo, a la dirección con la que se registró, cuando pasa uno de los tres cambios. Remitente «Rentit» y, como asunto, el mismo texto que la campana (US-06.03). La dirección y el aspecto de la bandeja dependen del cliente de correo de cada persona.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en el correo «Han aceptado tu solicitud de Taladro percutor Bosch»</p>
+
+    <section class="wf-pantalla" data-captura="2-solicitud-aceptada">
+      <h2><span class="wf-paso">2</span>Correo «Solicitud aceptada», al arrendatario <code>correo electrónico</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="Correo · Solicitud aceptada">
+          <nav class="wf-nav">
+            <span class="wf-logo">Correo</span>
+            <span class="wf-enlaces"><strong class="wf-enlace">Recibidos</strong><span class="wf-enlace">Enviados</span><span class="wf-enlace">Spam</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-centrado wf-tarjeta">
+              <p class="wf-texto"><strong>De:</strong> Rentit</p>
+              <p class="wf-texto"><strong>Para:</strong> bruno (el arrendatario)</p>
+              <p class="wf-texto"><strong>Asunto:</strong> Han aceptado tu solicitud de Taladro percutor Bosch <span class="wf-marca">1</span></p>
+              <div class="wf-caja">
+                <div>
+                <p class="wf-texto">Hola, bruno. <span class="wf-marca">2</span></p>
+                <p class="wf-texto"><strong>Han aceptado tu solicitud de Taladro percutor Bosch.</strong></p>
+                <p class="wf-texto">Objeto: Taladro percutor Bosch</p>
+                <p class="wf-texto">Fechas: del 8 al 10 de diciembre de 2026 <span class="wf-marca">3</span></p>
+                <span class="wf-boton">Ver solicitud</span><span class="wf-marca">4</span>
+                <p class="wf-ayuda">Te escribimos porque tienes una solicitud en Rentit. <span class="wf-marca">5</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Asunto del correo, tal como lo dice el criterio de aceptación. Es el mismo texto de la notificación de la campana (US-06.03).</li>
+        <li>Saludo con el nombre de usuario: propuesto, no está en la historia.</li>
+        <li>El correo lleva el objeto y las fechas y nunca direcciones ni datos de pago.</li>
+        <li>«Ver solicitud» es un enlace a <code>/mis-solicitudes?pestana=enviadas&amp;solicitud=&lt;id&gt;</code>, el mismo formato que la campana (#467). Para el arrendatario, la solicitud está en «Enviadas». Si falla el envío del correo, la acción (aceptar) se completa igual y el aviso sigue saliendo en la campana (US-06.03).</li>
+        <li>Pie de texto plano: «Te escribimos porque tienes una solicitud en Rentit.» Propuesta, no está en la historia.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Otro correo, cuando el arrendatario marca «Ya tengo el objeto» o, con rider, cuando el rider marca la entrega como entregada (US-05.02)</p>
+
+    <section class="wf-pantalla" data-captura="3-objeto-entregado">
+      <h2><span class="wf-paso">3</span>Correo «Objeto entregado», al propietario <code>correo electrónico</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="Correo · Objeto entregado">
+          <nav class="wf-nav">
+            <span class="wf-logo">Correo</span>
+            <span class="wf-enlaces"><strong class="wf-enlace">Recibidos</strong><span class="wf-enlace">Enviados</span><span class="wf-enlace">Spam</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-centrado wf-tarjeta">
+              <p class="wf-texto"><strong>De:</strong> Rentit</p>
+              <p class="wf-texto"><strong>Para:</strong> ana (la propietaria)</p>
+              <p class="wf-texto"><strong>Asunto:</strong> bruno ya tiene tu Taladro percutor Bosch <span class="wf-marca">1</span></p>
+              <div class="wf-caja">
+                <div>
+                <p class="wf-texto">Hola, ana. <span class="wf-marca">2</span></p>
+                <p class="wf-texto"><strong>bruno ya tiene tu Taladro percutor Bosch.</strong></p>
+                <p class="wf-texto">Objeto: Taladro percutor Bosch</p>
+                <p class="wf-texto">Fechas: del 8 al 10 de diciembre de 2026 <span class="wf-marca">3</span></p>
+                <span class="wf-boton">Ver solicitud</span><span class="wf-marca">4</span>
+                <p class="wf-ayuda">Te escribimos porque tienes una solicitud en Rentit. <span class="wf-marca">5</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Asunto del correo, tal como lo dice el criterio de aceptación. Es el mismo texto de la notificación de la campana (US-06.03).</li>
+        <li>Saludo con el nombre de usuario: propuesto, no está en la historia.</li>
+        <li>El correo lleva el objeto y las fechas y nunca direcciones ni datos de pago.</li>
+        <li>«Ver solicitud» es un enlace a <code>/mis-solicitudes?pestana=recibidas&amp;solicitud=&lt;id&gt;</code>, el mismo formato que la campana (#467). Para el propietario, la solicitud está en «Recibidas». Si falla el envío del correo, «Ya tengo el objeto» se completa igual y el aviso sigue saliendo en la campana.</li>
+        <li>Pie de texto plano: «Te escribimos porque tienes una solicitud en Rentit.» Propuesta, no está en la historia.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Otro correo, cuando el arrendatario marca «He devuelto el objeto»</p>
+
+    <section class="wf-pantalla" data-captura="4-objeto-devuelto">
+      <h2><span class="wf-paso">4</span>Correo «Objeto devuelto», al propietario <code>correo electrónico</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="Correo · Objeto devuelto">
+          <nav class="wf-nav">
+            <span class="wf-logo">Correo</span>
+            <span class="wf-enlaces"><strong class="wf-enlace">Recibidos</strong><span class="wf-enlace">Enviados</span><span class="wf-enlace">Spam</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-centrado wf-tarjeta">
+              <p class="wf-texto"><strong>De:</strong> Rentit</p>
+              <p class="wf-texto"><strong>Para:</strong> ana (la propietaria)</p>
+              <p class="wf-texto"><strong>Asunto:</strong> bruno ha devuelto tu Taladro percutor Bosch <span class="wf-marca">1</span></p>
+              <div class="wf-caja">
+                <div>
+                <p class="wf-texto">Hola, ana. <span class="wf-marca">2</span></p>
+                <p class="wf-texto"><strong>bruno ha devuelto tu Taladro percutor Bosch.</strong></p>
+                <p class="wf-texto">Objeto: Taladro percutor Bosch</p>
+                <p class="wf-texto">Fechas: del 8 al 10 de diciembre de 2026 <span class="wf-marca">3</span></p>
+                <span class="wf-boton">Ver solicitud</span><span class="wf-marca">4</span>
+                <p class="wf-ayuda">Te escribimos porque tienes una solicitud en Rentit. <span class="wf-marca">5</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Asunto del correo, tal como lo dice el criterio de aceptación. Es el mismo texto de la notificación de la campana (US-06.03).</li>
+        <li>Saludo con el nombre de usuario: propuesto, no está en la historia.</li>
+        <li>El correo lleva el objeto y las fechas y nunca direcciones ni datos de pago.</li>
+        <li>«Ver solicitud» es un enlace a <code>/mis-solicitudes?pestana=recibidas&amp;solicitud=&lt;id&gt;</code>, el mismo formato que la campana (#467). Para el propietario, la solicitud está en «Recibidas». Si falla el envío del correo, «He devuelto el objeto» se completa igual y el aviso sigue saliendo en la campana.</li>
+        <li>Pie de texto plano: «Te escribimos porque tienes una solicitud en Rentit.» Propuesta, no está en la historia.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ver solicitud» sin tener la sesión iniciada en Rentit (ejemplo con el correo 2)</p>
+
+    <section class="wf-pantalla" data-captura="5-iniciar-sesion">
+      <h2><span class="wf-paso">5</span>Sin sesión: «Iniciar sesión» <code>/login</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/login">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Iniciar sesión</span><span class="wf-enlace">Crear cuenta</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-centrado wf-tarjeta">
+              <h3 class="wf-h1">Iniciar sesión</h3>
+              <p class="wf-texto">Alquila lo que necesitas, cerca de casa.</p>
+              <div class="wf-campo"><label>Correo electrónico</label><div class="wf-input">bruno@ejemplo.com</div></div>
+              <div class="wf-campo">
+                <label>Contraseña</label>
+                <div class="wf-input">•••••••• <span class="wf-boton wf-secundario">Mostrar</span></div>
+              </div>
+              <span class="wf-boton wf-ancho">Iniciar sesión <span class="wf-marca">1</span></span>
+              <p class="wf-ayuda">¿Aún no tienes cuenta? <span class="wf-enlace">Regístrate</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Es la pantalla de inicio de sesión de siempre (US-01.2), sin cambios. Al entrar, el usuario vuelve a <code>/mis-solicitudes?pestana=enviadas&amp;solicitud=&lt;id&gt;</code>. Si ya tenía sesión, esta pantalla no sale y «Ver solicitud» va directo al destino.</li>
+        <li>En el código actual: la ruta privada guarda la dirección con sus parámetros y el login vuelve a ella, así que la dirección exacta se conserva. Ver la nota de «Mis solicitudes» sobre los parámetros.</li>
+        <li>Duda: si entra con otra cuenta que no es la de la solicitud, no la verá. Qué mensaje enseñar queda por decidir.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Inicia sesión y vuelve a la dirección del botón</p>
+
+    <section class="wf-pantalla" data-captura="6-destino">
+      <h2><span class="wf-paso">6</span>Destino: «Mis solicitudes» con la solicitud abierta <code>/mis-solicitudes?pestana=enviadas&amp;solicitud=&lt;id&gt;</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=enviadas&amp;solicitud=&lt;id&gt;">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-boton wf-secundario">Campana</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <strong class="wf-enlace">Mis solicitudes</strong>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <h4>Enviadas <span class="wf-chip">2</span><span class="wf-marca">1</span></h4>
+                <div class="wf-tarjeta">
+                  <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip wf-activo">Aceptada</span></div>
+                  <p class="wf-ayuda">8–10 dic. 2026</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <div class="wf-fila"><strong>Proyector Full HD</strong><span class="wf-chip">Pendiente</span></div>
+                  <p class="wf-ayuda">20–21 dic. 2026</p>
+                </div>
+                <h4>Recibidas <span class="wf-chip">1</span></h4>
+                <div class="wf-tarjeta">
+                  <div class="wf-fila"><strong>Escalera plegable</strong><span class="wf-chip">Pendiente</span></div>
+                  <p class="wf-ayuda">12 dic. 2026</p>
+                </div>
+              </div>
+              <div class="wf-tarjeta">
+                <div class="wf-fila"><strong>Taladro percutor Bosch</strong><span class="wf-chip">Aceptada</span><span class="wf-marca">2</span></div>
+                <div class="wf-rejilla">
+                  <p class="wf-texto">Objeto: <span class="wf-enlace">Taladro percutor Bosch</span></p>
+                  <p class="wf-texto">Fechas: Del 8 de diciembre de 2026 al 10 de diciembre de 2026</p>
+                  <p class="wf-texto">Estado: Aceptada</p>
+                  <p class="wf-texto">Propietario: ana</p>
+                </div>
+                <p class="wf-ayuda">Importe, entrega y acciones, como en el detalle de US-04.02 <span class="wf-marca">3</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Lista a la izquierda, como en US-04.02. Para el arrendatario, la solicitud del correo está en «Enviadas». Para el propietario (correos 3 y 4) sería «Recibidas», con «Solicitada por: bruno» en el detalle.</li>
+        <li>La solicitud del enlace queda elegida y su detalle se ve a la derecha. Hoy el detalle fijo solo sale en pantallas de 1360 px o más; en el móvil y en pantallas estrechas sería la tarjeta de esa solicitud, desplegada.</li>
+        <li>Importante, en el código actual: «Mis solicitudes» todavía no lee <code>pestana</code> ni <code>solicitud</code> (elige la primera solicitud y «Enviadas» y «Recibidas» son dos listas, no pestañas). Hay que programarlo, en la tarea de la campana (#467) o en esta. Si el id no existe o no es del usuario, se ve la lista normal (propuesto).</li>
+      </ol>
+    </section>
+  </body>
+</html>
