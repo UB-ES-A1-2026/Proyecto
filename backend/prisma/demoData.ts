@@ -334,6 +334,24 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: true,
     status: 'published',
   },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // Solo para el alquiler en curso que se devuelve en el armario (US-05.08, #650): ningún otro e2e
+  // lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 1,
+    category: 'Camping y viajes',
+    title: 'Hamaca de playa plegable',
+    description:
+      'Hamaca de aluminio con cinco posiciones y almohada. Pesa menos de 3 kg y se lleva como una mochila.',
+    dailyPrice: 5,
+    deposit: 20,
+    neighborhood: 'La Barceloneta',
+    address: 'Carrer de la Maquinista, 12, 2º 1ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -584,6 +602,19 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     days: 3,
     status: 'paid',
     deliveryPhotos: true,
+  },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // En curso en punto de recogida (US-05.08, #650): empezó ayer y ana (laura en la demo) ya tiene la
+  // hamaca de bruno (jordi), así que la devuelve en el armario del Mercat de la Barceloneta y bruno
+  // la recoge. Es el único alquiler del seed en ese punto: sus 4 taquillas están libres. Ningún otro
+  // e2e debe usarla. Repetir el seed borra las taquillas y la deja otra vez en curso.
+  {
+    item: { owner: 1, title: 'Hamaca de playa plegable' },
+    renter: 0,
+    delivery: { mode: 'pickup_point', pickupPoint: 'Mercat de la Barceloneta' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
   },
 ];
 
