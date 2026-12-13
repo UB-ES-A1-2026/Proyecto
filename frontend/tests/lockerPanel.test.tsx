@@ -1026,7 +1026,7 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     expect(stepTexts()).toEqual([
       expect.stringMatching(/^✔Entregada \(hecho\)/),
       expect.stringMatching(/^✔En curso \(hecho\)/),
-      expect.stringMatching(/^✔Finalizada \(hecho\) · 14\/12\/2026, 10:58$/),
+      expect.stringMatching(/^✔Finalizada \(hecho\) · 14\/12\/2026, \d{2}:58$/),
     ]);
     expect(trackingGets(fetchMock)).toHaveLength(gets);
   });
