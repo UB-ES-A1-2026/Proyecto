@@ -256,7 +256,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | Campo | Tipo | Obligatorio | Restricciones | Para qué |
 |---|---|---|---|---|
 | `id` | id (entero autoincremental o UUID) | sí | PK | Identificador |
-| `nombre_usuario` | texto (3-30) | sí | único | US-01.1: campo «nombre de usuario» |
+| `nombre_usuario` | texto (3-30) | sí | único, sin distinguir mayúsculas (índice único sobre `lower(nombre_usuario)`, bug #741) | US-01.1: campo «nombre de usuario» |
 | `email` | texto (≤ 255) | sí | único, guardado en minúsculas | US-01.1 / US-01.2: login por correo |
 | `password_hash` | texto | sí | nunca la contraseña en claro (bcrypt o argon2) | Seguridad |
 | `foto_url` | texto | no | | US-01.4 perfil público (S2) |
@@ -269,7 +269,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | `actualizado_en` | fecha y hora | sí | se actualiza al modificar | Auditoría |
 
 Reglas que deben cumplir los endpoints:
-- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1).
+- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1). El nombre se compara sin distinguir mayúsculas: si existe «Ana», «ana» ya está en uso (bug #741).
 - La contraseña tiene como mínimo 8 caracteres (criterio de Jira para US-01) y se guarda solo como hash.
 - Los campos de S2/S3 se pueden añadir más adelante con una migración nueva; están aquí para que el diseño no cambie de forma.
 
