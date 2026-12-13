@@ -120,6 +120,9 @@ export function DeliveryTrackingPage() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [notice, setNotice] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // El rider acaba de marcar «Entregada»: se le enseña la confirmación (mejora #712).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const [riderDelivered, setRiderDelivered] = useState(false);
   const [renewingCode, setRenewingCode] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -192,7 +195,11 @@ export function DeliveryTrackingPage() {
       tracking?.reservationStatus !== 'cancelled',
   });
 
-  async function runAction(action: () => Promise<DeliveryTracking>, successMessage?: string) {
+  async function runAction(
+    action: () => Promise<DeliveryTracking>,
+    successMessage?: string,
+    onDone?: () => void,
+  ) {
     if (submitting) return;
     setSubmitting(true);
     setNotice(null);
@@ -205,6 +212,7 @@ export function DeliveryTrackingPage() {
       setCode('');
       setCodeError(null);
       if (successMessage) setSuccess(successMessage);
+      onDone?.();
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
         clearSession();
@@ -358,6 +366,31 @@ export function DeliveryTrackingPage() {
     );
   }
 
+  // Confirmación tras entregar, solo para el rider y solo en el momento de entregar (mejora #712).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  if (riderDelivered && current.role === 'rider') {
+    return (
+      <section className="tracking" aria-labelledby="tracking-title">
+        <div className="card tracking-delivered" role="status">
+          <h1
+            id="tracking-title"
+            className="page-title"
+            tabIndex={-1}
+            ref={(heading) => heading?.focus()}
+          >
+            <Icon name="check_circle" /> Objeto entregado correctamente
+          </h1>
+          <p>
+            {current.item.title} · entregado a {current.renter.username}
+          </p>
+          <Link to="/trabajos" className="button-primary tracking-action">
+            Volver a mis trabajos
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   function handleRiderSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token || !riderStep) return;
@@ -370,7 +403,11 @@ export function DeliveryTrackingPage() {
       setCodeError(CODE_FORMAT_MESSAGE);
       return;
     }
-    void runAction(() => advanceDelivery(token, id, 'delivered', digits));
+    void runAction(
+      () => advanceDelivery(token, id, 'delivered', digits),
+      undefined,
+      () => setRiderDelivered(true),
+    );
   }
 
   function confirmRenterAction(action: RenterAction) {
