@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAdminData } from '../components/adminData';
 import { Icon, type IconName } from '../components/Icon';
+import { WeeklyRentalsPanel } from '../components/WeeklyRentalsPanel';
 import { searchItems, type SearchResponse } from '../services/searchService';
 import { VEHICLE_LABELS } from '../utils/riderLabels';
 
@@ -108,6 +109,9 @@ export function AdminDashboardPage() {
           highlight={Boolean(pending && pending.length > 0)}
         />
       </div>
+
+      {/* Gráfico de las últimas 8 semanas (US-11.07, #658), debajo de las cifras. */}
+      <WeeklyRentalsPanel />
 
       <div className="admin-panels">
         <section className="admin-panel card" aria-labelledby="admin-pendientes">
