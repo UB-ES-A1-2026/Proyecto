@@ -50,11 +50,16 @@ function Metric({
   );
 
   return to ? (
-    <Link to={to} className="admin-metric card" data-highlight={highlight}>
+    <Link
+      to={to}
+      className="admin-metric card"
+      data-highlight={highlight}
+      aria-busy={value === null}
+    >
       {content}
     </Link>
   ) : (
-    <div className="admin-metric card" data-highlight={highlight}>
+    <div className="admin-metric card" data-highlight={highlight} aria-busy={value === null}>
       {content}
     </div>
   );
@@ -65,7 +70,6 @@ export function AdminDashboardPage() {
   const { applications } = useAdminData();
   const { session, clearSession } = useAuth();
   const token = session?.token;
-  const isAdmin = session?.user.role === 'admin';
   const [items, setItems] = useState<SearchResponse | null>(null);
   const [itemsError, setItemsError] = useState(false);
   const [summary, setSummary] = useState<AdminSummary | null>(null);
@@ -86,12 +90,12 @@ export function AdminDashboardPage() {
     };
   }, []);
 
-  // Alquileres y volumen (US-11.02, #635). Solo los pide una cuenta de admin: AdminRoute ya echa al
-  // resto, pero así nunca sale una petición que la API rechazaría. Con la sesión caducada (401) se
-  // cierra la sesión, como en el resto del panel; cualquier otro fallo deja las cifras en «—».
+  // Alquileres y volumen (US-11.02, #635). AdminRoute ya deja fuera a quien no es admin. Con la sesión
+  // caducada o la cuenta bloqueada (401) se cierra la sesión, como en el resto del panel; cualquier
+  // otro fallo (también un 403) deja las cifras en «—».
   // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
   useEffect(() => {
-    if (!token || !isAdmin) return;
+    if (!token) return;
     let ignore = false;
     getAdminSummary(token)
       .then((data) => {
@@ -105,7 +109,7 @@ export function AdminDashboardPage() {
     return () => {
       ignore = true;
     };
-  }, [token, isAdmin, clearSession]);
+  }, [token, clearSession]);
 
   const pending = applications
     ? applications

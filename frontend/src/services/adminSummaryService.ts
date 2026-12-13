@@ -10,7 +10,8 @@ export type AdminSummary = {
   rentalVolume: string;
 };
 
-// 401 sin sesión y 403 si la cuenta no es de admin (o está bloqueada).
+// 401 sin sesión o si la sesión ya no vale (por ejemplo, la de un admin bloqueado);
+// 403 si la cuenta no es de admin.
 export function getAdminSummary(token: string): Promise<AdminSummary> {
   return apiRequest<AdminSummary>('/admin/resumen', { token });
 }

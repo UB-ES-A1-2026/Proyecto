@@ -92,7 +92,7 @@
         <li>«Alquileres»: las reservas pagadas, en curso o finalizadas, desde la primera. No cuentan las pendientes, las aceptadas antiguas sin pago, las rechazadas, las caducadas ni las canceladas, aunque se hubieran pagado antes de cancelar.</li>
         <li>«Alquileres en curso»: las que están «En curso» ahora (el arrendatario ya tiene el objeto y aún no lo ha devuelto). La historia no da pista para esta tarjeta; se propone «Ahora mismo».</li>
         <li>«Volumen alquilado»: suma del precio del alquiler de las reservas de la nota 1, en euros con dos decimales y el mismo formato que los precios de la web (<code>486,50&nbsp;€</code>; con cuatro cifras, <code>1284,50&nbsp;€</code>). No suma la tarifa de la entrega, la fianza ni las penalizaciones de las cancelaciones.</li>
-        <li>Las tres cifras nuevas van en una segunda fila, en el mismo orden que la historia. No llevan a ninguna sección porque el panel no tiene una lista de alquileres; las tres de arriba siguen siendo enlaces. Ninguna se resalta.</li>
+        <li>Las tres cifras nuevas van en una segunda fila, en el mismo orden que la historia (tres columnas desde 1024 px; en tablet, dos). No llevan a ninguna sección porque el panel no tiene una lista de alquileres; las tres de arriba siguen siendo enlaces. Ninguna se resalta.</li>
         <li>Las cifras salen de una sola petición nueva a la API, calculadas en la consulta en el momento de abrir el Resumen. No se actualizan solas: al volver a la sección se piden otra vez.</li>
       </ol>
     </section>
@@ -233,7 +233,7 @@
       </div>
       <ol class="wf-notas">
         <li>Criterio 3: en el móvil las seis tarjetas van en una sola columna, a todo el ancho, como ya pasa con las tres actuales (US-11.05). Primero las tres de siempre y después las nuevas, en el mismo orden que en el ordenador. El menú no cambia.</li>
-        <li>El importe cabe en una línea incluso con cinco cifras (<code>12.345,00&nbsp;€</code>); no se abrevia («12 k€») para que cuadre con la base de datos.</li>
+        <li>La cifra encoge con el ancho de su tarjeta para caber en una línea, incluso con seis cifras (<code>123.456,78&nbsp;€</code>); en el móvil se ve al tamaño de siempre. No se abrevia («123 k€») para que cuadre con la base de datos.</li>
       </ol>
     </section>
   </body>
