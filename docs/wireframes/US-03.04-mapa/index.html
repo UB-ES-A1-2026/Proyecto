@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-03.04 Ver los resultados de la búsqueda en un mapa · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-03.04 Ver los resultados de la búsqueda en un mapa</h1>
+      <p class="wf-historia">Como <strong>arrendatario</strong>, quiero <strong>ver en un mapa en qué barrios están los objetos que busco</strong>, para <strong>elegir uno cerca de casa</strong>.</p>
+      <p class="wf-meta">Issue #59 · Tarea #659 · Dónde ocurre: «Buscar» (<code>/buscar</code>, US-03.01), con «Lista» y «Mapa» encima de los resultados · Wireframe de baja fidelidad</p>
+      <p class="wf-meta">API del contrato publicado en #59: <code>GET /api/objetos/mapa</code> (un pin por barrio con su número) y <code>GET /api/objetos</code> de siempre para las tarjetas de un barrio. Filtrar por distancia es #589 (US-03.08). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 13/12/2026</p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: los resultados de «Buscar», en «Lista» <code>/buscar?q=bici</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Todas ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input"></div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip wf-activo">Lista</span><span class="wf-chip">Mapa</span><span class="wf-marca">1</span></div><p class="wf-texto">7 objetos encontrados</p><div class="wf-rejilla"><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p><p class="wf-texto">12,00 € / día</p><p class="wf-texto">Gràcia · Deporte</p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bici plegable Brompton</strong></p><p class="wf-texto">9,00 € / día</p><p class="wf-texto">Sants · Deporte</p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Silla de bici para niño</strong></p><p class="wf-texto">3,00 € / día</p><p class="wf-texto">Gràcia · Infantil</p></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><span class="wf-boton wf-ancho">Buscar</span></div><p><span class="wf-boton wf-secundario">Filtros</span></p><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip wf-activo">Lista</span><span class="wf-chip">Mapa</span></div><p class="wf-texto">7 objetos encontrados</p><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p><p class="wf-texto">12,00 € / día</p><p class="wf-texto">Gràcia · Deporte</p></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>Botones nuevos «Lista» y «Mapa» encima de los resultados (US-03.01 y US-03.02 no cambian). Se llega desde la portada, buscando en «¿Qué quieres alquilar?», o con «Buscar». Por defecto se ve «Lista», como hasta ahora. Sin búsqueda ni filtros (solo <code>/buscar</code>) no salen, porque aún no hay resultados.</li></ol>
+    </section><p class="wf-flecha">Clic en «Mapa»</p>
+    <section class="wf-pantalla" data-captura="2-mapa">
+      <h2><span class="wf-paso">2</span>El mapa: un pin por barrio con el número de objetos <code>/buscar?q=bici&amp;vista=mapa</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici&amp;vista=mapa">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Todas ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input"></div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><p class="wf-texto">7 objetos encontrados</p><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap) <span class="wf-marca">2</span></p>
+                  <div class="wf-chips" style="justify-content:center"><span class="wf-chip">📍 Gràcia · 3</span><span class="wf-chip">📍 Sants · 2</span><span class="wf-chip">📍 El Poblenou · 1</span></div><p><small>© OpenStreetMap</small></p></div></div><p class="wf-texto"><strong>Barrios con resultados</strong></p><div class="wf-chips"><span class="wf-chip">Gràcia · 3</span><span class="wf-chip">Sants · 2</span><span class="wf-chip">El Poblenou · 1</span></div><span class="wf-marca">3</span><p class="wf-ayuda">1 objeto no sale en el mapa porque su barrio no está en la lista. <span class="wf-marca">4</span></p></div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p><span class="wf-boton wf-secundario">Filtros</span></p><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><p class="wf-texto">7 objetos encontrados</p><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap)</p>
+                  <div class="wf-chips" style="justify-content:center"><span class="wf-chip">📍 Gràcia · 3</span><span class="wf-chip">📍 Sants · 2</span><span class="wf-chip">📍 El Poblenou · 1</span></div><p><small>© OpenStreetMap</small></p></div></div><p class="wf-texto"><strong>Barrios con resultados</strong></p><div class="wf-chips"><span class="wf-chip">Gràcia · 3</span><span class="wf-chip">Sants · 2</span><span class="wf-chip">El Poblenou · 1</span></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>La vista va en la URL (<code>vista=mapa</code>): recargar, volver atrás o compartir el enlace mantiene la vista y los filtros. Los datos salen de <code>GET /api/objetos/mapa</code> con los mismos filtros que la lista (contrato en #59).</li><li>Mapa de Barcelona con Leaflet y teselas de OpenStreetMap; «© OpenStreetMap» se ve siempre. Un pin por barrio con resultados, en el centro del barrio (nunca la dirección del propietario), con el número de objetos dentro. El mapa se encuadra para que se vean todos los pins. Mientras carga: «Cargando el mapa…».</li><li>La misma información en texto, debajo del mapa: los barrios con su número, como botones. Pulsar uno es lo mismo que pulsar su pin. Sirve con teclado y con lector de pantalla.</li><li>Solo si hay objetos antiguos con un barrio escrito a mano que no está en la lista (<code>unmapped</code> &gt; 0). En singular o plural según el número.</li></ol>
+    </section><p class="wf-flecha">Clic en el pin de Gràcia (o en «Gràcia · 3»)</p>
+    <section class="wf-pantalla" data-captura="3-pin-pulsado">
+      <h2><span class="wf-paso">3</span>Al pulsar un pin: las tarjetas de ese barrio debajo del mapa <code>/buscar?q=bici&amp;vista=mapa</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici&amp;vista=mapa">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Todas ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input"></div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><p class="wf-texto">7 objetos encontrados</p><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap)</p>
+                  <div class="wf-chips" style="justify-content:center"><span class="wf-chip wf-activo">📍 Gràcia · 3</span><span class="wf-chip">📍 Sants · 2</span><span class="wf-chip">📍 El Poblenou · 1</span></div><p><small>© OpenStreetMap</small></p></div></div><p class="wf-texto"><strong>Barrios con resultados</strong></p><div class="wf-chips"><span class="wf-chip wf-activo">Gràcia · 3</span><span class="wf-chip">Sants · 2</span><span class="wf-chip">El Poblenou · 1</span></div><h4>Gràcia · 3 objetos <span class="wf-marca">1</span></h4><div class="wf-rejilla"><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p><p class="wf-texto">12,00 € / día</p><p class="wf-texto">Gràcia · Deporte</p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Silla de bici para niño</strong></p><p class="wf-texto">3,00 € / día</p><p class="wf-texto">Gràcia · Infantil</p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Casco de bici</strong></p><p class="wf-texto">2,00 € / día</p><p class="wf-texto">Gràcia · Deporte</p></div></div><span class="wf-marca">2</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap)</p>
+                  <div class="wf-chips" style="justify-content:center"><span class="wf-chip wf-activo">📍 Gràcia · 3</span><span class="wf-chip">📍 Sants · 2</span><span class="wf-chip">📍 El Poblenou · 1</span></div><p><small>© OpenStreetMap</small></p></div></div><p class="wf-texto"><strong>Barrios con resultados</strong></p><div class="wf-chips"><span class="wf-chip wf-activo">Gràcia · 3</span><span class="wf-chip">Sants · 2</span><span class="wf-chip">El Poblenou · 1</span></div><h4>Gràcia · 3 objetos</h4><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Bicicleta de montaña talla M</strong></p><p class="wf-texto">12,00 € / día</p><p class="wf-texto">Gràcia · Deporte</p></div><div class="wf-tarjeta"><div class="wf-imagen"></div><p class="wf-texto"><strong>Silla de bici para niño</strong></p><p class="wf-texto">3,00 € / día</p><p class="wf-texto">Gràcia · Infantil</p></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>El pin y el barrio de la lista quedan marcados. Las tarjetas salen de <code>GET /api/objetos</code> con los mismos filtros y el barrio del pin. Son las mismas tarjetas que en la lista (foto, precio, barrio, categoría y favorito). Mientras cargan: «Buscando…». En el móvil, la página baja hasta el título del barrio.</li><li>De 20 en 20: si hay más, «Ver más» añade los siguientes. Pulsar otro pin cambia las tarjetas. El barrio elegido no va en la URL: es solo para mirar.</li></ol>
+    </section><p class="wf-flecha">Aplica un filtro («Categoría: Deporte») con el mapa abierto</p>
+    <section class="wf-pantalla" data-captura="4-filtros">
+      <h2><span class="wf-paso">4</span>Los filtros se aplican igual en el mapa <code>/buscar?q=bici&amp;categoryId=…&amp;vista=mapa</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici&amp;categoryId=…&amp;vista=mapa">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Deporte ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input"></div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip wf-activo">Deporte ✕</span></div><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><p class="wf-texto">3 objetos encontrados <span class="wf-marca">1</span></p><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap)</p>
+                  <div class="wf-chips" style="justify-content:center"><span class="wf-chip">📍 Gràcia · 2</span><span class="wf-chip">📍 Sants · 1</span></div><p><small>© OpenStreetMap</small></p></div></div><p class="wf-texto"><strong>Barrios con resultados</strong></p><div class="wf-chips"><span class="wf-chip">Gràcia · 2</span><span class="wf-chip">Sants · 1</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>«Categoría», «Precio máximo» y «Barrio» funcionan igual que en la lista y se quedan al cambiar de vista. Con un barrio elegido solo sale su pin. Aplicar o quitar un filtro quita el barrio que se había pulsado.</li></ol>
+    </section><p class="wf-flecha">Sin resultados con esos filtros</p>
+    <section class="wf-pantalla" data-captura="5-sin-resultados">
+      <h2><span class="wf-paso">5</span>Sin resultados: el mismo aviso que en la lista y el mapa sin pins <code>/buscar?q=bici&amp;maxPrice=1&amp;vista=mapa</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici&amp;maxPrice=1&amp;vista=mapa">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Todas ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input">1</div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip wf-activo">Hasta 1 €/día ✕</span></div><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><div class="wf-aviso">No hay objetos que cumplan estos filtros. <span class="wf-enlace">Limpiar filtros</span> <span class="wf-marca">1</span></div><p></p><div class="wf-caja" style="min-height:220px"><div><p>Mapa de Barcelona (Leaflet + OpenStreetMap)</p>
+                  <div class="wf-chips" style="justify-content:center">(sin pins)</div><p><small>© OpenStreetMap</small></p></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>El mismo aviso que la lista: con filtros, «No hay objetos que cumplan estos filtros.» y «Limpiar filtros»; sin filtros, «No hemos encontrado ningún objeto para «bici».». Debajo, el mapa sin pins.</li></ol>
+    </section><p class="wf-flecha">Error: el mapa no carga (sin conexión, la API o las teselas fallan)</p>
+    <section class="wf-pantalla" data-captura="6-error">
+      <h2><span class="wf-paso">6</span>Error: el mapa no carga <code>/buscar?q=bici&amp;vista=mapa</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/buscar?q=bici&amp;vista=mapa">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta"><div class="wf-columnas"><div class="wf-campo"><label>¿Qué quieres alquilar?</label><div class="wf-input">bici</div></div><div class="wf-campo"><label>&nbsp;</label><span class="wf-boton">Buscar</span></div></div></div><p></p>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div><div class="wf-tarjeta">
+                  <p class="wf-texto"><strong>Filtros</strong></p>
+                  <div class="wf-campo"><label>Categoría</label><div class="wf-input">Todas ▾</div></div>
+                  <div class="wf-campo"><label>Precio máximo (€/día)</label><div class="wf-input"></div></div>
+                  <div class="wf-campo"><label>Barrio</label><div class="wf-input">Elige un barrio ▾</div></div>
+                  <span class="wf-boton wf-ancho">Aplicar filtros</span>
+                  <span class="wf-boton wf-secundario wf-ancho">Limpiar filtros</span>
+                </div></div>
+              <div><h3 class="wf-h1">Resultados para «bici»</h3><div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span> <span class="wf-marca">2</span></div><p class="wf-error">No se ha podido cargar el mapa. <span class="wf-marca">1</span></p><span class="wf-boton wf-secundario">Ver la lista</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-chips"><span class="wf-chip">Lista</span><span class="wf-chip wf-activo">Mapa</span></div><p class="wf-error">No se ha podido cargar el mapa.</p><span class="wf-boton wf-secundario wf-ancho">Ver la lista</span>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>Texto de la historia. Sale si falla <code>GET /api/objetos/mapa</code> o si las teselas de OpenStreetMap no cargan. Un 400 de un filtro mal escrito enseña su propio mensaje, como en la lista.</li><li>«Lista» sigue funcionando, y «Ver la lista» hace lo mismo.</li></ol>
+    </section><p class="wf-flecha">Desde la pantalla 3: clic en una tarjeta</p>
+    <section class="wf-pantalla" data-captura="7-ficha">
+      <h2><span class="wf-paso">7</span>Destino: la ficha del objeto <code>/objetos/3f9b…</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f9b…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Volver</span></p><div class="wf-columnas wf-iguales"><div><div class="wf-imagen"></div></div><div><h3 class="wf-h1">Bicicleta de montaña talla M</h3><p class="wf-texto">12,00 € / día · Gràcia</p><div class="wf-lineas"><span></span><span></span></div><span class="wf-boton">Solicitar alquiler</span></div></div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>La ficha de siempre (US-03.03). «Volver» o el botón de atrás del navegador vuelven al mapa con los mismos filtros, porque la vista está en la URL.</li></ol>
+    </section>
+  </body>
+</html>
