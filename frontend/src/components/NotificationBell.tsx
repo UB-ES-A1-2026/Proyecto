@@ -1,6 +1,7 @@
 // La campana de la cabecera (US-06.03, #71; tarea #481): cuántos avisos hay sin leer y, al pulsarla,
 // la lista. Wireframe: docs/wireframes/US-06.03-notificaciones.
 // Generado con asistencia de IA (Claude) – pendiente de revisión
+// Mejora #717: lista compacta. Generado con asistencia de IA – revisado por Max, 13/12/2026
 import { useCallback, useEffect, useId, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../context/useAuth';
@@ -14,6 +15,7 @@ import {
   type Notification,
 } from '../services/notificationService';
 import { formatStepTime } from '../utils/deliveryTracking';
+import { formatRelativeTime, notificationKind } from '../utils/notifications';
 import { Icon } from './Icon';
 import '../styles/notifications.css';
 
@@ -43,14 +45,57 @@ function withMarked(loaded: MyNotifications, marking: Set<string>): MyNotificati
   };
 }
 
+// Una fila compacta (mejora #717): la marca y el título según el tipo, el texto de la API y la hora
+// relativa. Se pulsa entera. Las sin leer llevan además fondo, barra y un punto: no solo el color.
+function NotificationItem({
+  notification,
+  now,
+  onSelect,
+}: {
+  notification: Notification;
+  now: number;
+  onSelect: (notification: Notification) => void;
+}) {
+  const { title, icon } = notificationKind(notification.type);
+  return (
+    <li>
+      <Link
+        to={safeLink(notification.link)}
+        className={`notification${notification.read ? '' : ' is-unread'}`}
+        onClick={() => onSelect(notification)}
+      >
+        <span className="notification-mark">
+          <Icon name={icon} size="1.125rem" />
+        </span>
+        <span className="notification-body">
+          <span className="notification-title">
+            {title}
+            {!notification.read && <span className="notification-dot" aria-hidden="true" />}
+          </span>{' '}
+          <span className="notification-message">{notification.message}</span>
+        </span>{' '}
+        <time
+          className="notification-time"
+          dateTime={notification.createdAt}
+          title={formatStepTime(notification.createdAt)}
+        >
+          {formatRelativeTime(notification.createdAt, now)}
+        </time>
+      </Link>
+    </li>
+  );
+}
+
 // Una sección de la lista: «Nuevas» (sin leer) o «Leídas» (decisión de Kai, 02/12). Sin ninguna, no sale.
 function NotificationSection({
   title,
   notifications,
+  now,
   onSelect,
 }: {
   title: string;
   notifications: Notification[];
+  now: number;
   onSelect: (notification: Notification) => void;
 }) {
   const titleId = useId();
@@ -60,16 +105,12 @@ function NotificationSection({
       <h3 id={titleId}>{title}</h3>
       <ul className="notification-list" aria-labelledby={titleId}>
         {notifications.map((notification) => (
-          <li key={notification.id}>
-            <Link
-              to={safeLink(notification.link)}
-              className={`notification${notification.read ? '' : ' is-unread'}`}
-              onClick={() => onSelect(notification)}
-            >
-              <span className="notification-message">{notification.message}</span>{' '}
-              <span className="notification-time">{formatStepTime(notification.createdAt)}</span>
-            </Link>
-          </li>
+          <NotificationItem
+            key={notification.id}
+            notification={notification}
+            now={now}
+            onSelect={onSelect}
+          />
         ))}
       </ul>
     </>
@@ -81,6 +122,8 @@ export function NotificationBell({ token }: { token: string }) {
   const [data, setData] = useState<MyNotifications | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  // La hora con la que se calcula «hace 5 min»: la de la última carga o la de abrir la lista.
+  const [now, setNow] = useState(() => Date.now());
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -96,6 +139,7 @@ export function NotificationBell({ token }: { token: string }) {
       .then((loaded) => {
         if (request !== lastRequest.current) return;
         setData(withMarked(loaded, marking.current));
+        setNow(Date.now());
         setFailed(false);
       })
       .catch((error: unknown) => {
@@ -157,7 +201,10 @@ export function NotificationBell({ token }: { token: string }) {
   }
 
   function toggle() {
-    if (!open) load();
+    if (!open) {
+      setNow(Date.now());
+      load();
+    }
     setOpen(!open);
   }
 
@@ -237,11 +284,13 @@ export function NotificationBell({ token }: { token: string }) {
               <NotificationSection
                 title="Nuevas"
                 notifications={data.notifications.filter(({ read }) => !read)}
+                now={now}
                 onSelect={handleSelect}
               />
               <NotificationSection
                 title="Leídas"
                 notifications={data.notifications.filter(({ read }) => read)}
+                now={now}
                 onSelect={handleSelect}
               />
             </>
