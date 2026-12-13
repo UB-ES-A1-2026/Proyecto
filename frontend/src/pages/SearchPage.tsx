@@ -36,7 +36,13 @@ export function SearchPage() {
   // «Lista» o «Mapa» (US-03.04, #659): en la URL, para que los filtros sigan al cambiar de vista.
   const view = readView(urlParams);
   // Lo que cambia los resultados (sin la vista ni la página): con esto se recarga el mapa.
-  const criteriaParams = new URLSearchParams({ q, categoryId, maxPrice, neighborhood });
+  const criteriaParams = new URLSearchParams({
+    q,
+    categoryId,
+    maxPrice,
+    neighborhood,
+    maxDistanceKm,
+  });
   const criteriaKey = criteriaParams.toString();
 
   const [result, setResult] = useState<{ search: string; data: SearchResponse } | null>(null);
@@ -184,6 +190,7 @@ export function SearchPage() {
                     categoryId: categoryId || undefined,
                     maxPrice: maxPrice || undefined,
                     neighborhood: neighborhood || undefined,
+                    maxDistanceKm: maxDistanceKm || undefined,
                   }}
                   searchKey={criteriaKey}
                   emptyNotice={emptyNotice}

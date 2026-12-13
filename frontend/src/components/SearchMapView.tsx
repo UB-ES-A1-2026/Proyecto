@@ -68,11 +68,11 @@ export function SearchMapView({
   const [cardsError, setCardsError] = useState<{ key: string; message: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const cardsTitle = useRef<HTMLHeadingElement>(null);
-  const { q, categoryId, maxPrice, neighborhood } = criteria;
+  const { q, categoryId, maxPrice, neighborhood, maxDistanceKm } = criteria;
 
   useEffect(() => {
     let ignore = false;
-    searchMap({ q, categoryId, maxPrice, neighborhood })
+    searchMap({ q, categoryId, maxPrice, neighborhood, maxDistanceKm })
       .then((data) => {
         if (!ignore) setMapState({ key: searchKey, data });
       })
@@ -82,7 +82,7 @@ export function SearchMapView({
     return () => {
       ignore = true;
     };
-  }, [searchKey, q, categoryId, maxPrice, neighborhood]);
+  }, [searchKey, q, categoryId, maxPrice, neighborhood, maxDistanceKm]);
 
   const current = selection?.key === searchKey ? selection : null;
   const selected = current?.neighborhood ?? null;

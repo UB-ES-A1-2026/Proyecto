@@ -145,6 +145,24 @@ describe('SearchPage: vista «Mapa» (US-03.04)', () => {
     ).toBeInTheDocument();
   });
 
+  it('con distancia, el mapa la manda a la API y las tarjetas de un pin solo su barrio', async () => {
+    const fetchMock = mockApi(defaultHandler);
+    const user = userEvent.setup();
+    renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3&vista=mapa');
+
+    await user.click(await screen.findByRole('button', { name: 'Pin Gràcia 21' }));
+    await screen.findByRole('region', { name: 'Gràcia · 21 objetos' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API}/objetos/mapa?neighborhood=Sants&maxDistanceKm=3`,
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API}/objetos?neighborhood=Gr%C3%A0cia`,
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
   it('al pulsar un pin salen las tarjetas de ese barrio con los mismos filtros, y «Ver más» añade las siguientes', async () => {
     const fetchMock = mockApi(defaultHandler);
     const user = userEvent.setup();
