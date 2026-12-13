@@ -57,6 +57,19 @@ function metric(page: Page, label: string): Locator {
   return page.locator('.admin-metric').filter({ has: page.getByText(label, { exact: true }) });
 }
 
+// Las tarjetas entran una a una con «fade-up» (.stagger), que las mueve en vertical: se mide cuando
+// han terminado. Las animaciones infinitas (el «shimmer» de carga) no acaban nunca y se dejan fuera.
+async function waitForAnimations(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
+}
+
 async function expectMetric(page: Page, label: string, value: string, hint: string) {
   const card = metric(page, label);
   await expect(card).toHaveCount(1);
@@ -131,6 +144,7 @@ test.describe('US-11.02 Ver los alquileres y el dinero movido en el Resumen', ()
         'Sin entregas ni fianzas',
       );
 
+      await waitForAnimations(page);
       const boxes = [];
       for (const label of ['Alquileres', 'Alquileres en curso', 'Volumen alquilado']) {
         const card = metric(page, label);
@@ -232,6 +246,7 @@ test.describe('US-11.02 Ver los alquileres y el dinero movido en el Resumen', ()
     }) => {
       await openSummary(page);
       await expect(metric(page, 'Volumen alquilado')).toHaveAttribute('aria-busy', 'false');
+      await waitForAnimations(page);
 
       const box = (label: string) =>
         metric(page, label).evaluate((element) => {
