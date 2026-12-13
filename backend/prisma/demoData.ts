@@ -316,6 +316,24 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // Solo para el alquiler pagado en el armario de DEMO_RESERVATIONS (US-05.03, #646): ningún otro e2e
+  // lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 0,
+    category: 'Camping y viajes',
+    title: 'Nevera portátil de 24 litros',
+    description:
+      'Nevera rígida con asa y dos acumuladores de frío. Mantiene la comida fresca un día entero de playa o de excursión.',
+    dailyPrice: 6,
+    deposit: 30,
+    neighborhood: 'Sant Antoni',
+    address: 'Carrer de Viladomat, 40, 1º 2ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -552,6 +570,20 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     status: 'finished',
     deliveryPhotos: true,
     returned: true,
+  },
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  // Pagada en punto de recogida y con las fotos de la entrega confirmadas (US-05.03, #646): ana
+  // (laura en la demo) puede pedir una taquilla del armario del Mercat de Sant Antoni, dejar la
+  // nevera y bruno (jordi) la ve dentro. Es el único alquiler del seed en ese punto, así que sus
+  // 4 taquillas están libres. Ningún otro e2e debe usarla. Repetir el seed borra las taquillas.
+  {
+    item: { owner: 0, title: 'Nevera portátil de 24 litros' },
+    renter: 1,
+    delivery: { mode: 'pickup_point', pickupPoint: 'Mercat de Sant Antoni' },
+    startInDays: 5,
+    days: 3,
+    status: 'paid',
+    deliveryPhotos: true,
   },
 ];
 

@@ -134,6 +134,24 @@ export function deliveryChanged(
   }
 }
 
+// Al arrendatario: el propietario ha dejado el objeto en el armario del punto de recogida
+// (US-05.03, #646). Lleva a «Enviadas», como el resto de avisos de la entrega.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+export function lockerDeposited(
+  reservation: NoticeReservation,
+  pickupPointName: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'delivery_status',
+      message: `${item.title} ya está en el armario de ${pickupPointName}`,
+      reservationId: id,
+    },
+  ];
+}
+
 // A quien valoran (US-08.01 y US-08.02).
 export function ratingReceived(
   reservation: NoticeReservation,
