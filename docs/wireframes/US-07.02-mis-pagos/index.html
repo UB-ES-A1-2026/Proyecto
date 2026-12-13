@@ -74,7 +74,7 @@
             <p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo. <span class="wf-marca">1</span></p>
             <div class="wf-tarjeta">
               <div class="wf-fila">
-                <p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong> <span class="wf-marca">2</span><br />Del 20 al 22 de dic. de 2026 · Pagado el 10 de dic. de 2026</p>
+                <p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong> <span class="wf-marca">2</span><br />20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
                 <span class="wf-chip">Pagada</span>
               </div>
               <div class="wf-columnas wf-tres">
@@ -87,7 +87,7 @@
             <p class="wf-texto"></p>
             <div class="wf-tarjeta">
               <div class="wf-fila">
-                <p class="wf-texto"><strong><u>Tienda de campaña 4 plazas</u></strong><br />Del 5 al 8 de dic. de 2026 · Pagado el 28 de nov. de 2026</p>
+                <p class="wf-texto"><strong><u>Tienda de campaña 4 plazas</u></strong><br />5–8 dic. 2026 · Pagado el 28 nov. 2026</p>
                 <span class="wf-chip">Cancelada</span>
               </div>
               <div class="wf-columnas wf-tres">
@@ -101,7 +101,7 @@
             <p class="wf-texto"></p>
             <div class="wf-tarjeta">
               <div class="wf-fila">
-                <p class="wf-texto"><strong><u>Carro de la compra plegable</u></strong><br />Del 2 al 3 de nov. de 2026 · Pagado el 30 de oct. de 2026</p>
+                <p class="wf-texto"><strong><u>Carro de la compra plegable</u></strong><br />2–3 nov. 2026 · Pagado el 30 oct. 2026</p>
                 <span class="wf-chip">Finalizada</span>
               </div>
               <div class="wf-columnas wf-tres">
@@ -121,7 +121,7 @@
             <div class="wf-tarjeta">
               <p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong></p>
               <span class="wf-chip">Pagada</span>
-              <p class="wf-ayuda">Del 20 al 22 de dic. de 2026<br />Pagado el 10 de dic. de 2026</p>
+              <p class="wf-ayuda">20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
               <p class="wf-texto">Alquiler: 24,00 €<br />Entrega: 4,50 €<br /><strong>Total: 28,50 €</strong></p>
               <p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
             </div>
@@ -129,7 +129,7 @@
             <div class="wf-tarjeta">
               <p class="wf-texto"><strong><u>Tienda de campaña 4 plazas</u></strong></p>
               <span class="wf-chip">Cancelada</span>
-              <p class="wf-ayuda">Del 5 al 8 de dic. de 2026<br />Pagado el 28 de nov. de 2026</p>
+              <p class="wf-ayuda">5–8 dic. 2026 · Pagado el 28 nov. 2026</p>
               <div class="wf-lineas"><span></span></div>
             </div>
           </div>
@@ -160,7 +160,7 @@
           Solo en las canceladas después de pagar: «Penalización» (lo que se quedó el propietario) y «Reembolso» (lo que se le devolvió). Si
           la cancelación fue automática por no elegir otra entrega (US-05.05), penalización 0,00 € y reembolso del total.
         </li>
-        <li>Si el objeto no tenía fianza, «Sin fianza» en lugar del importe y el estado.</li>
+        <li>Si el objeto no tenía fianza, «Sin fianza» en lugar del importe y el estado. Si al elegir otra entrega (US-05.05) se le devolvió la tarifa del rider, una línea más: «Te devolvimos 4,50 € de la entrega por rider.».</li>
       </ol>
     </section>
     <p class="wf-flecha">Si todavía no ha pagado ningún alquiler</p>
@@ -202,14 +202,14 @@
             <p class="wf-ayuda">Cargando tus pagos… <span class="wf-marca">1</span></p>
             <div class="wf-tarjeta"><div class="wf-lineas"><span></span><span></span><span></span></div></div>
             <p class="wf-texto"></p>
-            <div class="wf-aviso">No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde. <span class="wf-marca">2</span></div>
+            <div class="wf-tarjeta wf-centrado"><p class="wf-texto">No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde. <span class="wf-marca">2</span></p><span class="wf-boton wf-secundario">Reintentar</span></div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
         <li>Mientras carga, tarjetas de relleno y el texto «Cargando tus pagos…» solo para el lector de pantalla.</li>
         <li>
-          Si falla (sin conexión o error del servidor), este aviso en lugar de la lista, como en «Mis solicitudes». Si la sesión ha caducado
+          Si falla (sin conexión o error del servidor), este aviso en lugar de la lista, con «Reintentar» para volver a pedirlos, como en «Mensajes». Sin conexión dice «No se puede conectar con el servidor. Inténtalo más tarde.». Si la sesión ha caducado
           (401), se cierra la sesión y va a «Iniciar sesión».
         </li>
       </ol>
