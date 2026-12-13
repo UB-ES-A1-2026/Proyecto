@@ -53,12 +53,28 @@ async function searchFromApi(
   request: APIRequestContext,
   neighborhood: string,
   maxDistanceKm?: number,
+  page = 1,
 ): Promise<SearchResponse> {
-  const params = new URLSearchParams({ neighborhood });
+  const params = new URLSearchParams({ neighborhood, page: String(page) });
   if (maxDistanceKm) params.set('maxDistanceKm', String(maxDistanceKm));
   const response = await request.get(`${API_URL}/objetos?${params}`);
   expect(response.status()).toBe(200);
   return response.json();
+}
+
+// Todas las páginas de la API, para no dar por hecho que todo cabe en la primera: si la suite se
+// repite sin `db:seed`, otros specs van publicando objetos en Sants.
+async function allFromApi(
+  request: APIRequestContext,
+  neighborhood: string,
+  maxDistanceKm: number,
+): Promise<SearchItem[]> {
+  const items: SearchItem[] = [];
+  for (let page = 1; ; page += 1) {
+    const response = await searchFromApi(request, neighborhood, maxDistanceKm, page);
+    items.push(...response.items);
+    if (response.items.length === 0 || items.length >= response.total) return items;
+  }
 }
 
 // Lo que dice la tarjeta junto al barrio: «en este barrio» a 0 km y «a 2,2 km» si no.
@@ -118,13 +134,16 @@ test.describe('US-03.08 Filtrar los objetos por distancia a un barrio', () => {
     expect(api.items.map(({ neighborhood }) => neighborhood)).toContain('Les Corts');
     expect(api.items.map(({ neighborhood }) => neighborhood)).not.toContain('Gràcia');
 
-    // Con 5 km entra Gràcia, detrás de las de Les Corts.
+    // Con 5 km la primera página es la de la API y entra Gràcia, detrás de las de Les Corts.
     await filterBy(page, null, 'Hasta 5 km');
     const wider = await searchFromApi(request, 'Sants', 5);
     expect(await resultTitles(page, wider.items.length)).toEqual(
       wider.items.map(({ title }) => title),
     );
-    const neighborhoods = wider.items.map(({ neighborhood }) => neighborhood);
+    const neighborhoods = (await allFromApi(request, 'Sants', 5)).map(
+      ({ neighborhood }) => neighborhood,
+    );
+    expect(neighborhoods).toContain('Gràcia');
     expect(neighborhoods.lastIndexOf('Les Corts')).toBeLessThan(neighborhoods.indexOf('Gràcia'));
   });
 
@@ -204,6 +223,26 @@ test.describe('US-03.08 Filtrar los objetos por distancia a un barrio', () => {
     await expect(chips).toHaveCount(0);
     await expect(neighborhoodSelect(page).locator('option:checked')).toHaveText('Todos');
     await expect(distanceSelect(page).locator('option:checked')).toHaveText('Solo este barrio');
+  });
+
+  // Criterios 1 y 3: el filtro vive en la URL
+  test('[CP-DIS-08] al abrir una URL con barrio y distancia, el panel y los resultados ya salen filtrados', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/buscar?neighborhood=Sants&maxDistanceKm=3');
+
+    await waitForNeighborhoods(page);
+    await expect(neighborhoodSelect(page).locator('option:checked')).toHaveText('Sants');
+    await expect(distanceSelect(page).locator('option:checked')).toHaveText('Hasta 3 km');
+    await expect(
+      page
+        .getByRole('list', { name: 'Filtros activos' })
+        .getByRole('button', { name: /^Quitar filtro/ }),
+    ).toHaveText(['Sants · hasta 3 km ✕']);
+    const api = await searchFromApi(request, 'Sants', 3);
+    expect(await resultTitles(page, api.items.length)).toEqual(api.items.map(({ title }) => title));
+    await expect(cards(page).first()).toContainText(distanceText(api.items[0]));
   });
 
   test.describe('en el móvil (390 × 844)', () => {
