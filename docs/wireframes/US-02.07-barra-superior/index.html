@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-02.07 Barra superior con iconos y «Mis favoritos» · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      .wf-nav-iconos { gap: 12px; }
+      .wf-pestana { display: inline-flex; align-items: center; gap: 5px; }
+      .wf-pestana::before { content: '▢'; font-size: 13px; }
+      .wf-pestana.wf-activa { font-weight: bold; border-bottom: 2px solid var(--tinta); }
+      .wf-campana { position: relative; display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border: 1.5px solid var(--tinta); border-radius: 50%; font-size: 12px; }
+      .wf-campana b { position: absolute; top: -7px; right: -9px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: var(--tinta); color: var(--pantalla); font-size: 10px; text-align: center; }
+      .wf-barra-inferior .wf-activa { font-weight: bold; border-top: 2px solid var(--tinta); }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-02.07 Barra superior con iconos y «Mis favoritos»</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>llegar a mis favoritos desde la barra superior</strong> para
+        <strong>volver a ellos sin pasar por mi perfil</strong>.
+      </p>
+      <p class="wf-meta">
+        Mejora #711 sobre US-02.07 (#588) · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-barra">
+      <h2><span class="wf-paso">1</span>Barra con sesión iniciada, en escritorio y en el móvil</h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/favoritos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces wf-nav-iconos">
+              <span class="wf-pestana">Mis objetos</span>
+              <span class="wf-pestana">Mis solicitudes</span>
+              <span class="wf-pestana">Mensajes</span>
+              <span class="wf-pestana wf-activa">Mis favoritos</span><span class="wf-marca">1</span>
+            </span>
+            <span class="wf-enlaces">
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-campana">🔔<b>3</b></span><span class="wf-marca">2</span>
+              <span class="wf-icono-ayuda" title="Mi perfil">☺</span>
+            </span>
+          </nav>
+          <div class="wf-contenido"><div class="wf-caja">Página «Mis favoritos» (US-02.07)</div></div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-campana">🔔<b>3</b></span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido"><div class="wf-caja">Página «Mis favoritos»</div></div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span class="wf-activa">Mis favoritos</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>«Mis favoritos» (<code>/favoritos</code>) va tras «Mensajes». Solo con la sesión iniciada; un rider no la ve.</li>
+        <li>La campana de notificaciones y su contador no cambian. «Ayuda» y «Mi perfil» siguen a la derecha.</li>
+        <li>Cada pestaña lleva un icono junto al texto (decorativo: el lector de pantalla sigue leyendo solo el texto). En el móvil, el icono va sobre el texto, en seis columnas iguales y sin scroll horizontal.</li>
+      </ol>
+    </section>
+  </body>
+</html>
