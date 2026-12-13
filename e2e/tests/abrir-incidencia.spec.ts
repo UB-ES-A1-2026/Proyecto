@@ -166,8 +166,9 @@ async function createPaidOutOfTimeReservation(request: APIRequestContext): Promi
 }
 
 test.describe('US-09.01 Abrir una incidencia como propietario', () => {
-  // Criterio 1
-  test('la carpa permite abrir incidencia a ana y no a bruno', async ({ browser, request }) => {
+  // Criterio 1. Desde US-09.04 (#624) bruno, como arrendatario, también ve el botón; no se pulsa
+  // porque la carpa es de este spec.
+  test('la carpa permite abrir incidencia a ana y a bruno', async ({ browser, request }) => {
     const anaToken = await apiToken(request, ANA);
     const reservation = await carpa(request, anaToken, 'received');
     expect(reservation.status).toBe('in_progress');
@@ -187,7 +188,7 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
     await login(brunoPage, BRUNO);
     const sent = await openCard(brunoPage, 'Enviadas', CARPA);
     await expect(sent.locator('.reservation-card-status')).toHaveText('En curso');
-    await expect(sent.getByRole('button', { name: 'Abrir incidencia' })).toHaveCount(0);
+    await expect(sent.getByRole('button', { name: 'Abrir incidencia' })).toBeVisible();
     await brunoContext.close();
   });
 
