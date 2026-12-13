@@ -635,6 +635,19 @@ Datos: bruno tiene en el seed tres favoritos de ana (la «Escalera de aluminio d
 | CP-FAV-06 | (Supuesto) Riders | Sesión de dani (rider aceptado) | 1. Abrir la ficha del taladro 2. `PUT /api/objetos/<id>/favorito` con su token | No sale el corazón; la API responde `403` «Las cuentas de rider no pueden guardar favoritos.» | `guardar-favorito.spec.ts` · rider |
 | CP-FAV-07 | (Error) Falla al guardar | Sesión de vecino2; guardar y quitar fallan (simulado) | 1. Abrir la ficha del taladro 2. Pulsar «Guardar en favoritos» | Avisa «No se ha podido guardar. Inténtalo de nuevo.» y el corazón vuelve a estar vacío; el objeto no queda guardado | `guardar-favorito.spec.ts` · error |
 
+### US-02.07 Ver mis objetos favoritos (#588) · S3-T77 (#664)
+
+Del seed: bruno tiene tres favoritos de ana (la «Escalera de aluminio de 3 peldaños», el «Cortacésped eléctrico» y la «Tienda de campaña para 4 personas», pausada); con él solo se lee. vecino4 no usa favoritos en ningún otro e2e: antes de cada test se le vacían, y lo que se guarda o se publica se deshace al acabar.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-MFA-01 | 1. Desde «Mi perfil», del último guardado al primero | Sesión de bruno | 1. Pulsar «Mi perfil» 2. Pulsar «Mis favoritos» | Lleva a `/favoritos` con el título «Mis favoritos». Las tarjetas son las de `GET /api/usuarios/me/favoritos`, en su orden (de `savedAt` más reciente a más antiguo), con la escalera y la tienda | `mis-favoritos.spec.ts` · CP-MFA-01 |
+| CP-MFA-02 | 2. Abrir la ficha | Sesión de bruno, en `/favoritos` | 1. Pulsar la escalera | Se abre `/objetos/<id>` con el título de la escalera | `mis-favoritos.spec.ts` · CP-MFA-02 |
+| CP-MFA-03 | 3. Quitar el corazón | vecino4 con la escalera guardada | 1. Abrir `/favoritos` 2. Pulsar «Quitar de favoritos» en la escalera | La tarjeta desaparece sin recargar la página, se anuncia «Se ha quitado «…» de tus favoritos.» y la API ya no la devuelve | `mis-favoritos.spec.ts` · CP-MFA-03 |
+| CP-MFA-04 | 4. (Error) Sin favoritos | vecino4 sin favoritos | 1. Abrir `/favoritos` | «Todavía no tienes favoritos. Pulsa el corazón de un objeto para guardarlo aquí.», sin tarjetas y con «Buscar objetos» a `/buscar` | `mis-favoritos.spec.ts` · CP-MFA-04 |
+| CP-MFA-05 | 4. Pausados y retirados | ana publica un objeto, vecino4 lo guarda y el admin lo retira; bruno con la tienda pausada | 1. Abrir `/favoritos` como vecino4 2. Abrir `/favoritos` como bruno | El retirado no sale (ni en la API ni en la lista: a vecino4 le sale el aviso). La tienda sale con «Pausado» y «Ahora no se puede alquilar.», sin enlace a la ficha | `mis-favoritos.spec.ts` · CP-MFA-05 |
+| CP-MFA-06 | (Error) Sin sesión | Sin sesión | 1. Abrir `/favoritos` 2. `GET /api/usuarios/me/favoritos` sin token | Lleva al login y la API responde `401` | `mis-favoritos.spec.ts` · CP-MFA-06 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
