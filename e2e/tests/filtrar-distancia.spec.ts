@@ -46,7 +46,9 @@ async function filterBy(page: Page, neighborhood: string | null, distance: strin
   await waitForNeighborhoods(page);
   if (neighborhood) await neighborhoodSelect(page).selectOption({ label: neighborhood });
   await distanceSelect(page).selectOption({ label: distance });
-  await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+  // Los filtros se aplican solos al elegirlos: se espera a que la distancia llegue a la URL.
+  const km = distance.match(/(\d+) km/)?.[1];
+  if (neighborhood && km) await expect(page).toHaveURL(new RegExp(`maxDistanceKm=${km}`));
 }
 
 async function searchFromApi(
