@@ -186,23 +186,6 @@ test.describe('US-11.02 Ver los alquileres y el dinero movido en el Resumen', ()
     await expect(page.getByRole('navigation', { name: 'Administración' })).toBeVisible();
   });
 
-  // Error: sin alquileres (simulado: el seed siempre tiene)
-  test('[CP-RES-06] sin alquileres, las tres cifras muestran 0', async ({ page }) => {
-    await page.route('**/api/admin/resumen', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ rentals: 0, rentalsInProgress: 0, rentalVolume: '0.00' }),
-      }),
-    );
-
-    await openSummary(page);
-
-    await expectMetric(page, 'Alquileres', '0', 'Desde el inicio');
-    await expectMetric(page, 'Alquileres en curso', '0', 'Ahora mismo');
-    await expectMetric(page, 'Volumen alquilado', euros.format(0), 'Sin entregas ni fianzas');
-  });
-
   // Error: solo el admin
   test('[CP-RES-05] solo el admin ve las cifras: un usuario vuelve al inicio y la API responde 403', async ({
     page,
@@ -221,5 +204,53 @@ test.describe('US-11.02 Ver los alquileres y el dinero movido en el Resumen', ()
       error: 'Solo un admin puede ver el resumen del panel.',
     });
     expect((await request.get(`${API_URL}/admin/resumen`)).status()).toBe(401);
+  });
+
+  // Error: sin alquileres (simulado: el seed siempre tiene)
+  test('[CP-RES-06] sin alquileres, las tres cifras muestran 0', async ({ page }) => {
+    await page.route('**/api/admin/resumen', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ rentals: 0, rentalsInProgress: 0, rentalVolume: '0.00' }),
+      }),
+    );
+
+    await openSummary(page);
+
+    await expectMetric(page, 'Alquileres', '0', 'Desde el inicio');
+    await expectMetric(page, 'Alquileres en curso', '0', 'Ahora mismo');
+    await expectMetric(page, 'Volumen alquilado', euros.format(0), 'Sin entregas ni fianzas');
+  });
+
+  // Criterio 3, en el escritorio: tres columnas, debajo de las cifras de siempre
+  test.describe('en el escritorio (1280 × 800)', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('[CP-RES-07] las tres cifras van en una fila de tres columnas, debajo de «Objetos publicados»', async ({
+      page,
+    }) => {
+      await openSummary(page);
+      await expect(metric(page, 'Volumen alquilado')).toHaveAttribute('aria-busy', 'false');
+
+      const box = (label: string) =>
+        metric(page, label).evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return { x: rect.left, y: rect.top + window.scrollY, height: rect.height };
+        });
+      const published = await box('Objetos publicados');
+      const rentals = await box('Alquileres');
+      const inProgress = await box('Alquileres en curso');
+      const volume = await box('Volumen alquilado');
+
+      // «Alquileres» empieza debajo de «Objetos publicados», alineada con ella.
+      expect(rentals.y).toBeGreaterThanOrEqual(published.y + published.height);
+      expect(Math.round(rentals.x)).toBe(Math.round(published.x));
+      // Las tres en la misma fila, de izquierda a derecha.
+      expect(Math.round(inProgress.y)).toBe(Math.round(rentals.y));
+      expect(Math.round(volume.y)).toBe(Math.round(rentals.y));
+      expect(inProgress.x).toBeGreaterThan(rentals.x);
+      expect(volume.x).toBeGreaterThan(inProgress.x);
+    });
   });
 });
