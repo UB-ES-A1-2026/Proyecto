@@ -226,6 +226,20 @@ const SECTIONS: HelpSection[] = [
       'Pulsa una solicitud para ver el detalle: las fechas, cómo es la entrega y el desglose del importe (alquiler, entrega y total). Su estado puede ser «Pendiente», «Aceptada», «Pagada», «En curso», «Finalizada», «Rechazada», «Cancelada» o «Caducada».',
     ],
   },
+  // Mensajes (US-06.01 y US-06.02) con la mejora #716: generado con asistencia de IA – revisado por
+  // Max, 13/12/2026.
+  {
+    id: 'mensajes',
+    title: 'Leer y responder tus mensajes',
+    steps: [
+      <>
+        Con la sesión iniciada, pulsa «<Link to="/mensajes">Mensajes</Link>» en el menú. Verás tus
+        conversaciones, de la más reciente a la más antigua.
+      </>,
+      'En un ordenador con la pantalla ancha, la conversación elegida se abre a la derecha de la lista: pulsa otra para cambiarla sin salir de la pantalla. En el móvil, pulsa una conversación para abrirla y la flecha para volver a la lista.',
+      'Escribe en el campo de abajo y pulsa «Enviar» o Enter. Con Mayús + Enter saltas de línea: el campo crece hasta unas 6 líneas y, si escribes más, puedes desplazarte dentro de él.',
+    ],
+  },
   {
     id: 'responder-solicitud',
     title: 'Aceptar o rechazar una solicitud',
