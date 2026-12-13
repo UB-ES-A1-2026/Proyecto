@@ -118,6 +118,32 @@ async function riderRequest(
   });
 }
 
+// Un objeto de bruno que solo se entrega por rider, para que las solicitudes del test no se mezclen
+// con las del seed (otros specs cuentan con que del altavoz solo esté la suya).
+async function publishRiderItem(request: APIRequestContext, riderSlots: string[]) {
+  const owner = auth(await apiToken(request, BRUNO));
+  const categories: { id: string; name: string }[] = await (
+    await request.get(`${API_URL}/categorias`)
+  ).json();
+  const fields = {
+    title: `Objeto de franjas ${Date.now()}`,
+    description: 'Objeto de prueba para las franjas de entrega.',
+    categoryId: categories.find((category) => category.name === 'Otros')?.id,
+    dailyPrice: 95,
+    neighborhood: 'Sants',
+    homeDelivery: false,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    address: 'Carrer de Prova, 2',
+  };
+  const created = await request.post(`${API_URL}/objetos`, {
+    headers: owner,
+    data: { ...fields, riderSlots },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  return { owner, fields, itemId: (await created.json()).id as string };
+}
+
 test.describe('US-05.06 Hora de entrega con las franjas del propietario', () => {
   // Criterio 1
   test('[CP-HOR-01] «Hora de entrega» solo muestra las franjas que acepta el propietario', async ({
@@ -204,7 +230,7 @@ test.describe('US-05.06 Hora de entrega con las franjas del propietario', () => 
     page,
     request,
   }) => {
-    const itemId = await speakerId(request);
+    const { itemId } = await publishRiderItem(request, SPEAKER_SLOTS);
     const startDate = farDate();
     await login(page, ANA);
     await openRiderStep(page, itemId, startDate);
@@ -228,27 +254,7 @@ test.describe('US-05.06 Hora de entrega con las franjas del propietario', () => 
     page,
     request,
   }) => {
-    const owner = auth(await apiToken(request, BRUNO));
-    const categories: { id: string; name: string }[] = await (
-      await request.get(`${API_URL}/categorias`)
-    ).json();
-    const fields = {
-      title: `Objeto de franjas ${Date.now()}`,
-      description: 'Objeto de prueba para las franjas de entrega.',
-      categoryId: categories.find((category) => category.name === 'Otros')?.id,
-      dailyPrice: 95,
-      neighborhood: 'Sants',
-      homeDelivery: false,
-      riderDelivery: true,
-      pickupPointDelivery: false,
-      address: 'Carrer de Prova, 2',
-    };
-    const created = await request.post(`${API_URL}/objetos`, {
-      headers: owner,
-      data: { ...fields, riderSlots: ['17:00-19:00'] },
-    });
-    expect(created.status(), await created.text()).toBe(201);
-    const itemId = (await created.json()).id as string;
+    const { owner, fields, itemId } = await publishRiderItem(request, ['17:00-19:00']);
 
     try {
       await login(page, ANA);
