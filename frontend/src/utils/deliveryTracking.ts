@@ -15,6 +15,7 @@ export const STEP_LABELS: Record<TrackingStep, string> = {
   picked_up: 'Recogida',
   on_the_way: 'En camino',
   delivered: 'Entregada',
+  in_locker: 'En el armario',
   in_progress: 'En curso',
   finished: 'Finalizada',
 };
@@ -28,6 +29,20 @@ export const RESERVATION_STATUS_LABELS: Record<TrackingReservationStatus, string
   finished: 'Finalizada',
   cancelled: 'Cancelada',
 };
+
+// «En el armario · taquilla 3»; quien alquila ve también dónde: «… de Biblioteca Jaume Fuster».
+export function lockerStepLabel(tracking: Pick<DeliveryTracking, 'locker' | 'role'>): string {
+  const { locker } = tracking;
+  if (!locker) return STEP_LABELS.in_locker;
+  const where = tracking.role === 'renter' ? ` de ${locker.pickupPoint.name}` : '';
+  return `${STEP_LABELS.in_locker} · taquilla ${locker.number}${where}`;
+}
+
+function stepLabel(tracking: DeliveryTracking, step: TrackingStep): string {
+  if (step === 'pending' && tracking.mode === 'rider') return RIDER_PENDING_LABEL;
+  if (step === 'in_locker') return lockerStepLabel(tracking);
+  return STEP_LABELS[step];
+}
 
 export type StepState = 'done' | 'current' | 'todo';
 
@@ -48,19 +63,25 @@ export function isDelivered(tracking: DeliveryTracking): boolean {
 // van con ✔, el actual con ● y los que faltan con ○. «Finalizada» es el último: va con ✔.
 export function buildSteps(tracking: DeliveryTracking): StepView[] {
   const delivered = isDelivered(tracking);
+  // Con el objeto en el armario (US-05.03, #641), entre «Pendiente de entrega» y «Entregada». Al
+  // sacarlo, la API devuelve `locker: null` y el paso deja de salir.
+  const inLocker = !delivered && tracking.mode === 'pickup_point' && !!tracking.locker?.depositedAt;
   let steps: TrackingStep[];
   if (tracking.mode === 'rider') {
     steps = tracking.deliveryStatus === 'pending' ? ['pending', ...RIDER_STEPS] : [...RIDER_STEPS];
+  } else if (inLocker) {
+    steps = ['pending', 'in_locker', 'delivered'];
   } else {
     // Una vez entregado, «Pendiente de entrega» ya no aporta nada (pantalla 6 del wireframe).
     steps = delivered ? ['delivered'] : [...NO_RIDER_STEPS];
   }
   if (delivered) steps.push('in_progress', 'finished');
 
-  const current: TrackingStep =
+  let current: TrackingStep =
     tracking.reservationStatus === 'paid' || tracking.reservationStatus === 'cancelled'
       ? tracking.deliveryStatus
       : tracking.reservationStatus;
+  if (inLocker) current = 'in_locker';
   const currentIndex = steps.indexOf(current);
 
   return steps.map((step, index) => {
@@ -70,8 +91,7 @@ export function buildSteps(tracking: DeliveryTracking): StepView[] {
     const reached = tracking.history.filter((entry) => entry.status === step);
     return {
       step,
-      label:
-        step === 'pending' && tracking.mode === 'rider' ? RIDER_PENDING_LABEL : STEP_LABELS[step],
+      label: stepLabel(tracking, step),
       state,
       at: state === 'todo' ? null : (reached[reached.length - 1]?.at ?? null),
     };
@@ -154,4 +174,34 @@ export function describeMode(tracking: Pick<DeliveryTracking, 'mode' | 'slot'>):
   }
   if (tracking.mode === 'home') return 'Recoger en casa del propietario';
   return 'Punto de recogida';
+}
+
+const lockerTimeFormatter = new Intl.DateTimeFormat('es-ES', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+// «12:40»: hasta cuándo se guarda la taquilla (US-05.03, #641), en la hora de quien lo mira.
+export function formatLockerTime(iso: string): string {
+  return lockerTimeFormatter.format(new Date(iso));
+}
+
+// Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+export const LOCKER_PHOTOS_MESSAGE = 'Primero sube las fotos del estado del objeto.';
+export const LOCKER_EXPIRED_MESSAGE =
+  'Ya no tienes ninguna taquilla guardada: han pasado 2 horas. Pide otra.';
+export const NO_LOCKERS_PATTERN = /^No quedan taquillas libres en .+\. Inténtalo más tarde\.$/;
+
+// Qué enseña el bloque: pedir una taquilla, la taquilla guardada o, con la reserva cancelada y el
+// objeto dentro, recogerlo. null: nada (con el objeto dentro, ya lo dice la lista de pasos).
+export type LockerView = 'request' | 'assigned' | 'collect';
+
+export function lockerView(tracking: DeliveryTracking): LockerView | null {
+  if (tracking.role !== 'owner' || tracking.mode !== 'pickup_point') return null;
+  const { locker, reservationStatus, deliveryStatus } = tracking;
+  if (reservationStatus === 'cancelled') return locker?.depositedAt ? 'collect' : null;
+  if (reservationStatus !== 'paid' || deliveryStatus !== 'pending') return null;
+  if (!locker) return 'request';
+  return locker.depositedAt ? null : 'assigned';
 }

@@ -292,6 +292,15 @@ export function ReservationCard({
           ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
           : null;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
+  // Con la reserva cancelada, el propietario puede tener aún el objeto en el armario del punto de
+  // recogida y tiene que entrar a recogerlo (US-05.03, #641). La lista no sabe si hay algo dentro: si
+  // no, «Ver entrega» solo dice que se ha cancelado. Generado con asistencia de IA (Claude) –
+  // pendiente de revisar por Kai.
+  const canTrack =
+    TRACKABLE_STATUSES.includes(reservation.status) ||
+    (role === 'received' &&
+      reservation.status === 'cancelled' &&
+      reservation.delivery?.mode === 'pickup_point');
 
   return (
     <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>
@@ -377,7 +386,7 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
-              {!hideTrackLink && TRACKABLE_STATUSES.includes(reservation.status) && (
+              {!hideTrackLink && canTrack && (
                 <Link
                   to={`/entregas/${reservation.id}`}
                   className="button-secondary reservation-track"
