@@ -98,6 +98,7 @@ export function sseResponse() {
 // Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
 // revisar por Kai.
 export const LOCKER: DeliveryLocker = {
+  leg: 'outbound',
   number: 3,
   pickupPoint: { name: 'Biblioteca Jaume Fuster', address: 'Plaça de Lesseps, 20-22' },
   assignedAt: '2026-12-14T09:40:00.000Z',
@@ -120,6 +121,38 @@ export function lockerTracking(overrides: Partial<DeliveryTracking> = {}): Deliv
     mode: 'pickup_point',
     pickupAddress: null,
     history: [],
+    ...overrides,
+  });
+}
+
+// La vuelta (US-05.08, #647): la taquilla que pide quien alquila con el alquiler en curso, de 17:00 a
+// 19:00 en Barcelona. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+export const RETURN_LOCKER: DeliveryLocker = {
+  leg: 'return',
+  number: 2,
+  pickupPoint: { name: 'Biblioteca Jaume Fuster', address: 'Plaça de Lesseps, 20-22' },
+  assignedAt: '2026-12-17T16:00:00.000Z',
+  expiresAt: '2026-12-17T18:00:00.000Z',
+  depositedAt: null,
+};
+
+export const RETURNED_LOCKER: DeliveryLocker = {
+  ...RETURN_LOCKER,
+  depositedAt: '2026-12-17T16:05:00.000Z',
+};
+
+// La entrega de quien alquila con el alquiler en curso en punto de recogida (ya recogido).
+export function returnTracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTracking {
+  return lockerTracking({
+    role: 'renter',
+    reservationStatus: 'in_progress',
+    deliveryStatus: 'delivered',
+    deliveryPhotosConfirmed: true,
+    pickupAddress: 'Biblioteca Jaume Fuster, Plaça de Lesseps, 20-22',
+    history: [
+      { status: 'delivered', at: '2026-12-15T09:30:00.000Z' },
+      { status: 'in_progress', at: '2026-12-15T09:30:00.000Z' },
+    ],
     ...overrides,
   });
 }

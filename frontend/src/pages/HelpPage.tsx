@@ -189,7 +189,9 @@ const SECTIONS: HelpSection[] = [
       // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
       'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
-      'Cuando lo devuelvas, pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada».',
+      // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
+      // (Claude) – pendiente de revisar por Kai
+      'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
       // Fotos de la devolución (US-09.03, #498): generado con asistencia de IA (Claude) – pendiente de revisión
       'Si eres el propietario, en las 48 horas siguientes puedes subir de 1 a 5 fotos de cómo ha vuelto en «Fotos de la devolución», al lado de las de la entrega, y pulsar «Confirmar fotos». Son opcionales, y con la fianza ya resuelta no se pueden subir. Quien alquila también las ve.',
     ],
@@ -207,6 +209,19 @@ const SECTIONS: HelpSection[] = [
       'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «En el armario · taquilla …» y avisaremos a quien lo alquila para que lo recoja cuando quiera.',
     ],
     note: 'Si no quedan taquillas libres en el punto, inténtalo más tarde. Si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra. Si la reserva se cancela con el objeto dentro, en «Ver entrega» verás «Recoger del armario»: cuando lo saques, pulsa «Ya lo he recogido».',
+  },
+  // Devolver en el armario (US-05.08, #647): generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai
+  {
+    id: 'devolver-armario',
+    title: 'Devolver el objeto en el armario',
+    steps: [
+      'Si alquilaste un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Enviadas» el alquiler «En curso» y pulsa «Ver entrega».',
+      'Pulsa «Devolver en el armario»: te guardamos una taquilla libre del mismo punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «Devuelto en el armario · esperando a …» y avisaremos al propietario.',
+      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto.',
+    ],
+    note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
   // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
   // de revisión
