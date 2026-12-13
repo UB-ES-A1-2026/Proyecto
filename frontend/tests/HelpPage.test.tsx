@@ -20,6 +20,7 @@ const SECTIONS = [
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
+  { id: 'incidencia-arrendatario', title: 'Abrir una incidencia de un objeto que has alquilado' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
   { id: 'publicar', title: 'Publicar un objeto' },
   { id: 'editar', title: 'Editar un objeto' },
@@ -122,6 +123,21 @@ describe('página de ayuda (#89)', () => {
         /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
       ),
     ).toBeInTheDocument();
+  });
+
+  // US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+  it('«Abrir una incidencia de un objeto que has alquilado» explica dónde, los tipos y que solo hay una', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', {
+      name: 'Abrir una incidencia de un objeto que has alquilado',
+    });
+    expect(section).toHaveTextContent('abre en «Enviadas» el alquiler');
+    expect(section).toHaveTextContent('«En curso»');
+    expect(section).toHaveTextContent('«Ha llegado dañado» o «No ha llegado»');
+    expect(section).toHaveTextContent('«¿Abrir una incidencia?»');
+    expect(section).toHaveTextContent('«Incidencia abierta»');
+    expect(section).toHaveTextContent('Cada alquiler tiene una sola incidencia');
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {

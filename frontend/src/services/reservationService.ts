@@ -82,8 +82,9 @@ export type Reservation = {
   // reserva aún no ha empezado: enseña «Elegir otra entrega».
   canChooseDelivery?: boolean;
   // US-09.01 (#456). Opcionales hasta que el backend (PR #461) los envíe. La incidencia del
-  // alquiler o null; si quien mira puede pulsar «Abrir incidencia» (solo el propietario); y la
-  // fianza (null sin pago o sin fianza).
+  // alquiler o null (en las dos listas, la abra quien la abra); si quien mira puede pulsar «Abrir
+  // incidencia» (el propietario en «Recibidas» y, con la US-09.04 (#449), el arrendatario en
+  // «Enviadas»); y la fianza (null sin pago o sin fianza).
   incident?: Incident | null;
   canOpenIncident?: boolean;
   // US-09.05 (#469). Opcional hasta que el backend (S3-T13) lo envíe: si quien mira puede pulsar

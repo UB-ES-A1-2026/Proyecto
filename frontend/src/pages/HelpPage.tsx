@@ -209,6 +209,18 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria. La valoración la verá esa persona en sus solicitudes, y otras personas en su perfil.',
   },
+  // Abrir una incidencia como arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) –
+  // revisado por Kai Oliveros, 12/12/2026.
+  {
+    id: 'incidencia-arrendatario',
+    title: 'Abrir una incidencia de un objeto que has alquilado',
+    steps: [
+      'En «Mis solicitudes», abre en «Enviadas» el alquiler, que tiene que estar «En curso», y pulsa «Abrir incidencia».',
+      'Elige el tipo: «Ha llegado dañado» o «No ha llegado», y explica lo que ha pasado en «Descripción» (hasta 2000 caracteres).',
+      'Pulsa «Abrir incidencia» y confírmalo en la ventana «¿Abrir una incidencia?». El alquiler mostrará «Incidencia abierta».',
+    ],
+    note: 'Avisamos al propietario y el admin revisa la incidencia y decide qué pasa con el pago. Cada alquiler tiene una sola incidencia: si ya la ha abierto el propietario, no verás el botón.',
+  },
   {
     id: 'cancelar',
     title: 'Cancelar una reserva',
