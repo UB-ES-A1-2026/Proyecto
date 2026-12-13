@@ -240,14 +240,20 @@ img {
   padding: var(--space-sm);
 }
 
+/* Iconos de lucide-react (#711): decorativos, junto al texto. */
+.nav-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
 .nav-link[aria-current='page'] {
   font-weight: var(--font-weight-medium);
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
-/* En escritorio el menú es solo texto; los iconos y «Inicio» son para la barra del móvil. */
+/* En escritorio, cada enlace lleva su icono junto al texto; «Inicio» es solo para la barra del móvil. */
 @media (min-width: 761px) {
-  .app-nav .icon,
   .nav-home {
     display: none;
   }
@@ -262,6 +268,23 @@ img {
 
   .app-logo {
     margin-right: var(--space-md);
+  }
+
+  .app-nav .nav-link:not(.nav-profile) {
+    white-space: nowrap;
+  }
+
+  /* En ventanas estrechas, el menú se compacta para no desbordar. */
+  @media (max-width: 1000px) {
+    .app-nav .nav-link:not(.nav-profile) {
+      gap: 0.3rem;
+      padding-inline: 0.45rem;
+      font-size: 0.875rem;
+    }
+
+    .app-logo {
+      margin-right: var(--space-xs);
+    }
   }
 
   .app-nav {
@@ -288,9 +311,9 @@ img {
     border-radius: 50%;
   }
 
-  .app-nav .nav-profile .icon {
-    display: inline-block;
-    --icon-size: 1.375rem;
+  .app-nav .nav-profile .nav-icon {
+    width: 1.375rem;
+    height: 1.375rem;
   }
 
   .app-nav .nav-profile[aria-current='page'] {
@@ -340,10 +363,11 @@ img {
     border-radius: 0;
     transition: color var(--duration-fast) var(--ease-out);
     -webkit-tap-highlight-color: transparent;
-    --icon-size: 1.5rem;
   }
 
-  .app-nav .nav-link .icon {
+  .app-nav .nav-link .nav-icon {
+    width: 1.5rem;
+    height: 1.5rem;
     transition: transform var(--duration-fast) var(--ease-out);
   }
 
@@ -352,7 +376,7 @@ img {
     background: none;
   }
 
-  .app-nav .nav-link:active .icon {
+  .app-nav .nav-link:active .nav-icon {
     transform: scale(0.88);
   }
 
