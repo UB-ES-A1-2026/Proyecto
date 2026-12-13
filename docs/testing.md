@@ -790,6 +790,21 @@ Datos: el gráfico cuenta los alquileres de toda la BD, así que ningún test es
 | CP-GRA-05 | (Error) Falla la carga | Sesión de admin; la API responde 500 (simulado) | 1. Abrir el Resumen | El panel dice «No hemos podido cargar el gráfico.» y las tarjetas del Resumen siguen | `grafico-semanal.spec.ts` · error |
 | CP-GRA-06 | (Error) Solo el admin | Sin sesión; cuenta nueva sin permisos | 1. `GET /api/admin/resumen/semanas` 2. Abrir `/admin` | `401` sin sesión y `403` con la cuenta nueva, sin cifras; no tiene «Panel» y `/admin` la saca | `grafico-semanal.spec.ts` · solo el admin |
 
+### US-03.04 Ver los resultados de la búsqueda en un mapa (#59) · S3-T89 (#703)
+
+Antes de los tests, vecino1 y vecino3 publican cuatro objetos (dos en Sants, uno en Les Corts y uno en Gràcia) con una marca propia en el título, y los retiran al acabar. Todas las búsquedas llevan esa marca en el texto, así que las cifras son solo las de esos cuatro. Las teselas de OpenStreetMap se sustituyen por una imagen vacía.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-MAP-01 | 1. Un pin por barrio con su número de objetos | Los cuatro objetos publicados | 1. Buscar la marca desde la portada 2. Pulsar «Mapa» | La URL lleva `vista=mapa`, sale «4 objetos encontrados» y hay tres pins: Sants con 2, Les Corts con 1 y Gràcia con 1. Debajo, «Barrios con resultados» de más a menos objetos; se ve la atribución de OpenStreetMap | `buscar-mapa.spec.ts` · CP-MAP-01 |
+| CP-MAP-02 | 2. Las tarjetas del barrio y la ficha | Vista «Mapa» con la marca | 1. Pulsar el pin de Sants 2. Pulsar «Les Corts · 1» debajo del mapa 3. Pulsar su tarjeta | Salen «Sants · 2 objetos» con sus dos tarjetas; después, «Les Corts · 1 objeto» con la suya, que abre su ficha | `buscar-mapa.spec.ts` · CP-MAP-02 |
+| CP-MAP-03 | 3. Los filtros se aplican igual y se mantienen | Vista «Mapa» con la marca | 1. Precio máximo `10` 2. «Lista» 3. «Categoría» «Deporte» 4. «Mapa» 5. «Lista» 6. Desde el mapa sin filtros, «Barrio» Sants y «Lista» | En cada paso, los pins, sus botones y las tarjetas de la lista son los mismos objetos, con el mismo total, y los filtros siguen en la URL | `buscar-mapa.spec.ts` · CP-MAP-03 |
+| CP-MAP-04 | 3. Con «Distancia» (#667) | Vista «Mapa» con la marca | 1. «Barrio» Sants y «Hasta 3 km» 2. «Lista» 3. «Mapa», «Hasta 5 km» y «Lista» | Con 3 km, el mapa (Sants 2, Les Corts 1) y la lista tienen los mismos tres objetos y Gràcia (4,5 km) no sale; con 5 km, los cuatro en los dos | `buscar-mapa.spec.ts` · CP-MAP-04 |
+| CP-MAP-05 | 4. El pin está en el centro del barrio | Dos objetos de Sants de propietarios distintos | 1. `GET /api/objetos/mapa?q=<marca>` 2. Lo mismo con un solo objeto 3. Abrir el mapa | La API da un pin por barrio con las coordenadas del centro del barrio y la cantidad, sin ningún dato del objeto ni del propietario; con uno o dos objetos el punto es el mismo. En pantalla, Les Corts queda al noroeste de Sants y Gràcia al noreste | `buscar-mapa.spec.ts` · CP-MAP-05 |
+| CP-MAP-06 | (Error) Sin resultados | Vista «Mapa» | 1. Precio máximo `1` 2. «Lista» 3. Buscar un texto que no tiene nadie, en el mapa y en la lista | El mapa sale sin pins y con el mismo aviso que la lista: «No hay objetos que cumplan estos filtros.» con filtro y «No hemos encontrado ningún objeto para «…».» sin él | `buscar-mapa.spec.ts` · CP-MAP-06 |
+| CP-MAP-07 | (Error) El mapa no carga | La API del mapa responde `500` (simulado); después, no carga ninguna tesela | 1. Abrir el mapa 2. «Ver la lista» 3. «Mapa» sin teselas 4. «Lista» | En los dos casos sale «No se ha podido cargar el mapa.» y se puede seguir con la lista, con sus cuatro objetos | `buscar-mapa.spec.ts` · CP-MAP-07 |
+| CP-MAP-08 | (Móvil) | Pantalla de 390 × 844 | 1. Abrir el mapa 2. Pulsar el pin de Sants | Sin scroll horizontal; la página baja hasta «Sants · 2 objetos», que recibe el foco, con sus dos tarjetas | `buscar-mapa.spec.ts` · CP-MAP-08 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
