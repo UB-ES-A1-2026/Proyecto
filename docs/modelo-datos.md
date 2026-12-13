@@ -850,6 +850,7 @@ La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objeto
   - **404** «No hemos encontrado este objeto.»: no existe, está retirado o su propietario está bloqueado.
 - `DELETE /api/objetos/:id/favorito` → **204**, también si no estaba guardado. **404** solo si el id no es de ningún objeto.
 - `GET /api/usuarios/me/favoritos/ids` → `{ "itemIds": ["…"] }`, del último guardado al primero. El frontend lo usa para pintar el corazón relleno.
+- `GET /api/usuarios/me/favoritos` (US-02.07, #600) → `{ "items": [{ id, title, dailyPrice, neighborhood, category: { id, name }, photo, status, savedAt }] }`, del último guardado al primero, para «Mis favoritos». Es la tarjeta de la búsqueda más `status` (`published` o `paused`) y `savedAt`. No salen los retirados ni los objetos de usuarios bloqueados.
 
 **Datos de demo:** bruno (el segundo usuario de la demo) tiene guardados la escalera de aluminio, el cortacésped eléctrico y la tienda de campaña (pausada), en ese orden. Repetir el seed los deja igual.
 

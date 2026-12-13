@@ -5,10 +5,12 @@ import {
   findItemForFavorite,
   itemExists,
   listFavoriteItemIds,
+  listFavoriteItems,
   removeFavorite,
   saveFavorite,
 } from '../repositories/favoriteRepository.js';
 import { findRiderFlags } from '../repositories/riderRepository.js';
+import { listFirstPhotoUrls } from './photoService.js';
 
 export const ITEM_NOT_FOUND_MESSAGE = 'No hemos encontrado este objeto.';
 export const RIDER_NOT_ALLOWED_MESSAGE =
@@ -55,4 +57,34 @@ export async function deleteFavorite(
 
 export function listFavoriteIds(userId: string): Promise<string[]> {
   return listFavoriteItemIds(userId);
+}
+
+// Un favorito de «Mis favoritos» (US-02.07): la tarjeta de la búsqueda, más su estado y cuándo se
+// guardó. Contrato en la sección «API» de #588.
+export interface FavoriteItem {
+  id: string;
+  title: string;
+  dailyPrice: string;
+  neighborhood: string;
+  category: { id: string; name: string };
+  photo: string | null;
+  status: 'published' | 'paused';
+  savedAt: Date;
+}
+
+export async function listFavorites(userId: string): Promise<FavoriteItem[]> {
+  const rows = await listFavoriteItems(userId);
+  const photos = await listFirstPhotoUrls(rows.map(({ item }) => item.id));
+
+  return rows.map(({ createdAt, item }) => ({
+    id: item.id,
+    title: item.title,
+    dailyPrice: item.dailyPrice.toFixed(2),
+    neighborhood: item.neighborhood,
+    category: item.category,
+    photo: photos.get(item.id) ?? null,
+    // El repositorio ya quita los retirados: aquí solo quedan publicados y pausados.
+    status: item.status === 'paused' ? 'paused' : 'published',
+    savedAt: createdAt,
+  }));
 }
