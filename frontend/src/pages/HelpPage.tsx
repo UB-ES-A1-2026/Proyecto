@@ -64,6 +64,16 @@ const SECTIONS: HelpSection[] = [
     note: 'Cuando marcas una entrega como «Entregada», sale de «Mis trabajos» y pasa a «Hechas».',
   },
   {
+    id: 'ganancias',
+    title: 'Ver cuánto has ganado',
+    steps: [
+      'En «Trabajos», pulsa la pestaña «Hechas».',
+      'Arriba verás «Esta semana», «Este mes» y «Total»: lo que has ganado en euros y cuántas entregas has hecho.',
+      'Debajo, en «Por meses», cada mes con sus entregas y lo ganado, del más reciente al más antiguo.',
+    ],
+    note: 'Lo que ganas por cada entrega es su tarifa. Cuenta el día en que la marcaste como «Entregada» y la semana va de lunes a domingo. Rentit no hace pagos reales a los riders: es solo el registro.',
+  },
+  {
     id: 'iniciar-sesion',
     title: 'Iniciar sesión',
     steps: [
