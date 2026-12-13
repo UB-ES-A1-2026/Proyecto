@@ -4,6 +4,20 @@
     <meta charset="utf-8" />
     <title>US-06.03 Ver mis notificaciones en la campana · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Lista compacta (mejora #717): una fila por aviso con su marca de tipo, título corto, texto y
+         hora relativa. Solo piezas propias de esta historia, con los grises del wireframe. */
+      .wf-avisos { display: grid; gap: 8px; margin: 0 0 10px; }
+      .wf-avisos-titulo { margin: 10px 0 6px; color: var(--gris); font-size: 11px; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+      .wf-aviso-n { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: 8px; font-size: 12px; line-height: 1.35; }
+      .wf-aviso-n.wf-nueva { border-left: 5px solid var(--tinta); background: var(--relleno); }
+      .wf-tipo { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--gris); border-radius: 50%; background: var(--pantalla); font-size: 13px; }
+      .wf-aviso-n b { display: block; font-size: 12.5px; }
+      .wf-aviso-n small { color: var(--gris); font-size: 11px; white-space: nowrap; }
+      .wf-movil .wf-aviso-n { grid-template-columns: 28px minmax(0, 1fr); }
+      .wf-movil .wf-aviso-n small { grid-column: 2; }
+      .wf-aviso-n .wf-punto { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--tinta); }
+    </style>
   </head>
   <body>
     <header class="wf-doc">
@@ -18,6 +32,10 @@
       <p class="wf-meta">
         Rehecho al empezar el frontend (Sprint 3) tras partir la historia el 26/11: sin la parte del correo, que es US-06.04
         (#447), y con los textos de la API (#466). Generado con asistencia de IA (Claude) – pendiente de revisión
+      </p>
+      <p class="wf-meta">
+        Mejora #717 (13/12/2026): lista más visual y compacta, con una marca por tipo, título corto y hora relativa (pantalla
+        2). Generado con asistencia de IA (Claude) – revisado por Max, 13/12/2026
       </p>
     </header>
 
@@ -73,29 +91,16 @@
           <div class="wf-contenido">
             <div class="wf-ventana">
               <div class="wf-ventana-cuerpo">
-                <h4>Notificaciones <span class="wf-marca">1</span></h4>
-                <h4>Nuevas <span class="wf-marca">2</span></h4>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● Han aceptado tu solicitud de Taladro percutor Bosch</strong> </p>
-                  <p class="wf-ayuda">02/12/2026, 10:20</p>
+                <h4>Notificaciones</h4>
+                <p class="wf-avisos-titulo">Nuevas <span class="wf-marca">1</span></p>
+                <div class="wf-avisos">
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">✓</span><div><b>Solicitud aceptada<span class="wf-punto"></span></b>Han aceptado tu solicitud de Taladro percutor Bosch</div><small>hace 5 min <span class="wf-marca">2</span></small></div>
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">🚲</span><div><b>Entrega<span class="wf-punto"></span></b>El rider ha recogido Hidrolimpiadora Kärcher</div><small>hace 40 min</small></div>
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">★</span><div><b>Nueva valoración<span class="wf-punto"></span></b>ana te ha valorado por el alquiler de Tienda de campaña</div><small>ayer</small></div>
                 </div>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● El rider ha recogido Hidrolimpiadora Kärcher</strong> </p>
-                  <p class="wf-ayuda">02/12/2026, 09:45</p>
-                </div>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● ana te ha valorado por el alquiler de Tienda de campaña</strong> </p>
-                  <p class="wf-ayuda">01/12/2026, 17:45</p>
-                </div>
-                <p class="wf-texto"></p>
-                <h4>Leídas <span class="wf-marca">3</span></h4>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto">marta te ha enviado una solicitud de Proyector Full HD </p>
-                  <p class="wf-ayuda">25/11/2026, 09:30</p>
+                <p class="wf-avisos-titulo">Leídas <span class="wf-marca">3</span></p>
+                <div class="wf-avisos">
+                  <div class="wf-aviso-n"><span class="wf-tipo">✉</span><div><b>Nueva solicitud</b>marta te ha enviado una solicitud de Proyector Full HD</div><small>25 nov.</small></div>
                 </div>
               </div>
             </div>
@@ -106,29 +111,16 @@
           <div class="wf-contenido">
             <div class="wf-ventana">
               <div class="wf-ventana-cuerpo">
-                <h4>Notificaciones </h4>
-                <h4>Nuevas </h4>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● Han aceptado tu solicitud de Taladro percutor Bosch</strong> </p>
-                  <p class="wf-ayuda">02/12/2026, 10:20</p>
+                <h4>Notificaciones</h4>
+                <p class="wf-avisos-titulo">Nuevas</p>
+                <div class="wf-avisos">
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">✓</span><div><b>Solicitud aceptada<span class="wf-punto"></span></b>Han aceptado tu solicitud de Taladro percutor Bosch</div><small>hace 5 min</small></div>
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">🚲</span><div><b>Entrega<span class="wf-punto"></span></b>El rider ha recogido Hidrolimpiadora Kärcher</div><small>hace 40 min</small></div>
+                  <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">★</span><div><b>Nueva valoración<span class="wf-punto"></span></b>ana te ha valorado por el alquiler de Tienda de campaña</div><small>ayer</small></div>
                 </div>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● El rider ha recogido Hidrolimpiadora Kärcher</strong> </p>
-                  <p class="wf-ayuda">02/12/2026, 09:45</p>
-                </div>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto"><strong>● ana te ha valorado por el alquiler de Tienda de campaña</strong> </p>
-                  <p class="wf-ayuda">01/12/2026, 17:45</p>
-                </div>
-                <p class="wf-texto"></p>
-                <h4>Leídas </h4>
-                <p class="wf-texto"></p>
-                <div class="wf-tarjeta">
-                  <p class="wf-texto">marta te ha enviado una solicitud de Proyector Full HD </p>
-                  <p class="wf-ayuda">25/11/2026, 09:30</p>
+                <p class="wf-avisos-titulo">Leídas</p>
+                <div class="wf-avisos">
+                  <div class="wf-aviso-n"><span class="wf-tipo">✉</span><div><b>Nueva solicitud</b>marta te ha enviado una solicitud de Proyector Full HD</div><small>25 nov.</small></div>
                 </div>
               </div>
             </div>
@@ -137,9 +129,9 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 2: se abre debajo de la campana, sobre la pantalla en la que está, sin cambiar de página; en el móvil ocupa el ancho. Tiene scroll propio y enseña las 50 más recientes en dos secciones, cada una de la más reciente a la más antigua (decisión de Kai al probarlo, 02/12). Cada aviso va en su caja, separado del siguiente. Se cierra con Esc, al pulsar fuera o con la campana. Si llega una con la lista abierta, sale la primera de «Nuevas».</li>
-        <li>Nuevas: las que están sin leer, en negrita y con una marca a la izquierda, en su propia sección para no depender solo del color. Se puede pulsar toda la caja.</li>
-        <li>Leídas: sin resaltar. También se pueden pulsar. Una sección sin avisos no sale.</li>
+        <li>Criterio 2: se abre debajo de la campana, sobre la pantalla en la que está, sin cambiar de página; en el móvil ocupa el ancho. Tiene scroll propio y enseña las 50 más recientes en dos secciones, «Nuevas» y «Leídas», cada una de la más reciente a la más antigua (decisión de Kai, 02/12). Se cierra con Esc, al pulsar fuera o con la campana. Mejora #717: títulos de sección pequeños y más aire entre avisos.</li>
+        <li>Cada aviso es una fila compacta y se puede pulsar entera: una marca según el tipo, un título corto en negrita, el texto de la API debajo en letra más pequeña (dos líneas como mucho) y la hora relativa a la derecha (en el móvil, debajo del texto): «ahora», «hace 5 min», «hace 3 h», «ayer» y, después, la fecha. Marca y título por tipo: ✉ Nueva solicitud · ✓ Solicitud aceptada · ✕ Solicitud rechazada · ⊘ Solicitud cancelada · 🚲 Entrega · ★ Nueva valoración · ⚠ Incidencia abierta / resuelta · ⏳ Sin rider · ⇄ Otra entrega / Entrega elegida. Iconos de la web (Material Symbols), sin dependencias nuevas.</li>
+        <li>Las nuevas se distinguen de un vistazo sin depender del color: fondo gris, barra gruesa a la izquierda y un punto junto al título, además de su sección. Las leídas, sin fondo ni punto. Al pulsar una se va a su pantalla y queda leída, como ahora (pantallas 5 y 6).</li>
       </ol>
     </section>
 
