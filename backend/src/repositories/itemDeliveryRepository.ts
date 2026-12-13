@@ -12,6 +12,8 @@ export function findItemDeliveryInfo(id: string) {
       homeDelivery: true,
       riderDelivery: true,
       pickupPointDelivery: true,
+      // Franjas del rider que acepta el propietario (US-05.06, #621).
+      riderSlots: true,
     },
   });
 }
