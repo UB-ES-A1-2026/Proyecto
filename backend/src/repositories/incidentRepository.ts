@@ -11,6 +11,8 @@ export function findReservationForIncident(reservationId: string) {
       id: true,
       status: true,
       renterId: true,
+      // Su nombre es para el aviso al propietario cuando la abre el arrendatario (US-09.04).
+      renter: { select: { username: true } },
       // El título y el nombre del propietario son para el aviso al arrendatario.
       item: {
         select: {

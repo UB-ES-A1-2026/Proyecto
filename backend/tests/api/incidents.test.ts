@@ -6,10 +6,15 @@ import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
 import { createTestReservation } from '../helpers/reservations.js';
-import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
+import {
+  createTestAdmin,
+  createTestUser,
+  TEST_PASSWORD,
+} from '../helpers/users.js';
 
-// Abrir una incidencia como propietario (US-09.01, #76, tarea #456).
-// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
+// Abrir una incidencia como propietario (US-09.01, #76, tarea #456) y como arrendatario (US-09.04,
+// #449, tarea #642).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026 y 13/12/2026
 
 const HOUR = 60 * 60 * 1000;
 const VALID = {
@@ -18,6 +23,14 @@ const VALID = {
 };
 const OUT_OF_TIME =
   'Solo se puede abrir una incidencia con el alquiler en curso o en las 48 h siguientes a la devolución.';
+const RENTER_OUT_OF_TIME =
+  'Solo se puede abrir una incidencia con el alquiler en curso.';
+const ALREADY_OPEN = 'Este alquiler ya tiene una incidencia.';
+const TYPE_ERROR = { error: 'Elige el tipo de incidencia.', field: 'type' };
+const RENTER_VALID = {
+  type: 'arrived_damaged',
+  description: 'La pantalla ha llegado rota.',
+};
 
 beforeEach(async () => {
   await resetDb();
@@ -214,19 +227,32 @@ describe('POST /api/reservas/:id/incidencia', () => {
     });
   });
 
-  it.each([
-    ['the renter', 'renterToken'],
-    ['someone outside the rental', 'strangerToken'],
-  ] as const)('returns 403 to %s', async (_, who) => {
-    const users = await setUp();
+  // Desde US-09.04 el arrendatario también puede (con sus tipos): solo queda fuera quien no es de
+  // la reserva.
+  it('returns 403 to someone outside the rental', async () => {
+    const { id, strangerToken } = await setUp();
 
-    const response = await open(users.id, users[who]);
-
-    expect(response.status).toBe(403);
-    expect(response.body).toEqual({
-      error: 'Solo el propietario puede abrir una incidencia de este alquiler.',
-    });
+    for (const body of [VALID, RENTER_VALID]) {
+      const response = await open(id, strangerToken, body);
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({
+        error:
+          'Solo el propietario o el arrendatario pueden abrir una incidencia de este alquiler.',
+      });
+    }
   });
+
+  it.each(['arrived_damaged', 'not_arrived'])(
+    'returns 400 when the owner uses the renter type %s',
+    async (type) => {
+      const { id, ownerToken } = await setUp();
+
+      const response = await open(id, ownerToken, { type, description: 'X' });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(TYPE_ERROR);
+    },
+  );
 
   it('returns 404 for a rental that does not exist and 401 without a session', async () => {
     const { id, ownerToken } = await setUp();
@@ -251,7 +277,8 @@ describe('«Mis solicitudes» con incidencias (US-09.01)', () => {
     };
   }
 
-  it('only the owner can open one, and only in time', async () => {
+  // Desde US-09.04 los dos ven el botón con el alquiler en curso.
+  it('in progress, the owner and the renter can open one', async () => {
     const { ownerToken, renterToken } = await setUp();
 
     const owner = await myReservations(ownerToken);
@@ -264,7 +291,7 @@ describe('«Mis solicitudes» con incidencias (US-09.01)', () => {
     });
     expect(renter.sent[0]).toMatchObject({
       incident: null,
-      canOpenIncident: false,
+      canOpenIncident: true,
     });
   });
 
@@ -360,7 +387,7 @@ describe('aviso al arrendatario al abrir una incidencia (US-09.01)', () => {
     await open(id, ownerToken);
 
     expect((await open(id, ownerToken)).status).toBe(409);
-    expect((await open(id, renterToken)).status).toBe(403);
+    expect((await open(id, renterToken, RENTER_VALID)).status).toBe(409);
     expect((await open(id, ownerToken, { type: 'otro' })).status).toBe(409);
 
     expect(
@@ -373,5 +400,214 @@ describe('aviso al arrendatario al abrir una incidencia (US-09.01)', () => {
 
     expect((await open(id, ownerToken)).status).toBe(409);
     expect(await prisma.notification.count()).toBe(0);
+  });
+});
+
+// El arrendatario abre una incidencia desde «Enviadas» con el alquiler en curso (US-09.04, #449,
+// tarea #642). Contrato del comentario de Kai en #449.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+describe('POST /api/reservas/:id/incidencia como arrendatario (US-09.04)', () => {
+  function notificationsOf(token: string) {
+    return request(app)
+      .get('/api/notificaciones')
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  async function myReservations(token: string) {
+    const response = await request(app)
+      .get('/api/usuarios/me/reservas')
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    return response.body as {
+      sent: Record<string, unknown>[];
+      received: Record<string, unknown>[];
+    };
+  }
+
+  it.each(['arrived_damaged', 'not_arrived'])(
+    'lets the renter open a %s incident with the rental in progress',
+    async (type) => {
+      const { id, renterToken } = await setUp();
+
+      const response = await open(id, renterToken, {
+        type,
+        description: '  La pantalla ha llegado rota.  ',
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body).toEqual({
+        id: expect.any(String),
+        type,
+        description: 'La pantalla ha llegado rota.',
+        status: 'open',
+        createdAt: expect.any(String),
+      });
+      const incident = await prisma.incident.findUniqueOrThrow({
+        where: { reservationId: id },
+        include: { openedBy: { select: { username: true } } },
+      });
+      expect(incident).toMatchObject({ type, status: 'open' });
+      expect(incident.openedBy.username).toBe('bruno');
+    },
+  );
+
+  it.each(['damage', 'late_return', 'no_return', 'otro', undefined])(
+    'returns 400 when the renter uses the type %s',
+    async (type) => {
+      const { id, renterToken } = await setUp();
+
+      const response = await open(id, renterToken, {
+        type,
+        description: 'Roto.',
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(TYPE_ERROR);
+      expect(await prisma.incident.count()).toBe(0);
+    },
+  );
+
+  it('returns 400 to the renter without a description', async () => {
+    const { id, renterToken } = await setUp();
+
+    const response = await open(id, renterToken, {
+      type: 'not_arrived',
+      description: '   ',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: 'El campo "descripción" no es correcto, revísalo.',
+      field: 'description',
+    });
+  });
+
+  // El propietario puede hasta 48 h después de la devolución; el arrendatario, solo en curso.
+  it.each([
+    ['paid, before it starts', { status: 'paid' as const }],
+    ['finished an hour ago', { returnedHoursAgo: 1 }],
+  ])('returns 409 to the renter when the rental is %s', async (_, options) => {
+    const { id, renterToken } = await setUp(options);
+
+    const response = await open(id, renterToken, RENTER_VALID);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: RENTER_OUT_OF_TIME });
+    expect(await prisma.incident.count()).toBe(0);
+  });
+
+  it('one incident per rental, whoever opens it', async () => {
+    const first = await setUp();
+    expect((await open(first.id, first.ownerToken)).status).toBe(201);
+    const afterOwner = await open(first.id, first.renterToken, RENTER_VALID);
+    expect(afterOwner.status).toBe(409);
+    expect(afterOwner.body).toEqual({ error: ALREADY_OPEN });
+
+    await resetDb();
+    const second = await setUp();
+    expect(
+      (await open(second.id, second.renterToken, RENTER_VALID)).status,
+    ).toBe(201);
+    const afterRenter = await open(second.id, second.ownerToken);
+    expect(afterRenter.status).toBe(409);
+    expect(afterRenter.body).toEqual({ error: ALREADY_OPEN });
+  });
+
+  it('two at once, one from each side: only one is opened', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+
+    const responses = await Promise.all([
+      open(id, ownerToken),
+      open(id, renterToken, RENTER_VALID),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      201, 409,
+    ]);
+    expect(await prisma.incident.count()).toBe(1);
+  });
+
+  it('the owner gets one notification that opens the rental in «Recibidas»', async () => {
+    const { id, ownerToken, renterToken, strangerToken } = await setUp();
+
+    expect((await open(id, renterToken, RENTER_VALID)).status).toBe(201);
+
+    const owner = await notificationsOf(ownerToken);
+    expect(owner.body.unreadCount).toBe(1);
+    expect(owner.body.notifications).toEqual([
+      expect.objectContaining({
+        type: 'incident_opened',
+        message:
+          'bruno ha abierto una incidencia en el alquiler de Taladro percutor',
+        read: false,
+        reservationId: id,
+        link: `/mis-solicitudes?pestana=recibidas&solicitud=${id}`,
+      }),
+    ]);
+    expect((await notificationsOf(renterToken)).body.notifications).toEqual([]);
+    expect((await notificationsOf(strangerToken)).body.notifications).toEqual(
+      [],
+    );
+  });
+
+  it('a rejected attempt does not notify', async () => {
+    const { id, renterToken } = await setUp({ returnedHoursAgo: 1 });
+
+    expect((await open(id, renterToken, RENTER_VALID)).status).toBe(409);
+    expect(await prisma.notification.count()).toBe(0);
+  });
+
+  it('after opening it, both see the incident and nobody can open another', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+    await open(id, renterToken, RENTER_VALID);
+
+    const owner = await myReservations(ownerToken);
+    const renter = await myReservations(renterToken);
+
+    for (const reservation of [owner.received[0], renter.sent[0]]) {
+      expect(reservation).toMatchObject({
+        incident: { type: 'arrived_damaged', status: 'open' },
+        canOpenIncident: false,
+      });
+    }
+  });
+
+  it('the renter does not see the button once the rental has finished', async () => {
+    const { ownerToken, renterToken } = await setUp({ returnedHoursAgo: 1 });
+
+    expect((await myReservations(renterToken)).sent[0]!.canOpenIncident).toBe(
+      false,
+    );
+    // El propietario sí, en sus 48 h (US-09.01).
+    expect(
+      (await myReservations(ownerToken)).received[0]!.canOpenIncident,
+    ).toBe(true);
+  });
+
+  it('the admin sees the new types in the list and in the detail', async () => {
+    const { id, renterToken } = await setUp();
+    await open(id, renterToken, {
+      type: 'not_arrived',
+      description: 'No ha llegado nadie.',
+    });
+    await createTestAdmin();
+    const adminToken = await loginAs('admin@rentit.test');
+
+    const list = await request(app)
+      .get('/api/admin/incidencias')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.incidents).toEqual([
+      expect.objectContaining({ type: 'not_arrived', status: 'open' }),
+    ]);
+
+    const detail = await request(app)
+      .get(`/api/admin/incidencias/${list.body.incidents[0].id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body).toMatchObject({
+      type: 'not_arrived',
+      description: 'No ha llegado nadie.',
+    });
   });
 });
