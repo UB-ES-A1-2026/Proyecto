@@ -152,6 +152,39 @@ export function lockerDeposited(
   ];
 }
 
+// Vuelta del armario (US-05.08, #650). Al propietario: el arrendatario ha dejado el objeto en el
+// armario. Lleva a «Recibidas».
+export function lockerReturned(
+  reservation: NoticeReservation,
+  pickupPointName: string,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: item.owner.id,
+      type: 'delivery_status',
+      message: `${renter.username} ha dejado ${item.title} en el armario de ${pickupPointName}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: el propietario ha sacado del armario el objeto que devolvió y el alquiler ha
+// terminado.
+export function lockerCollected(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'delivery_status',
+      message: `${item.owner.username} ya ha recogido ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
+
 // A quien valoran (US-08.01 y US-08.02).
 export function ratingReceived(
   reservation: NoticeReservation,

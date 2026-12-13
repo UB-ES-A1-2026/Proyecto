@@ -1,5 +1,8 @@
 // Armario del punto de recogida (US-05.03, #641), según el wireframe validado por Kai el 13/12 y el
 // contrato de #68. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// También la vuelta (US-05.08, #647; wireframe validado por Kai el 13/12, contrato en #592): con el
+// alquiler en curso, quien alquila lo devuelve en el armario y el propietario lo saca, y eso lo
+// finaliza. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
@@ -12,6 +15,7 @@ import {
 import {
   formatLockerTime,
   isLockerExpired,
+  isReturnLeg,
   LOCKER_EXPIRED_MESSAGE,
   LOCKER_PHOTOS_MESSAGE,
   lockerView,
@@ -100,8 +104,11 @@ export function LockerPanel({
   const view = lockerView(tracking);
   if (!view) return null;
 
-  const { reservationId, item, renter } = tracking;
+  const { reservationId, item, renter, owner } = tracking;
   const expired = view === 'assigned' && isLockerExpired(locker, now);
+  // Vuelta (US-05.08): la otra persona es el propietario, no hacen falta fotos y recogerlo finaliza.
+  const returning = isReturnLeg(tracking);
+  const other = returning ? owner.username : renter.username;
 
   async function run(action: Action) {
     if (running.current) return;
@@ -116,7 +123,7 @@ export function LockerPanel({
       } else if (action === 'deposit') {
         onUpdated(
           await confirmLockerDeposit(token, reservationId),
-          `Listo. Hemos avisado a ${renter.username} para que lo recoja.`,
+          `Listo. Hemos avisado a ${other} para que lo recoja.`,
         );
       } else if (action === 'release') {
         onUpdated(
@@ -126,7 +133,9 @@ export function LockerPanel({
       } else {
         onUpdated(
           await collectFromLocker(token, reservationId),
-          `Listo. La taquilla ${number} ya está libre.`,
+          returning
+            ? `Listo. El alquiler ha finalizado y la taquilla ${number} ya está libre.`
+            : `Listo. La taquilla ${number} ya está libre.`,
         );
       }
     } catch (requestError) {
@@ -176,13 +185,26 @@ export function LockerPanel({
     </h2>
   );
 
+  // Quien lo ha devuelto en el armario: dónde lo ha dejado, por si tiene que volver (US-05.08).
+  if (view === 'returned' && locker) {
+    return (
+      <p className="tracking-address">
+        <Icon name="location_on" />
+        <span>
+          Taquilla {locker.number} de {locker.pickupPoint.name}, {locker.pickupPoint.address}
+        </span>
+      </p>
+    );
+  }
+
   if (view === 'collect' && locker) {
     return (
       <section className="tracking-locker" aria-labelledby={titleId}>
         {title('Recoger del armario')}
         <p>
           <strong>
-            {item.title} sigue en la taquilla {locker.number} de {locker.pickupPoint.name}.
+            {item.title} {returning ? 'está' : 'sigue'} en la taquilla {locker.number} de{' '}
+            {locker.pickupPoint.name}.
           </strong>
         </p>
         <p className="tracking-locker-address">
@@ -207,7 +229,11 @@ export function LockerPanel({
           >
             <ConfirmBody
               question={`¿Has recogido el objeto de la taquilla ${locker.number}? No se puede deshacer`}
-              text="La taquilla quedará libre para otra persona."
+              text={
+                returning
+                  ? `El alquiler de «${item.title}» pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.`
+                  : 'La taquilla quedará libre para otra persona.'
+              }
               confirm="Sí, ya lo he recogido"
               busy={busy !== null}
               onConfirm={() => void run('collect')}
@@ -265,7 +291,11 @@ export function LockerPanel({
           >
             <ConfirmBody
               question={`¿Has dejado el objeto en la taquilla ${locker.number}? No se puede deshacer`}
-              text={`${renter.username} recibirá un aviso para recoger «${item.title}» en ${locker.pickupPoint.name}.`}
+              text={
+                returning
+                  ? `${other} recibirá un aviso para recogerlo en ${locker.pickupPoint.name}. El alquiler seguirá «En curso» hasta que lo recoja.`
+                  : `${other} recibirá un aviso para recoger «${item.title}» en ${locker.pickupPoint.name}.`
+              }
               confirm="Sí, ya lo he dejado"
               busy={busy !== null}
               onConfirm={() => void run('deposit')}
@@ -277,9 +307,9 @@ export function LockerPanel({
     );
   }
 
-  // Pedir una taquilla (también cuando la guardada ha pasado su hora). Sin las fotos del estado
-  // (US-09.02), desactivado y con el motivo.
-  const waitingPhotos = !tracking.deliveryPhotosConfirmed;
+  // Pedir una taquilla (también cuando la guardada ha pasado su hora). En la ida, sin las fotos del
+  // estado (US-09.02), desactivado y con el motivo; la vuelta no las pide (contrato de #592).
+  const waitingPhotos = !returning && !tracking.deliveryPhotosConfirmed;
   const showPhotosLine = waitingPhotos && errorMessage !== LOCKER_PHOTOS_MESSAGE;
   const showExpiredLine = expired && errorMessage !== LOCKER_EXPIRED_MESSAGE;
   const hintId = `${errorId}-aviso`;
@@ -291,10 +321,25 @@ export function LockerPanel({
   return (
     <section className="tracking-locker" aria-labelledby={titleId}>
       {title('Armario del punto de recogida')}
-      <p>
-        Si no quieres quedar con {renter.username}, deja el objeto en una taquilla del punto de
-        recogida para que lo recoja cuando quiera.
-      </p>
+      {returning ? (
+        <>
+          <p>
+            Devuelve el objeto en una taquilla del punto de recogida y {other} lo recogerá cuando
+            quiera.
+          </p>
+          {tracking.pickupAddress && (
+            <p className="tracking-locker-address">
+              <Icon name="location_on" />
+              <span>{tracking.pickupAddress}</span>
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          Si no quieres quedar con {other}, deja el objeto en una taquilla del punto de recogida
+          para que lo recoja cuando quiera.
+        </p>
+      )}
       {hint && (
         <p id={hintId} className="field-error">
           {hint}
@@ -310,7 +355,11 @@ export function LockerPanel({
         }
         onClick={() => void run('request')}
       >
-        {busy === 'request' ? 'Buscando taquilla…' : 'Dejar en el armario'}
+        {busy === 'request'
+          ? 'Buscando taquilla…'
+          : returning
+            ? 'Devolver en el armario'
+            : 'Dejar en el armario'}
       </button>
     </section>
   );

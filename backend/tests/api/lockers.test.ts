@@ -9,7 +9,9 @@ import {
   NO_LOCKER_MESSAGE,
   NO_PHOTOS_MESSAGE,
   NOT_OWNER_MESSAGE,
+  NOT_OWNER_WITHDRAW_MESSAGE,
   NOT_PICKUP_POINT_MESSAGE,
+  NOT_RENTER_MESSAGE,
   noFreeLockerMessage,
 } from '../../src/services/lockerService.js';
 import {
@@ -186,6 +188,7 @@ describe('POST /api/entregas/:id/taquilla', () => {
     expect(response.body.status).toBe('pending');
     expect(response.body.reservationStatus).toBe('paid');
     expect(response.body.locker).toEqual({
+      leg: 'outbound',
       number: 1,
       pickupPoint: { name: POINT_NAME, address: point.address },
       assignedAt: expect.any(String),
@@ -378,7 +381,7 @@ describe('POST /api/entregas/:id/taquilla/depositada', () => {
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renter.id, owner.id],
       'entrega.estado',
-      expect.objectContaining({ reservationId: id, status: 'pending' }),
+      expect.objectContaining({ reservationId: id, status: 'in_locker' }),
     );
     // Ahora el arrendatario ve la taquilla.
     const asRenter = await track(id, renterToken);
@@ -533,10 +536,10 @@ describe('«Ya tengo el objeto» con el armario', () => {
       withdrawnAt: expect.any(Date),
       releasedAt: null,
     });
-    // Con la reserva en curso ya no se puede pedir otra.
+    // Con la reserva en curso, el armario es para que el arrendatario lo devuelva (US-05.08).
     const ask = await askLocker(id, ownerToken);
-    expect(ask.status).toBe(409);
-    expect(ask.body).toEqual({ error: NOT_PAID_MESSAGE });
+    expect(ask.status).toBe(403);
+    expect(ask.body).toEqual({ error: NOT_RENTER_MESSAGE });
   });
 
   it('con la taquilla solo guardada, la libera', async () => {
@@ -610,7 +613,7 @@ describe('cancelar con el armario y POST /api/entregas/:id/taquilla/recogida', (
     expect(notCancelled.status).toBe(409);
     expect(notCancelled.body).toEqual({ error: NOT_NEXT_STEP_MESSAGE });
     expect(asRenter.status).toBe(403);
-    expect(asRenter.body).toEqual({ error: NOT_OWNER_MESSAGE });
+    expect(asRenter.body).toEqual({ error: NOT_OWNER_WITHDRAW_MESSAGE });
   });
 });
 

@@ -52,6 +52,10 @@ import { createTestAdmin } from '../helpers/users.js';
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 31/10/2026
 
 const DEMO_PASSWORD = 'una-contraseña-larga';
+// Los dos alquileres «En curso» del seed: el de la incidencia del propietario (US-09.01) y el que se
+// devuelve en el armario (US-05.08).
+const CARPA = 'Carpa plegable 3x3 para fiestas';
+const HAMACA = 'Hamaca de playa plegable';
 
 async function seedDemo(password = DEMO_PASSWORD) {
   const ownerIds = await upsertUsers(prisma, DEMO_USERS, password, 4);
@@ -317,7 +321,7 @@ describe('solicitudes de la demo', () => {
     });
     // El alquiler «En curso» (US-09.01): el propietario sabe que el arrendatario ya lo tiene.
     const inProgress = await prisma.reservation.findFirstOrThrow({
-      where: { status: 'in_progress' },
+      where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, renter: true },
     });
     expect(
@@ -376,12 +380,14 @@ describe('solicitudes de la demo', () => {
   it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
     const userIds = await seedWithReservations();
 
-    const inProgress = await prisma.reservation.findMany({
-      where: { status: 'in_progress' },
+    // Hay dos en curso: la carpa (US-09.01) y la hamaca (US-05.08).
+    expect(
+      await prisma.reservation.count({ where: { status: 'in_progress' } }),
+    ).toBe(2);
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, delivery: true, payment: true, incident: true },
     });
-    expect(inProgress).toHaveLength(1);
-    const [rental] = inProgress;
     // Empezó ayer y aún no ha acabado.
     expect(rental.startDate.getTime()).toBeLessThan(TODAY.getTime());
     expect(rental.endDate.getTime()).toBeGreaterThan(TODAY.getTime());
@@ -471,10 +477,72 @@ describe('solicitudes de la demo', () => {
     ).toBe(0);
   });
 
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  it('deja la hamaca en curso en el Mercat de la Barceloneta, entregada y sin devolver (US-05.08)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title: HAMACA } },
+      include: { item: true, delivery: { include: { pickupPoint: true } } },
+    });
+    expect(rental.item.ownerId).toBe(userIds[1]);
+    expect(rental.renterId).toBe(userIds[0]);
+    expect(rental.deliveryMode).toBe('pickup_point');
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: null,
+      pickupPoint: { name: 'Mercat de la Barceloneta' },
+    });
+    // Es el único alquiler en ese punto: nadie más ocupa sus taquillas.
+    expect(
+      await prisma.delivery.count({
+        where: { pickupPointId: rental.delivery!.pickupPointId },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vacía la taquilla de la hamaca y la deja otra vez en curso', async () => {
+    const userIds = await seedWithReservations();
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: HAMACA } },
+      include: { delivery: true },
+    });
+    const locker = await prisma.locker.findFirstOrThrow({
+      where: { pickupPointId: rental.delivery!.pickupPointId!, number: 1 },
+    });
+    await prisma.lockerUse.create({
+      data: {
+        lockerId: locker.id,
+        deliveryId: rental.delivery!.id,
+        leg: 'inbound',
+        assignedAt: TODAY,
+        expiresAt: new Date(TODAY.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: TODAY,
+        withdrawnAt: TODAY,
+        active: null,
+      },
+    });
+    await prisma.reservation.update({
+      where: { id: rental.id },
+      data: { status: 'finished' },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    expect(
+      await prisma.lockerUse.count({
+        where: { deliveryId: rental.delivery!.id },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.reservation.findUniqueOrThrow({ where: { id: rental.id } }),
+    ).toMatchObject({ status: 'in_progress' });
+  });
+
   it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {
     const userIds = await seedWithReservations();
     const rental = await prisma.reservation.findFirstOrThrow({
-      where: { status: 'in_progress' },
+      where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true },
     });
     // El propietario abre una incidencia y el arrendatario lo devuelve al probar…

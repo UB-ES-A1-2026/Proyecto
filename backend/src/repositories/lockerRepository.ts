@@ -5,6 +5,7 @@ import { prisma } from './prisma.js';
 
 const lockerUseSelect = {
   id: true,
+  leg: true,
   assignedAt: true,
   expiresAt: true,
   depositedAt: true,
@@ -20,14 +21,16 @@ export type ActiveLockerUse = Prisma.LockerUseGetPayload<{
   select: typeof lockerUseSelect;
 }>;
 
-// El uso de la taquilla que la entrega tiene en marcha en ese tramo, o null. Puede estar caducado:
-// lo decide el service con la hora.
+// El uso de la taquilla que la entrega tiene en marcha, o null. Sin `leg`, el de cualquier tramo
+// (nunca hay dos a la vez: «Ya tengo el objeto» cierra el de la ida antes de que empiece la vuelta).
+// Puede estar caducado: lo decide el service con la hora.
 export function findActiveLockerUse(
   deliveryId: string,
-  leg: LockerLeg = 'outbound',
+  leg?: LockerLeg,
 ): Promise<ActiveLockerUse | null> {
   return prisma.lockerUse.findFirst({
-    where: { deliveryId, leg, active: true },
+    where: { deliveryId, active: true, ...(leg && { leg }) },
+    orderBy: { assignedAt: 'desc' },
     select: lockerUseSelect,
   });
 }
@@ -43,6 +46,7 @@ export type AssignResult =
 export function assignLocker(
   deliveryId: string,
   pickupPointId: string,
+  leg: LockerLeg,
   now: Date,
   expiresAt: Date,
 ): Promise<AssignResult> {
@@ -60,7 +64,7 @@ export function assignLocker(
         )`;
 
     const current = await transaction.lockerUse.findFirst({
-      where: { deliveryId, leg: 'outbound', active: true },
+      where: { deliveryId, leg, active: true },
       select: lockerUseSelect,
     });
     if (current) return { kind: 'assigned', use: current };
@@ -78,7 +82,7 @@ export function assignLocker(
       data: {
         lockerId: free.id,
         deliveryId,
-        leg: 'outbound',
+        leg,
         assignedAt: now,
         expiresAt,
       },
@@ -136,24 +140,69 @@ export async function withdrawLockerUse(
 }
 
 // Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
-// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida.
+// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida; en
+// US-05.08 (#650), las en curso con el objeto ya devuelto en la taquilla de la vuelta.
 export async function findReservationsWithLockerToCollect(
   reservationIds: string[],
 ): Promise<Set<string>> {
   if (reservationIds.length === 0) return new Set();
   const uses = await prisma.lockerUse.findMany({
     where: {
-      leg: 'outbound',
       active: true,
       depositedAt: { not: null },
-      delivery: {
-        reservationId: { in: reservationIds },
-        reservation: { status: 'cancelled' },
-      },
+      delivery: { reservationId: { in: reservationIds } },
+      OR: [
+        { leg: 'outbound', delivery: { reservation: { status: 'cancelled' } } },
+        {
+          leg: 'inbound',
+          delivery: { reservation: { status: 'in_progress' } },
+        },
+      ],
     },
     select: { delivery: { select: { reservationId: true } } },
   });
   return new Set(uses.map(({ delivery }) => delivery.reservationId));
+}
+
+class LockerConflict extends Error {}
+
+// La vuelta (US-05.08, #650): el propietario saca el objeto que dejó el arrendatario y el alquiler
+// acaba como con «He devuelto el objeto» (reserva «Finalizada» y la hora de la devolución), todo en
+// la misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
+export async function withdrawReturnAndFinish(
+  useId: string,
+  reservationId: string,
+  at: Date,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          leg: 'inbound',
+          active: true,
+          depositedAt: { not: null },
+        },
+        data: { withdrawnAt: at, active: null },
+      });
+      const reservation = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'in_progress' },
+        data: { status: 'finished' },
+      });
+      const delivery = await transaction.delivery.updateMany({
+        where: { reservationId, status: 'delivered', returnedAt: null },
+        data: { returnedAt: at },
+      });
+      if (use.count !== 1 || reservation.count !== 1 || delivery.count !== 1) {
+        // Deshace lo que se haya cambiado dentro de la transacción.
+        throw new LockerConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerConflict) return false;
+    throw error;
+  }
 }
 
 // Cierra los usos en marcha de la entrega de una reserva dentro de otra transacción: lo que estaba

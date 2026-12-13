@@ -18,6 +18,8 @@ import {
   LOCKER,
   lockerTracking,
   pickupTracking,
+  RETURNED_LOCKER,
+  returnTracking,
   tracking,
 } from './trackingFixtures';
 
@@ -179,5 +181,39 @@ describe('deliveryTrackingService: el armario (US-05.03)', () => {
     const view = toDeliveryTracking(apiTracking(lockerTracking({ locker: LOCKER })));
 
     expect(view.history.some((entry) => entry.status === 'in_locker')).toBe(false);
+  });
+});
+
+// La vuelta (US-05.08, #647). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('toDeliveryTracking: la taquilla de la vuelta (US-05.08)', () => {
+  it('con el objeto devuelto, el paso «returned_to_locker» con la hora en que lo dejó', () => {
+    const view = toDeliveryTracking(apiTracking(returnTracking({ locker: RETURNED_LOCKER })));
+
+    expect(view.locker).toEqual(RETURNED_LOCKER);
+    expect(view.history).toContainEqual({
+      status: 'returned_to_locker',
+      at: RETURNED_LOCKER.depositedAt,
+    });
+    expect(view.history.some((entry) => entry.status === 'in_locker')).toBe(false);
+  });
+
+  it('sin `leg` en la respuesta, se deduce del estado: en curso es la vuelta y pagada la ida', () => {
+    const { leg: _returnLeg, ...returned } = RETURNED_LOCKER;
+    const inProgress = apiTracking(returnTracking());
+    expect(toDeliveryTracking({ ...inProgress, locker: returned }).locker?.leg).toBe('return');
+
+    const { leg: _outboundLeg, ...outbound } = DEPOSITED_LOCKER;
+    const paid = apiTracking(lockerTracking());
+    expect(toDeliveryTracking({ ...paid, locker: outbound }).locker?.leg).toBe('outbound');
+  });
+
+  it('sin `leg`, una reserva cancelada con el objeto dentro es la ida («En el armario»)', () => {
+    const { leg: _leg, ...outbound } = DEPOSITED_LOCKER;
+    const cancelled = apiTracking(lockerTracking({ reservationStatus: 'cancelled' }));
+    const view = toDeliveryTracking({ ...cancelled, locker: outbound });
+
+    expect(view.locker?.leg).toBe('outbound');
+    expect(view.history).toContainEqual({ status: 'in_locker', at: DEPOSITED_LOCKER.depositedAt });
+    expect(view.history.some((entry) => entry.status === 'returned_to_locker')).toBe(false);
   });
 });

@@ -7,15 +7,21 @@ import {
   formatDeliveryCode,
   formatLockerTime,
   isLockerExpired,
+  isReturnedToLocker,
+  isReturnLeg,
   formatStepTime,
   lockerStepLabel,
   lockerView,
   nextRiderStep,
+  returnedStepLabel,
 } from '../src/utils/deliveryTracking';
 import {
   DEPOSITED_LOCKER,
   LOCKER,
   lockerTracking,
+  RETURN_LOCKER,
+  RETURNED_LOCKER,
+  returnTracking,
   pickupTracking,
   tracking,
 } from './trackingFixtures';
@@ -229,5 +235,78 @@ describe('lockerView: qué bloque del armario ve el propietario (US-05.03)', () 
 
   it('en curso (ya entregado por otro camino), nada aunque la entrega siga pendiente', () => {
     expect(lockerView(lockerTracking({ reservationStatus: 'in_progress' }))).toBeNull();
+  });
+});
+
+// La vuelta (US-05.08, #647). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('el armario de la vuelta (US-05.08)', () => {
+  it('devuelto en el armario: un paso entre «En curso» y «Finalizada», el actual', () => {
+    const view = returnTracking({
+      locker: RETURNED_LOCKER,
+      history: [
+        ...returnTracking().history,
+        { status: 'returned_to_locker', at: RETURNED_LOCKER.depositedAt as string },
+      ],
+    });
+
+    expect(summary(buildSteps(view))).toEqual([
+      'Entregada:done:hora',
+      'En curso:done:hora',
+      'Devuelto en el armario · esperando a ana:current:hora',
+      'Finalizada:todo',
+    ]);
+    expect(summary(buildSteps({ ...view, role: 'owner' }))[2]).toBe(
+      'Devuelto en el armario · taquilla 2:current:hora',
+    );
+  });
+
+  it('con la taquilla solo guardada, la lista no cambia', () => {
+    expect(summary(buildSteps(returnTracking({ locker: RETURN_LOCKER })))).toEqual([
+      'Entregada:done:hora',
+      'En curso:current:hora',
+      'Finalizada:todo',
+    ]);
+  });
+
+  it('returnedStepLabel: «esperando a…» para quien alquila y el número para el propietario', () => {
+    const view = returnTracking({ locker: RETURNED_LOCKER });
+    expect(returnedStepLabel(view)).toBe('Devuelto en el armario · esperando a ana');
+    expect(returnedStepLabel({ ...view, role: 'owner' })).toBe(
+      'Devuelto en el armario · taquilla 2',
+    );
+    expect(returnedStepLabel({ ...view, role: 'owner', locker: null })).toBe(
+      'Devuelto en el armario',
+    );
+  });
+
+  it('isReturnLeg e isReturnedToLocker', () => {
+    expect(isReturnLeg(returnTracking())).toBe(true);
+    expect(isReturnLeg(lockerTracking())).toBe(false);
+    expect(isReturnedToLocker(returnTracking({ locker: RETURNED_LOCKER }))).toBe(true);
+    expect(isReturnedToLocker(returnTracking({ locker: RETURN_LOCKER }))).toBe(false);
+    expect(isReturnedToLocker(returnTracking({ locker: { ...DEPOSITED_LOCKER } }))).toBe(false);
+    expect(isReturnedToLocker(returnTracking({ mode: 'home', locker: RETURNED_LOCKER }))).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['quien alquila, sin taquilla', {}, 'request'],
+    ['quien alquila, sin fotos: también', { deliveryPhotosConfirmed: false }, 'request'],
+    ['quien alquila, con la taquilla guardada', { locker: RETURN_LOCKER }, 'assigned'],
+    ['quien alquila, ya devuelto', { locker: RETURNED_LOCKER }, 'returned'],
+    ['el propietario, sin nada dentro', { role: 'owner' }, null],
+    [
+      'el propietario, con la taquilla solo guardada',
+      { role: 'owner', locker: RETURN_LOCKER },
+      null,
+    ],
+    ['el propietario, ya devuelto', { role: 'owner', locker: RETURNED_LOCKER }, 'collect'],
+    ['el rider', { role: 'rider', locker: RETURNED_LOCKER }, null],
+    ['una taquilla de la ida (no debería llegar)', { locker: DEPOSITED_LOCKER }, null],
+    ['recoger en casa', { mode: 'home' }, null],
+    ['finalizada', { reservationStatus: 'finished' }, null],
+  ] as const)('lockerView en la vuelta: %s', (_, overrides, expected) => {
+    expect(lockerView(returnTracking(overrides))).toBe(expected);
   });
 });
