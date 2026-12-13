@@ -863,7 +863,7 @@ No añade tablas ni columnas: se calcula en la consulta, sin almacén de datos a
 | El volumen es `reserva.precio_total` | Solo el alquiler. La tarifa de entrega y la fianza están en `pago` y no se suman, ni tampoco las penalizaciones o los reembolsos. |
 | La suma se hace en la BD con `Decimal` | Sin floats: 0,10 + 0,20 da 0,30. |
 
-**API** (solo admin activo; si no, 403 «Solo un admin puede ver el resumen del panel.»):
+**API** (solo admin: sin sesión, 401; un admin bloqueado ya no tiene sesión válida, así que también 401; cualquier otro usuario, 403 «Solo un admin puede ver el resumen del panel.»):
 
 - `GET /api/admin/resumen` → `{ "rentals": 9, "rentalsInProgress": 2, "rentalVolume": "486.50" }`. `rentals` son los alquileres, `rentalsInProgress` los que están `en_curso` y `rentalVolume` la suma de su `precio_total` con 2 decimales (`"0.00"` sin ninguno).
 
