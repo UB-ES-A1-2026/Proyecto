@@ -292,6 +292,12 @@ export function ReservationCard({
           ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
           : null;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
+  // Con la reserva cancelada y el objeto aún en el armario del punto de recogida, el propietario
+  // tiene que entrar a recogerlo (US-05.03, #641): lo dice `lockerToCollect` (API de #646).
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const canTrack =
+    TRACKABLE_STATUSES.includes(reservation.status) ||
+    (role === 'received' && reservation.status === 'cancelled' && !!reservation.lockerToCollect);
 
   return (
     <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>
@@ -377,7 +383,7 @@ export function ReservationCard({
                   </span>
                 </p>
               )}
-              {!hideTrackLink && TRACKABLE_STATUSES.includes(reservation.status) && (
+              {!hideTrackLink && canTrack && (
                 <Link
                   to={`/entregas/${reservation.id}`}
                   className="button-secondary reservation-track"

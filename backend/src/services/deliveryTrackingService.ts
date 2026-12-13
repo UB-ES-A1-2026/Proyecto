@@ -16,9 +16,11 @@ import {
   recordFailedCodeAttempt,
   renewDeliveryCode,
 } from '../repositories/deliveryTrackingRepository.js';
+import { findActiveLockerUse } from '../repositories/lockerRepository.js';
 import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
 import { sendReservationEmail } from './emailService.js';
+import { toLockerView, type LockerView } from './lockerView.js';
 import { publish } from './realtimeService.js';
 
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
@@ -97,6 +99,10 @@ export type DeliveryTracking = {
   // Si el propietario ya ha confirmado las fotos de la entrega (US-09.02, #454). Lo ven las tres
   // personas: sin ellas, ni «Ya tengo el objeto» ni la recogida del rider funcionan.
   deliveryPhotosConfirmed: boolean;
+  // La taquilla del armario del punto de recogida (US-05.03, #646). El propietario la ve desde que
+  // la guarda hasta que se saca el objeto; el arrendatario, solo con el objeto dentro y la reserva
+  // sin cancelar; el rider, nunca. null en el resto de casos.
+  locker: LockerView | null;
 };
 
 type TrackedReservation = NonNullable<
@@ -149,6 +155,7 @@ function toTracking(
     viewer,
   }: Awaited<ReturnType<typeof loadTracking>>,
   deliveryPhotosConfirmed: boolean,
+  locker: LockerView | null,
 ): DeliveryTracking {
   const steps = mode === 'rider' ? RIDER_STEPS : DIRECT_STEPS;
   const isRenter = viewer === 'renter';
@@ -181,6 +188,7 @@ function toTracking(
     rider: delivery.rider,
     deliveryCode: showsCode ? delivery.deliveryCode : null,
     deliveryPhotosConfirmed,
+    locker,
   };
 }
 
@@ -190,9 +198,16 @@ export async function getDeliveryTracking(
   reservationId: string,
 ): Promise<DeliveryTracking> {
   const loaded = await loadTracking(userId, reservationId);
+  const lockerUse = await findActiveLockerUse(loaded.delivery.id);
   return toTracking(
     loaded,
     await hasConfirmedStatePhotos(reservationId, 'delivery'),
+    toLockerView(
+      lockerUse,
+      loaded.viewer,
+      loaded.reservation.status,
+      new Date(),
+    ),
   );
 }
 

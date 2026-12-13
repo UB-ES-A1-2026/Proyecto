@@ -487,6 +487,71 @@ describe('«Ver entrega» en Mis solicitudes (US-05.02, #67)', () => {
   });
 });
 
+// US-05.03 (#641): con la reserva cancelada, el propietario puede tener el objeto en el armario.
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('«Ver entrega» en canceladas con el objeto en el armario (US-05.03, #641)', () => {
+  const delivery = {
+    mode: 'pickup_point' as const,
+    slot: null,
+    pickupPoint: {
+      id: 'p1',
+      name: 'Biblioteca Jaume Fuster',
+      address: 'Plaça de Lesseps, 20-22',
+      neighborhood: 'Gràcia',
+    },
+    fee: null,
+    deliveryNeighborhood: null,
+    deliveryAddress: null,
+    ownerAddress: null,
+  };
+  const cancelled = (id: string, title: string, overrides: Partial<Reservation> = {}) =>
+    reservation({
+      id,
+      item: { id: `item-${id}`, title },
+      status: 'cancelled',
+      delivery,
+      ...overrides,
+    });
+
+  it('solo en «Recibidas» y solo si la API dice que hay algo que recoger (lockerToCollect)', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      // En «Enviadas» no lo manda la API, pero aunque llegara no es quien lo recoge.
+      sent: [cancelled('sent', 'Escalera plegable', { lockerToCollect: true })],
+      received: [
+        cancelled('inside', 'Bicicleta de montaña talla M', { lockerToCollect: true }),
+        // Cancelada ya pagada y con penalización, pero sin nada en el armario (la tienda del seed).
+        cancelled('nothing-inside', 'Tienda de campaña', {
+          lockerToCollect: false,
+          cancellation: {
+            by: { id: 'u2', username: 'bruno' },
+            at: '2026-12-13T09:00:00.000Z',
+            penaltyPercent: 35,
+            penaltyAmount: '7.00',
+            refundAmount: '13.00',
+          },
+        }),
+        // Sin el campo (API anterior a #646): tampoco.
+        cancelled('no-field', 'Proyector'),
+      ],
+    });
+
+    renderRoute('/mis-solicitudes');
+
+    for (const title of [
+      'Escalera plegable',
+      'Bicicleta de montaña talla M',
+      'Tienda de campaña',
+      'Proyector',
+    ]) {
+      await user.click(await screen.findByRole('button', { name: new RegExp(title) }));
+    }
+    const links = screen.getAllByRole('link', { name: 'Ver entrega' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/entregas/inside']);
+  });
+});
+
 // Lista y detalle en pantallas anchas (decisión de Kai, 20/11). Generado con asistencia de IA (Claude).
 describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
   function wideScreen(matches = true) {

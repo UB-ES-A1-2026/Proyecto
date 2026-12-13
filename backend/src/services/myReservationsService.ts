@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
+import { findReservationsWithLockerToCollect } from '../repositories/lockerRepository.js';
 import type {
   DeliveryMode,
   DepositStatus,
@@ -77,6 +78,9 @@ export type ReceivedReservation = MyReservation & {
   canOfferDelivery: boolean;
   // El objeto tiene dirección: «Recoger en casa del propietario» se puede marcar.
   canOfferHome: boolean;
+  // Hay un objeto en el armario que el propietario tiene que sacar: una cancelada con el objeto ya
+  // dentro (US-05.03, #646). Así «Ver entrega» de las canceladas sale solo cuando hace falta.
+  lockerToCollect: boolean;
 };
 
 export interface MyReservations {
@@ -147,6 +151,7 @@ export function toReceivedReservation(
   userId: string,
   reservation: ReservationWithRatings,
   now: Date,
+  lockerToCollect = false,
 ): ReceivedReservation {
   const noRider = isNoRider(reservation, now);
   return {
@@ -154,6 +159,7 @@ export function toReceivedReservation(
     noRider,
     canOfferDelivery: noRider && reservation.item.owner.id === userId,
     canOfferHome: Boolean(reservation.item.address?.trim()),
+    lockerToCollect,
   };
 }
 
@@ -178,13 +184,21 @@ export async function getMyReservations(
     findReservationsByRenter(userId),
     findReservationsByItemOwner(userId),
   ]);
+  const withLockerToCollect = await findReservationsWithLockerToCollect(
+    received.map(({ id }) => id),
+  );
 
   return {
     sent: sent.map((reservation) =>
       toMyReservation(userId, reservation, 'renter', now),
     ),
     received: received.map((reservation) =>
-      toReceivedReservation(userId, reservation, now),
+      toReceivedReservation(
+        userId,
+        reservation,
+        now,
+        withLockerToCollect.has(reservation.id),
+      ),
     ),
   };
 }
@@ -199,5 +213,14 @@ export async function getReceivedReservation(
   now: Date = new Date(),
 ): Promise<ReceivedReservation | null> {
   const reservation = await findReceivedReservation(ownerId, reservationId);
-  return reservation && toReceivedReservation(ownerId, reservation, now);
+  if (!reservation) return null;
+  const withLockerToCollect = await findReservationsWithLockerToCollect([
+    reservation.id,
+  ]);
+  return toReceivedReservation(
+    ownerId,
+    reservation,
+    now,
+    withLockerToCollect.has(reservation.id),
+  );
 }

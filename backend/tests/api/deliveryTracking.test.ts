@@ -132,6 +132,8 @@ describe('GET /api/entregas/:id', () => {
       rider: { id: rider.id, username: 'rita' },
       deliveryCode: CODE,
       deliveryPhotosConfirmed: true,
+      // Sin armario: solo en punto de recogida (US-05.03, #646).
+      locker: null,
     });
   });
 
