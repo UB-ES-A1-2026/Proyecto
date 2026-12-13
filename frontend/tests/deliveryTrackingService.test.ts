@@ -206,4 +206,14 @@ describe('toDeliveryTracking: la taquilla de la vuelta (US-05.08)', () => {
     const paid = apiTracking(lockerTracking());
     expect(toDeliveryTracking({ ...paid, locker: outbound }).locker?.leg).toBe('outbound');
   });
+
+  it('sin `leg`, una reserva cancelada con el objeto dentro es la ida («En el armario»)', () => {
+    const { leg: _leg, ...outbound } = DEPOSITED_LOCKER;
+    const cancelled = apiTracking(lockerTracking({ reservationStatus: 'cancelled' }));
+    const view = toDeliveryTracking({ ...cancelled, locker: outbound });
+
+    expect(view.locker?.leg).toBe('outbound');
+    expect(view.history).toContainEqual({ status: 'in_locker', at: DEPOSITED_LOCKER.depositedAt });
+    expect(view.history.some((entry) => entry.status === 'returned_to_locker')).toBe(false);
+  });
 });
