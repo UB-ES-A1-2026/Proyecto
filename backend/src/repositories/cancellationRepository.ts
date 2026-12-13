@@ -1,6 +1,7 @@
 // Cancelar una reserva con penalización (US-04.05, #308).
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 17/11/2026
 import type {
+  DeliveryStatus,
   DepositStatus,
   PaymentStatus,
   Prisma,
@@ -20,6 +21,8 @@ export interface ReservationToCancel {
   renterId: string;
   ownerId: string;
   status: ReservationStatus;
+  // null sin entrega (reservas anteriores a US-05.01). Bug #739.
+  deliveryStatus: DeliveryStatus | null;
   startDate: Date;
   totalPrice: Prisma.Decimal;
   payment: {
@@ -49,6 +52,7 @@ const reservationToCancelSelect = {
   startDate: true,
   totalPrice: true,
   item: { select: { ownerId: true } },
+  delivery: { select: { status: true } },
   payment: {
     select: {
       status: true,
@@ -66,8 +70,12 @@ function toReservationToCancel(
     select: typeof reservationToCancelSelect;
   }>,
 ): ReservationToCancel {
-  const { item, ...rest } = reservation;
-  return { ...rest, ownerId: item.ownerId };
+  const { item, delivery, ...rest } = reservation;
+  return {
+    ...rest,
+    ownerId: item.ownerId,
+    deliveryStatus: delivery?.status ?? null,
+  };
 }
 
 export async function findReservationToCancel(
@@ -97,6 +105,9 @@ export function cancelIfAllowed<Plan extends CancellationRecord>(
     async (transaction): Promise<Plan | null> => {
       await transaction.$queryRaw`SELECT id FROM objeto WHERE id = ${itemId}::uuid FOR UPDATE`;
       await transaction.$queryRaw`SELECT id FROM reserva WHERE id = ${id}::uuid FOR UPDATE`;
+      // También la entrega (bug #739): si el rider la marca «Recogida» a la vez, una de las dos
+      // peticiones espera a la otra y la cancelación decide con el estado de la entrega al día.
+      await transaction.$queryRaw`SELECT id FROM entrega WHERE reserva_id = ${id}::uuid FOR UPDATE`;
 
       const current = await transaction.reservation.findUnique({
         where: { id },
