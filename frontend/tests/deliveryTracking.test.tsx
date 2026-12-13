@@ -266,7 +266,14 @@ describe('Seguimiento de la entrega (US-05.02, #67)', () => {
       status: 'delivered',
       code: '482193',
     });
-    expect(screen.getByText('En curso').closest('li')).toHaveAttribute('aria-current', 'step');
+    // Confirmación clara para el rider, con un botón al menú de sus trabajos (mejora #712).
+    expect(
+      await screen.findByRole('heading', { name: /Objeto entregado correctamente/ }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Volver a mis trabajos' })).toHaveAttribute(
+      'href',
+      '/trabajos',
+    );
   });
 
   it('sin rider, «Ya tengo el objeto» pide confirmación y pasa el alquiler a «En curso»', async () => {
