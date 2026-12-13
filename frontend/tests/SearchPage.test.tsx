@@ -254,7 +254,7 @@ describe('SearchPage', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=taladro'));
   });
 
-  // US-03.08 (#629). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // US-03.08 (#629). Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026.
   describe('distancia a un barrio (US-03.08, #629)', () => {
     const NEAR = {
       ...ITEM,

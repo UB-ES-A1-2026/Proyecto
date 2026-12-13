@@ -18,7 +18,7 @@ import {
 // sus parámetros. En escritorio el panel siempre se ve a un lado de los resultados y el botón no
 // sale; en móvil, el botón lo abre y lo cierra (lo decide el CSS).
 // Barrio de la lista y distancia (US-03.08, #629): generado con asistencia de IA (Claude) –
-// pendiente de revisar por Kai.
+// revisado por Kai Oliveros, 13/12/2026.
 type SearchFiltersProps = {
   // Error 400 de la búsqueda con su campo, para enseñarlo debajo de ese campo del panel.
   serverError?: FilterFieldError | null;

@@ -15,7 +15,7 @@ type CardItem = Omit<SearchItem, 'category' | 'distanceKm'> & {
 
 // Distancia al barrio elegido en los filtros (US-03.08, #629): «en este barrio» si es el mismo
 // (0 km) y «a 2,2 km» si no, con espacios duros para que no se parta. Generado con asistencia de IA
-// (Claude) – pendiente de revisar por Kai.
+// (Claude) – revisado por Kai Oliveros, 13/12/2026.
 const NO_BREAK_SPACE = '\u00a0';
 
 function distanceLabel(distanceKm: number): string {

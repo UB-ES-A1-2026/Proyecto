@@ -16,8 +16,8 @@ export type FilterKey = (typeof FILTER_KEYS)[number];
 export const MAX_PRICE_ERROR = 'El campo "precio máximo" no es correcto, revísalo.';
 export const MAX_NEIGHBORHOOD_LENGTH = 100;
 
-// Distancia al barrio (US-03.08, #629). Generado con asistencia de IA (Claude) – pendiente de
-// revisar por Kai.
+// Distancia al barrio (US-03.08, #629). Generado con asistencia de IA (Claude) – revisado por
+// Kai Oliveros, 13/12/2026.
 export const DISTANCE_OPTIONS = ['1', '3', '5'] as const;
 export const DISTANCE_WITHOUT_NEIGHBORHOOD_ERROR = 'Elige un barrio para filtrar por distancia.';
 

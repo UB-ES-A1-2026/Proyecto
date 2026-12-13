@@ -111,8 +111,8 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'El precio máximo tiene que ser mayor que 0. Si no es válido, verás el error debajo del campo y el filtro no se aplica.',
   },
-  // «Buscar cerca de un barrio» (US-03.08, #629): generado con asistencia de IA (Claude) – pendiente
-  // de revisar por Kai.
+  // «Buscar cerca de un barrio» (US-03.08, #629): generado con asistencia de IA (Claude) – revisado
+  // por Kai Oliveros, 13/12/2026.
   {
     id: 'distancia',
     title: 'Buscar cerca de un barrio',

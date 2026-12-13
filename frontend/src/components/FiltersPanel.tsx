@@ -1,6 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
 // «Barrio» como lista y «Distancia» (US-03.08, #629; wireframe US-03.08-distancia): generado con
-// asistencia de IA (Claude) – pendiente de revisar por Kai.
+// asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026.
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { Category } from '../services/categoryService';
 import {
