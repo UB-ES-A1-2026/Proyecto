@@ -38,3 +38,9 @@ export const listFavoriteIds: RequestHandler = async (request, response) => {
   const itemIds = await favoriteService.listFavoriteIds(request.auth!.userId);
   response.status(200).json({ itemIds });
 };
+
+// GET /api/usuarios/me/favoritos (US-02.07, #600)
+export const listFavorites: RequestHandler = async (request, response) => {
+  const items = await favoriteService.listFavorites(request.auth!.userId);
+  response.status(200).json({ items });
+};
