@@ -6,6 +6,7 @@ import type {
   Prisma,
   ReservationStatus,
 } from '@prisma/client';
+import { settleLockerUses } from './lockerRepository.js';
 import { prisma } from './prisma.js';
 
 // Mover dinero en la pasarela ocurre dentro de la transacción y puede tardar más que los 5 s de
@@ -124,6 +125,9 @@ export function cancelIfAllowed<Plan extends CancellationRecord>(
           refundAmount: decided.refundAmount,
         },
       });
+      // Si el propietario había guardado una taquilla del armario y aún no ha dejado nada, se suelta.
+      // Si el objeto ya está dentro, lo saca él después con «Recoger del armario» (US-05.03, #646).
+      await settleLockerUses(transaction, id, new Date(), { onlyEmpty: true });
       if (current.payment && (decided.paymentStatus || decided.depositStatus)) {
         await transaction.payment.update({
           where: { reservationId: id },

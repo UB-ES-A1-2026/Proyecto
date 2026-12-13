@@ -390,6 +390,10 @@ async function upsertDemoReservation(
     update: delivery,
     create: { reservationId: id, ...delivery },
   });
+  // El armario (US-05.03, #646) también vuelve al principio: sin taquilla guardada ni objeto dentro.
+  await prisma.lockerUse.deleteMany({
+    where: { delivery: { reservationId: id } },
+  });
 
   // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
   // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del

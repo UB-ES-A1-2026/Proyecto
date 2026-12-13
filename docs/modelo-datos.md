@@ -854,6 +854,74 @@ La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objeto
 
 En Prisma, el modelo es `Favorite` (relaciones `User.favorites` e `Item.favoritedBy`).
 
+## Armario del punto de recogida (Sprint 3 · US-05.03 · #68 · tarea #646)
+
+La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_taquilla` (`ida`, `vuelta`). Sigue el contrato del comentario de Kai en #68 y sirve también para #591, #592 y #593.
+
+**`taquilla`** (`Locker`): 4 por punto de recogida, numeradas del 1 al 4. Las 24 filas las crea la propia migración con UUID fijos, como los puntos, y `resetDb()` las conserva.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | Fijo, de la migración |
+| `punto_recogida_id` | UUID → `punto_recogida` | Restrict |
+| `numero` | SMALLINT | 1 a 4 (CHECK). Único por punto |
+
+**`uso_taquilla`** (`LockerUse`): cada vez que una entrega usa una taquilla.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | |
+| `taquilla_id` | UUID → `taquilla` | Restrict: es historial |
+| `entrega_id` | UUID → `entrega` | Restrict |
+| `tramo` | `tramo_taquilla` | `ida`: del propietario al arrendatario (esta historia y #591). `vuelta`: #592 y #593 |
+| `asignada_en` | TIMESTAMP | Cuándo se guardó |
+| `caduca_en` | TIMESTAMP | `asignada_en` + 2 h. Sin dejar nada antes, la taquilla deja de contar |
+| `depositada_en` | TIMESTAMP? | «Ya lo he dejado» |
+| `retirada_en` | TIMESTAMP? | Se sacó el objeto: «Ya tengo el objeto» o «Recoger del armario» |
+| `liberada_en` | TIMESTAMP? | Se soltó sin dejar nada: a mano, al cancelar, al recibir sin usarla o al caducar (con la hora de `caduca_en`) |
+| `activa` | BOOLEAN? | `true` mientras el uso no ha acabado; NULL cuando hay `retirada_en` o `liberada_en` |
+
+| Decisión | Por qué |
+|---|---|
+| Únicos `(taquilla_id, activa)` y `(entrega_id, tramo, activa)` | Una taquilla solo tiene un uso activo y una entrega uno por tramo. Como en PostgreSQL dos NULL no chocan, los usos acabados no cuentan: es un índice único parcial que Prisma sí sabe representar (uno de verdad lo borraría un `migrate dev`). |
+| La caducidad se aplica al pedir taquilla | Sin tareas programadas: al pedir, se liberan las caducadas del punto con `liberada_en = caduca_en`; al consultar, una caducada no se enseña ni se puede confirmar. |
+| Pedir bloquea la fila del punto | Dos propietarios del mismo punto van uno detrás de otro y nunca se llevan la misma taquilla; los índices únicos lo garantizan igualmente. |
+| Dejarlo no cambia estados | La entrega sigue pendiente y la reserva pagada (ADR 0006). Hasta #591, el arrendatario lo recoge con «Ya tengo el objeto», que la deja retirada (o liberada si nunca se dejó nada). |
+| Cancelar con el objeto dentro se puede | Con la penalización de siempre. Cancelar libera la taquilla si estaba vacía; si el objeto está dentro, el propietario lo saca con «Recoger del armario». |
+| CHECK | `retirada_en` solo con `depositada_en`; `liberada_en` nunca con `depositada_en`; `caduca_en` > `asignada_en`; `activa` coherente con las dos fechas finales. |
+
+**API.** `:id` es el de la reserva. Ninguno lleva cuerpo y todos devuelven el seguimiento completo (`DeliveryTracking`) con `200`:
+
+- `POST /api/entregas/:id/taquilla`: guarda la taquilla libre de número más bajo del punto, o devuelve la que ya tenía. Solo el propietario, con la reserva pagada, la entrega pendiente en un punto de recogida y las fotos de la entrega confirmadas.
+- `POST /api/entregas/:id/taquilla/depositada`: «Ya lo he dejado». Avisa al arrendatario (`estado_entrega`: «{objeto} ya está en el armario de {punto}») y publica `entrega.estado`.
+- `DELETE /api/entregas/:id/taquilla`: la suelta antes de dejar nada.
+- `POST /api/entregas/:id/taquilla/recogida`: el propietario saca el objeto de una reserva cancelada.
+
+Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, address }, assignedAt, expiresAt, depositedAt } | null`.
+
+- El propietario lo recibe desde que la guarda hasta que se saca el objeto.
+- El arrendatario lo recibe solo con el objeto dentro y la reserva sin cancelar.
+- El rider, nunca.
+- Una taquilla caducada o un objeto ya retirado dan `null`.
+
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta.
+
+Errores (`{ error }`, sin `field`):
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | Solo el propietario puede dejar el objeto en el armario. | Lo pide el arrendatario o el rider |
+| 409 | El armario solo está en las entregas en un punto de recogida. | Domicilio o rider |
+| 409 | Primero sube las fotos del estado del objeto. | Sin las fotos de la entrega confirmadas |
+| 409 | No quedan taquillas libres en {punto}. Inténtalo más tarde. | Las 4 ocupadas |
+| 409 | El objeto ya está en el armario. | Pedir o confirmar después de dejarlo |
+| 409 | El objeto ya está en el armario: ya no se puede cambiar. | Soltarla después de dejarlo |
+| 409 | Ya no tienes ninguna taquilla guardada: han pasado 2 horas. Pide otra. | Confirmar o soltar sin taquilla o con ella caducada |
+
+Además siguen los de siempre: `404`, el `403` de quien no es de la reserva, «La entrega empieza cuando la reserva está pagada.» y «La entrega no puede pasar a ese estado…» (también al recoger sin cancelar o sin nada dentro).
+
+**Datos de demo:** la «Nevera portátil de 24 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Mercat de Sant Antoni y las fotos confirmadas. Es el único alquiler en ese punto, así que tiene las 4 taquillas libres. Repetir el seed borra sus usos.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
