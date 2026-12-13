@@ -918,6 +918,30 @@ No añade tablas ni columnas: usa `objeto.barrio` y los centros de los barrios d
   - «El campo "distancia" no es correcto, revísalo.» (`field: "maxDistanceKm"`): un valor que no es 1, 3 ni 5;
   - «El campo "barrio" no es correcto, revísalo.» (`field: "neighborhood"`): con `maxDistanceKm`, un barrio que no está en la lista.
 
+## Historial de pagos (Sprint 3 · US-07.02 · #73 · tarea #666)
+
+No toca el esquema: lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73.
+
+`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del pago más reciente al más antiguo (`pago.creado_en` desc y `id` para desempatar), o `[]`:
+
+| Campo | De dónde sale |
+|---|---|
+| `id`, `reservationId`, `item { id, title }` | El pago, su reserva y el objeto |
+| `startDate`, `endDate` | `reserva.fecha_inicio` y `fecha_fin`, `YYYY-MM-DD` |
+| `paidAt` | `pago.creado_en`: no hay columna de cuándo se cobró y no hace falta |
+| `reservationStatus` | `reserva.estado`, con los valores de «Mis solicitudes» |
+| `rentalAmount`, `deliveryAmount`, `totalAmount` | `importe_alquiler`, `importe_entrega` y su suma con `Decimal`, como texto con 2 decimales |
+| `deposit` | `{ amount: importe_fianza, status: estado_fianza }`, o `null` sin fianza |
+| `deliveryRefundAmount` | La tarifa del rider devuelta al elegir otra entrega (US-05.05), como `deliveryOffer.refundedDeliveryAmount`; si no, `null` |
+| `cancellation` | Solo en las canceladas: `{ penaltyAmount: penalizacion, refundAmount: reembolso }` de `cancelacion`; sin fila (cancelada por `entrega_sin_elegir`, que lo devuelve todo), `{ "0.00", alquiler + entrega }` |
+
+| Decisión | Por qué |
+|---|---|
+| Solo `pago.estado` `pagado` o `reembolsado` | `autorizado` es una solicitud pendiente (solo hay un bloqueo) y `liberado` nunca se cobró. |
+| Solo las reservas en que es arrendatario | Lo que cobra como propietario no es un pago suyo. Un rider o quien no alquila recibe `[]`. |
+| Solo lectura | No llama a la pasarela ni a las fianzas o la caducidad de `/usuarios/me/reservas`: enseña lo que hay en la BD. |
+| Nunca `referencia_alquiler` ni `referencia_fianza` | Son ids de Stripe: no le sirven al usuario y no tienen que salir del backend. |
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
