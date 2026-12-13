@@ -195,6 +195,19 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'El rider marca cada paso en orden con «Marcar como…»; no se puede saltar ninguno ni volver atrás. Si el rider escribe mal el código 5 veces, se bloquea: quien alquila pulsa «Generar un código nuevo» y el anterior deja de valer.',
   },
+  // Armario del punto de recogida (US-05.03, #641): generado con asistencia de IA (Claude) – pendiente
+  // de revisar por Kai
+  {
+    id: 'dejar-armario',
+    title: 'Dejar el objeto en el armario',
+    steps: [
+      'Si alquilas un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Recibidas» la reserva pagada y pulsa «Ver entrega».',
+      'Sube y confirma las fotos del estado del objeto. Sin ellas, «Dejar en el armario» está desactivado.',
+      'Pulsa «Dejar en el armario»: te guardamos una taquilla libre del punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «En el armario · taquilla …» y avisaremos a quien lo alquila para que lo recoja cuando quiera.',
+    ],
+    note: 'Si no quedan taquillas libres en el punto, inténtalo más tarde. Si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra. Si la reserva se cancela con el objeto dentro, en «Ver entrega» verás «Recoger del armario»: cuando lo saques, pulsa «Ya lo he recogido».',
+  },
   // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
   // de revisión
   {

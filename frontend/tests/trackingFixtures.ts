@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import type {
   ApiDeliveryTracking,
+  DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
 } from '../src/services/deliveryTrackingService';
@@ -27,6 +28,7 @@ export function tracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTra
     ],
     deliveryCode: '482193',
     deliveryPhotosConfirmed: true,
+    locker: null,
     ...overrides,
   };
 }
@@ -73,6 +75,7 @@ export function apiTracking(view: DeliveryTracking): ApiDeliveryTracking {
     rider: view.mode === 'rider' ? { id: 'u3', username: 'dani' } : null,
     deliveryCode: view.deliveryCode,
     deliveryPhotosConfirmed: view.deliveryPhotosConfirmed,
+    locker: view.locker,
   };
 }
 
@@ -90,4 +93,33 @@ export function sseResponse() {
     send: (text: string) => controller?.enqueue(encoder.encode(text)),
     close: () => controller?.close(),
   };
+}
+
+// Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
+// revisar por Kai.
+export const LOCKER: DeliveryLocker = {
+  number: 3,
+  pickupPoint: { name: 'Biblioteca Jaume Fuster', address: 'Plaça de Lesseps, 20-22' },
+  assignedAt: '2026-12-14T09:40:00.000Z',
+  expiresAt: '2026-12-14T11:40:00.000Z',
+  depositedAt: null,
+};
+
+export const DEPOSITED_LOCKER: DeliveryLocker = {
+  ...LOCKER,
+  depositedAt: '2026-12-14T10:05:00.000Z',
+};
+
+// La entrega del propietario de una reserva pagada en punto de recogida, con las fotos confirmadas.
+export function lockerTracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTracking {
+  return pickupTracking({
+    role: 'owner',
+    item: { id: 'item-3', title: 'Bicicleta de montaña talla M' },
+    startDate: '2026-12-15',
+    endDate: '2026-12-17',
+    mode: 'pickup_point',
+    pickupAddress: null,
+    history: [],
+    ...overrides,
+  });
 }

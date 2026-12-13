@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { LockerPanel } from '../components/LockerPanel';
 import { Modal } from '../components/Modal';
 import { StatePhotos } from '../components/StatePhotos';
 import { useAuth } from '../context/useAuth';
@@ -126,6 +127,10 @@ export function DeliveryTrackingPage() {
   const [codeError, setCodeError] = useState<string | null>(null);
   // Solo vale la última respuesta: si se piden dos recargas seguidas, la antigua se ignora.
   const lastRequest = useRef(0);
+  // Tras una acción del armario con aviso, el foco va al aviso: el botón pulsado ya no está
+  // (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  const successRef = useRef<HTMLParagraphElement>(null);
+  const [focusSuccess, setFocusSuccess] = useState(0);
 
   const load = useCallback(() => {
     if (!token) return;
@@ -158,6 +163,10 @@ export function DeliveryTrackingPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (focusSuccess) successRef.current?.focus();
+  }, [focusSuccess]);
 
   const isRelevant = useCallback(
     (event: StreamEvent) =>
@@ -228,6 +237,28 @@ export function DeliveryTrackingPage() {
     }
   }
 
+  // Lo que ha hecho el bloque del armario (US-05.03, #641): se pinta como el resto de acciones.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  function clearMessages() {
+    setNotice(null);
+    setSuccess(null);
+    setActionError(null);
+  }
+
+  function applyLockerUpdate(updated: DeliveryTracking, message: string | null) {
+    lastRequest.current += 1;
+    setState(loaded(updated));
+    if (message) {
+      setSuccess(message);
+      setFocusSuccess((count) => count + 1);
+    }
+  }
+
+  function markOutdated() {
+    setNotice(OUTDATED_MESSAGE);
+    load();
+  }
+
   if (state.status === 'loading') {
     return (
       <section className="tracking" aria-busy="true">
@@ -290,10 +321,34 @@ export function DeliveryTrackingPage() {
         </h1>
         <p className="page-subtitle">{facts.join(' · ')}</p>
         <div className="card tracking-card">
+          {notice && (
+            <p role="alert" className="form-error manage-notice">
+              <Icon name="error" />
+              {notice}
+            </p>
+          )}
+          {success && (
+            <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
+              <Icon name="check_circle" />
+              {success}
+            </p>
+          )}
           <p role="status" className="manage-notice">
             <Icon name="do_not_disturb_on" />
             Este alquiler se ha cancelado: ya no hay ninguna entrega que hacer.
           </p>
+          {/* Con el objeto aún en el armario, el propietario lo recoge (US-05.03, #641). */}
+          {token && (
+            <LockerPanel
+              tracking={current}
+              token={token}
+              onStart={clearMessages}
+              onUpdated={applyLockerUpdate}
+              onOutdated={markOutdated}
+              onReload={load}
+              onUnauthorized={clearSession}
+            />
+          )}
         </div>
       </section>
     );
@@ -357,7 +412,7 @@ export function DeliveryTrackingPage() {
           </p>
         )}
         {success && (
-          <p role="status" className="form-success manage-notice">
+          <p role="status" className="form-success manage-notice" ref={successRef} tabIndex={-1}>
             <Icon name="check_circle" />
             {success}
           </p>
@@ -367,6 +422,19 @@ export function DeliveryTrackingPage() {
 
         {current.role !== 'rider' && (
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
+        )}
+
+        {/* Armario del punto de recogida, solo para el propietario (US-05.03, #641). */}
+        {token && (
+          <LockerPanel
+            tracking={current}
+            token={token}
+            onStart={clearMessages}
+            onUpdated={applyLockerUpdate}
+            onOutdated={markOutdated}
+            onReload={load}
+            onUnauthorized={clearSession}
+          />
         )}
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}
