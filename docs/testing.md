@@ -467,6 +467,8 @@ Los casos CP-FEN-01 a CP-FEN-05 crean por la API una reserva nueva del «Cortac�
 
 ### US-09.01 Abrir una incidencia como propietario (#76) · S3-T25 (#512)
 
+Mejora #713: con la incidencia abierta, la tarjeta de «Mis solicitudes» lleva la etiqueta «Incidencia abierta», en «Recibidas» y en «Enviadas». Lo comprueba CP-INC-05 (`abrir-incidencia.spec.ts`) y el unitario `openIncident.test.tsx`.
+
 La carpa plegable del seed permite probar el alquiler «En curso» de ana con bruno y el último caso cambia la BD: hay que repetir `npm run db:seed` antes de repetirlo. El alquiler fuera de plazo se crea por API con el cortacésped de ana y una fecha aleatoria dentro de 6 a 7 años. El aviso a bruno se compara de forma relativa con los avisos que ya tenía.
 
 | ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
