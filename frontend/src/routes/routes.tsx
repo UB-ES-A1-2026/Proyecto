@@ -15,6 +15,7 @@ import { HomePage } from '../pages/HomePage';
 import { ItemDetailPage } from '../pages/ItemDetailPage';
 import { LoginPage } from '../pages/LoginPage';
 import { MyItemsPage } from '../pages/MyItemsPage';
+import { MyPaymentsPage } from '../pages/MyPaymentsPage';
 import { MyReservationsPage } from '../pages/MyReservationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { PublicProfilePage } from '../pages/PublicProfilePage';
@@ -67,6 +68,8 @@ export const routes: RouteObject[] = [
               { path: 'mis-objetos', element: <MyItemsPage /> },
               { path: 'mis-solicitudes', element: <MyReservationsPage /> },
               { path: 'mis-solicitudes/:id/valorar', element: <RateReservationPage /> },
+              // «Mis pagos» (US-07.02): lo que ha pagado quien alquila, solo de lectura.
+              { path: 'mis-pagos', element: <MyPaymentsPage /> },
               // «Mensajes» (US-06.02): las conversaciones de la persona con sesión.
               { path: 'mensajes', element: <ConversationsPage /> },
               // Conversación sobre un objeto (US-06.01): solo la ven las dos personas.

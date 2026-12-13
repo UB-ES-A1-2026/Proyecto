@@ -98,6 +98,20 @@
   margin-top: var(--space-md);
 }
 
+/* «Editar perfil» y «Mis pagos» (US-07.02, #657), en el perfil propio. Generado con asistencia de
+   IA (Claude) – pendiente de revisar por Kai. */
+.public-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  margin-top: var(--space-md);
+}
+
+.public-profile-header .public-profile-actions .public-profile-edit {
+  margin-top: 0;
+}
+
 /* Lo que solo ve su dueño: aviso, correo, publicar y cerrar sesión */
 .public-profile-own {
   margin: 0;
@@ -268,6 +282,10 @@
 
   .public-profile-header .public-profile-edit {
     align-self: center;
+  }
+
+  .public-profile-actions {
+    justify-content: center;
   }
 
   .public-profile-skeleton-text {
