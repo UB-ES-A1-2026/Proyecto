@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from './renderRoute';
 
 const EMAIL_ERROR = 'El campo "correo electrónico" no es correcto, revísalo.';
@@ -105,4 +105,34 @@ describe('formulario de inicio de sesión (US-01.2)', () => {
     await user.click(screen.getByRole('link', { name: 'Inicia sesión' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeInTheDocument();
   });
+});
+
+// Bug #750: con la sesión abierta, /login y /registro llevan al inicio.
+describe('con la sesión ya iniciada (#750)', () => {
+  const SESSION = {
+    token: 'token-de-prueba',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+    user: { id: 'u1', username: 'ana', email: 'ana@rentit.test', role: 'user' },
+  };
+
+  beforeEach(() => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json([]));
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['/login', '/registro'])(
+    '%s lleva al inicio en vez de enseñar el formulario',
+    async (path) => {
+      const { router } = renderRoute(path);
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+      expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument();
+    },
+  );
 });
