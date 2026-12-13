@@ -71,7 +71,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
     expect(screen.getByText('Herramientas y bricolaje')).toBeInTheDocument();
     expect(screen.getByText('Gràcia')).toBeInTheDocument();
     expect(screen.getByText('Recoger en casa del propietario')).toBeInTheDocument();
-    expect(screen.getByText('Entrega por rider')).toBeInTheDocument();
+    expect(screen.getByText('Entrega por rider: de 09:00 a 21:00')).toBeInTheDocument();
     expect(screen.getByText('Punto de recogida')).toBeInTheDocument();
     // El nombre del propietario enlaza a su perfil público (US-01.4).
     expect(screen.getByRole('link', { name: 'ana' })).toHaveAttribute('href', '/usuarios/user-ana');
@@ -548,5 +548,19 @@ describe('página «Confirmar y pagar» (/objetos/:id/solicitar, US-07.01)', () 
 
     expect(await screen.findByText('Este anuncio es tuyo.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/objetos/taladro-1');
+  });
+});
+
+describe('franjas de «Entrega por rider» en la ficha (US-02.05, #613)', () => {
+  it('muestra las franjas que acepta el propietario, juntando las seguidas', async () => {
+    mockFetch(() =>
+      Response.json({ ...ITEM, riderSlots: ['09:00-11:00', '17:00-19:00', '19:00-21:00'] }),
+    );
+
+    renderRoute('/objetos/taladro-1');
+
+    expect(
+      await screen.findByText('Entrega por rider: de 09:00 a 11:00 y de 17:00 a 21:00'),
+    ).toBeInTheDocument();
   });
 });

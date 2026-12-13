@@ -10,6 +10,7 @@ import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import { getItemDetail, type ItemDetail } from '../services/itemService';
 import { categoryIcon } from '../utils/categoryIcons';
+import { formatRiderSlots } from '../utils/delivery';
 import { formatPrice } from '../utils/rental';
 import { isRiderSession } from '../utils/rider';
 import { deliveryDraftFrom, rentalDatesFrom, rentalDatesSearch } from '../utils/rentalDates';
@@ -250,6 +251,7 @@ export function ItemDetailPage() {
 
   const { item } = currentResult;
   const availability = AVAILABILITY[item.status];
+  // Con rider, sus franjas juntando las seguidas (US-02.05, #613): «Entrega por rider: de 17:00 a 21:00».
   const deliveryMethods = DELIVERY_METHODS.filter(({ field }) => item[field]);
 
   return (
@@ -316,7 +318,11 @@ export function ItemDetailPage() {
               deliveryMethods.map((method) => (
                 <li key={method.field}>
                   <Icon name={method.icon} />
-                  <span>{method.label}</span>
+                  <span>
+                    {method.field === 'riderDelivery'
+                      ? `${method.label}: ${formatRiderSlots(item.riderSlots)}`
+                      : method.label}
+                  </span>
                 </li>
               ))
             ) : (
