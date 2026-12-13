@@ -146,7 +146,11 @@ async function applyFilters(
   if (filters.distance) {
     await panel.getByLabel('Distancia').selectOption({ label: filters.distance });
   }
-  await panel.getByRole('button', { name: 'Aplicar filtros' }).click();
+  // Los filtros se aplican solos (el precio, tras unos 300 ms): se espera a que lleguen a la URL.
+  if (filters.category) await expect(page).toHaveURL(/categoryId=/);
+  if (filters.maxPrice) await expect(page).toHaveURL(/maxPrice=/);
+  if (filters.neighborhood) await expect(page).toHaveURL(/neighborhood=/);
+  if (filters.distance) await expect(page).toHaveURL(/maxDistanceKm=/);
 }
 
 test.beforeAll(async ({ request }) => {
@@ -287,7 +291,8 @@ test.describe('US-03.04 Ver los resultados de la búsqueda en un mapa', () => {
     );
 
     await view(page, 'Mapa').click();
-    await expect(page).toHaveURL(/maxDistanceKm=3/);
+    await expect(view(page, 'Mapa')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pins(page)).toHaveCount(2);
     await applyFilters(page, { distance: 'Hasta 5 km' });
     await expect(page).toHaveURL(/maxDistanceKm=5/);
     await expectMapAndList(page, ALL_PINS, [NEVERA, CANOA, CARRETILLA, PATINES]);
