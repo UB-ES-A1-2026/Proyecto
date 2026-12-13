@@ -883,6 +883,21 @@ Cambiar las franjas no afecta a las solicitudes que ya existen. Que la solicitud
 
 En Prisma, el campo es `Item.riderSlots`.
 
+### Las franjas en la solicitud (US-05.06 · #587 · tarea #621)
+
+No añade columnas: la solicitud lee `objeto.franjas_rider`.
+
+- `GET /api/objetos/:id/entrega?startDate=…`: `slots` solo trae las franjas del propietario, en el orden del día. Si el alquiler empieza hoy (hora de España), sin las que ya han empezado. Campo nuevo `asap`: `true` solo si empieza hoy y la franja en curso (de 9:00 a 21:00) es una de las suyas.
+- `POST /api/reservas` con una franja que el propietario no acepta → **400** `{ "error": "Esa hora de entrega no está disponible.", "field": "slot" }`. Lo mismo con `asap` si empieza hoy y la franja en curso no es suya, o si ya no hay franja en curso.
+- Una franja que no es de las seis, o una suya que ya ha empezado hoy, siguen dando «Elige una hora de entrega.».
+
+| Decisión | Por qué |
+|---|---|
+| Para otro día, `asap` se sigue aceptando al solicitar | Es lo que hacía US-05.01, y lo usan tests de API y e2e de otras historias. El front ya no lo ofrece, porque `asap` llega a `false`. |
+| Sin franjas libres, `slots` llega vacío | El aviso «El propietario no entrega por rider a ninguna hora que quede libre ese día…» es del front. |
+
+Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. Repetir el seed lo deja así, y deja las seis franjas a los demás objetos.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
