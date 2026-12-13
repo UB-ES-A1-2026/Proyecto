@@ -4,6 +4,37 @@
     <meta charset="utf-8" />
     <title>US-06.02 Consultar mensajes · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Conversación en burbujas: las piezas de US-06.01, para dibujarla a la derecha de la lista
+         (mejora #716). Solo piezas propias de esta historia, con los grises del wireframe. */
+      .wf-chat { display: flex; flex-direction: column; height: 470px; border: 1.5px solid var(--gris-claro); border-radius: 10px; overflow: hidden; background: var(--pantalla); }
+      .wf-movil .wf-chat { height: 470px; border: 0; border-radius: 0; }
+      .wf-chat-cab { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--gris-claro); }
+      .wf-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--relleno); border: 1.5px solid var(--gris); font-weight: bold; }
+      .wf-chat-cab b, .wf-ctx b { display: block; font-size: 14px; }
+      .wf-chat-cab small, .wf-ctx small { color: var(--gris); font-size: 12px; }
+      .wf-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 14px 0; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: 8px; background: var(--relleno); font-size: 13px; }
+      .wf-ctx .wf-imagen { flex: none; width: 40px; min-height: 40px; height: 40px; }
+      .wf-ctx > div { flex: 1; min-width: 120px; }
+      .wf-ctx .wf-enlace { font-size: 12px; white-space: nowrap; }
+      .wf-mensajes { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 12px 14px; overflow: hidden; background: var(--papel); }
+      .wf-dia { align-self: center; padding: 2px 10px; border: 1px solid var(--gris-claro); border-radius: 999px; background: var(--pantalla); color: var(--gris); font-size: 11px; }
+      .wf-burbuja { max-width: 74%; padding: 7px 11px; border-radius: 14px; font-size: 13.5px; line-height: 1.35; }
+      .wf-burbuja small { display: block; margin-top: 2px; text-align: right; font-size: 10.5px; opacity: 0.75; }
+      .wf-burbuja.wf-otra { align-self: flex-start; border: 1.5px solid var(--gris-claro); border-bottom-left-radius: 3px; background: var(--pantalla); }
+      .wf-burbuja.wf-mia { align-self: flex-end; border-bottom-right-radius: 3px; background: var(--tinta); color: var(--pantalla); }
+      .wf-redactor { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--gris-claro); background: var(--pantalla); }
+      .wf-redactor .wf-input { flex: 1; min-height: 38px; border-radius: 19px; line-height: 1.4; }
+      .wf-redactor .wf-boton { border-radius: 999px; }
+      .wf-input.wf-con-scroll { border-right-width: 6px; }
+      /* Lista de conversaciones: una fila por conversación; la abierta, con el borde oscuro. */
+      .wf-conv { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; padding: 8px; border: 1.5px solid var(--gris-claro); border-radius: 8px; font-size: 12.5px; line-height: 1.3; }
+      .wf-conv.wf-activo { border: 2px solid var(--tinta); background: var(--relleno); }
+      .wf-conv .wf-avatar { width: 28px; height: 28px; font-size: 12px; }
+      .wf-conv small { display: block; color: var(--gris); font-size: 11px; }
+      .wf-redactores { display: grid; gap: 14px; max-width: 520px; }
+      .wf-redactores .wf-redactor { border: 1.5px solid var(--gris-claro); border-radius: 10px; }
+    </style>
   </head>
   <body>
     <header class="wf-doc">
@@ -17,6 +48,11 @@
         asistencia de IA (Claude) – pendiente de revisar por el equipo en el Sprint Planning
       </p>
       <p class="wf-meta">Actualizado con asistencia de IA (Claude) tras el rediseño (#258), pendiente de revisar por el equipo</p>
+      <p class="wf-meta">
+        Mejora #716 (13/12/2026): en escritorio, la lista y la conversación en la misma pantalla, como «Mis solicitudes»; en
+        el móvil no cambia. El campo para escribir crece hasta unas 6 líneas sin barra de scroll (pantalla 6). Generado con
+        asistencia de IA (Claude) – revisado por Max, 13/12/2026
+      </p>
     </header>
 
     <section class="wf-pantalla" data-captura="1-entrada">
@@ -39,14 +75,14 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 1: con sesión, la cabecera tiene el enlace nuevo «Mensajes», que lleva a <code>/mensajes</code>.</li>
+        <li>Criterio 1: con sesión, la cabecera tiene el enlace «Mensajes», que lleva a <code>/mensajes</code>.</li>
       </ol>
     </section>
 
     <p class="wf-flecha">Clic en «Mensajes»</p>
 
     <section class="wf-pantalla" data-captura="2-lista">
-      <h2><span class="wf-paso">2</span>Lista de conversaciones <code>/mensajes</code></h2>
+      <h2><span class="wf-paso">2</span>Lista y conversación <code>/mensajes</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes">
           <nav class="wf-nav">
@@ -58,17 +94,38 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <h3 class="wf-h1">Mensajes <span class="wf-marca">2</span></h3>
-            <div class="wf-fila">
-              <button type="button" class="wf-boton wf-secundario wf-ancho">▸ ana · Taladro percutor Bosch <span class="wf-marca">1</span></button>
-              <button type="button" class="wf-boton wf-secundario wf-ancho">▸ bruno · Bicicleta de paseo</button>
+            <h3 class="wf-h1">Mensajes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-conv wf-activo"><span class="wf-avatar">A</span><div><b>ana</b> <span class="wf-marca">1</span><small>Taladro percutor Bosch</small><small>Tú: ¿Incluye las brocas?</small></div></div>
+                <div class="wf-conv"><span class="wf-avatar">M</span><div><b>marta</b><small>Bicicleta de paseo</small><small>Perfecto, mañana a las 10.</small></div></div>
+                <div class="wf-conv"><span class="wf-avatar">C</span><div><b>carlos</b><small>Tienda de campaña</small><small>¿Sigue disponible?</small></div></div>
+              </div>
+              <div class="wf-chat">
+                <div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div><span class="wf-marca">2</span></div>
+                <div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>8–10 dic. 2026 · 18,00 €</small></div><span class="wf-enlace">Ver solicitud</span></div>
+                <div class="wf-mensajes"><span class="wf-dia">1 dic.</span><div class="wf-burbuja wf-otra">¿A qué hora te iría bien recogerlo?<small>18:02</small></div><div class="wf-burbuja wf-mia">Sobre las cinco de la tarde.<small>18:10</small></div><div class="wf-burbuja wf-mia">¿Incluye las brocas?<small>18:12</small></div></div>
+                <div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span><span class="wf-marca">3</span></div>
+              </div>
             </div>
           </div>
         </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mensajes <span class="wf-marca">4</span></h3>
+            <div class="wf-conv"><span class="wf-avatar">A</span><div><b>ana</b><small>Taladro percutor Bosch</small><small>Tú: ¿Incluye las brocas?</small></div></div>
+            <div class="wf-conv"><span class="wf-avatar">M</span><div><b>marta</b><small>Bicicleta de paseo</small><small>Perfecto, mañana a las 10.</small></div></div>
+            <div class="wf-conv"><span class="wf-avatar">C</span><div><b>carlos</b><small>Tienda de campaña</small><small>¿Sigue disponible?</small></div></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 2: cada conversación muestra el otro usuario y el objeto (la API de la lista, #488, solo devuelve el objeto, no la reserva), con su último mensaje y la hora, del más reciente al más antiguo.</li>
-        <li>Criterio 5: solo salen las conversaciones de la cuenta con sesión.</li>
+        <li>Criterios 2 y 5: cada conversación muestra el otro usuario, el objeto y su último mensaje, de la más reciente a la más antigua, y solo las de la cuenta con sesión. En escritorio, la abierta se marca en la lista. Al entrar se abre la primera, como en «Mis solicitudes».</li>
+        <li>Mejora #716: en escritorio, la conversación elegida se ve a la derecha, entera (cabecera, objeto, mensajes y campo), sin salir de la pantalla. Es la misma vista de US-06.01, sin la flecha de volver.</li>
+        <li>Desde aquí se responde. El campo crece al escribir (pantalla 6).</li>
+        <li>En el móvil no cambia nada: solo la lista; al pulsar una conversación se abre a pantalla completa (pantalla 5).</li>
       </ol>
     </section>
 
@@ -88,10 +145,13 @@
           </nav>
           <div class="wf-contenido">
             <h3 class="wf-h1">Mensajes</h3>
-            <p class="wf-texto">Todavía no tienes conversaciones.</p>
+            <p class="wf-texto">Todavía no tienes conversaciones. <span class="wf-marca">1</span></p>
           </div>
         </div>
       </div>
+      <ol class="wf-notas">
+        <li>Sin conversaciones no hay nada que abrir a la derecha: solo el aviso, a todo el ancho, como ahora.</li>
+      </ol>
     </section>
 
     <p class="wf-flecha">Si intenta abrir la URL de una conversación ajena</p>
@@ -109,21 +169,29 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <h3 class="wf-h1">No hemos encontrado esta conversación</h3>
-            <p class="wf-texto">No se muestra ningún mensaje. <span class="wf-marca">1</span></p>
-            <span class="wf-enlace">Volver a Mensajes</span>
+            <h3 class="wf-h1">Mensajes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-conv"><span class="wf-avatar">A</span><div><b>ana</b><small>Taladro percutor Bosch</small><small>Tú: ¿Incluye las brocas?</small></div></div>
+                <div class="wf-conv"><span class="wf-avatar">M</span><div><b>marta</b><small>Bicicleta de paseo</small><small>Perfecto, mañana a las 10.</small></div></div>
+              </div>
+              <div class="wf-tarjeta">
+                <h3 class="wf-h1">No hemos encontrado esta conversación</h3>
+                <p class="wf-texto">No se muestra ningún mensaje. <span class="wf-marca">1</span></p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 5: no se muestra y se indica que no existe, para no revelar que la conversación es de otra persona. Título propuesto.</li>
+        <li>Criterio 5: no se muestra y se indica que no existe, para no revelar que la conversación es de otra persona. En escritorio, el aviso sale a la derecha y ninguna fila está marcada; en el móvil, a pantalla completa con «Volver a Mensajes», como ahora.</li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Desde la lista (pantalla 2), clic en una conversación</p>
+    <p class="wf-flecha">Desde la lista (pantalla 2), clic en otra conversación</p>
 
     <section class="wf-pantalla" data-captura="5-destino">
-      <h2><span class="wf-paso">5</span>Destino: mensajes de la conversación <code>/mensajes/:id</code></h2>
+      <h2><span class="wf-paso">5</span>Destino: la conversación elegida <code>/mensajes/:id</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
           <nav class="wf-nav">
@@ -135,23 +203,49 @@
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
           <div class="wf-contenido">
-            <span class="wf-enlace">Volver a Mensajes</span><span class="wf-marca">1</span>
-            <h3 class="wf-h1">Conversación con ana</h3>
-            <p class="wf-texto">Taladro percutor Bosch</p>
-            <div class="wf-tarjeta">
-              <p class="wf-texto"><strong>ana</strong> · 1 dic. 2026, 18:02 <span class="wf-marca">2</span><br />¿A qué hora te iría bien recogerlo?</p>
-              <p class="wf-texto"><strong>bruno</strong> · 1 dic. 2026, 18:10<br />Sobre las cinco de la tarde.</p>
-              <p class="wf-texto"><strong>bruno</strong> · 1 dic. 2026, 18:12<br />¿Incluye las brocas?</p>
+            <h3 class="wf-h1">Mensajes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-conv"><span class="wf-avatar">A</span><div><b>ana</b><small>Taladro percutor Bosch</small><small>Tú: ¿Incluye las brocas?</small></div></div>
+                <div class="wf-conv wf-activo"><span class="wf-avatar">M</span><div><b>marta</b> <span class="wf-marca">1</span><small>Bicicleta de paseo</small><small>Perfecto, mañana a las 10.</small></div></div>
+                <div class="wf-conv"><span class="wf-avatar">C</span><div><b>carlos</b><small>Tienda de campaña</small><small>¿Sigue disponible?</small></div></div>
+              </div>
+              <div class="wf-chat">
+                <div class="wf-chat-cab"><span class="wf-avatar">M</span><div><b>marta</b><small>Interesado</small></div></div>
+                <div class="wf-ctx"><span class="wf-imagen"></span><div><b>Bicicleta de paseo</b><small>5,00 € / día</small></div><span class="wf-enlace">Ver objeto</span></div>
+                <div class="wf-mensajes"><span class="wf-dia">Hoy</span><div class="wf-burbuja wf-otra">¿Te va bien mañana?<small>09:12</small></div><div class="wf-burbuja wf-mia">Perfecto, mañana a las 10.<small>09:15</small></div></div>
+                <div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span></div>
+              </div>
             </div>
-            <p class="wf-texto"></p>
-            <div class="wf-caja">Campo de mensaje y botón «Enviar» (US-06.01) <span class="wf-marca">3</span></div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <div class="wf-chat">
+            <div class="wf-chat-cab"><span class="wf-enlace">‹</span><span class="wf-avatar">M</span><div><b>marta</b><small>Interesado</small></div><span class="wf-marca">2</span></div>
+            <div class="wf-ctx"><span class="wf-imagen"></span><div><b>Bicicleta de paseo</b><small>5,00 € / día</small></div></div>
+            <div class="wf-mensajes"><span class="wf-dia">Hoy</span><div class="wf-burbuja wf-otra">¿Te va bien mañana?<small>09:12</small></div><div class="wf-burbuja wf-mia">Perfecto, mañana a las 10.<small>09:15</small></div></div>
+            <div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span></div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Vuelve a la lista de conversaciones.</li>
-        <li>Criterios 3 y 4: los mensajes, ordenados del más antiguo al más reciente.</li>
-        <li>Desde aquí puede responder; la pantalla de envío está en el wireframe de US-06.01.</li>
+        <li>En escritorio cambia solo la parte derecha y la fila elegida queda marcada. La dirección pasa a <code>/mensajes/:id</code>, así que el enlace se puede compartir o recargar y abre esa conversación al lado de la lista. Criterios 3 y 4: los mensajes, del más antiguo al más reciente.</li>
+        <li>En el móvil, como ahora: la conversación a pantalla completa y la flecha «Volver a Mensajes» vuelve a la lista.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Al escribir un mensaje largo en el campo (en cualquiera de las dos vistas)</p>
+
+    <section class="wf-pantalla" data-captura="6-campo">
+      <h2><span class="wf-paso">6</span>El campo crece con el texto <code>/mensajes/:id</code></h2>
+      <div class="wf-redactores">
+        <div class="wf-redactor"><div class="wf-input">Hola, ¿sigue disponible? <span class="wf-marca">1</span></div><span class="wf-boton">Enviar</span></div>
+        <div class="wf-redactor"><div class="wf-input">Hola, ¿sigue disponible?<br />Lo necesitaría el fin de semana<br />y lo devolvería el lunes.</div><span class="wf-boton">Enviar</span></div>
+        <div class="wf-redactor"><div class="wf-input wf-con-scroll">… (más de 6 líneas)<br />Lo necesitaría el fin de semana<br />y lo devolvería el lunes.<br />¿Incluye las brocas?<br />¿Y el maletín?<br />Gracias. <span class="wf-marca">2</span></div><span class="wf-boton">Enviar</span></div>
+      </div>
+      <ol class="wf-notas">
+        <li>Con una línea, el campo mide lo mismo que ahora y no enseña ninguna barra de scroll.</li>
+        <li>Crece línea a línea hasta unas 6. A partir de ahí deja de crecer y solo entonces aparece la barra de scroll dentro del campo (la línea gruesa de la derecha). «Enter» envía y «Mayús + Enter» salta de línea, como ahora.</li>
       </ol>
     </section>
   </body>
