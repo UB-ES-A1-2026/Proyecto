@@ -86,6 +86,7 @@ describe('GET /api/objetos (US-03.01, #114)', () => {
           neighborhood: 'Gràcia',
           category: { id: category.id, name: category.name },
           photo: null,
+          distanceKm: null,
         },
       ],
       page: 1,
