@@ -191,6 +191,14 @@ function PublicProfileView({ id }: { id: string }) {
                   Mis favoritos
                 </Link>
               )}
+              {/* «Mis pagos» (US-07.02, #657): solo quien alquila; un rider no alquila. Generado
+                  con asistencia de IA (Claude) – pendiente de revisar por Kai. */}
+              {!riderOwnProfile && (
+                <Link to="/mis-pagos" className="button-secondary public-profile-edit">
+                  <Icon name="receipt_long" />
+                  Mis pagos
+                </Link>
+              )}
             </div>
           )}
         </div>

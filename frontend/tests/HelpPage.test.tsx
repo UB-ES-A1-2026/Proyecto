@@ -25,6 +25,7 @@ const SECTIONS = [
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
+  { id: 'mis-pagos', title: 'Ver tus pagos' },
   { id: 'publicar', title: 'Publicar un objeto' },
   { id: 'editar', title: 'Editar un objeto' },
   { id: 'franjas-rider', title: 'Elegir a qué horas entregas por rider' },
@@ -139,6 +140,15 @@ describe('página de ayuda (#89)', () => {
         /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
       ),
     ).toBeInTheDocument();
+  });
+
+  // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
+  // por Kai.
+  it('«Ver tus pagos» enlaza a «Mis pagos»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
+    expect(section.getByRole('link', { name: 'Mis pagos' })).toHaveAttribute('href', '/mis-pagos');
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {
