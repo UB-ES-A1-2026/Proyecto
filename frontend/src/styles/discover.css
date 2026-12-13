@@ -583,16 +583,6 @@
   flex: 1 1 10rem;
 }
 
-.search-filters .filters-apply,
-.search-filters .filters-apply:hover:not(:disabled) {
-  color: var(--color-on-primary);
-  background-color: var(--color-primary);
-}
-
-.search-filters .filters-apply:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-}
-
 .search-filters .filters-actions .button-quiet {
   width: 100%;
 }
