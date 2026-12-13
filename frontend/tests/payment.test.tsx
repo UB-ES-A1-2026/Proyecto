@@ -449,9 +449,17 @@ describe('Ficha y «Mis solicitudes» con el pago al solicitar', () => {
 
   it('al aceptar una solicitud se cobra y queda «Pagada»', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    // La API devuelve la solicitud entera y, al volver a pedir la lista, ya está pagada (bug #747).
+    let decided = false;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      if (init?.method === 'POST') return Response.json({ id: 'r1', status: 'paid' });
-      return Response.json({ sent: [], received: [reservation()] });
+      if (init?.method === 'POST') {
+        decided = true;
+        return Response.json(reservation({ status: 'paid' }));
+      }
+      return Response.json({
+        sent: [],
+        received: [decided ? reservation({ status: 'paid' }) : reservation()],
+      });
     });
     const user = userEvent.setup();
     renderRoute('/mis-solicitudes');
