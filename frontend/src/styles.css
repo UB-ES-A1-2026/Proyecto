@@ -746,6 +746,36 @@ img {
   color: var(--color-border);
 }
 
+/* Vista de error al cargar una página (bug #748): motivo, «Reintentar» y enlace de vuelta. */
+.load-error {
+  display: grid;
+  gap: var(--space-md);
+  justify-items: start;
+}
+
+.load-error .page-title {
+  margin: 0;
+}
+
+.load-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.load-error-actions .button-secondary {
+  width: auto;
+}
+
+.load-error-back {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
 .skeleton {
   background: linear-gradient(
     90deg,
