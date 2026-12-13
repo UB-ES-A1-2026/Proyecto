@@ -221,6 +221,24 @@ export function incidentOpened(reservation: {
   ];
 }
 
+// Al propietario: el arrendatario ha abierto una incidencia con el alquiler en curso (US-09.04, #642).
+// Lleva a «Recibidas», como el resto de avisos de sus alquileres.
+export function incidentOpenedByRenter(reservation: {
+  id: string;
+  renter: { username: string };
+  item: { ownerId: string; title: string };
+}): NewNotification[] {
+  const { id, renter, item } = reservation;
+  return [
+    {
+      userId: item.ownerId,
+      type: 'incident_opened',
+      message: `${renter.username} ha abierto una incidencia en el alquiler de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}
+
 // Al propietario: ningún rider ha aceptado la entrega a 24 h del inicio (US-05.04, #306).
 export function noRiderAccepted(
   reservation: NoticeReservation,
