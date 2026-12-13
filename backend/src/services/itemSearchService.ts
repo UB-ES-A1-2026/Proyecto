@@ -1,11 +1,16 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/11/2026
 import {
+  countItemsByNeighborhood,
   findItemSummaries,
   findSearchCandidates,
   searchItems as findItems,
   type ItemSearchCriteria,
 } from '../repositories/itemSearchRepository.js';
-import { listNeighborhoods, routeDistanceKm } from './neighborhoods.js';
+import {
+  listNeighborhoods,
+  neighborhoodCentre,
+  routeDistanceKm,
+} from './neighborhoods.js';
 import { listFirstPhotoUrls } from './photoService.js';
 
 export const SEARCH_PAGE_SIZE = 20;
@@ -137,5 +142,66 @@ export async function searchItems(
     page,
     pageSize: SEARCH_PAGE_SIZE,
     total,
+  };
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Mapa de «Buscar» (US-03.04, #667): un pin por barrio de la lista, en el centro del barrio (nunca
+// datos del objeto), con cuántos objetos tiene.
+export interface MapPin {
+  neighborhood: string;
+  lat: number;
+  lng: number;
+  count: number;
+}
+
+export interface SearchMap {
+  pins: MapPin[];
+  // Lo mismo que `total` de la búsqueda con esos filtros: suma de `count` + `unmapped`.
+  total: number;
+  // Objetos con un barrio escrito a mano que no está en la lista: no tienen pin.
+  unmapped: number;
+}
+
+const SPANISH_COLLATOR = new Intl.Collator('es');
+
+export async function getSearchMap(
+  criteria: SearchCriteria,
+): Promise<SearchMap> {
+  const { maxDistanceKm, ...filters } = criteria;
+  // Con distancia (US-03.08), los mismos barrios que la lista: así el mapa y la lista cuadran.
+  const groups = await countItemsByNeighborhood(
+    maxDistanceKm !== undefined && filters.neighborhood
+      ? {
+          ...filters,
+          neighborhoods: [
+            ...neighborhoodsWithin(filters.neighborhood, maxDistanceKm).keys(),
+          ],
+        }
+      : filters,
+  );
+  const pins: MapPin[] = [];
+  let unmapped = 0;
+
+  for (const { neighborhood, count } of groups) {
+    const centre = neighborhoodCentre(neighborhood);
+    if (centre) {
+      pins.push({ neighborhood, lat: centre.lat, lng: centre.lng, count });
+    } else {
+      unmapped += count;
+    }
+  }
+
+  // De más a menos objetos y, si empatan, por nombre.
+  pins.sort(
+    (a, b) =>
+      b.count - a.count ||
+      SPANISH_COLLATOR.compare(a.neighborhood, b.neighborhood),
+  );
+
+  return {
+    pins,
+    total: pins.reduce((sum, { count }) => sum + count, 0) + unmapped,
+    unmapped,
   };
 }
