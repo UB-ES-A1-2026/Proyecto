@@ -363,6 +363,7 @@ model PickupPoint {
   latitude     Decimal    @map("latitud") @db.Decimal(9, 6)
   longitude    Decimal    @map("longitud") @db.Decimal(9, 6)
   deliveries   Delivery[]
+  lockers      Locker[]
 
   @@map("punto_recogida")
 }
@@ -403,10 +404,61 @@ model Delivery {
   reservation          Reservation    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
   pickupPoint          PickupPoint?   @relation(fields: [pickupPointId], references: [id], onDelete: Restrict)
   rider                User?          @relation("DeliveryRider", fields: [riderId], references: [id], onDelete: Restrict)
+  lockerUses           LockerUse[]
 
   @@index([pickupPointId])
   @@index([riderId])
   @@map("entrega")
+}
+
+// Armario del punto de recogida (US-05.03, #646). Cada punto tiene 4 taquillas, numeradas del 1 al 4
+// y creadas en la propia migración con UUID fijos, como los puntos.
+model Locker {
+  id            String      @id @db.Uuid
+  pickupPointId String      @map("punto_recogida_id") @db.Uuid
+  number        Int         @map("numero") @db.SmallInt
+  pickupPoint   PickupPoint @relation(fields: [pickupPointId], references: [id], onDelete: Restrict)
+  uses          LockerUse[]
+
+  @@unique([pickupPointId, number])
+  @@map("taquilla")
+}
+
+// Qué tramo de la entrega pasa por el armario: la ida (del propietario al arrendatario, US-05.03 y
+// #591) o la vuelta (#592 y #593).
+enum LockerLeg {
+  outbound @map("ida")
+  inbound  @map("vuelta")
+
+  @@map("tramo_taquilla")
+}
+
+// Cada vez que una entrega usa una taquilla. Sin confirmar, la taquilla se guarda 2 horas
+// (`expiresAt`); la caducidad se calcula al consultar, sin tareas programadas. El uso acaba al
+// sacar el objeto (`withdrawnAt`) o al soltar la taquilla sin dejar nada (`releasedAt`).
+model LockerUse {
+  id          String    @id @default(uuid()) @db.Uuid
+  lockerId    String    @map("taquilla_id") @db.Uuid
+  deliveryId  String    @map("entrega_id") @db.Uuid
+  leg         LockerLeg @map("tramo")
+  assignedAt  DateTime  @map("asignada_en")
+  expiresAt   DateTime  @map("caduca_en")
+  depositedAt DateTime? @map("depositada_en")
+  withdrawnAt DateTime? @map("retirada_en")
+  releasedAt  DateTime? @map("liberada_en")
+  // true mientras el uso no ha acabado y NULL después. Con los dos índices únicos de abajo, una
+  // taquilla solo tiene un uso activo, y una entrega solo uno por tramo: en PostgreSQL dos NULL no
+  // chocan, así que los usos acabados no cuentan. Hace lo mismo que un índice único parcial, que
+  // Prisma no sabe representar.
+  active      Boolean?  @default(true) @map("activa")
+  // Restrict: es historial, como las entregas.
+  locker      Locker    @relation(fields: [lockerId], references: [id], onDelete: Restrict)
+  delivery    Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+
+  @@unique([lockerId, active])
+  @@unique([deliveryId, leg, active])
+  @@index([deliveryId])
+  @@map("uso_taquilla")
 }
 
 // Valoraciones (US-08.01, #295; US-08.02, #298). Diseño en docs/modelo-datos.md.
