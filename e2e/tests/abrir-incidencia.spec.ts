@@ -16,6 +16,8 @@ const API_URL = process.env.API_URL ?? 'http://localhost:3000/api';
 const PASSWORD = 'Rentit2026';
 const ANA = { email: 'ana@rentit.test', password: PASSWORD };
 const BRUNO = { email: 'bruno@rentit.test', password: PASSWORD };
+// No es de ninguna reserva: para el 403 (US-09.04, #642).
+const ADMIN = { email: 'admin@rentit.test', password: PASSWORD };
 const CARPA = 'Carpa plegable 3x3 para fiestas';
 const CORTECESPED = 'Cortacésped eléctrico';
 type Credentials = typeof ANA;
@@ -245,7 +247,10 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
   });
 
   // Permisos
-  test('bruno no puede abrirla y una reserva pagada fuera de plazo no permite el botón', async ({
+  // Desde US-09.04 (#642) el arrendatario también abre incidencias, pero solo con sus tipos: con uno
+  // del propietario recibe 400. El 403 queda para quien no es de la reserva. Bruno nunca abre una de
+  // verdad: la carpa es de este spec.
+  test('bruno no puede usar los tipos del propietario, quien no es de la reserva no puede abrirla y una reserva pagada fuera de plazo no permite el botón', async ({
     page,
     request,
   }) => {
@@ -253,14 +258,21 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
     const brunoToken = await apiToken(request, BRUNO);
     const carpaReservation = await carpa(request, anaToken, 'received');
 
-    const forbidden = await request.post(`${API_URL}/reservas/${carpaReservation.id}/incidencia`, {
+    const ownerType = await request.post(`${API_URL}/reservas/${carpaReservation.id}/incidencia`, {
       headers: auth(brunoToken),
+      data: { type: 'damage', description: 'Descripción' },
+    });
+    expect(ownerType.status()).toBe(400);
+    expect(await ownerType.json()).toEqual({ error: 'Elige el tipo de incidencia.', field: 'type' });
+    const forbidden = await request.post(`${API_URL}/reservas/${carpaReservation.id}/incidencia`, {
+      headers: auth(await apiToken(request, ADMIN)),
       data: { type: 'damage', description: 'Descripción' },
     });
     expect(forbidden.status()).toBe(403);
     expect(await forbidden.json()).toEqual({
-      error: 'Solo el propietario puede abrir una incidencia de este alquiler.',
+      error: 'Solo el propietario o el arrendatario pueden abrir una incidencia de este alquiler.',
     });
+    expect((await carpa(request, anaToken, 'received')).incident).toBeNull();
 
     const paid = await createPaidOutOfTimeReservation(request);
     const outOfTime = await request.post(`${API_URL}/reservas/${paid.id}/incidencia`, {
