@@ -61,7 +61,7 @@ const SECTIONS: HelpSection[] = [
       'Salen de la más reciente a la más antigua, agrupadas por el día en que las entregaste. Cada una muestra el objeto, el barrio de recogida y el de entrega, la franja, la hora a la que la entregaste y la tarifa.',
       'Pulsa «Ver seguimiento» para abrir el seguimiento de esa entrega.',
     ],
-    note: 'Cuando marcas una entrega como «Entregada», sale de «Mis trabajos» y pasa a «Hechas».',
+    note: 'Cuando marcas una entrega como «Entregada», ves «Objeto entregado correctamente» con un botón para volver a tus trabajos. La entrega sale de «Mis trabajos» y pasa a «Hechas».',
   },
   {
     id: 'ganancias',
