@@ -31,15 +31,42 @@ function slotStartMinutes(slot: string): number {
 }
 
 // Franjas que se pueden elegir. Si el alquiler empieza hoy (en España; quien llama lo calcula con
-// todayInSpain), no se ofrecen las que ya han empezado.
+// todayInSpain), no se ofrecen las que ya han empezado. Solo las que acepta el propietario
+// (`objeto.franjas_rider`, US-05.06, #621); sin ellas, las seis.
 export function availableSlots(
   startsToday: boolean,
   now: Date = new Date(),
+  accepted: readonly string[] = DELIVERY_SLOTS,
 ): string[] {
+  const owned = DELIVERY_SLOTS.filter((slot) => accepted.includes(slot));
   if (!startsToday) {
-    return [...DELIVERY_SLOTS];
+    return owned;
   }
 
   const minutesNow = minutesNowInSpain(now);
-  return DELIVERY_SLOTS.filter((slot) => slotStartMinutes(slot) > minutesNow);
+  return owned.filter((slot) => slotStartMinutes(slot) > minutesNow);
+}
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// La franja que está en curso ahora en España, o null antes de las 9:00 y desde las 21:00.
+export function currentSlot(now: Date = new Date()): string | null {
+  const minutesNow = minutesNowInSpain(now);
+  return (
+    DELIVERY_SLOTS.find(
+      (slot) =>
+        slotStartMinutes(slot) <= minutesNow &&
+        minutesNow < slotStartMinutes(slot) + 120,
+    ) ?? null
+  );
+}
+
+// «Lo antes posible» (US-05.06, #621): solo si el alquiler empieza hoy y la franja en curso es una
+// de las que acepta el propietario.
+export function isAsapAvailable(
+  startsToday: boolean,
+  accepted: readonly string[],
+  now: Date = new Date(),
+): boolean {
+  const slot = currentSlot(now);
+  return startsToday && slot !== null && accepted.includes(slot);
 }
