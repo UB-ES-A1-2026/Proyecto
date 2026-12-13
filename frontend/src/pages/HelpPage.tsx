@@ -105,11 +105,24 @@ const SECTIONS: HelpSection[] = [
     title: 'Filtrar los resultados',
     steps: [
       'En los resultados de la búsqueda, usa el panel de filtros. En el móvil, ábrelo con el botón «Filtros».',
-      'Elige una categoría, un precio máximo por día, un barrio o varios a la vez.',
+      'Elige una categoría, un precio máximo por día, un barrio de la lista o varios a la vez.',
       'Pulsa «Aplicar filtros». Solo verás los objetos que cumplen todo, y cada filtro activo aparece sobre los resultados.',
       'Para quitar un filtro, pulsa su ✕. Para quitarlos todos, pulsa «Limpiar filtros» y volverás a los resultados de tu búsqueda.',
     ],
     note: 'El precio máximo tiene que ser mayor que 0. Si no es válido, verás el error debajo del campo y el filtro no se aplica.',
+  },
+  // «Buscar cerca de un barrio» (US-03.08, #629): generado con asistencia de IA (Claude) – revisado
+  // por Kai Oliveros, 13/12/2026.
+  {
+    id: 'distancia',
+    title: 'Buscar cerca de un barrio',
+    steps: [
+      'En el panel de filtros de la búsqueda, elige tu barrio en «Barrio».',
+      'En «Distancia», deja «Solo este barrio» o elige «Hasta 1 km», «Hasta 3 km» o «Hasta 5 km».',
+      'Pulsa «Aplicar filtros». Verás primero los objetos más cercanos, y cada uno dice si está en ese barrio o a cuántos kilómetros.',
+      'Para dejar de filtrar por distancia, pulsa la ✕ del filtro del barrio o «Limpiar filtros».',
+    ],
+    note: 'La distancia es aproximada: se mide de centro a centro de los barrios, igual que la tarifa del rider. Si eliges una distancia sin barrio, verás «Elige un barrio para filtrar por distancia.» y el filtro no se aplica.',
   },
   {
     id: 'ver-objeto',

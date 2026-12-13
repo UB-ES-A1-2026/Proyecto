@@ -1,7 +1,13 @@
 import { FavoriteError } from '../components/FavoriteButton';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { countActiveFilters, readFilters } from '../components/filterParams';
+import {
+  countActiveFilters,
+  FILTER_KEYS,
+  readFilters,
+  type FilterKey,
+} from '../components/filterParams';
+import type { FilterFieldError } from '../components/FiltersPanel';
 import { Icon } from '../components/Icon';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { NoResultsWithFilters, SearchFilters } from '../components/SearchFilters';
@@ -20,12 +26,17 @@ export function SearchPage() {
   const categoryId = filters.categoryId ?? '';
   const maxPrice = filters.maxPrice ?? '';
   const neighborhood = filters.neighborhood ?? '';
+  const maxDistanceKm = filters.maxDistanceKm ?? '';
   const page = Math.max(1, Number.parseInt(pageParam, 10) || 1);
   // «?q=» vacío viene de limpiar los filtros sin texto: se muestran todos los objetos.
   const hasCriteria = urlParams.has('q') || countActiveFilters(filters) > 0;
 
   const [result, setResult] = useState<{ search: string; data: SearchResponse } | null>(null);
-  const [errorState, setErrorState] = useState<{ search: string; message: string } | null>(null);
+  const [errorState, setErrorState] = useState<{
+    search: string;
+    message: string;
+    field?: FilterKey;
+  } | null>(null);
 
   useEffect(() => {
     if (!hasCriteria) return;
@@ -38,6 +49,7 @@ export function SearchPage() {
       categoryId: categoryId || undefined,
       maxPrice: maxPrice || undefined,
       neighborhood: neighborhood || undefined,
+      maxDistanceKm: maxDistanceKm || undefined,
     };
 
     searchItems(params)
@@ -46,23 +58,45 @@ export function SearchPage() {
       })
       .catch((requestError: unknown) => {
         if (ignore) return;
+        const known =
+          requestError instanceof ApiError &&
+          (requestError.status === 0 || requestError.status === 400);
         setErrorState({
           search: currentSearch,
-          message:
-            requestError instanceof ApiError &&
-            (requestError.status === 0 || requestError.status === 400)
-              ? requestError.message
-              : 'No hemos podido cargar los resultados. Inténtalo de nuevo más tarde.',
+          message: known
+            ? requestError.message
+            : 'No hemos podido cargar los resultados. Inténtalo de nuevo más tarde.',
+          // Un 400 de un filtro (p. ej. «Elige un barrio para filtrar por distancia.») se enseña
+          // también debajo de su campo del panel (US-03.08, #629).
+          field: known ? filterField(requestError.field) : undefined,
         });
       });
 
     return () => {
       ignore = true;
     };
-  }, [location.search, hasCriteria, q, pageParam, categoryId, maxPrice, neighborhood]);
+  }, [
+    location.search,
+    hasCriteria,
+    q,
+    pageParam,
+    categoryId,
+    maxPrice,
+    neighborhood,
+    maxDistanceKm,
+  ]);
 
   const response = result?.search === location.search ? result.data : null;
-  const error = errorState?.search === location.search ? errorState.message : null;
+  const currentError = errorState?.search === location.search ? errorState : null;
+  const error = currentError?.message ?? null;
+  // Mismo objeto mientras no llegue otro error: el panel lo usa para saber si es un 400 nuevo.
+  const fieldError = useMemo<FilterFieldError | null>(
+    () =>
+      currentError?.field !== undefined
+        ? { field: currentError.field, message: currentError.message }
+        : null,
+    [currentError],
+  );
   const loading = hasCriteria && !response && !error;
 
   function navigateToPage(nextPage: number) {
@@ -81,7 +115,7 @@ export function SearchPage() {
       <SearchBar key={q} initialQuery={q} />
 
       <div className="search-layout">
-        <SearchFilters />
+        <SearchFilters serverError={fieldError} />
 
         <div className="search-content">
           {!hasCriteria ? (
@@ -165,4 +199,8 @@ export function SearchPage() {
       </div>
     </section>
   );
+}
+
+function filterField(field: string | undefined): FilterKey | undefined {
+  return FILTER_KEYS.find((key) => key === field);
 }

@@ -478,6 +478,13 @@
   margin-top: 0.15em;
 }
 
+/* Con distancia (US-03.08), la categoría va en su propia línea, pegada a la del barrio y alineada
+   con su texto (el icono mide 1rem). */
+.item-card-meta.item-card-category {
+  margin-top: 0;
+  padding-left: calc(1rem + var(--space-xs));
+}
+
 .item-card-media.skeleton {
   border-radius: var(--radius-large) var(--radius-large) 0 0;
 }
