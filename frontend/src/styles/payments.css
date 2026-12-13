@@ -1,0 +1,122 @@
+/*
+ * «Mis pagos» (US-07.02, #657). Tarjetas de pago en una columna; en el móvil, los importes uno
+ * debajo de otro. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+ */
+.payments {
+  max-width: 48rem;
+}
+
+.payments-back {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  margin-bottom: var(--space-sm);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.payment-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.payment-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.payment-card-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.payment-card-link {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Toda la tarjeta se puede pulsar: el enlace del título se estira por encima. */
+.payment-card-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: var(--radius-large);
+}
+
+.payment-card-link:focus-visible {
+  outline: none;
+}
+
+.payment-card-link:focus-visible::after {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.payment-card-meta,
+.payment-card-line {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.payment-card-line strong {
+  color: var(--color-text);
+}
+
+.payment-amounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: var(--space-xs) 0;
+}
+
+.payment-amounts dt {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.payment-amounts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-amounts-total dd {
+  font-weight: var(--font-weight-bold);
+}
+
+.payment-cancellation {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: var(--space-sm);
+  border-top: var(--border-width) solid var(--color-divider);
+}
+
+@media (max-width: 640px) {
+  .payment-card {
+    padding: var(--space-md);
+  }
+
+  .payment-amounts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+
+  .payment-amounts > div {
+    display: flex;
+    justify-content: space-between;
+  }
+}
