@@ -378,6 +378,69 @@ describe('solicitudes de la demo', () => {
     expect(canOpenIncident(rental, TODAY)).toBe(true);
   });
 
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  it('deja la nevera pagada en el Mercat de Sant Antoni, con fotos y las 4 taquillas libres (US-05.03)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: 'Nevera portátil de 24 litros' } },
+      include: { item: true, delivery: { include: { pickupPoint: true } } },
+    });
+    expect(rental).toMatchObject({
+      status: 'paid',
+      deliveryMode: 'pickup_point',
+      renterId: userIds[1],
+    });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.delivery).toMatchObject({
+      status: 'pending',
+      pickupPoint: { name: 'Mercat de Sant Antoni' },
+    });
+    expect(
+      await prisma.statePhoto.count({
+        where: {
+          reservationId: rental.id,
+          phase: 'delivery',
+          confirmedAt: { not: null },
+        },
+      }),
+    ).toBeGreaterThan(0);
+    // Es el único alquiler en ese punto: nadie más ocupa sus taquillas.
+    expect(
+      await prisma.delivery.count({
+        where: { pickupPointId: rental.delivery!.pickupPointId },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vacía la taquilla de la nevera', async () => {
+    const userIds = await seedWithReservations();
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: {
+        reservation: { item: { title: 'Nevera portátil de 24 litros' } },
+      },
+    });
+    const locker = await prisma.locker.findFirstOrThrow({
+      where: { pickupPointId: delivery.pickupPointId!, number: 1 },
+    });
+    await prisma.lockerUse.create({
+      data: {
+        lockerId: locker.id,
+        deliveryId: delivery.id,
+        leg: 'outbound',
+        assignedAt: TODAY,
+        expiresAt: new Date(TODAY.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: TODAY,
+      },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    expect(
+      await prisma.lockerUse.count({ where: { deliveryId: delivery.id } }),
+    ).toBe(0);
+  });
+
   it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {
     const userIds = await seedWithReservations();
     const rental = await prisma.reservation.findFirstOrThrow({
