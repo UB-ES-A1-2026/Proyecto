@@ -42,7 +42,10 @@ import { quoteRiderFee } from '../../src/services/deliveryFee.js';
 import { DELIVERY_SLOTS } from '../../src/services/deliverySlots.js';
 import { MAX_HOLD_RENTAL_DAYS } from '../../src/services/depositService.js';
 import { canMarkGoodCondition } from '../../src/services/goodConditionService.js';
-import { canOpenIncident } from '../../src/services/incidentService.js';
+import {
+  canOpenIncident,
+  canRenterOpenIncident,
+} from '../../src/services/incidentService.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestAdmin } from '../helpers/users.js';
@@ -52,10 +55,11 @@ import { createTestAdmin } from '../helpers/users.js';
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 31/10/2026
 
 const DEMO_PASSWORD = 'una-contraseña-larga';
-// Los dos alquileres «En curso» del seed: el de la incidencia del propietario (US-09.01) y el que se
-// devuelve en el armario (US-05.08).
+// Los tres alquileres «En curso» del seed: el de la incidencia del propietario (US-09.01), el que se
+// devuelve en el armario (US-05.08) y el de la incidencia del arrendatario (US-09.04).
 const CARPA = 'Carpa plegable 3x3 para fiestas';
 const HAMACA = 'Hamaca de playa plegable';
+const CAFETERA = 'Cafetera italiana para 6 tazas';
 
 async function seedDemo(password = DEMO_PASSWORD) {
   const ownerIds = await upsertUsers(prisma, DEMO_USERS, password, 4);
@@ -380,10 +384,10 @@ describe('solicitudes de la demo', () => {
   it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
     const userIds = await seedWithReservations();
 
-    // Hay dos en curso: la carpa (US-09.01) y la hamaca (US-05.08).
+    // Hay tres en curso: la carpa (US-09.01), la hamaca (US-05.08) y la cafetera (US-09.04).
     expect(
       await prisma.reservation.count({ where: { status: 'in_progress' } }),
-    ).toBe(2);
+    ).toBe(3);
     const rental = await prisma.reservation.findFirstOrThrow({
       where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, delivery: true, payment: true, incident: true },
@@ -537,6 +541,49 @@ describe('solicitudes de la demo', () => {
     expect(
       await prisma.reservation.findUniqueOrThrow({ where: { id: rental.id } }),
     ).toMatchObject({ status: 'in_progress' });
+  });
+
+  it('deja la cafetera en curso, entregada, para que el arrendatario abra una incidencia (US-09.04)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title: CAFETERA } },
+      include: { item: true, delivery: true, incident: true },
+    });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.renterId).toBe(userIds[1]);
+    expect(rental.startDate.getTime()).toBeLessThan(TODAY.getTime());
+    expect(rental.endDate.getTime()).toBeGreaterThan(TODAY.getTime());
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: null,
+    });
+    expect(canRenterOpenIncident(rental)).toBe(true);
+  });
+
+  it('repetir el seed borra la incidencia que abrió el arrendatario en la cafetera', async () => {
+    const userIds = await seedWithReservations();
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title: CAFETERA } },
+    });
+    await prisma.incident.create({
+      data: {
+        reservationId: rental.id,
+        openedById: rental.renterId,
+        type: 'arrived_damaged',
+        description: 'Ha llegado sin la junta.',
+      },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const again = await prisma.reservation.findUniqueOrThrow({
+      where: { id: rental.id },
+      include: { incident: true },
+    });
+    expect(again.status).toBe('in_progress');
+    expect(again.incident).toBeNull();
+    expect(canRenterOpenIncident(again)).toBe(true);
   });
 
   it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {

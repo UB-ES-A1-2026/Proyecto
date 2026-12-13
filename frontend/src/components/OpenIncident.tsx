@@ -1,10 +1,12 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/12/2026
+// Lado del arrendatario (US-09.04, #449): generado con asistencia de IA (Claude) – revisado por
+// Kai Oliveros, 12/12/2026.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
 import {
   INCIDENT_TYPE_LABELS,
-  INCIDENT_TYPES,
+  incidentTypesFor,
   MAX_INCIDENT_DESCRIPTION,
   openIncident,
   type IncidentType,
@@ -14,7 +16,7 @@ import type { Reservation } from '../services/reservationService';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
-// Textos de la historia (#76).
+// Textos de la historia (#76 y #449).
 const TYPE_ERROR = 'Elige el tipo de incidencia.';
 const DESCRIPTION_ERROR = 'El campo "descripción" no es correcto, revísalo.';
 const OPEN_FAILED = 'No se ha podido abrir la incidencia. Inténtalo de nuevo.';
@@ -28,7 +30,9 @@ function parseLocalDate(date: string): Date {
 
 type OpenIncidentProps = {
   reservation: Reservation;
-  // Solo el propietario ve «Abrir incidencia» (US-09.01, #468): las enviadas no la llevan.
+  // «Recibidas»: el propietario, con sus tres tipos (US-09.01, #468). «Enviadas»: el arrendatario,
+  // con «Ha llegado dañado» y «No ha llegado» (US-09.04, #449). En las dos, el botón solo sale con
+  // canOpenIncident, que la API calcula para quien mira.
   role: 'sent' | 'received';
   onOpened: (reservationId: string, incident: OpenedIncident) => void;
   // La API dice que ya no se puede (409, 403, 404): al cerrar la ventana hay que volver a pedir
@@ -36,8 +40,9 @@ type OpenIncidentProps = {
   onOutdated?: () => void;
 };
 
-// «Abrir incidencia» (US-09.01, #468): botón, formulario dentro del detalle de la solicitud y
-// ventana «¿Abrir una incidencia?». Según el wireframe docs/wireframes/US-09.01-abrir-incidencia.
+// «Abrir incidencia» (US-09.01, #468; US-09.04, #449): botón, formulario dentro del detalle de la
+// solicitud y ventana «¿Abrir una incidencia?». Según los wireframes
+// docs/wireframes/US-09.01-abrir-incidencia y docs/wireframes/US-09.04-incidencia-arrendatario.
 export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIncidentProps) {
   const { session, clearSession } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
@@ -63,7 +68,9 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
     wasOpen.current = formOpen;
   }, [formOpen]);
 
-  if (!session || role !== 'received' || !reservation.canOpenIncident) return null;
+  if (!session || !reservation.canOpenIncident) return null;
+
+  const types = incidentTypesFor(role);
 
   function closeForm() {
     setFormOpen(false);
@@ -112,7 +119,7 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
             aria-describedby={typeError ? typeErrorId : undefined}
           >
             <legend>Tipo</legend>
-            {INCIDENT_TYPES.map((option, index) => (
+            {types.map((option, index) => (
               <label key={option.value} className="incident-type">
                 <input
                   ref={index === 0 ? firstTypeRef : undefined}
@@ -173,6 +180,7 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
         <ConfirmDialog
           token={token}
           reservation={reservation}
+          role={role}
           type={type}
           description={description.trim()}
           onClose={(outdated) => {
@@ -199,6 +207,7 @@ export function OpenIncident({ reservation, role, onOpened, onOutdated }: OpenIn
 function ConfirmDialog({
   token,
   reservation,
+  role,
   type,
   description,
   onClose,
@@ -208,6 +217,7 @@ function ConfirmDialog({
 }: {
   token: string;
   reservation: Reservation;
+  role: 'sent' | 'received';
   type: IncidentType;
   description: string;
   onClose: (outdated: boolean) => void;
@@ -257,8 +267,10 @@ function ConfirmDialog({
     >
       <p className="cancel-item">
         <strong>{reservation.item.title}</strong> ·{' '}
-        {reservation.startDate === reservation.endDate ? start : `del ${start} al ${end}`} ·
-        solicitada por {reservation.renter.username}
+        {reservation.startDate === reservation.endDate ? start : `del ${start} al ${end}`} ·{' '}
+        {role === 'received'
+          ? `solicitada por ${reservation.renter.username}`
+          : `propietario: ${reservation.owner.username}`}
       </p>
       <p>
         Tipo: <strong>{INCIDENT_TYPE_LABELS[type]}</strong>
@@ -266,9 +278,11 @@ function ConfirmDialog({
       <p className="incident-summary-description">«{description}»</p>
       <p className="cancel-summary">
         <Icon name="warning" size="1.125rem" />
+        {/* El arrendatario no lee nada de la fianza ni del pago: lo decide el admin (US-11.04). */}
         <span>
-          La plataforma mediará y la fianza de {reservation.renter.username} seguirá retenida hasta
-          que el admin resuelva la incidencia.
+          {role === 'received'
+            ? `La plataforma mediará y la fianza de ${reservation.renter.username} seguirá retenida hasta que el admin resuelva la incidencia.`
+            : `La plataforma mediará: avisaremos a ${reservation.owner.username} y el admin revisará la incidencia.`}
         </span>
       </p>
       {error && (

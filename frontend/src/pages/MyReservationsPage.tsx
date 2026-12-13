@@ -261,7 +261,8 @@ export function MyReservationsPage() {
   }
 
   // Al abrir una incidencia (US-09.01, #468), la solicitud pasa a «Incidencia abierta» sin esperar a
-  // la lista; después se vuelve a pedir para traer el estado real de la fianza.
+  // la lista; después se vuelve a pedir para traer el estado real de la fianza. Vale para las
+  // recibidas (propietario) y para las enviadas (arrendatario, US-09.04, #449).
   function handleIncidentOpened(reservationId: string, opened: OpenedIncident) {
     const incident = {
       id: opened.id,
@@ -269,21 +270,20 @@ export function MyReservationsPage() {
       status: opened.status,
       createdAt: opened.createdAt,
     };
+    const withIncident = (list: Reservation[]) =>
+      list.map((reservation) =>
+        reservation.id === reservationId
+          ? {
+              ...reservation,
+              incident,
+              canOpenIncident: false,
+              canMarkGoodCondition: false,
+            }
+          : reservation,
+      );
     setReservations(
       (current) =>
-        current && {
-          ...current,
-          received: current.received.map((reservation) =>
-            reservation.id === reservationId
-              ? {
-                  ...reservation,
-                  incident,
-                  canOpenIncident: false,
-                  canMarkGoodCondition: false,
-                }
-              : reservation,
-          ),
-        },
+        current && { sent: withIncident(current.sent), received: withIncident(current.received) },
     );
     refreshReservations();
   }
@@ -360,8 +360,9 @@ export function MyReservationsPage() {
   }
 
   // Las acciones de una solicitud, iguales en la tarjeta desplegable y en el detalle de la vista
-  // ancha: aceptar y rechazar en las recibidas, abrir una incidencia (US-09.01) o decir que ha vuelto en buen estado (US-09.05) en las recibidas y cancelar
-  // en las dos (US-04.05).
+  // ancha: aceptar y rechazar en las recibidas, abrir una incidencia en las dos (US-09.01 y
+  // US-09.04), decir que ha vuelto en buen estado (US-09.05) en las recibidas y cancelar en las dos
+  // (US-04.05).
   function renderActions(reservation: Reservation, role: 'sent' | 'received') {
     const other = role === 'sent' ? reservation.owner.username : reservation.renter.username;
     return (

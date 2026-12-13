@@ -136,12 +136,20 @@ describe('«Abrir incidencia» en Recibidas (criterios 1 y 6)', () => {
     expect(screen.queryByRole('button', { name: 'Abrir incidencia' })).toBeNull();
   });
 
-  it('no sale en las enviadas, aunque la API lo dijera, porque solo es del propietario', async () => {
+  // Cambia con la US-09.04 (#449): en «Enviadas» el arrendatario también la puede abrir, pero solo
+  // con canOpenIncident (tests/openIncidentRenter.test.tsx).
+  it('tampoco sale en las enviadas sin canOpenIncident', async () => {
     wideScreen();
     mockApi({
       'GET /usuarios/me/reservas': list(
         [],
-        [reservation({ owner: { id: 'u9', username: 'marta' }, renter: ANA.user })],
+        [
+          reservation({
+            owner: { id: 'u9', username: 'marta' },
+            renter: ANA.user,
+            canOpenIncident: false,
+          }),
+        ],
       ),
     });
 
@@ -436,7 +444,8 @@ describe('Confirmar y abrir (criterios 3 y 6)', () => {
 });
 
 describe('La incidencia abierta en la tarjeta', () => {
-  it('enseña «Incidencia abierta · <tipo>» y la fianza al propietario, pero no al arrendatario', () => {
+  // Cambia con la US-09.04 (#449): el arrendatario también ve «Incidencia abierta», sin la fianza.
+  it('enseña «Incidencia abierta · <tipo>» y la fianza al propietario; al arrendatario, sin la fianza', () => {
     const opened = reservation({
       canOpenIncident: false,
       incident: { id: 'i1', type: 'late_return', status: 'open', createdAt: INCIDENT.createdAt },
@@ -456,7 +465,9 @@ describe('La incidencia abierta en la tarjeta', () => {
         <ReservationCard reservation={opened} role="sent" view="detail" />
       </MemoryRouter>,
     );
-    expect(screen.queryByText(/Incidencia abierta/)).toBeNull();
+    expect(screen.getByText(/Incidencia abierta · Retraso en la devolución/)).not.toHaveTextContent(
+      'Fianza',
+    );
   });
 
   it('una fianza cobrada (alquiler largo) también se enseña como «Retenida»', () => {

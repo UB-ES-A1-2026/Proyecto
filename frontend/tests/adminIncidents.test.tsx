@@ -162,6 +162,24 @@ describe('sección «Incidencias» del panel (US-11.04, #471)', () => {
     expect(screen.getByText('2 abiertas y 1 resuelta')).toBeInTheDocument();
   });
 
+  // US-09.04 (#449): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
+  it('las incidencias del arrendatario se leen con su tipo', async () => {
+    signIn();
+    mockApi({
+      list: [
+        summary({ type: 'arrived_damaged' }),
+        summary({ id: 'i2', item: { id: 'o2', title: 'Tienda de campaña' }, type: 'not_arrived' }),
+      ],
+    });
+
+    renderRoute('/admin/incidencias');
+
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByText('Ha llegado dañado')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('No ha llegado')).toBeInTheDocument();
+  });
+
   it('sin incidencias dice «No hay incidencias.»', async () => {
     signIn();
     mockApi({ list: [] });
