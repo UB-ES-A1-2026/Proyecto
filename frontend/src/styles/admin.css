@@ -933,3 +933,112 @@ a.admin-row-title:hover {
 .admin-incident p.admin-incident-text {
   white-space: pre-wrap;
 }
+
+/* «Alquileres por semana» del resumen (US-11.07, #658): gráfico de barras en SVG y tabla con las
+   mismas cifras. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. */
+.weekly-panel {
+  margin-bottom: var(--space-lg);
+}
+
+.weekly-panel-subtitle {
+  margin: calc(var(--space-sm) * -1) 0 var(--space-md);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.weekly-chart {
+  display: block;
+  overflow: visible;
+}
+
+.weekly-chart-bar {
+  fill: var(--color-primary);
+}
+
+.weekly-chart-axis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.weekly-chart-value,
+.weekly-chart-label {
+  text-anchor: middle;
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-chart-value {
+  font-weight: var(--font-weight-bold);
+  fill: var(--color-text);
+}
+
+.weekly-chart-label {
+  fill: var(--color-text-muted);
+}
+
+.weekly-table {
+  margin-top: var(--space-md);
+}
+
+.weekly-table summary {
+  width: fit-content;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.weekly-table table {
+  width: 100%;
+  margin-top: var(--space-sm);
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.weekly-table th,
+.weekly-table td {
+  padding: var(--space-xs) var(--space-sm);
+  text-align: left;
+  border-bottom: var(--border-width) solid var(--color-divider);
+}
+
+.weekly-table thead th {
+  color: var(--color-text-muted);
+}
+
+.weekly-table tbody th {
+  font-weight: normal;
+}
+
+.weekly-table td,
+.weekly-table thead th:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* En el móvil, más sitio para las ocho fechas: menos margen y letra algo menor. */
+@media (max-width: 480px) {
+  .weekly-panel.admin-panel.card {
+    padding: var(--space-md);
+  }
+
+  .weekly-chart-value,
+  .weekly-chart-label {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .weekly-chart-bar {
+    fill: CanvasText;
+  }
+
+  .weekly-chart-value,
+  .weekly-chart-label {
+    fill: CanvasText;
+  }
+
+  .weekly-chart-axis {
+    stroke: CanvasText;
+  }
+}
