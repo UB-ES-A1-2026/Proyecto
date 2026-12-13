@@ -904,7 +904,7 @@ Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, addre
 - El rider, nunca.
 - Una taquilla caducada o un objeto ya retirado dan `null`.
 
-Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta.
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` en una reserva en curso con el objeto ya devuelto en la taquilla de la vuelta, hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
 
 Errores (`{ error }`, sin `field`):
 

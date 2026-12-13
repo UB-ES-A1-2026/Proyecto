@@ -388,3 +388,39 @@ describe('«He devuelto el objeto» con punto de recogida', () => {
     expect(response.body.reservationStatus).toBe('finished');
   });
 });
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+describe('lockerToCollect en «Recibidas» con la vuelta', () => {
+  async function receivedCard(id: string, token: string) {
+    const response = await request(app)
+      .get('/api/usuarios/me/reservas')
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(200);
+    return (
+      response.body.received as { id: string; lockerToCollect: boolean }[]
+    ).find((reservation) => reservation.id === id);
+  }
+
+  it('es true con el objeto devuelto en la taquilla, hasta que el propietario lo recoge', async () => {
+    const { id, ownerToken, renterToken } = await setUp();
+    expect(await receivedCard(id, ownerToken)).toMatchObject({
+      lockerToCollect: false,
+    });
+
+    await askLocker(id, renterToken);
+    // Solo guardada: aún no hay nada que recoger.
+    expect(await receivedCard(id, ownerToken)).toMatchObject({
+      lockerToCollect: false,
+    });
+
+    await deposit(id, renterToken);
+    expect(await receivedCard(id, ownerToken)).toMatchObject({
+      lockerToCollect: true,
+    });
+
+    await withdraw(id, ownerToken);
+    expect(await receivedCard(id, ownerToken)).toMatchObject({
+      lockerToCollect: false,
+    });
+  });
+});
