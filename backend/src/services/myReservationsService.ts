@@ -16,7 +16,7 @@ import {
   settleDueDeposits,
 } from './depositService.js';
 import { canMarkGoodCondition } from './goodConditionService.js';
-import { canOpenIncident } from './incidentService.js';
+import { canOpenIncident, canRenterOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
 import { choiceRefusal } from './deliveryChoice.js';
@@ -131,7 +131,12 @@ export function toMyReservation(
       ratings.find(({ authorId }) => authorId !== userId),
     ),
     incident,
-    canOpenIncident: viewer === 'owner' && canOpenIncident(reservation, now),
+    // El propietario en «Recibidas» (US-09.01) y el arrendatario en «Enviadas» (US-09.04).
+    canOpenIncident:
+      viewer === 'owner'
+        ? canOpenIncident(reservation, now)
+        : reservation.renter.id === userId &&
+          canRenterOpenIncident(reservation),
     canMarkGoodCondition:
       viewer === 'owner' && canMarkGoodCondition(reservation, now),
     depositStatus: reservation.payment?.depositStatus ?? null,
