@@ -440,23 +440,27 @@ enum LockerLeg {
 // (`expiresAt`); la caducidad se calcula al consultar, sin tareas programadas. El uso acaba al
 // sacar el objeto (`withdrawnAt`) o al soltar la taquilla sin dejar nada (`releasedAt`).
 model LockerUse {
-  id          String    @id @default(uuid()) @db.Uuid
-  lockerId    String    @map("taquilla_id") @db.Uuid
-  deliveryId  String    @map("entrega_id") @db.Uuid
-  leg         LockerLeg @map("tramo")
-  assignedAt  DateTime  @map("asignada_en")
-  expiresAt   DateTime  @map("caduca_en")
-  depositedAt DateTime? @map("depositada_en")
-  withdrawnAt DateTime? @map("retirada_en")
-  releasedAt  DateTime? @map("liberada_en")
+  id            String    @id @default(uuid()) @db.Uuid
+  lockerId      String    @map("taquilla_id") @db.Uuid
+  deliveryId    String    @map("entrega_id") @db.Uuid
+  leg           LockerLeg @map("tramo")
+  assignedAt    DateTime  @map("asignada_en")
+  expiresAt     DateTime  @map("caduca_en")
+  depositedAt   DateTime? @map("depositada_en")
+  withdrawnAt   DateTime? @map("retirada_en")
+  releasedAt    DateTime? @map("liberada_en")
+  // Código para abrir la taquilla (US-05.07, #591): solo su hash bcrypt y hasta cuándo vale (30 min).
+  // Los dos a NULL cuando no hay código o ya se ha usado.
+  codeHash      String?   @map("codigo_hash")
+  codeExpiresAt DateTime? @map("codigo_caduca_en")
   // true mientras el uso no ha acabado y NULL después. Con los dos índices únicos de abajo, una
   // taquilla solo tiene un uso activo, y una entrega solo uno por tramo: en PostgreSQL dos NULL no
   // chocan, así que los usos acabados no cuentan. Hace lo mismo que un índice único parcial, que
   // Prisma no sabe representar.
-  active      Boolean?  @default(true) @map("activa")
+  active        Boolean?  @default(true) @map("activa")
   // Restrict: es historial, como las entregas.
-  locker      Locker    @relation(fields: [lockerId], references: [id], onDelete: Restrict)
-  delivery    Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  locker        Locker    @relation(fields: [lockerId], references: [id], onDelete: Restrict)
+  delivery      Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
 
   @@unique([lockerId, active])
   @@unique([deliveryId, leg, active])
@@ -561,19 +565,19 @@ model Cancellation {
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 // Qué ha pasado: decide el texto y la pantalla a la que lleva la notificación (US-06.03, #71).
 enum NotificationType {
-  request_received  @map("solicitud_recibida") // al propietario
-  request_accepted  @map("solicitud_aceptada") // al arrendatario
-  request_rejected  @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
-  request_cancelled @map("solicitud_cancelada") // a la otra parte
-  delivery_status   @map("estado_entrega") // la entrega cambia de estado
-  rating_received   @map("valoracion_recibida") // a quien valoran
-  incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
-  delivery_no_rider @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
-  delivery_offered  @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
+  request_received    @map("solicitud_recibida") // al propietario
+  request_accepted    @map("solicitud_aceptada") // al arrendatario
+  request_rejected    @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
+  request_cancelled   @map("solicitud_cancelada") // a la otra parte
+  delivery_status     @map("estado_entrega") // la entrega cambia de estado
+  rating_received     @map("valoracion_recibida") // a quien valoran
+  incident_opened     @map("incidencia_abierta") // al arrendatario (US-09.01)
+  delivery_no_rider   @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
+  delivery_offered    @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
   delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
   delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
-  incident_resolved @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
-  deposit_released  @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
+  incident_resolved   @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
+  deposit_released    @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
 
   @@map("tipo_notificacion")
 }
