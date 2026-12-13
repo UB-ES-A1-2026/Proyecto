@@ -23,6 +23,7 @@ const SECTIONS = [
   { id: 'solicitar', title: 'Solicitar un alquiler' },
   { id: 'hora-entrega', title: 'Elegir la hora de entrega por rider' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
+  { id: 'mensajes', title: 'Leer y responder tus mensajes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
   { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
   { id: 'devolver-armario', title: 'Devolver el objeto en el armario' },

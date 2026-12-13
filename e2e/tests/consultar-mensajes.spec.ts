@@ -1,5 +1,6 @@
 // Cabecera US-06.02 Consultar mensajes (issue #70) · tests e2e de la tarea #521
 // Generado con asistencia de IA (Claude) – revisado por Danyal Anwar, 12/12/2026
+// CP-CNV-06 (mejora #716): generado con asistencia de IA – revisado por Max, 13/12/2026
 //
 // Datos: la conversación de demo es «Taladro percutor Bosch» de ana, por la que pregunta bruno.
 // vecino2 no tiene conversaciones. La comparación con la API se hace justo antes de leer la pantalla.
@@ -309,6 +310,79 @@ test.describe('US-06.02 Consultar mensajes', () => {
     await expect(
       page.getByRole('link', { name: 'Volver a Mensajes' }),
     ).toHaveAttribute('href', '/mensajes');
+  });
+
+  // CP-CNV-06 · mejora #716: en pantallas anchas, lista y conversación juntas; en el móvil, como
+  // antes. El campo crece sin barra de scroll hasta unas 6 líneas. No envía nada: no cambia la BD.
+  test('en escritorio ancho la lista y la conversación salen juntas y el campo crece sin barra de scroll', async ({
+    page,
+    request,
+  }) => {
+    const bruno = await apiLogin(request, BRUNO);
+    const list = await getConversations(request, bruno.token);
+    expect(list.length).toBeGreaterThan(0);
+    const demo = list.find(
+      (conversation) =>
+        conversation.otherUser.username === 'ana' && conversation.item.title === ITEM,
+    );
+    expect(demo).toBeDefined();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page, BRUNO);
+    await page.goto('/mensajes');
+    const rows = page.getByRole('list', { name: 'Tus conversaciones' }).locator('a.conversation-row');
+    const pane = page.getByRole('region', { name: 'Conversación elegida' });
+    // Al entrar se abre la primera, marcada en la lista.
+    await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+    await expect(
+      pane.getByRole('log', { name: `Mensajes con ${list[0].otherUser.username}` }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Volver a Mensajes' })).toHaveCount(0);
+
+    // La lista queda a la izquierda de la conversación, en la misma pantalla.
+    const listBox = await page.getByRole('list', { name: 'Tus conversaciones' }).boundingBox();
+    const paneBox = await pane.boundingBox();
+    expect(listBox!.x + listBox!.width).toBeLessThanOrEqual(paneBox!.x);
+
+    await page.locator(`a.conversation-row[href="/mensajes/${demo!.id}"]`).click();
+    await expect(page).toHaveURL(`/mensajes/${demo!.id}`);
+    await expect(pane.getByRole('log', { name: 'Mensajes con ana' })).toBeVisible();
+    await expect(page.locator(`a.conversation-row[href="/mensajes/${demo!.id}"]`)).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(page.getByRole('heading', { level: 1, name: 'Mensajes' })).toBeVisible();
+
+    // El campo: sin barra con pocas líneas; pasado el tope de unas 6, con ella.
+    const input = pane.getByRole('textbox', { name: 'Mensaje' });
+    const metrics = () =>
+      input.evaluate((element) => ({
+        overflowY: getComputedStyle(element).overflowY,
+        fits: element.scrollHeight <= element.clientHeight,
+        height: element.getBoundingClientRect().height,
+      }));
+    await input.fill('Una');
+    const oneLine = await metrics();
+    expect(oneLine).toMatchObject({ overflowY: 'hidden', fits: true });
+    await input.fill('Una\nDos\nTres\nCuatro');
+    const fourLines = await metrics();
+    expect(fourLines).toMatchObject({ overflowY: 'hidden', fits: true });
+    expect(fourLines.height).toBeGreaterThan(oneLine.height);
+    await input.fill('1\n2\n3\n4\n5\n6\n7\n8\n9\n10');
+    const tooLong = await metrics();
+    expect(tooLong.overflowY).toBe('auto');
+    expect(tooLong.fits).toBe(false);
+    await input.fill('');
+
+    // En el móvil (390 px), como antes: solo la lista, sin scroll horizontal.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/mensajes');
+    await expect(rows.first()).toBeVisible();
+    await expect(pane).toHaveCount(0);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 
   test.describe('cambia la BD', () => {
