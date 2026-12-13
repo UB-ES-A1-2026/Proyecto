@@ -1,5 +1,6 @@
 /* La campana de la cabecera y su lista (US-06.03, #481). Generado con asistencia de IA (Claude) –
-   pendiente de revisión. */
+   pendiente de revisión.
+   Mejora #717: lista compacta. Generado con asistencia de IA – revisado por Max, 13/12/2026 */
 .notifications {
   position: relative;
 }
@@ -45,11 +46,12 @@
 
 .notifications-panel h2 {
   margin: 0 0 var(--space-sm);
-  font-size: 1.125rem;
+  font-size: 1rem;
 }
 
 .notifications-panel p {
   margin: 0 0 var(--space-sm);
+  font-size: var(--font-size-small);
 }
 
 /* La lista es blanca: el foco, del color de las zonas claras y no del de la cabecera. */
@@ -59,9 +61,17 @@
 }
 
 .notifications-panel h3 {
-  margin: 0 0 var(--space-sm);
-  font-size: var(--font-size-small);
+  margin: var(--space-md) 0 var(--space-sm);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.06em;
   color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.notifications-panel h2 + h3,
+.notifications-error + h3 {
+  margin-top: 0;
 }
 
 .notifications-error {
@@ -71,51 +81,101 @@
 .notification-list {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-md);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.notification-list + h3 {
-  padding-top: var(--space-md);
-  margin-top: var(--space-lg);
-  border-top: var(--border-width) solid var(--color-divider);
-}
-
-/* Cada una en su caja, sin relleno de color: se distinguen por el borde y el espacio. */
+/* Mejora #717: una fila compacta por aviso. Marca | título y texto | hora (en el móvil, debajo). */
 .notification {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: 0.75rem var(--space-md);
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.125rem 0.625rem;
+  align-items: start;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
   color: var(--color-text-muted);
   text-decoration: none;
-  overflow-wrap: anywhere;
   border: var(--border-width) solid var(--color-divider);
   border-radius: var(--radius);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .notification:hover {
-  color: var(--color-text);
   text-decoration: none;
   background-color: var(--color-surface);
 }
 
-.notification-time {
+.notification-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-primary);
+  background-color: var(--color-surface);
+  border-radius: 50%;
+}
+
+.notification-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.notification-title {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
   font-size: var(--font-size-small);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.notification-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  background-color: var(--color-primary);
+  border-radius: 50%;
+}
+
+/* El texto de la API, dos líneas como mucho. */
+.notification-message {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.notification-time {
+  padding-top: 0.125rem;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
+/* Las sin leer: fondo, barra gruesa a la izquierda y el punto del título (no solo el color). */
 .notification.is-unread {
+  padding-left: calc(0.75rem - 3px);
   color: var(--color-text);
-  border-color: var(--color-border-soft);
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
   border-left: 4px solid var(--color-primary);
 }
 
-.notification.is-unread .notification-message {
-  font-weight: var(--font-weight-medium);
+.notification.is-unread .notification-mark {
+  background-color: var(--color-background);
+}
+
+.notification.is-unread:hover {
+  border-color: var(--color-border-soft);
+  border-left-color: var(--color-primary);
 }
 
 @media (min-width: 761px) {
@@ -138,5 +198,15 @@
     left: var(--space-sm);
     width: auto;
     max-height: calc(100dvh - var(--header-height) - var(--bottom-bar-height) - var(--space-lg));
+  }
+
+  /* En el móvil, la hora va debajo del texto. */
+  .notification {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+
+  .notification-time {
+    grid-column: 2;
+    padding-top: 0;
   }
 }

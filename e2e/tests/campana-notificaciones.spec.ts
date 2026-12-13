@@ -1,4 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
+// Mejora #717: cada aviso empieza por el título de su tipo.
+// Generado con asistencia de IA – revisado por Max, 13/12/2026
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -352,7 +354,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(2));
     const panel = await openBell(page);
     await panel
-      .getByRole('link', { name: /^Han aceptado tu solicitud de/ })
+      .getByRole('link', { name: /^Solicitud aceptada Han aceptado tu solicitud de/ })
       .first()
       .click();
 
@@ -426,7 +428,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(1), { timeout: 15_000 });
     const panel = await openBell(page);
     await expect(section(panel, 'Nuevas').getByRole('listitem')).toHaveText(
-      new RegExp(`^Han aceptado tu solicitud de ${PADDLE}`),
+      new RegExp(`^Solicitud aceptada Han aceptado tu solicitud de ${PADDLE}`),
     );
   });
 
@@ -444,7 +446,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(1));
     const panel = await openBell(page);
     await expect(section(panel, 'Nuevas').getByRole('listitem')).toHaveText(
-      new RegExp(`^Han rechazado tu solicitud de ${PADDLE}`),
+      new RegExp(`^Solicitud rechazada Han rechazado tu solicitud de ${PADDLE}`),
     );
   });
 
@@ -500,7 +502,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
       await expect(bell(page)).toHaveAccessibleName(unreadName(2), { timeout: 15_000 });
       const panel = await openBell(page);
       await expect(section(panel, 'Nuevas').getByRole('listitem').first()).toHaveText(
-        new RegExp(`^${owner.username} ha cancelado la solicitud de ${title}`),
+        new RegExp(`^Solicitud cancelada ${owner.username} ha cancelado la solicitud de ${title}`),
       );
       await panel.getByRole('link', { name: /ha cancelado la solicitud/ }).click();
       await expect(page).toHaveURL(
@@ -532,7 +534,7 @@ test.describe('US-06.03 Ver mis notificaciones en la campana', () => {
     await expect(bell(page)).toHaveAccessibleName(unreadName(1), { timeout: 15_000 });
     const panel = await openBell(page);
     await expect(section(panel, 'Nuevas').getByRole('listitem')).toHaveText(
-      new RegExp(`^Se ha retirado ${title} y tu solicitud se ha cancelado\\.`),
+      new RegExp(`^Solicitud cancelada Se ha retirado ${title} y tu solicitud se ha cancelado\\.`),
     );
   });
 
