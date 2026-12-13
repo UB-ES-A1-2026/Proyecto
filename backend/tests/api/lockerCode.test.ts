@@ -385,6 +385,24 @@ describe('límite de intentos del armario', () => {
     expect((await open(other.point.id, code)).status).toBe(200);
   });
 
+  // Con `trust proxy` a 1 (src/app.ts), la IP es la que añade el proxy de Render al final de
+  // X-Forwarded-For: cada cliente tiene su contador y no puede cambiarlo enviando la cabecera.
+  it('detrás del proxy, cada IP tiene su contador y no se puede falsear con X-Forwarded-For', async () => {
+    const { id, point, renterToken } = await setUp();
+    const { code } = (await askCode(id, renterToken)).body;
+
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await open(point.id, 'AAAA-AAAA', '203.0.113.1');
+    }
+
+    expect((await open(point.id, 'AAAA-AAAA', '203.0.113.1')).status).toBe(429);
+    // El cliente pone otra IP delante, pero Render añade la real al final.
+    expect(
+      (await open(point.id, code, '198.51.100.7, 203.0.113.1')).status,
+    ).toBe(429);
+    expect((await open(point.id, code, '203.0.113.2')).status).toBe(200);
+  });
+
   it('un acierto no borra los fallos anteriores', async () => {
     const { id, point, renterToken } = await setUp();
     const { code } = (await askCode(id, renterToken)).body;
