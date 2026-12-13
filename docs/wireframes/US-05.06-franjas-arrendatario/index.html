@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-05.06 Elegir la hora de entrega solo entre las franjas del propietario · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-05.06 Elegir la hora de entrega solo entre las franjas del propietario</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>ver solo las horas de entrega que acepta el propietario</strong>,
+        para <strong>no pedir una entrega que no va a poder hacer</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #587 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">
+        Cambia solo el campo «Hora de entrega» del paso «Entrega» (US-05.01) cuando se elige «Entrega por rider», y el error
+        de «Confirmar y pagar» si la hora ya no vale. El resto del paso y de la página queda como en US-05.01. Las franjas
+        las elige el propietario en US-02.05 (#54). En los ejemplos, el propietario solo entrega de 17:00 a 21:00.
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: ficha con las fechas elegidas <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas">
+              <div>
+                <div class="wf-imagen"></div>
+                <h3 class="wf-h1">Taladro percutor Bosch</h3>
+                <p class="wf-ayuda">Gràcia</p>
+                <h4>Formas de entrega <span class="wf-marca">1</span></h4>
+                <div class="wf-chips"><span class="wf-chip">Recoger en casa del propietario</span><span class="wf-chip">Entrega por rider: de 17:00 a 21:00</span></div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>6,00 €</strong> / día <span class="wf-chip">Disponible</span></p>
+                <h4>Elige las fechas</h4>
+                <div class="wf-campo"><label>Fecha de inicio</label><div class="wf-input">18/12/2026</div></div>
+                <div class="wf-campo"><label>Fecha de fin</label><div class="wf-input">20/12/2026</div></div>
+                <div class="wf-caja">Calendario (US-04.01 y US-04.07)</div>
+                <p class="wf-texto">3 días × 6,00 € = <strong>18,00 €</strong></p>
+                <span class="wf-boton wf-ancho">Solicitar alquiler</span><span class="wf-marca">2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Las franjas del propietario ya se ven en la ficha (US-02.05). Esta historia no cambia la ficha.</li>
+        <li>Como en US-05.01: con las fechas libres, «Solicitar alquiler» abre el paso «Entrega» en el mismo panel.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Solicitar alquiler», elige «Entrega por rider» y abre «Hora de entrega»</p>
+
+    <section class="wf-pantalla" data-captura="2-franjas-del-propietario">
+      <h2><span class="wf-paso">2</span>«Hora de entrega» solo con las franjas del propietario <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas">
+              <div class="wf-caja">Fotos, descripción, formas de entrega y propietario (US-03.03)</div>
+              <div class="wf-tarjeta">
+                <h3 class="wf-h1">Entrega</h3>
+                <p class="wf-texto">Taladro percutor Bosch · Del 18/12/2026 al 20/12/2026</p>
+                <div class="wf-campo"><div class="wf-input">○ Recoger en casa del propietario</div></div>
+                <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+                <div class="wf-campo">
+                  <label>Hora de entrega (18/12/2026) <span class="wf-marca">1</span></label>
+                  <div class="wf-input">Elige una hora <span>▴</span></div>
+                  <div class="wf-tarjeta">
+                    <p class="wf-texto">Elige una hora</p>
+                    <p class="wf-texto">17:00 – 19:00</p>
+                    <p class="wf-texto">19:00 – 21:00</p>
+                  </div>
+                  <p class="wf-ayuda">Sin «Lo antes posible»: el alquiler no empieza hoy. <span class="wf-marca">2</span></p>
+                </div>
+                <div class="wf-caja">Dirección y barrio de entrega (US-05.01, sin cambios)</div>
+                <p class="wf-texto"></p>
+                <div class="wf-fila">
+                  <span class="wf-boton wf-secundario">Volver</span>
+                  <span class="wf-boton">Continuar</span><span class="wf-marca">3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Entrega</h3>
+            <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+            <div class="wf-campo">
+              <label>Hora de entrega (18/12/2026)</label>
+              <div class="wf-input">Elige una hora <span>▴</span></div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto">Elige una hora</p>
+                <p class="wf-texto">17:00 – 19:00</p>
+                <p class="wf-texto">19:00 – 21:00</p>
+              </div>
+            </div>
+            <div class="wf-caja">Dirección y barrio de entrega</div>
+            <p class="wf-texto"></p>
+            <div class="wf-fila">
+              <span class="wf-boton wf-secundario">Volver</span>
+              <span class="wf-boton">Continuar</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 1: solo salen las franjas que acepta el propietario. Son las de <code>slots</code> en <code>GET /api/objetos/:id/entrega?startDate=…</code>, que la API ya filtra con sus franjas (y, si el alquiler empieza hoy, sin las que ya han empezado). Mismo desplegable y mismo formato que en US-05.01.</li>
+        <li>Criterio 2: «Lo antes posible» solo sale si la API dice <code>asap: true</code> (el alquiler empieza hoy y la franja en curso es una de las del propietario). Aquí empieza el 18 y no sale.</li>
+        <li>Sigue como en US-05.01: si falta la hora, «Elige una hora de entrega.» debajo del campo.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Otro caso: el alquiler empieza hoy (12/12) y son las 17:30</p>
+
+    <section class="wf-pantalla" data-captura="3-empieza-hoy">
+      <h2><span class="wf-paso">3</span>Empieza hoy: «Lo antes posible» y las franjas que quedan <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas">
+              <div class="wf-caja">Fotos, descripción, formas de entrega y propietario (US-03.03)</div>
+              <div class="wf-tarjeta">
+                <h3 class="wf-h1">Entrega</h3>
+                <p class="wf-texto">Taladro percutor Bosch · Del 12/12/2026 al 13/12/2026</p>
+                <div class="wf-campo"><div class="wf-input">○ Recoger en casa del propietario</div></div>
+                <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+                <div class="wf-campo">
+                  <label>Hora de entrega (12/12/2026)</label>
+                  <div class="wf-input">Elige una hora <span>▴</span></div>
+                  <div class="wf-tarjeta">
+                    <p class="wf-texto">Elige una hora</p>
+                    <p class="wf-texto">Lo antes posible <span class="wf-marca">1</span></p>
+                    <p class="wf-texto">19:00 – 21:00 <span class="wf-marca">2</span></p>
+                  </div>
+                </div>
+                <div class="wf-caja">Dirección y barrio de entrega (US-05.01, sin cambios)</div>
+                <p class="wf-texto"></p>
+                <div class="wf-fila">
+                  <span class="wf-boton wf-secundario">Volver</span>
+                  <span class="wf-boton">Continuar</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La franja en curso (17:00 – 19:00) es del propietario: la API devuelve <code>asap: true</code> y sale «Lo antes posible». Si el propietario solo aceptara 19:00 – 21:00, no saldría.</li>
+        <li>17:00 – 19:00 ya ha empezado y no sale como franja, como en US-05.01.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Otro caso: empieza hoy y son las 21:15, o el propietario solo entrega de 09:00 a 11:00 y ya es mediodía</p>
+
+    <section class="wf-pantalla" data-captura="4-sin-franjas">
+      <h2><span class="wf-paso">4</span>Aviso: no queda ninguna franja ese día <code>/objetos/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas">
+              <div class="wf-caja">Fotos, descripción, formas de entrega y propietario (US-03.03)</div>
+              <div class="wf-tarjeta">
+                <h3 class="wf-h1">Entrega</h3>
+                <p class="wf-texto">Taladro percutor Bosch · Del 12/12/2026 al 13/12/2026</p>
+                <div class="wf-campo"><div class="wf-input">○ Recoger en casa del propietario</div></div>
+                <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+                <p class="wf-aviso">⚠ El propietario no entrega por rider a ninguna hora que quede libre ese día. Elige otra forma de entrega o cambia las fechas. <span class="wf-marca">1</span></p>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto">Importe del alquiler (2 días): 12,00 € <span class="wf-marca">2</span></p>
+                </div>
+                <p class="wf-texto"></p>
+                <div class="wf-fila">
+                  <span class="wf-boton wf-secundario">Volver</span>
+                  <span class="wf-boton wf-desactivado">Continuar</span><span class="wf-marca">3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Entrega</h3>
+            <p class="wf-texto">Taladro percutor Bosch · Del 12/12/2026 al 13/12/2026</p>
+            <div class="wf-campo"><div class="wf-input">○ Recoger en casa del propietario</div></div>
+            <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+            <p class="wf-aviso">⚠ El propietario no entrega por rider a ninguna hora que quede libre ese día. Elige otra forma de entrega o cambia las fechas.</p>
+            <div class="wf-tarjeta"><p class="wf-texto">Importe del alquiler (2 días): 12,00 €</p></div>
+            <p class="wf-texto"></p>
+            <div class="wf-fila">
+              <span class="wf-boton wf-secundario">Volver</span>
+              <span class="wf-boton wf-desactivado">Continuar</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 3: sale al elegir «Entrega por rider» cuando la API no devuelve ninguna franja (<code>slots: []</code>) ni «Lo antes posible» (<code>asap: false</code>). En lugar de la hora, la dirección y el barrio, que no sirven de nada, sale solo el aviso.</li>
+        <li>Sin la tarifa del rider ni el total: no hay entrega por rider que pagar.</li>
+        <li>«Continuar» queda desactivado mientras «Entrega por rider» esté elegida. Elegir otro modo quita el aviso; «Volver» vuelve a las fechas, como en US-05.01, para elegir otro día.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Otro caso: elige 17:00 – 19:00, pulsa «Continuar» y, antes de pagar, el propietario quita esa franja</p>
+
+    <section class="wf-pantalla" data-captura="5-error-api">
+      <h2><span class="wf-paso">5</span>Error de la API al confirmar <code>/objetos/:id/solicitar</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…/solicitar?inicio=2026-12-18&amp;fin=2026-12-20">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda"><span class="wf-enlace">← Volver a Taladro percutor Bosch</span></p>
+            <h3 class="wf-h1">Confirmar y pagar</h3>
+            <div class="wf-columnas">
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Pago</strong></p>
+                <div class="wf-caja">Formulario de Stripe y tarjetas de prueba (US-07.01)</div>
+                <p class="wf-error">Esa hora de entrega no está disponible. <span class="wf-enlace">Cambiar la entrega</span> <span class="wf-marca">1</span></p>
+                <span class="wf-boton wf-ancho">Confirmar y enviar solicitud</span>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Tu solicitud</strong></p>
+                <p class="wf-ayuda">Desde: viernes, 18 de diciembre de 2026<br />Hasta: domingo, 20 de diciembre de 2026 · <span class="wf-enlace">Cambiar</span></p>
+                <p class="wf-ayuda">Entrega: Entrega por rider · 17:00 – 19:00<br />A: Carrer de Sants, 140, 1.º 1.ª (Sants)</p>
+                <h3 class="wf-h1">Total: 23,00 €</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 4: <code>POST /api/reservas</code> responde <code>400</code> con «Esa hora de entrega no está disponible.» y <code>field: "slot"</code>. Sale encima del botón con el enlace «Cambiar la entrega», como los demás errores de la entrega en US-05.01. No se cobra nada.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Cambiar la entrega»</p>
+
+    <section class="wf-pantalla" data-captura="6-elegir-otra-hora">
+      <h2><span class="wf-paso">6</span>Vuelve al paso «Entrega» con el error en la hora <code>/objetos/:id?inicio=…&amp;fin=…</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…?inicio=2026-12-18&amp;fin=2026-12-20">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas">
+              <div class="wf-caja">Fotos, descripción, formas de entrega y propietario (US-03.03)</div>
+              <div class="wf-tarjeta">
+                <h3 class="wf-h1">Entrega <span class="wf-marca">1</span></h3>
+                <p class="wf-texto">Taladro percutor Bosch · Del 18/12/2026 al 20/12/2026</p>
+                <div class="wf-campo"><div class="wf-input">○ Recoger en casa del propietario</div></div>
+                <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+                <div class="wf-campo">
+                  <label>Hora de entrega (18/12/2026)</label>
+                  <div class="wf-input wf-con-error">Elige una hora <span>▾</span></div>
+                  <p class="wf-error">Esa hora de entrega no está disponible. <span class="wf-marca">2</span></p>
+                </div>
+                <div class="wf-campo"><label>Dirección de entrega</label><div class="wf-input">Carrer de Sants, 140, 1.º 1.ª</div></div>
+                <div class="wf-campo"><label>Barrio de entrega</label><div class="wf-input">Sants <span>▾</span></div></div>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto">Importe del alquiler (3 días): 18,00 €</p>
+                  <p class="wf-texto">Entrega por rider: 5,00 €</p>
+                  <p class="wf-texto"><strong>Total: 23,00 €</strong></p>
+                </div>
+                <p class="wf-texto"></p>
+                <div class="wf-fila">
+                  <span class="wf-boton wf-secundario">Volver</span>
+                  <span class="wf-boton">Continuar</span><span class="wf-marca">3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Entrega</h3>
+            <div class="wf-campo"><div class="wf-input"><strong>● Entrega por rider</strong></div></div>
+            <div class="wf-campo">
+              <label>Hora de entrega (18/12/2026)</label>
+              <div class="wf-input wf-con-error">Elige una hora <span>▾</span></div>
+              <p class="wf-error">Esa hora de entrega no está disponible.</p>
+            </div>
+            <div class="wf-campo"><label>Dirección de entrega</label><div class="wf-input">Carrer de Sants, 140, 1.º 1.ª</div></div>
+            <div class="wf-campo"><label>Barrio de entrega</label><div class="wf-input">Sants <span>▾</span></div></div>
+            <div class="wf-fila">
+              <span class="wf-boton wf-secundario">Volver</span>
+              <span class="wf-boton">Continuar</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>«Cambiar la entrega» vuelve a la ficha con las fechas y abre directamente el paso «Entrega», con lo que se había elegido. El paso vuelve a pedir las franjas, así que ya no sale la que ha quitado el propietario.</li>
+        <li>El error de la API va debajo del campo de su <code>field</code> (aquí, <code>slot</code>), la hora vuelve a «Elige una hora» y el foco va al campo. Igual con los otros errores de la entrega (dirección, barrio, punto de recogida). Al elegir otra hora, el error desaparece.</li>
+        <li>Con otra hora, «Continuar» vuelve a «Confirmar y pagar».</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Elige 19:00 – 21:00 y pulsa «Continuar»</p>
+
+    <section class="wf-pantalla" data-captura="7-destino-confirmar">
+      <h2><span class="wf-paso">7</span>Destino: «Confirmar y pagar» con la franja elegida <code>/objetos/:id/solicitar</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/3f2a…/solicitar?inicio=2026-12-18&amp;fin=2026-12-20">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda"><span class="wf-enlace">← Volver a Taladro percutor Bosch</span></p>
+            <h3 class="wf-h1">Confirmar y pagar</h3>
+            <div class="wf-columnas">
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Pago</strong></p>
+                <div class="wf-caja">Formulario de Stripe y tarjetas de prueba (US-07.01)</div>
+                <p class="wf-texto"></p>
+                <span class="wf-boton wf-ancho">Confirmar y enviar solicitud</span><span class="wf-marca">2</span>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Tu solicitud</strong></p>
+                <p class="wf-ayuda">Desde: viernes, 18 de diciembre de 2026<br />Hasta: domingo, 20 de diciembre de 2026 · <span class="wf-enlace">Cambiar</span></p>
+                <p class="wf-ayuda">Entrega: Entrega por rider · 19:00 – 21:00 <span class="wf-marca">1</span><br />A: Carrer de Sants, 140, 1.º 1.ª (Sants)</p>
+                <h3 class="wf-h1">Total: 23,00 €</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Al terminar: sigue a «Confirmar y pagar» como hasta ahora, con la franja elegida.</li>
+        <li>Al enviar, va a «Mis solicitudes», como en US-05.01 (pantalla 9).</li>
+      </ol>
+    </section>
+  </body>
+</html>
