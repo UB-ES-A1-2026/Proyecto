@@ -4,7 +4,7 @@ import { AppError } from '../errors/appError.js';
 import { findItemDeliveryInfo } from '../repositories/itemDeliveryRepository.js';
 import { listPickupPoints } from '../repositories/pickupPointRepository.js';
 import { quoteRiderFee, type RiderQuote } from './deliveryFee.js';
-import { availableSlots } from './deliverySlots.js';
+import { availableSlots, isAsapAvailable } from './deliverySlots.js';
 import { selectableModes } from './itemDelivery.js';
 import { invalidFieldMessage } from './itemService.js';
 import { todayInSpain } from './reservationService.js';
@@ -28,6 +28,9 @@ export interface DeliveryOptions {
     distanceKm: number | null;
   }[];
   slots: string[];
+  // «Lo antes posible» se puede elegir (US-05.06, #621): empieza hoy y la franja en curso es del
+  // propietario.
+  asap: boolean;
 }
 
 // Solo los objetos publicados ofrecen entrega; para los demás, como si no existieran.
@@ -83,11 +86,14 @@ export async function getDeliveryOptions(
     ? await nearbyPickupPoints(item.neighborhood)
     : [];
 
+  const startsToday = startDate === todayInSpain(now);
   return {
     modes: selectableModes(item),
     pickupPoints,
-    // Sin fecha de inicio no se filtra nada.
-    slots: availableSlots(startDate === todayInSpain(now), now),
+    // Solo las del propietario (US-05.06) y, si empieza hoy, sin las ya empezadas. Sin fecha de
+    // inicio no se quita ninguna por la hora.
+    slots: availableSlots(startsToday, now, item.riderSlots),
+    asap: isAsapAvailable(startsToday, item.riderSlots, now),
   };
 }
 

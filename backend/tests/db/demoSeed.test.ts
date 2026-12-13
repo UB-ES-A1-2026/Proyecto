@@ -39,6 +39,7 @@ import {
 import { prisma } from '../../src/repositories/prisma.js';
 import { notifyOwnersWithoutRider } from '../../src/services/noRiderService.js';
 import { quoteRiderFee } from '../../src/services/deliveryFee.js';
+import { DELIVERY_SLOTS } from '../../src/services/deliverySlots.js';
 import { MAX_HOLD_RENTAL_DAYS } from '../../src/services/depositService.js';
 import { canMarkGoodCondition } from '../../src/services/goodConditionService.js';
 import { canOpenIncident } from '../../src/services/incidentService.js';
@@ -152,6 +153,35 @@ describe('seed de la demo', () => {
   });
 
   // Bios de ejemplo para el perfil público (US-01.4, #300) – revisado por Alex Matos, 11/11/2026
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  it('el altavoz solo acepta rider por la tarde y los demás, las seis franjas; repetir el seed lo deja así (US-05.06)', async () => {
+    await seedDemo();
+    const speaker = await prisma.item.findFirstOrThrow({
+      where: { title: 'Altavoz Bluetooth JBL' },
+    });
+    expect(speaker.riderDelivery).toBe(true);
+    expect(speaker.riderSlots).toEqual(['17:00-19:00', '19:00-21:00']);
+    const others = await prisma.item.findMany({
+      where: { title: { not: 'Altavoz Bluetooth JBL' } },
+      select: { riderSlots: true },
+    });
+    expect(others.length).toBeGreaterThan(0);
+    for (const { riderSlots } of others) {
+      expect(riderSlots).toEqual([...DELIVERY_SLOTS]);
+    }
+
+    await prisma.item.update({
+      where: { id: speaker.id },
+      data: { riderSlots: ['09:00-11:00'] },
+    });
+    await seedDemo();
+
+    expect(
+      (await prisma.item.findUniqueOrThrow({ where: { id: speaker.id } }))
+        .riderSlots,
+    ).toEqual(['17:00-19:00', '19:00-21:00']);
+  });
+
   it('las 3 cuentas de la demo llevan una bio corta que cabe en el perfil', async () => {
     await seedDemo();
 

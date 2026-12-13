@@ -27,6 +27,8 @@ export interface DemoItem {
   homeDelivery: boolean;
   riderDelivery: boolean;
   pickupPointDelivery: boolean;
+  // Franjas en que el propietario acepta entregas por rider (US-02.05). Sin ellas, las seis.
+  riderSlots?: readonly string[];
   status: 'published' | 'paused' | 'withdrawn';
 }
 
@@ -104,6 +106,10 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     homeDelivery: false,
     riderDelivery: true,
     pickupPointDelivery: true,
+    // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+    // Para la demo de US-05.06 (#621): bruno solo entrega por rider por la tarde, así que al
+    // solicitarlo «Hora de entrega» solo enseña estas dos.
+    riderSlots: ['17:00-19:00', '19:00-21:00'],
     status: 'published',
   },
   {
