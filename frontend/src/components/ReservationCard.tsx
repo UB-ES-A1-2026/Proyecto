@@ -86,6 +86,18 @@ function ReservationFact({ icon, children }: { icon: IconName; children: ReactNo
   );
 }
 
+// Cancelada cuando ya estaba pagada (US-05.03, #641): solo entonces pudo quedar algo en el armario.
+// La lista no lo dice directamente; lo dice la cancelación de US-04.05: al cancelar una pagada hay
+// penalización o devolución (el alquiler nunca es 0), y una pendiente o una aceptada sin pago se
+// cancelan con las dos a 0. Las canceladas solas (objeto retirado, otra entrega sin elegir) no
+// llevan `cancellation` o no son del punto de recogida. Generado con asistencia de IA (Claude) –
+// pendiente de revisar por Kai.
+function cancelledAfterPaying(reservation: Reservation): boolean {
+  const { status, cancellation, cancellationReason } = reservation;
+  if (status !== 'cancelled' || !cancellation || cancellationReason) return false;
+  return Number(cancellation.penaltyAmount) > 0 || Number(cancellation.refundAmount) > 0;
+}
+
 // Desglose del importe (decisión de Marc, 12/11, US-05.01): alquiler, entrega si la hay, y total.
 // totalPrice es solo el alquiler; la tarifa del rider llega en delivery.fee.
 function deliveryFee(reservation: Reservation): number {
@@ -293,14 +305,14 @@ export function ReservationCard({
           : null;
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
   // Con la reserva cancelada, el propietario puede tener aún el objeto en el armario del punto de
-  // recogida y tiene que entrar a recogerlo (US-05.03, #641). La lista no sabe si hay algo dentro: si
-  // no, «Ver entrega» solo dice que se ha cancelado. Generado con asistencia de IA (Claude) –
-  // pendiente de revisar por Kai.
+  // recogida y tiene que entrar a recogerlo (US-05.03, #641). Solo si se canceló ya pagada: antes de
+  // pagar no se puede dejar nada. La lista no sabe si hay algo dentro: si no, «Ver entrega» solo dice
+  // que se ha cancelado. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
   const canTrack =
     TRACKABLE_STATUSES.includes(reservation.status) ||
     (role === 'received' &&
-      reservation.status === 'cancelled' &&
-      reservation.delivery?.mode === 'pickup_point');
+      reservation.delivery?.mode === 'pickup_point' &&
+      cancelledAfterPaying(reservation));
 
   return (
     <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>

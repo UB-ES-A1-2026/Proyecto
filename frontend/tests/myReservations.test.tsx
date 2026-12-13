@@ -506,41 +506,69 @@ describe('«Ver entrega» en canceladas con punto de recogida (US-05.03, #641)',
     ownerAddress: null,
   });
 
-  it('solo en «Recibidas» y solo con punto de recogida, para poder recoger el objeto', async () => {
+  // Lo que manda la API al cancelar (US-04.05): penalización y devolución. Una pagada siempre tiene
+  // alguna de las dos; una pendiente o aceptada sin pago, las dos a 0.
+  const cancellation = (penaltyAmount: string, refundAmount: string) => ({
+    by: { id: 'u2', username: 'bruno' },
+    at: '2026-12-13T09:00:00.000Z',
+    penaltyPercent: penaltyAmount === '0.00' ? 0 : 35,
+    penaltyAmount,
+    refundAmount,
+  });
+  const cancelled = (id: string, title: string, overrides: Partial<Reservation> = {}) =>
+    reservation({
+      id,
+      item: { id: `item-${id}`, title },
+      status: 'cancelled',
+      delivery: delivery('pickup_point'),
+      cancellation: cancellation('7.00', '13.00'),
+      ...overrides,
+    });
+
+  it('solo en «Recibidas», con punto de recogida y si se canceló ya pagada', async () => {
     const user = userEvent.setup();
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     mockReservations({
-      sent: [
-        reservation({
-          id: 'sent-pickup',
-          item: { id: 'i1', title: 'Escalera plegable' },
-          status: 'cancelled',
-          delivery: delivery('pickup_point'),
-        }),
-      ],
+      sent: [cancelled('sent-pickup', 'Escalera plegable')],
       received: [
-        reservation({
-          id: 'received-pickup',
-          item: { id: 'i2', title: 'Bicicleta de montaña talla M' },
-          status: 'cancelled',
-          delivery: delivery('pickup_point'),
+        cancelled('paid', 'Bicicleta de montaña talla M'),
+        // Pagada y sin devolución: el arrendatario pierde todo el alquiler.
+        cancelled('paid-full-penalty', 'Tienda de campaña', {
+          cancellation: cancellation('20.00', '0.00'),
         }),
-        reservation({
-          id: 'received-home',
-          item: { id: 'i3', title: 'Proyector' },
-          status: 'cancelled',
-          delivery: delivery('home'),
+        // Pagada y sin penalización: con 8 días o más, o cancelada por el propietario.
+        cancelled('paid-no-penalty', 'Taladro percutor', {
+          cancellation: cancellation('0.00', '20.00'),
         }),
+        // Nunca se pagó: pendiente o aceptada antigua.
+        cancelled('never-paid', 'Proyector', { cancellation: cancellation('0.00', '0.00') }),
+        cancelled('withdrawn', 'Patinete', {
+          cancellation: null,
+          cancellationReason: 'item_withdrawn',
+        }),
+        cancelled('home', 'Barbacoa', { delivery: delivery('home') }),
       ],
     });
 
     renderRoute('/mis-solicitudes');
 
-    for (const title of ['Escalera plegable', 'Bicicleta de montaña talla M', 'Proyector']) {
+    for (const title of [
+      'Escalera plegable',
+      'Bicicleta de montaña talla M',
+      'Tienda de campaña',
+      'Taladro percutor',
+      'Proyector',
+      'Patinete',
+      'Barbacoa',
+    ]) {
       await user.click(await screen.findByRole('button', { name: new RegExp(title) }));
     }
     const links = screen.getAllByRole('link', { name: 'Ver entrega' });
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/entregas/received-pickup']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/entregas/paid',
+      '/entregas/paid-full-penalty',
+      '/entregas/paid-no-penalty',
+    ]);
   });
 });
 
