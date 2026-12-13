@@ -91,7 +91,7 @@ describe('filtros de la búsqueda en la URL (#118)', () => {
     expect(normalizeMaxPrice(' 7,5 ')).toBe('7.5');
   });
 
-  // US-03.08 (#629). Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  // US-03.08 (#629). Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026.
   it('lee la distancia solo si es 1, 3 o 5 y hay barrio', () => {
     expect(readFilters(new URLSearchParams('neighborhood=Sants&maxDistanceKm=3'))).toEqual({
       neighborhood: 'Sants',

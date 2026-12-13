@@ -271,7 +271,7 @@ describe('panel de filtros (US-03.02, #118)', () => {
 });
 
 // US-03.08 (#629): «Barrio» como lista y «Distancia». Generado con asistencia de IA (Claude) –
-// pendiente de revisar por Kai.
+// revisado por Kai Oliveros, 13/12/2026.
 describe('barrio y distancia (US-03.08, #629)', () => {
   async function openPanel(user: ReturnType<typeof userEvent.setup>, toggleName = 'Filtros') {
     await user.click(screen.getByRole('button', { name: toggleName }));
