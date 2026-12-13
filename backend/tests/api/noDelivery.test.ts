@@ -289,9 +289,31 @@ describe('bug #736: reserva pagada cuyo inicio pasó sin entrega', () => {
     );
   });
 
-  it('recogida en casa del propietario sin «Ya tengo el objeto»: se cancela y se devuelve el alquiler', async () => {
+  it('recogida en casa del propietario sin «Ya tengo el objeto»: NO se cancela sola (solo depende del arrendatario)', async () => {
+    const { item, renter, owner, renterToken, ownerToken } = await setUp();
+    const reservation = await createPaid(item.id, renter.id, {
+      mode: 'home',
+      startDate: day(-3),
+    });
+
+    await get('/usuarios/me/reservas', renterToken);
+    await get('/notificaciones', ownerToken);
+
+    // Si se cancelara, quien recibe el objeto en mano y no lo marca se quedaría objeto y reembolso.
+    expect(await stored(reservation.id)).toMatchObject({
+      status: 'paid',
+      payment: { status: 'paid' },
+    });
+    expect(refund).not.toHaveBeenCalled();
+    expect(await noticesOf(renter.id)).toEqual([]);
+    expect(await noticesOf(owner.id)).toEqual([]);
+  });
+
+  it('punto de recogida sin que el propietario dejara nada en el armario: se cancela y se devuelve el alquiler', async () => {
     const { item, renter, renterToken } = await setUp();
-    const reservation = await createPaid(item.id, renter.id, { mode: 'home' });
+    const reservation = await createPaid(item.id, renter.id, {
+      mode: 'pickup_point',
+    });
 
     await get('/usuarios/me/reservas', renterToken);
 

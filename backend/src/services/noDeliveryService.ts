@@ -13,8 +13,8 @@ import { publish } from './realtimeService.js';
 import { requestCancelledWithoutDelivery } from './reservationNotices.js';
 import { todayInSpain } from './reservationService.js';
 
-// Cancela las reservas pagadas del usuario cuyo inicio ya ha pasado sin que nadie entregara el
-// objeto, les devuelve todo (alquiler, tarifa y fianza) sin la penalización de US-04.05 y avisa a
+// Cancela las reservas pagadas del usuario (por rider o punto de recogida, nunca con recogida en
+// casa: ver SELF_CANCELLING_MODES) cuyo inicio ya ha pasado sin que nadie entregara el objeto, les devuelve todo (alquiler, tarifa y fianza) sin la penalización de US-04.05 y avisa a
 // las dos partes. De mejor esfuerzo: nunca lanza. Si la pasarela falla, esa reserva queda como
 // estaba y la siguiente lectura lo reintenta.
 export async function cancelPaidWithoutDelivery(

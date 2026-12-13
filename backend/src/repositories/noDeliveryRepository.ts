@@ -7,6 +7,7 @@ import type { UnchosenPlan } from '../services/deliveryChoice.js';
 import {
   isNoDeliveryDue,
   NOT_HANDED_OVER,
+  SELF_CANCELLING_MODES,
   type NoDeliveryState,
 } from '../services/noDelivery.js';
 import { settleLockerUses } from './lockerRepository.js';
@@ -36,10 +37,7 @@ const noDeliverySelect = {
       riderId: true,
       offeredAt: true,
       offeredModes: true,
-      lockerUses: {
-        where: { active: true },
-        select: { leg: true, depositedAt: true },
-      },
+      lockerUses: { select: { leg: true, depositedAt: true } },
     },
   },
   payment: {
@@ -59,8 +57,8 @@ export type ReservationWithoutDelivery = Prisma.ReservationGetPayload<{
 }>;
 
 // Las reservas pagadas del usuario (como arrendatario o propietario) cuyo inicio ya pasó con el
-// objeto sin entregar. `today` es medianoche UTC del día de España. El filtro fino (oferta sin
-// elegir, objeto ya en el armario) lo hace isNoDeliveryDue.
+// objeto sin entregar, por rider o punto de recogida. `today` es medianoche UTC del día de España.
+// El filtro fino (oferta sin elegir, objeto ya en el armario) lo hace isNoDeliveryDue.
 export async function findPaidWithoutDelivery(
   userId: string,
   today: Date,
@@ -68,6 +66,7 @@ export async function findPaidWithoutDelivery(
   const candidates = await prisma.reservation.findMany({
     where: {
       status: 'paid',
+      deliveryMode: { in: [...SELF_CANCELLING_MODES] },
       startDate: { lt: today },
       delivery: { status: { in: [...NOT_HANDED_OVER] } },
       OR: [{ renterId: userId }, { item: { ownerId: userId } }],
