@@ -324,3 +324,13 @@
     left: 0;
   }
 }
+
+/* Confirmación del rider al entregar (mejora #712). Generado con asistencia de IA (Claude) –
+   pendiente de revisar por Kai. */
+.tracking-delivered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  text-align: center;
+}
