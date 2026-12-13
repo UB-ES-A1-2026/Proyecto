@@ -297,6 +297,37 @@ describe('«Mensajes» en pantallas anchas: lista y conversación juntas (mejora
     expect(screen.queryByRole('link', { name: 'Volver a Mensajes' })).not.toBeInTheDocument();
   });
 
+  it('al entrar pasa a la dirección de la primera y no le quita el foco a la página', async () => {
+    mockWideApi();
+    const { router } = renderRoute('/mensajes');
+
+    await screen.findByRole('log', { name: 'Mensajes con carla' });
+
+    // Con la dirección fijada, lo abierto no cambia aunque la lista se reordene.
+    expect(router.state.location.pathname).toBe('/mensajes/c2');
+    // El campo no se lleva el foco: la persona no ha elegido todavía ninguna conversación.
+    expect(screen.getByRole('textbox', { name: 'Mensaje' })).not.toHaveFocus();
+  });
+
+  it('con la dirección de una conversación la abre aunque la lista falle', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/eventos/stream')) return sseResponse().response;
+      if (url.endsWith('/conversaciones/c1')) return Response.json(CONVERSATION);
+      if (url.endsWith('/conversaciones')) {
+        return Response.json({ error: 'Error.' }, { status: 500 });
+      }
+      if (url.endsWith('/usuarios/me/reservas')) return Response.json({ sent: [], received: [] });
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+    renderRoute('/mensajes/c1');
+
+    expect(await screen.findByRole('log', { name: 'Mensajes con ana' })).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No hemos podido cargar tus mensajes. Inténtalo de nuevo más tarde.',
+    );
+  });
+
   it('al pulsar otra cambia solo la conversación de la derecha y la dirección', async () => {
     mockWideApi();
     const user = userEvent.setup();

@@ -2,7 +2,7 @@
 // Mejora #716: lista y conversación en la misma pantalla. Generado con asistencia de IA – revisado
 // por Max, 13/12/2026
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
@@ -59,6 +59,7 @@ function ConversationsList({ openId, wide }: { openId: string | null; wide: bool
   const token = session?.token;
   const myId = session?.user.id ?? '';
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const navigate = useNavigate();
 
   const load = useCallback(() => {
     if (!token) return;
@@ -89,13 +90,20 @@ function ConversationsList({ openId, wide }: { openId: string | null; wide: bool
   }
 
   const conversations = state.status === 'success' ? state.conversations : [];
-  // La de la dirección o, al entrar, la primera (wireframe, pantalla 2).
-  const selectedId = wide ? (openId ?? conversations[0]?.id ?? null) : null;
+  const firstId = conversations[0]?.id ?? null;
+
+  // En pantallas anchas, al entrar se abre la primera (wireframe, pantalla 2). Se pasa a su dirección
+  // para que lo abierto no cambie solo si la lista se reordena al llegar un mensaje.
+  useEffect(() => {
+    if (wide && openId === null && firstId !== null) {
+      void navigate(`/mensajes/${encodeURIComponent(firstId)}`, { replace: true });
+    }
+  }, [wide, openId, firstId, navigate]);
 
   const list = (
     <ul className="conversation-list stagger" aria-label="Tus conversaciones">
       {conversations.map(({ id, item, otherUser, lastMessage }) => {
-        const selected = id === selectedId;
+        const selected = id === openId;
         return (
           <li key={id}>
             <Link
@@ -124,6 +132,26 @@ function ConversationsList({ openId, wide }: { openId: string | null; wide: bool
     </ul>
   );
 
+  const listContent =
+    state.status === 'loading' ? (
+      <ConversationsSkeleton />
+    ) : state.status === 'error' ? (
+      <div className="empty-state card manage-empty">
+        <Icon name="warning" />
+        <p role="alert">{state.message}</p>
+        <button type="button" className="button-secondary" onClick={retry}>
+          Reintentar
+        </button>
+      </div>
+    ) : conversations.length === 0 ? (
+      <div className="empty-state card manage-empty">
+        <Icon name="chat" />
+        <p>{EMPTY_MESSAGE}</p>
+      </div>
+    ) : (
+      list
+    );
+
   return (
     <section className="conversations">
       <div className="page-header">
@@ -132,32 +160,18 @@ function ConversationsList({ openId, wide }: { openId: string | null; wide: bool
           <p className="page-subtitle">Tus conversaciones con otros vecinos.</p>
         </div>
       </div>
-      {state.status === 'loading' && <ConversationsSkeleton />}
-      {state.status === 'error' && (
-        <div className="empty-state card manage-empty">
-          <Icon name="warning" />
-          <p role="alert">{state.message}</p>
-          <button type="button" className="button-secondary" onClick={retry}>
-            Reintentar
-          </button>
+      {wide && openId !== null ? (
+        // La conversación de la dirección se carga a la vez que la lista: no espera por ella ni
+        // desaparece si la lista falla.
+        <div className="conversations-master-detail">
+          <div className="conversations-master-list">{listContent}</div>
+          <section className="conversations-detail-pane" aria-label="Conversación elegida">
+            <ConversationView key={openId} id={openId} embedded onActivity={load} />
+          </section>
         </div>
+      ) : (
+        listContent
       )}
-      {state.status === 'success' &&
-        (selectedId !== null ? (
-          <div className="conversations-master-detail">
-            <div className="conversations-master-list">{list}</div>
-            <section className="conversations-detail-pane" aria-label="Conversación elegida">
-              <ConversationView key={selectedId} id={selectedId} embedded onSent={load} />
-            </section>
-          </div>
-        ) : conversations.length === 0 ? (
-          <div className="empty-state card manage-empty">
-            <Icon name="chat" />
-            <p>{EMPTY_MESSAGE}</p>
-          </div>
-        ) : (
-          list
-        ))}
     </section>
   );
 }
