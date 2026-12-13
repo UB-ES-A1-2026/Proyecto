@@ -177,7 +177,9 @@ export async function confirmDeposited(
     );
   }
 
-  publishChange(loaded, delivery.status, now);
+  // «in_locker», como en el contrato de #68: el objeto ya está en la taquilla, en la ida o en la
+  // vuelta. La entrega sigue en su estado; el front solo mira reservationId para recargar.
+  publishChange(loaded, 'in_locker', now);
   const pointName = use.locker.pickupPoint.name;
   if (leg === 'outbound') {
     await notify(lockerDeposited(reservation, pointName));

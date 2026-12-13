@@ -381,7 +381,7 @@ describe('POST /api/entregas/:id/taquilla/depositada', () => {
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renter.id, owner.id],
       'entrega.estado',
-      expect.objectContaining({ reservationId: id, status: 'pending' }),
+      expect.objectContaining({ reservationId: id, status: 'in_locker' }),
     );
     // Ahora el arrendatario ve la taquilla.
     const asRenter = await track(id, renterToken);
