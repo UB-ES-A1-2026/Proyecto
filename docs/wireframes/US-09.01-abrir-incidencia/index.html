@@ -303,5 +303,32 @@
         <li>Fuera de esta pantalla: el arrendatario recibe una notificación (US-06.03) y el admin ve la incidencia en «Incidencias» (US-11.04).</li>
       </ol>
     </section>
+    <p class="wf-flecha">Mientras la incidencia sigue abierta, en las dos listas</p>
+
+    <section class="wf-pantalla" data-captura="6-etiqueta-incidencia">
+      <h2><span class="wf-paso">6</span>Etiqueta «Incidencia abierta» en las tarjetas <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span></span>
+            <span style="margin-left:auto" class="wf-enlaces"><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-icono-ayuda" title="Mi perfil">👤</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto"><strong>Enviadas</strong> 2</p>
+            <div class="wf-tarjeta"><p class="wf-texto">Escalera de aluminio · 4 dic <span class="wf-chip">Finalizada</span> <span class="wf-chip">Incidencia abierta</span><span class="wf-marca">1</span></p></div>
+            <div class="wf-tarjeta"><p class="wf-texto">Proyector Full HD · 9 nov <span class="wf-chip">Finalizada</span></p></div>
+            <p class="wf-texto"><strong>Recibidas</strong> 3</p>
+            <div class="wf-tarjeta"><p class="wf-texto">Taladro percutor Bosch · 8–10 dic <span class="wf-chip">En curso</span> <span class="wf-chip">Incidencia abierta</span><span class="wf-marca">2</span></p></div>
+            <div class="wf-tarjeta"><p class="wf-texto">Bicicleta de montaña · 20–21 dic <span class="wf-chip">Pendiente</span> <span class="wf-chip">Sin rider</span></p></div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Mejora tras la prueba (13/12). Con <code>incident.status</code> «open», la tarjeta lleva la etiqueta «Incidencia abierta» al lado de las demás (como «Sin rider»), en «Enviadas» (arrendatario) y en «Recibidas» (propietario). La API ya lo devuelve; no cambia el back.</li>
+        <li>Con la incidencia resuelta, o sin incidencia, no sale. El bloque «Incidencia abierta · tipo» del detalle del propietario no cambia.</li>
+      </ol>
+    </section>
   </body>
 </html>
