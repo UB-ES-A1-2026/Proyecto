@@ -135,6 +135,27 @@ export async function withdrawLockerUse(
   return count === 1;
 }
 
+// Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
+// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida.
+export async function findReservationsWithLockerToCollect(
+  reservationIds: string[],
+): Promise<Set<string>> {
+  if (reservationIds.length === 0) return new Set();
+  const uses = await prisma.lockerUse.findMany({
+    where: {
+      leg: 'outbound',
+      active: true,
+      depositedAt: { not: null },
+      delivery: {
+        reservationId: { in: reservationIds },
+        reservation: { status: 'cancelled' },
+      },
+    },
+    select: { delivery: { select: { reservationId: true } } },
+  });
+  return new Set(uses.map(({ delivery }) => delivery.reservationId));
+}
+
 // Cierra los usos en marcha de la entrega de una reserva dentro de otra transacción: lo que estaba
 // dentro queda retirado y lo que solo estaba guardado, liberado. Con `onlyEmpty`, solo libera (al
 // cancelar, el objeto que ya está dentro lo saca después el propietario).
