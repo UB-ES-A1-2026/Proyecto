@@ -489,64 +489,51 @@ describe('«Ver entrega» en Mis solicitudes (US-05.02, #67)', () => {
 
 // US-05.03 (#641): con la reserva cancelada, el propietario puede tener el objeto en el armario.
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
-describe('«Ver entrega» en canceladas con punto de recogida (US-05.03, #641)', () => {
-  const pickupPoint = {
-    id: 'p1',
-    name: 'Biblioteca Jaume Fuster',
-    address: 'Plaça de Lesseps, 20-22',
-    neighborhood: 'Gràcia',
-  };
-  const delivery = (mode: 'pickup_point' | 'home') => ({
-    mode,
+describe('«Ver entrega» en canceladas con el objeto en el armario (US-05.03, #641)', () => {
+  const delivery = {
+    mode: 'pickup_point' as const,
     slot: null,
-    pickupPoint: mode === 'pickup_point' ? pickupPoint : null,
+    pickupPoint: {
+      id: 'p1',
+      name: 'Biblioteca Jaume Fuster',
+      address: 'Plaça de Lesseps, 20-22',
+      neighborhood: 'Gràcia',
+    },
     fee: null,
     deliveryNeighborhood: null,
     deliveryAddress: null,
     ownerAddress: null,
-  });
-
-  // Lo que manda la API al cancelar (US-04.05): penalización y devolución. Una pagada siempre tiene
-  // alguna de las dos; una pendiente o aceptada sin pago, las dos a 0.
-  const cancellation = (penaltyAmount: string, refundAmount: string) => ({
-    by: { id: 'u2', username: 'bruno' },
-    at: '2026-12-13T09:00:00.000Z',
-    penaltyPercent: penaltyAmount === '0.00' ? 0 : 35,
-    penaltyAmount,
-    refundAmount,
-  });
+  };
   const cancelled = (id: string, title: string, overrides: Partial<Reservation> = {}) =>
     reservation({
       id,
       item: { id: `item-${id}`, title },
       status: 'cancelled',
-      delivery: delivery('pickup_point'),
-      cancellation: cancellation('7.00', '13.00'),
+      delivery,
       ...overrides,
     });
 
-  it('solo en «Recibidas», con punto de recogida y si se canceló ya pagada', async () => {
+  it('solo en «Recibidas» y solo si la API dice que hay algo que recoger (lockerToCollect)', async () => {
     const user = userEvent.setup();
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     mockReservations({
-      sent: [cancelled('sent-pickup', 'Escalera plegable')],
+      // En «Enviadas» no lo manda la API, pero aunque llegara no es quien lo recoge.
+      sent: [cancelled('sent', 'Escalera plegable', { lockerToCollect: true })],
       received: [
-        cancelled('paid', 'Bicicleta de montaña talla M'),
-        // Pagada y sin devolución: el arrendatario pierde todo el alquiler.
-        cancelled('paid-full-penalty', 'Tienda de campaña', {
-          cancellation: cancellation('20.00', '0.00'),
+        cancelled('inside', 'Bicicleta de montaña talla M', { lockerToCollect: true }),
+        // Cancelada ya pagada y con penalización, pero sin nada en el armario (la tienda del seed).
+        cancelled('nothing-inside', 'Tienda de campaña', {
+          lockerToCollect: false,
+          cancellation: {
+            by: { id: 'u2', username: 'bruno' },
+            at: '2026-12-13T09:00:00.000Z',
+            penaltyPercent: 35,
+            penaltyAmount: '7.00',
+            refundAmount: '13.00',
+          },
         }),
-        // Pagada y sin penalización: con 8 días o más, o cancelada por el propietario.
-        cancelled('paid-no-penalty', 'Taladro percutor', {
-          cancellation: cancellation('0.00', '20.00'),
-        }),
-        // Nunca se pagó: pendiente o aceptada antigua.
-        cancelled('never-paid', 'Proyector', { cancellation: cancellation('0.00', '0.00') }),
-        cancelled('withdrawn', 'Patinete', {
-          cancellation: null,
-          cancellationReason: 'item_withdrawn',
-        }),
-        cancelled('home', 'Barbacoa', { delivery: delivery('home') }),
+        // Sin el campo (API anterior a #646): tampoco.
+        cancelled('no-field', 'Proyector'),
       ],
     });
 
@@ -556,19 +543,12 @@ describe('«Ver entrega» en canceladas con punto de recogida (US-05.03, #641)',
       'Escalera plegable',
       'Bicicleta de montaña talla M',
       'Tienda de campaña',
-      'Taladro percutor',
       'Proyector',
-      'Patinete',
-      'Barbacoa',
     ]) {
       await user.click(await screen.findByRole('button', { name: new RegExp(title) }));
     }
     const links = screen.getAllByRole('link', { name: 'Ver entrega' });
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/entregas/paid',
-      '/entregas/paid-full-penalty',
-      '/entregas/paid-no-penalty',
-    ]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/entregas/inside']);
   });
 });
 

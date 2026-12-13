@@ -293,7 +293,7 @@ export function LockerPanel({
       {title('Armario del punto de recogida')}
       <p>
         Si no quieres quedar con {renter.username}, deja el objeto en una taquilla del punto de
-        recogida y él lo recogerá cuando quiera.
+        recogida para que lo recoja cuando quiera.
       </p>
       {hint && (
         <p id={hintId} className="field-error">
