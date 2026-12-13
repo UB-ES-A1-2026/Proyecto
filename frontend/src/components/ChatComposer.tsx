@@ -1,4 +1,6 @@
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Max
+// Mejora #716: el campo crece sin barra de scroll hasta unas 6 líneas. Generado con asistencia de
+// IA – revisado por Max, 13/12/2026
 import { useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { MESSAGE_MAX_LENGTH } from '../services/conversationService';
 import { Icon } from './Icon';
@@ -18,7 +20,8 @@ type ChatComposerProps = {
 };
 
 // Campo de mensaje de US-06.01 (#525): «Enter» envía, «Mayús + Enter» salta de línea, y el campo
-// crece hasta unas 5 líneas. Vacío (o solo espacios), «Enviar» no hace nada.
+// crece hasta unas 6 líneas (mejora #716): hasta ahí sin barra de scroll y, a partir de ahí, con ella.
+// Vacío (o solo espacios), «Enviar» no hace nada.
 export function ChatComposer({ value, onChange, onSubmit, error, autoFocus }: ChatComposerProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
@@ -28,12 +31,18 @@ export function ChatComposer({ value, onChange, onSubmit, error, autoFocus }: Ch
   const canSend = trimmed.length > 0 && !tooLong;
   const showCounter = value.length >= COUNTER_FROM;
 
-  // Crece con el texto; el tope (5 líneas) lo pone el CSS.
+  // Crece con el texto; el tope (6 líneas) lo pone el CSS. La altura incluye el borde: sin él, el
+  // texto no cabía por un par de píxeles y salía la barra de scroll desde la primera línea.
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
     input.style.height = 'auto';
-    input.style.height = `${input.scrollHeight}px`;
+    const border = input.offsetHeight - input.clientHeight;
+    const wanted = input.scrollHeight + border;
+    const max = Number.parseFloat(getComputedStyle(input).maxHeight);
+    input.style.height = `${wanted}px`;
+    // La barra solo aparece cuando el texto ya no cabe en las 6 líneas.
+    input.style.overflowY = Number.isFinite(max) && wanted > max ? 'auto' : 'hidden';
   }, [value]);
 
   // Quien escribe en un ordenador empieza a escribir sin tocar el campo. En el móvil no se abre el

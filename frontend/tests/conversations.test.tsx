@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Max, 12/12/2026
+// Mejora #716 (lista y conversación juntas): generado con asistencia de IA – revisado por Max, 13/12/2026
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,5 +226,145 @@ describe('«Mensajes»: lista de conversaciones (US-06.02, #526)', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(localStorage.getItem('rentit.session')).toBeNull();
+  });
+});
+
+// Mejora #716: en pantallas anchas (desde 1360 px, como «Mis solicitudes»), la lista a la izquierda y
+// la conversación a la derecha, en la misma pantalla.
+describe('«Mensajes» en pantallas anchas: lista y conversación juntas (mejora #716)', () => {
+  const CONVERSATION_C2 = {
+    id: 'c2',
+    item: { id: 'i2', title: 'Bicicleta de paseo' },
+    otherUser: { id: 'u3', username: 'carla' },
+    messages: [
+      {
+        id: 'm2',
+        text: '¿Te va bien el sábado?',
+        sentAt: '2036-12-05T10:30:00',
+        author: { id: 'u3', username: 'carla' },
+      },
+    ],
+  };
+
+  function mockWideApi() {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/eventos/stream')) return sseResponse().response;
+      if (url.endsWith('/conversaciones/c1/mensajes') && init?.method === 'POST') {
+        return Response.json(
+          { id: 'm9', text: 'Hola', sentAt: '2036-12-06T09:00:00', author: BRUNO },
+          { status: 201 },
+        );
+      }
+      if (url.endsWith('/conversaciones/c1')) return Response.json(CONVERSATION);
+      if (url.endsWith('/conversaciones/c2')) return Response.json(CONVERSATION_C2);
+      if (url.endsWith('/conversaciones')) return Response.json(CONVERSATIONS);
+      if (url.endsWith('/usuarios/me/reservas')) return Response.json({ sent: [], received: [] });
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+  }
+
+  // La tarjeta del objeto de la conversación también enlaza a él: las filas se buscan en la lista.
+  const row = (name: RegExp) =>
+    within(screen.getByRole('list', { name: 'Tus conversaciones' })).getByRole('link', { name });
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('al entrar se ve la lista y, a su lado, la primera conversación, marcada', async () => {
+    mockWideApi();
+    renderRoute('/mensajes');
+
+    const pane = await screen.findByRole('region', { name: 'Conversación elegida' });
+    expect(await within(pane).findByRole('log', { name: 'Mensajes con carla' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mensajes' })).toBeInTheDocument();
+    // El nombre de la otra persona es un h2: la página ya tiene su h1.
+    expect(within(pane).getByRole('heading', { level: 2, name: 'carla' })).toBeInTheDocument();
+    expect(row(/Bicicleta/)).toHaveAttribute('aria-current', 'true');
+    expect(row(/Taladro/)).not.toHaveAttribute('aria-current');
+    // Al lado de la lista no hace falta volver.
+    expect(screen.queryByRole('link', { name: 'Volver a Mensajes' })).not.toBeInTheDocument();
+  });
+
+  it('al pulsar otra cambia solo la conversación de la derecha y la dirección', async () => {
+    mockWideApi();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/mensajes');
+    await screen.findByRole('log', { name: 'Mensajes con carla' });
+
+    await user.click(row(/Taladro/));
+
+    expect(router.state.location.pathname).toBe('/mensajes/c1');
+    expect(await screen.findByRole('log', { name: 'Mensajes con ana' })).toBeVisible();
+    expect(screen.queryByRole('log', { name: 'Mensajes con carla' })).not.toBeInTheDocument();
+    // La lista sigue ahí, con la elegida marcada.
+    expect(row(/Taladro/)).toHaveAttribute('aria-current', 'true');
+    expect(row(/Bicicleta/)).not.toHaveAttribute('aria-current');
+  });
+
+  it('con la dirección de una conversación, abre esa al lado de la lista', async () => {
+    mockWideApi();
+    renderRoute('/mensajes/c1');
+
+    expect(await screen.findByRole('log', { name: 'Mensajes con ana' })).toBeVisible();
+    expect(await screen.findByRole('list', { name: 'Tus conversaciones' })).toBeInTheDocument();
+    expect(row(/Bicicleta/)).toBeInTheDocument();
+    expect(row(/Taladro/)).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('una conversación ajena dice que no existe, a la derecha y sin ninguna marcada', async () => {
+    mockWideApi();
+    renderRoute('/mensajes/otra');
+
+    const pane = await screen.findByRole('region', { name: 'Conversación elegida' });
+    expect(
+      await within(pane).findByRole('heading', {
+        level: 2,
+        name: 'No hemos encontrado esta conversación',
+      }),
+    ).toBeInTheDocument();
+    expect(within(pane).queryByRole('link', { name: 'Volver a Mensajes' })).not.toBeInTheDocument();
+    for (const link of within(
+      screen.getByRole('list', { name: 'Tus conversaciones' }),
+    ).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('al enviar un mensaje se vuelve a pedir la lista, para que suba esa conversación', async () => {
+    const fetchMock = mockWideApi();
+    const user = userEvent.setup();
+    renderRoute('/mensajes/c1');
+    await screen.findByRole('log', { name: 'Mensajes con ana' });
+    const listCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/conversaciones')).length;
+    const before = listCalls();
+
+    await user.type(screen.getByRole('textbox', { name: 'Mensaje' }), 'Hola{Enter}');
+
+    await waitFor(() => expect(listCalls()).toBe(before + 1));
+  });
+
+  it('sin conversaciones sigue diciendo «Todavía no tienes conversaciones.»', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      String(input).endsWith('/conversaciones')
+        ? Response.json([])
+        : Response.json({ error: 'No encontrado.' }, { status: 404 }),
+    );
+    renderRoute('/mensajes');
+
+    expect(await screen.findByText('Todavía no tienes conversaciones.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Conversación elegida' })).not.toBeInTheDocument();
   });
 });

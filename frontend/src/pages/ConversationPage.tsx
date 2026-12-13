@@ -1,4 +1,6 @@
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Max
+// Mejora #716: la misma vista sirve a la derecha de la lista de «Mensajes» en pantallas anchas.
+// Generado con asistencia de IA – revisado por Max, 13/12/2026
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ChatComposer } from '../components/ChatComposer';
@@ -147,7 +149,16 @@ function MessageItem({
 
 // Conversación sobre un objeto (US-06.01, #69 · #525): burbujas, tarjeta del objeto o la reserva,
 // envío con «Enter» y mensajes nuevos al momento por el canal de tiempo real.
-function ConversationView({ id }: { id: string }) {
+type ConversationViewProps = {
+  id: string;
+  // A la derecha de la lista (mejora #716): sin la flecha de volver y con el título como h2, porque
+  // la página ya tiene el h1 «Mensajes».
+  embedded?: boolean;
+  // Se avisa al enviar un mensaje, para que la lista ponga arriba esta conversación.
+  onSent?: () => void;
+};
+
+export function ConversationView({ id, embedded = false, onSent }: ConversationViewProps) {
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const myId = session?.user.id ?? '';
@@ -329,6 +340,7 @@ function ConversationView({ id }: { id: string }) {
             : // Misma clave que el provisional: la burbuja no se vuelve a montar.
               current.map((m) => (m.key === key ? { ...toChatMessage(saved, true), key } : m)),
         );
+        onSent?.();
       })
       .catch((requestError: unknown) => {
         if (requestError instanceof ApiError && requestError.status === 401) {
@@ -357,19 +369,23 @@ function ConversationView({ id }: { id: string }) {
     send(failed.text, key);
   }
 
+  const TitleTag = embedded ? 'h2' : 'h1';
+
   if (state.status === 'loading') return <ConversationSkeleton />;
 
   if (state.status === 'not-found') {
     return (
       <section className="chat-not-found empty-state">
         <Icon name="search_off" />
-        <h1 ref={headingRef} tabIndex={-1}>
+        <TitleTag ref={headingRef} tabIndex={-1}>
           {NOT_FOUND_TITLE}
-        </h1>
+        </TitleTag>
         <p>No se muestra ningún mensaje.</p>
-        <Link to="/mensajes" className="button-secondary">
-          Volver a Mensajes
-        </Link>
+        {!embedded && (
+          <Link to="/mensajes" className="button-secondary">
+            Volver a Mensajes
+          </Link>
+        )}
       </section>
     );
   }
@@ -404,15 +420,17 @@ function ConversationView({ id }: { id: string }) {
   return (
     <div className="chat-page">
       <header className="chat-header">
-        {/* Vuelta a la lista de conversaciones (US-06.02, #526). */}
-        <Link to="/mensajes" className="chat-back" aria-label="Volver a Mensajes">
-          <Icon name="chevron_left" size="1.5rem" />
-        </Link>
+        {/* Vuelta a la lista de conversaciones (US-06.02, #526). Al lado de la lista no hace falta. */}
+        {!embedded && (
+          <Link to="/mensajes" className="chat-back" aria-label="Volver a Mensajes">
+            <Icon name="chevron_left" size="1.5rem" />
+          </Link>
+        )}
         <UserAvatar username={other.username} photo={otherPhoto} size={2.5} />
         <div className="chat-header-text">
-          <h1 className="chat-title">
+          <TitleTag className="chat-title">
             <Link to={`/usuarios/${encodeURIComponent(other.id)}`}>{other.username}</Link>
-          </h1>
+          </TitleTag>
           <p className="chat-role">
             {roleLabel ?? conversation.item.title}
             {liveStatus === 'polling' && (
