@@ -166,9 +166,20 @@ export interface SearchMap {
 const SPANISH_COLLATOR = new Intl.Collator('es');
 
 export async function getSearchMap(
-  criteria: ItemSearchCriteria,
+  criteria: SearchCriteria,
 ): Promise<SearchMap> {
-  const groups = await countItemsByNeighborhood(criteria);
+  const { maxDistanceKm, ...filters } = criteria;
+  // Con distancia (US-03.08), los mismos barrios que la lista: así el mapa y la lista cuadran.
+  const groups = await countItemsByNeighborhood(
+    maxDistanceKm !== undefined && filters.neighborhood
+      ? {
+          ...filters,
+          neighborhoods: [
+            ...neighborhoodsWithin(filters.neighborhood, maxDistanceKm).keys(),
+          ],
+        }
+      : filters,
+  );
   const pins: MapPin[] = [];
   let unmapped = 0;
 

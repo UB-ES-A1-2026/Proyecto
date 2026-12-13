@@ -154,10 +154,14 @@ export const searchItems: RequestHandler = async (request, response) => {
 };
 
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
-// GET /api/objetos/mapa?q=&categoryId=&maxPrice=&neighborhood= (US-03.04, #667). Público, con los
-// mismos filtros y errores que la lista y sin `page`: cuenta todos los objetos que encajan.
+// GET /api/objetos/mapa?q=&categoryId=&maxPrice=&neighborhood=&maxDistanceKm= (US-03.04, #667).
+// Público, con los mismos filtros y errores que la lista y sin `page`: cuenta todos los que encajan.
 export const getSearchMap: RequestHandler = async (request, response) => {
-  response
-    .status(200)
-    .json(await itemSearchService.getSearchMap(readCriteria(request.query)));
+  const criteria = {
+    ...readCriteria(request.query),
+    maxDistanceKm: readMaxDistanceKm(request.query.maxDistanceKm),
+  };
+  assertDistanceHasNeighborhood(criteria.neighborhood, criteria.maxDistanceKm);
+
+  response.status(200).json(await itemSearchService.getSearchMap(criteria));
 };
