@@ -58,7 +58,8 @@ type HeartButtonProps = {
   onClick: () => void;
 };
 
-function HeartButton({ saved, className, onClick }: HeartButtonProps) {
+// También lo usa «Mis favoritos» (US-02.07), donde todos están guardados.
+export function HeartButton({ saved, className, onClick }: HeartButtonProps) {
   const label = saved ? 'Quitar de favoritos' : 'Guardar en favoritos';
   const classes = ['favorite-button', saved && 'favorite-button-saved', className]
     .filter(Boolean)

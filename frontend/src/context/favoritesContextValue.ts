@@ -12,6 +12,9 @@ export type FavoritesContextValue = {
   requestLoad: () => void;
   // Guarda o quita al momento; si falla, lo deja como estaba y avisa.
   toggle: (itemId: string) => void;
+  // Quita un favorito desde «Mis favoritos» (US-02.07) y dice si lo ha conseguido; si falla, avisa
+  // igual que toggle.
+  remove: (itemId: string) => Promise<boolean>;
   // Aviso del último fallo, solo en la página donde ha pasado.
   error: string | null;
 };
