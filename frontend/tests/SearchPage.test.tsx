@@ -375,26 +375,33 @@ describe('SearchPage', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('un error ocultado vuelve a salir tras otro 400 del mismo campo', async () => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-        Response.json(
-          { error: 'El campo "barrio" no es correcto, revísalo.', field: 'neighborhood' },
-          { status: 400 },
-        ),
-      );
+    it('al cambiar el barrio se busca solo y un nuevo 400 del mismo campo vuelve a salir', async () => {
+      const fetchMock = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () =>
+          Response.json(
+            { error: 'El campo "barrio" no es correcto, revísalo.', field: 'neighborhood' },
+            { status: 400 },
+          ),
+        );
       const user = userEvent.setup();
       const { router } = renderRoute('/buscar?neighborhood=Sants&maxDistanceKm=3');
       const neighborhood = screen.getByLabelText('Barrio');
       await waitFor(() => expect(neighborhood).toHaveAttribute('aria-invalid', 'true'));
 
       await user.selectOptions(neighborhood, 'Gràcia');
-      expect(neighborhood).toHaveAttribute('aria-invalid', 'false');
 
-      // Otra búsqueda con los mismos filtros (cambia solo el texto) vuelve a dar el mismo 400.
-      await router.navigate('/buscar?q=taladro&neighborhood=Sants&maxDistanceKm=3');
+      // El cambio se aplica solo, se pide otra búsqueda y su 400 se enseña de nuevo.
+      await waitFor(() =>
+        expect(router.state.location.search).toBe('?neighborhood=Gr%C3%A0cia&maxDistanceKm=3'),
+      );
       await waitFor(() => expect(neighborhood).toHaveAttribute('aria-invalid', 'true'));
       expect(neighborhood).toHaveAccessibleDescription(
         'El campo "barrio" no es correcto, revísalo.',
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('neighborhood=Gr%C3%A0cia'),
+        expect.any(Object),
       );
     });
 

@@ -114,6 +114,23 @@ export function SearchPage() {
   );
   const loading = hasCriteria && !response && !error;
 
+  // Búsqueda automática: el texto va a la URL con replace (no llena el historial). Sin texto se quita
+  // «q»: sin filtros vuelve la pantalla de ayuda y con filtros siguen sus resultados. La página
+  // vuelve a la primera. Los filtros y la vista se mantienen.
+  function changeQuery(next: string) {
+    if (next === q) return;
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next) params.set('q', next);
+        else params.delete('q');
+        params.delete('page');
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
   function changeView(next: SearchView) {
     if (next === view) return;
     setSearchParams((current) => writeView(current, next));
@@ -147,7 +164,7 @@ export function SearchPage() {
 
   return (
     <section className="search-page">
-      <SearchBar key={q} initialQuery={q} />
+      <SearchBar initialQuery={q} onQueryChange={changeQuery} />
 
       <div className="search-layout">
         <SearchFilters serverError={fieldError} />
