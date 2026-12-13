@@ -22,6 +22,8 @@ import '../styles/notifications.css';
 const MAX_COUNT = 99;
 // Mientras la carga falle, cada cuánto se vuelve a pedir.
 const RETRY_MS = 30_000;
+// Con la lista abierta, cada cuánto se recalcula la hora relativa.
+const NOW_TICK_MS = 60_000;
 const LOAD_ERROR_MESSAGE = 'No hemos podido cargar tus notificaciones.';
 
 function isNewNotification(event: StreamEvent): boolean {
@@ -72,7 +74,10 @@ function NotificationItem({
             {title}
             {!notification.read && <span className="notification-dot" aria-hidden="true" />}
           </span>{' '}
-          <span className="notification-message">{notification.message}</span>
+          {/* Se recorta a dos líneas: el texto entero sale al pasar el ratón. */}
+          <span className="notification-message" title={notification.message}>
+            {notification.message}
+          </span>
         </span>{' '}
         <time
           className="notification-time"
@@ -175,6 +180,13 @@ export function NotificationBell({ token }: { token: string }) {
     const timer = setInterval(load, RETRY_MS);
     return () => clearInterval(timer);
   }, [failed, load]);
+
+  // Con la lista abierta, la hora relativa («hace 5 min») se pone al día cada minuto.
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS);
+    return () => clearInterval(timer);
+  }, [open]);
 
   // Se cierra con Esc (y el foco vuelve a la campana) y al pulsar fuera.
   useEffect(() => {

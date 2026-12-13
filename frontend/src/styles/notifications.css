@@ -62,7 +62,7 @@
 
 .notifications-panel h3 {
   margin: var(--space-md) 0 var(--space-sm);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: var(--font-weight-bold);
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
