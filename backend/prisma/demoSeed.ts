@@ -319,6 +319,7 @@ async function upsertDemoReservation(
     | 'returnPhotos'
     | 'incident'
     | 'returned'
+    | 'lockerDeposited'
   >,
   today: Date,
   cancelledById?: string,
@@ -385,7 +386,7 @@ async function upsertDemoReservation(
       returnedAt: new Date(today.getTime() - DAY_MS),
     }),
   };
-  await prisma.delivery.upsert({
+  const savedDelivery = await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
     create: { reservationId: id, ...delivery },
@@ -394,6 +395,26 @@ async function upsertDemoReservation(
   await prisma.lockerUse.deleteMany({
     where: { delivery: { reservationId: id } },
   });
+  // Con el objeto ya dentro de la taquilla 1 del punto (US-05.07, #668), sin código: lo dejaron hace
+  // una hora. Ida en las pagadas y vuelta en las en curso.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  if (reservation.lockerDeposited && savedDelivery.pickupPointId) {
+    const locker = await prisma.locker.findFirstOrThrow({
+      where: { pickupPointId: savedDelivery.pickupPointId, number: 1 },
+      select: { id: true },
+    });
+    const assignedAt = new Date(today.getTime() - 70 * 60 * 1000);
+    await prisma.lockerUse.create({
+      data: {
+        lockerId: locker.id,
+        deliveryId: savedDelivery.id,
+        leg: reservation.status === 'in_progress' ? 'inbound' : 'outbound',
+        assignedAt,
+        expiresAt: new Date(assignedAt.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: new Date(assignedAt.getTime() + 10 * 60 * 1000),
+      },
+    });
+  }
 
   // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
   // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del
