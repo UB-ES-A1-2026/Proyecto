@@ -661,6 +661,19 @@ Datos: sesión de ana. Los objetos de prueba se publican **pausados y en Sarrià
 | CP-FRA-05 | 2. Guardar sin franjas | Sesión de ana; objeto suyo con 15:00-17:00 | 1. «Mis objetos» → «Editar» 2. Desmarcar la franja 3. «Guardar» | Sale «Elige al menos una franja de entrega.», la ventana sigue abierta, no se envía ningún `PATCH` y la API sigue devolviendo `["15:00-17:00"]` | `franjas-rider.spec.ts` · criterio 2 |
 | CP-FRA-06 | 4. Los objetos de antes aceptan todas | Sesión de ana; seed cargado | 1. Abrir la ficha del taladro 2. «Mis objetos» → «Editar» en el taladro 3. «Cancelar» | La API devuelve las seis franjas, la ficha dice «Entrega por rider: de 09:00 a 21:00» y la ventana de editar sale con las seis marcadas | `franjas-rider.spec.ts` · criterio 4 |
 
+### US-07.02 Ver el historial de mis pagos (#73) · S3-T85 (#685)
+
+Con bruno solo se lee. En el seed tiene varios pagos cobrados y la «Tienda de campaña para 4 personas» cancelada con penalización. Lo esperado sale de `GET /api/usuarios/me/pagos` en cada ejecución, no de cifras fijas.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-PAG-01 | 1. «Mis pagos», del más reciente al más antiguo | Sesión de bruno | 1. «Mi perfil» 2. «Mis pagos» | Lleva a `/mis-pagos`, con los pagos de la API en su orden (`paidAt` descendente) | `mis-pagos.spec.ts` · CP-PAG-01 |
+| CP-PAG-02 | 2. Datos de cada pago | Sesión de bruno | 1. Abrir «Mis pagos» | Cada tarjeta dice el objeto, el estado, las fechas, la fecha del pago, «Alquiler», «Entrega», «Total» y la fianza con su estado | `mis-pagos.spec.ts` · CP-PAG-02 |
+| CP-PAG-03 | 3. Canceladas | Sesión de bruno | 1. Abrir «Mis pagos» | La tienda cancelada dice «Penalización» y «Reembolso»; las demás no | `mis-pagos.spec.ts` · CP-PAG-03 |
+| CP-PAG-04 | Flujo: abrir la solicitud | Sesión de bruno | 1. Pulsar la tarjeta de la tienda | `/mis-solicitudes?pestana=enviadas&solicitud=<id>` con esa solicitud abierta en «Enviadas» | `mis-pagos.spec.ts` · CP-PAG-04 |
+| CP-PAG-05 | 4. (Error) Sin pagos | Cuenta recién registrada | 1. «Mi perfil» → «Mis pagos» | «Todavía no has hecho ningún pago.», sin tarjetas y con «Buscar objetos» a `/buscar` | `mis-pagos.spec.ts` · CP-PAG-05 |
+| CP-PAG-06 | (Error) Sin sesión y fallo de carga | Sin sesión; después, bruno con la API simulada en `500` | 1. `GET /api/usuarios/me/pagos` sin token 2. Abrir `/mis-pagos` 3. Entrar, abrir con el fallo y «Reintentar» | `401` y lleva al login. Con el fallo, «No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde.»; al reintentar salen los pagos | `mis-pagos.spec.ts` · CP-PAG-06 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
