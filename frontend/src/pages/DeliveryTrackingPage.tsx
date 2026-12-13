@@ -28,6 +28,7 @@ import {
   isReturnOpen,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
+  RETURN_IN_LOCKER_MESSAGE,
   STEP_LABELS,
   type StepView,
 } from '../utils/deliveryTracking';
@@ -216,9 +217,12 @@ export function DeliveryTrackingPage() {
       } else if (
         requestError instanceof ApiError &&
         requestError.status === 409 &&
-        requestError.message === NO_STATE_PHOTOS_MESSAGE
+        (requestError.message === NO_STATE_PHOTOS_MESSAGE ||
+          requestError.message === RETURN_IN_LOCKER_MESSAGE)
       ) {
-        // Faltan las fotos del estado (US-09.02): se dice eso, no que el paso ya no está disponible.
+        // Faltan las fotos del estado (US-09.02), o en un punto de recogida se devuelve en el armario
+        // (US-05.08, #647; generado con asistencia de IA (Claude) – pendiente de revisar por Kai): se
+        // dice eso, no que el paso ya no está disponible.
         setActionError(requestError.message);
         load();
       } else if (requestError instanceof ApiError && requestError.status === 409) {
@@ -424,7 +428,8 @@ export function DeliveryTrackingPage() {
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
 
-        {/* Armario del punto de recogida, solo para el propietario (US-05.03, #641). */}
+        {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
+            quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
         {token && (
           <LockerPanel
             tracking={current}
@@ -486,19 +491,24 @@ export function DeliveryTrackingPage() {
           </>
         )}
 
-        {isRenter && current.reservationStatus === 'in_progress' && (
-          <>
-            <p className="field-hint">Cuando se lo hayas devuelto al propietario, márcalo aquí.</p>
-            <button
-              type="button"
-              className="button-primary tracking-action"
-              disabled={submitting}
-              onClick={() => setDialog('returned')}
-            >
-              He devuelto el objeto
-            </button>
-          </>
-        )}
+        {/* En un punto de recogida, «Devolver en el armario» lo sustituye (US-05.08, #647). */}
+        {isRenter &&
+          current.reservationStatus === 'in_progress' &&
+          current.mode !== 'pickup_point' && (
+            <>
+              <p className="field-hint">
+                Cuando se lo hayas devuelto al propietario, márcalo aquí.
+              </p>
+              <button
+                type="button"
+                className="button-primary tracking-action"
+                disabled={submitting}
+                onClick={() => setDialog('returned')}
+              >
+                He devuelto el objeto
+              </button>
+            </>
+          )}
 
         {/* «Valorar» se enseñará cuando US-08.01 y US-08.02 estén en develop (decisión de Marc). */}
         {current.reservationStatus === 'finished' && (

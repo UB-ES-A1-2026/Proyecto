@@ -23,6 +23,7 @@ const SECTIONS = [
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
   { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
+  { id: 'devolver-armario', title: 'Devolver el objeto en el armario' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
@@ -178,6 +179,34 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/pulsa «Ya lo he dejado»/)).toBeVisible();
     expect(section.getByText(/Si pasan las 2 horas sin confirmar/)).toBeVisible();
     expect(section.getByText(/pulsa «Ya lo he recogido»/)).toBeVisible();
+  });
+
+  // US-05.08 (#647): devolver en el armario. Generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai.
+  it('«Devolver el objeto en el armario» explica los dos lados y que sustituye a «He devuelto»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(
+      screen.getByRole('region', { name: 'Devolver el objeto en el armario' }),
+    );
+    expect(
+      section.getByText(/Pulsa «Devolver en el armario»: te guardamos una taquilla/),
+    ).toBeVisible();
+    expect(section.getByText(/«Devuelto en el armario · esperando a …»/)).toBeVisible();
+    expect(
+      section.getByText(
+        /pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto\./,
+      ),
+    ).toBeVisible();
+    expect(
+      section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
+    ).toBeVisible();
+    expect(
+      section.getByText(/En un punto de recogida no hay «He devuelto el objeto»/),
+    ).toBeVisible();
+
+    const tracking = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(tracking.getByText(/En un punto de recogida se devuelve en el armario/)).toBeVisible();
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {
