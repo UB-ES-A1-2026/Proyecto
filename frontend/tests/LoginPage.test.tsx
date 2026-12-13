@@ -135,4 +135,12 @@ describe('con la sesión ya iniciada (#750)', () => {
       expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument();
     },
   );
+
+  // «Cerrar sesión» navega al login antes de borrar la sesión: en ese instante no hay que redirigir.
+  it('si llega desde «Cerrar sesión» (aún con sesión), enseña el formulario', async () => {
+    const { router } = renderRoute({ pathname: '/login', state: { loggedOut: true } });
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
 });

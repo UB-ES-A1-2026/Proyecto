@@ -48,6 +48,14 @@ function validate(email: string, password: string): FieldErrors {
   return errors;
 }
 
+// «Cerrar sesión» navega aquí antes de borrar la sesión (ver LogoutButton): en ese instante aún hay
+// sesión y no hay que llevar al inicio.
+function isLoggingOut(state: unknown): boolean {
+  return (
+    typeof state === 'object' && state !== null && 'loggedOut' in state && state.loggedOut === true
+  );
+}
+
 // Correo que llega ya puesto desde la confirmación de «Hazte rider» (US-10.03, #315).
 function getInitialEmail(state: unknown): string {
   if (typeof state === 'object' && state !== null && 'email' in state) {
@@ -113,7 +121,7 @@ export function LoginPage() {
     }
   }
 
-  if (session && !justSignedIn) return <Navigate to="/" replace />;
+  if (session && !justSignedIn && !isLoggingOut(location.state)) return <Navigate to="/" replace />;
 
   return (
     <section className="auth-card card">
