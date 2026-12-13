@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { LockerPanel } from '../components/LockerPanel';
 import { Modal } from '../components/Modal';
 import { StatePhotos } from '../components/StatePhotos';
 import { useAuth } from '../context/useAuth';
@@ -228,6 +229,25 @@ export function DeliveryTrackingPage() {
     }
   }
 
+  // Lo que ha hecho el bloque del armario (US-05.03, #641): se pinta como el resto de acciones.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+  function clearMessages() {
+    setNotice(null);
+    setSuccess(null);
+    setActionError(null);
+  }
+
+  function applyLockerUpdate(updated: DeliveryTracking, message: string | null) {
+    lastRequest.current += 1;
+    setState(loaded(updated));
+    if (message) setSuccess(message);
+  }
+
+  function markOutdated() {
+    setNotice(OUTDATED_MESSAGE);
+    load();
+  }
+
   if (state.status === 'loading') {
     return (
       <section className="tracking" aria-busy="true">
@@ -290,10 +310,34 @@ export function DeliveryTrackingPage() {
         </h1>
         <p className="page-subtitle">{facts.join(' · ')}</p>
         <div className="card tracking-card">
+          {notice && (
+            <p role="alert" className="form-error manage-notice">
+              <Icon name="error" />
+              {notice}
+            </p>
+          )}
+          {success && (
+            <p role="status" className="form-success manage-notice">
+              <Icon name="check_circle" />
+              {success}
+            </p>
+          )}
           <p role="status" className="manage-notice">
             <Icon name="do_not_disturb_on" />
             Este alquiler se ha cancelado: ya no hay ninguna entrega que hacer.
           </p>
+          {/* Con el objeto aún en el armario, el propietario lo recoge (US-05.03, #641). */}
+          {token && (
+            <LockerPanel
+              tracking={current}
+              token={token}
+              onStart={clearMessages}
+              onUpdated={applyLockerUpdate}
+              onOutdated={markOutdated}
+              onReload={load}
+              onUnauthorized={clearSession}
+            />
+          )}
         </div>
       </section>
     );
@@ -367,6 +411,19 @@ export function DeliveryTrackingPage() {
 
         {current.role !== 'rider' && (
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
+        )}
+
+        {/* Armario del punto de recogida, solo para el propietario (US-05.03, #641). */}
+        {token && (
+          <LockerPanel
+            tracking={current}
+            token={token}
+            onStart={clearMessages}
+            onUpdated={applyLockerUpdate}
+            onOutdated={markOutdated}
+            onReload={load}
+            onUnauthorized={clearSession}
+          />
         )}
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}

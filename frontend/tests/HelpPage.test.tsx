@@ -19,6 +19,7 @@ const SECTIONS = [
   { id: 'solicitar', title: 'Solicitar un alquiler' },
   { id: 'mis-solicitudes', title: 'Consultar tus solicitudes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
+  { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
@@ -124,6 +125,20 @@ describe('página de ayuda (#89)', () => {
         /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
       ),
     ).toBeInTheDocument();
+  });
+
+  // US-05.03 (#641): el armario del punto de recogida. Generado con asistencia de IA (Claude) –
+  // pendiente de revisar por Kai.
+  it('«Dejar el objeto en el armario» explica los botones, las 2 horas y la cancelación', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
+    expect(
+      section.getByText(/Pulsa «Dejar en el armario»: te guardamos una taquilla/),
+    ).toBeVisible();
+    expect(section.getByText(/pulsa «Ya lo he dejado»/)).toBeVisible();
+    expect(section.getByText(/Si pasan las 2 horas sin confirmar/)).toBeVisible();
+    expect(section.getByText(/pulsa «Ya lo he recogido»/)).toBeVisible();
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {

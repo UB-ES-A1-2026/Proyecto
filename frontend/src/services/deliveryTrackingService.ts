@@ -8,8 +8,9 @@ import { apiRequest } from './apiClient';
 // Sin rider (domicilio o punto de recogida): pending → delivered.
 export type DeliveryStatus = 'pending' | 'assigned' | 'picked_up' | 'on_the_way' | 'delivered';
 
-// Después de la entrega, la lista sigue con los estados del alquiler.
-export type TrackingStep = DeliveryStatus | 'in_progress' | 'finished';
+// Después de la entrega, la lista sigue con los estados del alquiler. «in_locker»: el objeto ya está en
+// el armario del punto de recogida (US-05.03, #641); la API no lo tiene como estado, sale de `locker`.
+export type TrackingStep = DeliveryStatus | 'in_locker' | 'in_progress' | 'finished';
 
 // «cancelled»: se canceló con la entrega por hacer (US-04.05, #406).
 export type TrackingReservationStatus = 'paid' | 'in_progress' | 'finished' | 'cancelled';
@@ -18,6 +19,18 @@ export type DeliveryMode = 'rider' | 'home' | 'pickup_point';
 
 // Quién mira el seguimiento: cada uno ve botones distintos.
 export type TrackingRole = 'renter' | 'owner' | 'rider';
+
+// Taquilla del armario del punto de recogida (US-05.03, #641; contrato en #68). Generado con asistencia
+// de IA (Claude) – pendiente de revisar por Kai.
+export type DeliveryLocker = {
+  number: number;
+  pickupPoint: { name: string; address: string };
+  assignedAt: string;
+  // Hasta cuándo se le guarda al propietario si no la usa (2 h desde que la pide).
+  expiresAt: string;
+  // Cuándo pulsó «Ya lo he dejado»; null mientras solo la tiene guardada.
+  depositedAt: string | null;
+};
 
 export type DeliveryTracking = {
   reservationId: string;
@@ -41,6 +54,9 @@ export type DeliveryTracking = {
   // Si el propietario ya ha confirmado las fotos del estado (US-09.02, #464). Sin ellas, ni «Ya tengo
   // el objeto» ni la recogida del rider funcionan.
   deliveryPhotosConfirmed: boolean;
+  // El propietario, desde que pide la taquilla hasta que se saca el objeto; el arrendatario, solo con
+  // el objeto dentro y la reserva sin cancelar; el rider, nunca.
+  locker: DeliveryLocker | null;
 };
 
 // Respuesta de la API de T13 (GET /api/entregas/:id y las acciones): `steps` son todos los pasos del
@@ -64,6 +80,8 @@ export type ApiDeliveryTracking = {
   rider: { id: string; username: string } | null;
   deliveryCode: string | null;
   deliveryPhotosConfirmed: boolean;
+  // Opcional hasta que el backend de US-05.03 lo envíe: sin él, no hay taquilla.
+  locker?: DeliveryLocker | null;
 };
 
 // De la respuesta de la API a lo que pinta la vista: los pasos alcanzados con su hora y, después
@@ -80,6 +98,8 @@ export function toDeliveryTracking(api: ApiDeliveryTracking): DeliveryTracking {
     history.push({ status: 'in_progress', at: deliveredAt });
   }
   if (api.returnedAt) history.push({ status: 'finished', at: api.returnedAt });
+  const locker = api.locker ?? null;
+  if (locker?.depositedAt) history.push({ status: 'in_locker', at: locker.depositedAt });
 
   return {
     reservationId: api.reservationId,
@@ -97,6 +117,7 @@ export function toDeliveryTracking(api: ApiDeliveryTracking): DeliveryTracking {
     history,
     deliveryCode: api.deliveryCode,
     deliveryPhotosConfirmed: api.deliveryPhotosConfirmed,
+    locker,
   };
 }
 
@@ -157,4 +178,37 @@ export function requestNewDeliveryCode(
 // «He devuelto el objeto»: el alquiler pasa de «En curso» a «Finalizada».
 export function returnItem(token: string, reservationId: string): Promise<DeliveryTracking> {
   return trackingRequest(`${trackingPath(reservationId)}/devuelta`, { method: 'POST', token });
+}
+
+// Armario del punto de recogida (US-05.03, #641; contrato en #68). Ninguna lleva cuerpo y todas
+// devuelven el seguimiento completo. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+
+// «Dejar en el armario»: la app le guarda al propietario la taquilla libre de número más bajo durante
+// 2 h. Pedirla otra vez devuelve la misma. 409 sin fotos confirmadas o sin taquillas libres.
+export function requestLocker(token: string, reservationId: string): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/taquilla`, { method: 'POST', token });
+}
+
+// «Ya lo he dejado»: el objeto queda en la taquilla y se avisa al arrendatario.
+export function confirmLockerDeposit(
+  token: string,
+  reservationId: string,
+): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/taquilla/depositada`, {
+    method: 'POST',
+    token,
+  });
+}
+
+// «Ya no lo dejaré en el armario»: suelta la taquilla antes de dejar nada.
+export function releaseLocker(token: string, reservationId: string): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/taquilla`, { method: 'DELETE', token });
+}
+
+// «Ya lo he recogido»: con la reserva cancelada, el propietario saca el objeto de la taquilla.
+export function collectFromLocker(token: string, reservationId: string): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/taquilla/recogida`, {
+    method: 'POST',
+    token,
+  });
 }

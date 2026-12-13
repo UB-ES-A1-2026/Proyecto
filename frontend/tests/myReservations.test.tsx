@@ -487,6 +487,63 @@ describe('«Ver entrega» en Mis solicitudes (US-05.02, #67)', () => {
   });
 });
 
+// US-05.03 (#641): con la reserva cancelada, el propietario puede tener el objeto en el armario.
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+describe('«Ver entrega» en canceladas con punto de recogida (US-05.03, #641)', () => {
+  const pickupPoint = {
+    id: 'p1',
+    name: 'Biblioteca Jaume Fuster',
+    address: 'Plaça de Lesseps, 20-22',
+    neighborhood: 'Gràcia',
+  };
+  const delivery = (mode: 'pickup_point' | 'home') => ({
+    mode,
+    slot: null,
+    pickupPoint: mode === 'pickup_point' ? pickupPoint : null,
+    fee: null,
+    deliveryNeighborhood: null,
+    deliveryAddress: null,
+    ownerAddress: null,
+  });
+
+  it('solo en «Recibidas» y solo con punto de recogida, para poder recoger el objeto', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    mockReservations({
+      sent: [
+        reservation({
+          id: 'sent-pickup',
+          item: { id: 'i1', title: 'Escalera plegable' },
+          status: 'cancelled',
+          delivery: delivery('pickup_point'),
+        }),
+      ],
+      received: [
+        reservation({
+          id: 'received-pickup',
+          item: { id: 'i2', title: 'Bicicleta de montaña talla M' },
+          status: 'cancelled',
+          delivery: delivery('pickup_point'),
+        }),
+        reservation({
+          id: 'received-home',
+          item: { id: 'i3', title: 'Proyector' },
+          status: 'cancelled',
+          delivery: delivery('home'),
+        }),
+      ],
+    });
+
+    renderRoute('/mis-solicitudes');
+
+    for (const title of ['Escalera plegable', 'Bicicleta de montaña talla M', 'Proyector']) {
+      await user.click(await screen.findByRole('button', { name: new RegExp(title) }));
+    }
+    const links = screen.getAllByRole('link', { name: 'Ver entrega' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/entregas/received-pickup']);
+  });
+});
+
 // Lista y detalle en pantallas anchas (decisión de Kai, 20/11). Generado con asistencia de IA (Claude).
 describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
   function wideScreen(matches = true) {
