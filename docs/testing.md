@@ -389,6 +389,8 @@ Datos del seed: los mismos que en US-08.01. bruno es el propietario de la «Máq
 
 ### US-05.02 Seguimiento del estado de la entrega (#67) · S2-T16 (#291)
 
+Mejora #712: al marcar «Entregada» con el código correcto, el rider ve «Objeto entregado correctamente» con el botón «Volver a mis trabajos» (`/trabajos`). Lo comprueba el caso del código en `seguimiento-entrega.spec.ts` y el unitario `deliveryTracking.test.tsx`.
+
 Datos del seed: la «Hidrolimpiadora Kärcher» de ana, alquilada por bruno, va con rider y dani ya asignado; el «Cortacésped eléctrico» de ana, alquilado por bruno, se recoge en el domicilio del propietario; la «Bicicleta de montaña talla M» de bruno, alquilada por ana, se recoge en un punto de recogida. CP-SEG-04 a 08 avanzan esas entregas: van en orden, sin reintentos, y antes de repetirlos hay que volver a ejecutar `npm run db:seed`. El enlace para valorar el alquiler finalizado lo prueban los e2e de US-08.01 y US-08.02 (`valorar-alquiler.spec.ts`).
 
 | ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
