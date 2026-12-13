@@ -1,7 +1,7 @@
 // La campana de la cabecera (US-06.03, #71; tarea #481).
 // Generado con asistencia de IA (Claude) – pendiente de revisión
 // Mejora #717: lista compacta. Generado con asistencia de IA – revisado por Max, 13/12/2026
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -198,6 +198,28 @@ describe('Campana de notificaciones (US-06.03)', () => {
     expect(read.querySelector('.notification-title')).toHaveTextContent('Nueva solicitud');
     expect(markOf(read)).toBe(iconUrl('mail'));
     expect(read.querySelector('.notification-dot')).toBeNull();
+  });
+
+  it('con la lista abierta, la hora relativa se pone al día cada minuto y el texto entero sale al pasar el ratón', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-02T09:25:00.000Z'));
+    mockApi(() => ({ unreadCount: 1, notifications: [notification()] }));
+
+    renderRoute('/ayuda');
+    fireEvent.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+    const row = await screen.findByRole('link', { name: /Han aceptado tu solicitud/ });
+    expect(within(row).getByText('hace 5 min')).toBeInTheDocument();
+    expect(row.querySelector('.notification-message')).toHaveAttribute(
+      'title',
+      'Han aceptado tu solicitud de Taladro percutor Bosch',
+    );
+
+    // Dos minutos después (el reloj falso también avanza la fecha): dos repasos.
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+
+    expect(within(row).getByText('hace 7 min')).toBeInTheDocument();
   });
 
   it('un tipo que la web aún no conoce sale como «Aviso», con la campana', async () => {
