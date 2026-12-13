@@ -17,6 +17,7 @@ export function createItem(data: {
   homeDelivery: boolean;
   riderDelivery: boolean;
   pickupPointDelivery: boolean;
+  riderSlots: string[];
   status: 'published' | 'paused';
 }) {
   return prisma.item.create({ data, include: itemDetailInclude });

@@ -2,7 +2,7 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/appError.js';
 import { isKnownNeighborhood } from '../services/neighborhoods.js';
-import { parseAddress } from '../services/itemDelivery.js';
+import { parseAddress, parseRiderSlots } from '../services/itemDelivery.js';
 import * as itemEditService from '../services/itemEditService.js';
 
 const UUID_PATTERN =
@@ -92,6 +92,8 @@ function readChanges(body: unknown): itemEditService.ItemChanges {
       'pickupPointDelivery',
       'punto de recogida',
     ),
+    // Sin enviar, no cambian (US-02.05, #620).
+    riderSlots: parseRiderSlots(fields.riderSlots),
     // undefined no cambia la dirección; vacía, con solo espacios o null la borra.
     address:
       fields.address === undefined ? undefined : parseAddress(fields.address),
