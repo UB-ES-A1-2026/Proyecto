@@ -889,12 +889,26 @@ describe('cancelación automática si no se elige antes del inicio', () => {
 
     const response = await get('/usuarios/me/reservas', renterToken);
 
+    // Bug #736: las dos pagadas sin oferta que empezaron ayer sí se cancelan, pero por no haberse
+    // entregado, no por no elegir (sin motivo ni aviso de US-05.05). Generado con asistencia de IA –
+    // revisado por Alex, 14/12/2026
     expect(
       response.body.sent.filter(
-        ({ status }: { status: string }) => status === 'cancelled',
+        ({ cancellationReason }: { cancellationReason: string | null }) =>
+          cancellationReason === 'delivery_not_chosen',
       ),
     ).toHaveLength(0);
-    expect(refund).not.toHaveBeenCalled();
+    expect(
+      response.body.sent.filter(
+        ({ startDate, status }: { startDate: string; status: string }) =>
+          startDate >= day(0) && status === 'cancelled',
+      ),
+    ).toHaveLength(0);
+    expect(
+      await prisma.notification.count({
+        where: { type: 'delivery_not_chosen' },
+      }),
+    ).toBe(0);
   });
 
   it('si la pasarela falla, la reserva sigue como estaba y la siguiente lectura lo reintenta', async () => {
@@ -943,7 +957,7 @@ describe('cancelación automática si no se elige antes del inicio', () => {
     expect(await noticesOf(renter.id)).toHaveLength(1);
   });
 
-  it('una reserva ya elegida no se cancela sola, ni al día siguiente del inicio, ni se puede volver a elegir u ofrecer', async () => {
+  it('una reserva ya elegida no se cancela por no elegir (sí por no entregarse, bug #736) ni se puede volver a elegir u ofrecer', async () => {
     const { item, renter, renterToken, ownerToken } = await setUp();
     const reservation = await createOffered(item.id, renter.id, {
       startDate: day(0),
@@ -958,14 +972,22 @@ describe('cancelación automática si no se elige antes del inicio', () => {
     const read = await get('/usuarios/me/reservas', renterToken);
     await get('/notificaciones', ownerToken);
 
+    // Bug #736: no se cancela por no elegir, pero sí por no haberse entregado antes del inicio
+    // (sin motivo): se devuelve el resto del alquiler y se suelta la fianza. Generado con asistencia
+    // de IA – revisado por Alex, 14/12/2026
     expect(read.body.sent[0]).toMatchObject({
-      status: 'paid',
+      status: 'cancelled',
       cancellationReason: null,
       delivery: { mode: 'home' },
     });
-    expect((await stored(reservation.id)).status).toBe('paid');
-    expect(vi.mocked(refund)).toHaveBeenCalledTimes(1);
-    expect(release).not.toHaveBeenCalled();
+    expect((await stored(reservation.id)).status).toBe('cancelled');
+    expect(
+      vi.mocked(refund).mock.calls.map((call) => call.slice(0, 2)),
+    ).toEqual([
+      ['alquiler_ref', 500],
+      ['alquiler_ref', 1500],
+    ]);
+    expect(vi.mocked(release).mock.calls).toEqual([['fianza_ref']]);
     expect(
       await prisma.notification.count({
         where: { type: 'delivery_not_chosen' },
