@@ -20,3 +20,21 @@ describe('resumen del panel de admin en pantallas estrechas', () => {
     expect(columns).toMatch(/minmax\(\s*min\(\s*[\d.]+rem\s*,\s*100%\s*\)\s*,\s*1fr\s*\)/);
   });
 });
+
+// US-11.02 (#635): seis cifras en dos filas de tres en el ordenador, y menos columnas si no caben.
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+describe('cifras del resumen', () => {
+  it('en el ordenador van en tres columnas fijas', () => {
+    expect(rule('.admin-metrics')).toMatch(
+      /grid-template-columns:\s*repeat\(\s*3\s*,\s*minmax\(\s*0\s*,\s*1fr\s*\)\s*\)/,
+    );
+  });
+
+  it('en tablet y móvil, tantas como quepan sin pasar del ancho disponible', () => {
+    const narrow = css.slice(css.indexOf('@media (max-width: 1200px)'));
+    const columns = /\.admin-metrics\s*\{\s*grid-template-columns:\s*([^;]+);/.exec(narrow)?.[1];
+    expect(columns).toMatch(
+      /auto-fit,\s*minmax\(\s*min\(\s*[\d.]+rem\s*,\s*100%\s*\)\s*,\s*1fr\s*\)/,
+    );
+  });
+});

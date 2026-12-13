@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAdminData } from '../components/adminData';
 import { Icon, type IconName } from '../components/Icon';
+import { useAuth } from '../context/useAuth';
+import { getAdminSummary, type AdminSummary } from '../services/adminSummaryService';
+import { ApiError } from '../services/apiClient';
 import { searchItems, type SearchResponse } from '../services/searchService';
 import { VEHICLE_LABELS } from '../utils/riderLabels';
 
@@ -14,6 +17,8 @@ const shortDateFormatter = new Intl.DateTimeFormat('es-ES', {
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 const RECENT_COUNT = 5;
 
+// Sin `to`, la cifra no lleva a ninguna sección y se pinta como una tarjeta sin enlace (US-11.02).
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
 function Metric({
   to,
   icon,
@@ -22,15 +27,15 @@ function Metric({
   hint,
   highlight = false,
 }: {
-  to: string;
+  to?: string;
   icon: IconName;
   label: string;
   value: number | string | null;
   hint: string;
   highlight?: boolean;
 }) {
-  return (
-    <Link to={to} className="admin-metric card" data-highlight={highlight}>
+  const content = (
+    <>
       <span className="admin-metric-icon">
         <Icon name={icon} size="1.25rem" />
       </span>
@@ -41,15 +46,30 @@ function Metric({
         <span className="admin-metric-value">{value}</span>
       )}
       <span className="admin-metric-hint">{hint}</span>
+    </>
+  );
+
+  return to ? (
+    <Link to={to} className="admin-metric card" data-highlight={highlight}>
+      {content}
     </Link>
+  ) : (
+    <div className="admin-metric card" data-highlight={highlight}>
+      {content}
+    </div>
   );
 }
 
 // Resumen del panel de administración: cifras y lo último que necesita atención.
 export function AdminDashboardPage() {
   const { applications } = useAdminData();
+  const { session, clearSession } = useAuth();
+  const token = session?.token;
+  const isAdmin = session?.user.role === 'admin';
   const [items, setItems] = useState<SearchResponse | null>(null);
   const [itemsError, setItemsError] = useState(false);
+  const [summary, setSummary] = useState<AdminSummary | null>(null);
+  const [summaryError, setSummaryError] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -65,6 +85,27 @@ export function AdminDashboardPage() {
       ignore = true;
     };
   }, []);
+
+  // Alquileres y volumen (US-11.02, #635). Solo los pide una cuenta de admin: AdminRoute ya echa al
+  // resto, pero así nunca sale una petición que la API rechazaría. Con la sesión caducada (401) se
+  // cierra la sesión, como en el resto del panel; cualquier otro fallo deja las cifras en «—».
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  useEffect(() => {
+    if (!token || !isAdmin) return;
+    let ignore = false;
+    getAdminSummary(token)
+      .then((data) => {
+        if (!ignore) setSummary(data);
+      })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        if (requestError instanceof ApiError && requestError.status === 401) clearSession();
+        else setSummaryError(true);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [token, isAdmin, clearSession]);
 
   const pending = applications
     ? applications
@@ -106,6 +147,30 @@ export function AdminDashboardPage() {
           value={pending ? pending.length : null}
           hint={pending && pending.length > 0 ? 'Esperan tu revisión' : 'Todo revisado'}
           highlight={Boolean(pending && pending.length > 0)}
+        />
+        <Metric
+          icon="handshake"
+          label="Alquileres"
+          value={summaryError ? '—' : (summary?.rentals ?? null)}
+          hint={summaryError ? 'No se han podido contar' : 'Desde el inicio'}
+        />
+        <Metric
+          icon="schedule"
+          label="Alquileres en curso"
+          value={summaryError ? '—' : (summary?.rentalsInProgress ?? null)}
+          hint={summaryError ? 'No se han podido contar' : 'Ahora mismo'}
+        />
+        <Metric
+          icon="payments"
+          label="Volumen alquilado"
+          value={
+            summaryError
+              ? '—'
+              : summary
+                ? priceFormatter.format(Number(summary.rentalVolume))
+                : null
+          }
+          hint={summaryError ? 'No se ha podido calcular' : 'Sin entregas ni fianzas'}
         />
       </div>
 
