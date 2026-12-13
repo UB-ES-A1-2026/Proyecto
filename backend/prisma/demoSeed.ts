@@ -11,6 +11,7 @@ import {
   type RiderWeekday,
 } from '@prisma/client';
 import { quoteRiderFee } from '../src/services/deliveryFee.js';
+import { DELIVERY_SLOTS } from '../src/services/deliverySlots.js';
 import { generateDeliveryCode } from '../src/services/deliveryCode.js';
 import type { NewNotification } from '../src/services/notificationService.js';
 import {
@@ -148,7 +149,7 @@ export async function upsertDemoItems(
     categories.map(({ id, name }) => [name, id]),
   );
 
-  for (const { owner, category, ...item } of DEMO_ITEMS) {
+  for (const { owner, category, riderSlots, ...item } of DEMO_ITEMS) {
     const ownerId = ownerIds[owner];
     const categoryId = categoryIdByName.get(category);
 
@@ -161,7 +162,13 @@ export async function upsertDemoItems(
       );
     }
 
-    const data = { ...item, ownerId, categoryId };
+    // Sin franjas propias, las seis: así repetir el seed deja otra vez las que se cambien al probar.
+    const data = {
+      ...item,
+      ownerId,
+      categoryId,
+      riderSlots: [...(riderSlots ?? DELIVERY_SLOTS)],
+    };
     const existing = await prisma.item.findFirst({
       where: { ownerId, title: item.title },
       select: { id: true },
