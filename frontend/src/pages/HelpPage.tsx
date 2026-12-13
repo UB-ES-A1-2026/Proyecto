@@ -182,7 +182,7 @@ const SECTIONS: HelpSection[] = [
     id: 'mis-favoritos',
     title: 'Ver tus favoritos',
     steps: [
-      'Con la sesión iniciada, pulsa «Mi perfil» en la cabecera y después «Mis favoritos».',
+      'Con la sesión iniciada, pulsa «Mis favoritos» en la barra superior (también está en tu perfil, junto a «Editar perfil»).',
       'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
       'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
     ],

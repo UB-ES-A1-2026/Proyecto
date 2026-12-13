@@ -703,6 +703,7 @@ Del seed: bruno tiene tres favoritos de ana (la «Escalera de aluminio de 3 peld
 | CP-MFA-04 | 4. (Error) Sin favoritos | vecino4 sin favoritos | 1. Abrir `/favoritos` | «Todavía no tienes favoritos. Pulsa el corazón de un objeto para guardarlo aquí.», sin tarjetas y con «Buscar objetos» a `/buscar` | `mis-favoritos.spec.ts` · CP-MFA-04 |
 | CP-MFA-05 | 4. Pausados y retirados | ana publica un objeto, vecino4 lo guarda y el admin lo retira; bruno con la tienda pausada | 1. Abrir `/favoritos` como vecino4 2. Abrir `/favoritos` como bruno | El retirado no sale (ni en la API ni en la lista: a vecino4 le sale el aviso). La tienda sale con «Pausado» y «Ahora no se puede alquilar.», sin enlace a la ficha | `mis-favoritos.spec.ts` · CP-MFA-05 |
 | CP-MFA-06 | (Error) Sin sesión | Sin sesión | 1. Abrir `/favoritos` 2. `GET /api/usuarios/me/favoritos` sin token | Lleva al login y la API responde `401` | `mis-favoritos.spec.ts` · CP-MFA-06 |
+| CP-MFA-07 | Desde la barra superior (mejora #711) | Sesión de ana (no rider) | 1. En la barra, pulsar «Mis favoritos» | Lleva a `/favoritos` y la pestaña queda marcada como actual. Sin sesión y para un rider no aparece | `navegacion-movil.spec.ts` · «con sesión, la barra lleva a cada sección» |
 
 ### US-07.02 Ver el historial de mis pagos (#73) · S3-T85 (#685)
 
