@@ -37,6 +37,9 @@ export const NOT_RENTER_MESSAGE =
   'Solo el arrendatario puede marcar este paso.';
 export const RIDER_DELIVERY_MESSAGE =
   'Con rider, la entrega la marca el rider con tu código.';
+// US-05.08 (#650): en punto de recogida se devuelve en el armario, que finaliza al recogerlo.
+export const RETURN_IN_LOCKER_MESSAGE =
+  'En un punto de recogida, el objeto se devuelve en el armario.';
 export const NOT_IN_PROGRESS_MESSAGE =
   'Solo puedes marcar «He devuelto el objeto» con el alquiler en curso.';
 export const NO_CODE_MESSAGE = 'Solo hay código de entrega con rider.';
@@ -340,10 +343,13 @@ export async function confirmReturned(
   now = new Date(),
 ): Promise<DeliveryTracking> {
   const loaded = await loadTracking(userId, reservationId);
-  const { reservation, viewer } = loaded;
+  const { reservation, mode, viewer } = loaded;
 
   if (viewer !== 'renter') {
     throw new AppError(403, NOT_RENTER_MESSAGE);
+  }
+  if (mode === 'pickup_point') {
+    throw new AppError(409, RETURN_IN_LOCKER_MESSAGE);
   }
   if (
     reservation.status !== 'in_progress' ||
