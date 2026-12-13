@@ -148,7 +148,9 @@ describe('cómo se llega a «Mis favoritos» (US-02.07, criterio 1)', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/usuarios/user-bruno');
 
-    await user.click(await screen.findByRole('link', { name: 'Mis favoritos' }));
+    await user.click(
+      await within(await screen.findByRole('main')).findByRole('link', { name: 'Mis favoritos' }),
+    );
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/favoritos'));
     expect(
@@ -166,7 +168,9 @@ describe('cómo se llega a «Mis favoritos» (US-02.07, criterio 1)', () => {
     renderRoute('/usuarios/user-ana');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'ana' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Mis favoritos' })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: 'Mis favoritos' }),
+    ).not.toBeInTheDocument();
   });
 
   it('no sale en el perfil de un rider', async () => {
