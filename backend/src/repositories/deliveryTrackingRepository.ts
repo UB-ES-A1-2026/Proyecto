@@ -1,5 +1,6 @@
 // Seguimiento de la entrega (US-05.02, #288).
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 18/11/2026
+import { settleLockerUses } from './lockerRepository.js';
 import { prisma } from './prisma.js';
 import type { DeliveryStatus } from '@prisma/client';
 
@@ -29,6 +30,9 @@ export function findReservationForTracking(reservationId: string) {
       },
       delivery: {
         select: {
+          // Para el armario (US-05.03, #646).
+          id: true,
+          pickupPointId: true,
           status: true,
           slot: true,
           pickupPoint: { select: { name: true, address: true } },
@@ -104,6 +108,9 @@ export async function markDelivered(
         // Deshace lo que se haya cambiado dentro de la transacción.
         throw new DeliveryConflict();
       }
+      // Con punto de recogida, la taquilla queda libre: si el objeto estaba dentro, el arrendatario
+      // lo ha sacado; si solo estaba guardada, ya no hace falta (US-05.03, #646).
+      await settleLockerUses(transaction, reservationId, at);
       return true;
     });
   } catch (error) {
