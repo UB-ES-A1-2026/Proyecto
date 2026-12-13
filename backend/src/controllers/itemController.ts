@@ -2,7 +2,8 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/appError.js';
 import * as itemService from '../services/itemService.js';
-import { parseAddress } from '../services/itemDelivery.js';
+import { DELIVERY_SLOTS } from '../services/deliverySlots.js';
+import { parseAddress, parseRiderSlots } from '../services/itemDelivery.js';
 import { invalidFieldMessage } from '../services/itemService.js';
 import { isKnownNeighborhood } from '../services/neighborhoods.js';
 
@@ -110,6 +111,9 @@ function readPublishBody(body: unknown): itemService.PublishItemInput {
     'punto de recogida',
   );
 
+  // Sin enviar, todas (US-02.05, #620).
+  const riderSlots = parseRiderSlots(fields.riderSlots) ?? [...DELIVERY_SLOTS];
+
   // «Disponibilidad» del criterio 1: publicado ya o pausado (contrato de #14).
   const status = fields.status ?? 'published';
   if (status !== 'published' && status !== 'paused') {
@@ -127,6 +131,7 @@ function readPublishBody(body: unknown): itemService.PublishItemInput {
     homeDelivery,
     riderDelivery,
     pickupPointDelivery,
+    riderSlots,
     status,
   };
 }

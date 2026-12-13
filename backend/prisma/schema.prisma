@@ -124,6 +124,9 @@ model Item {
   homeDelivery        Boolean         @default(false) @map("entrega_domicilio")
   riderDelivery       Boolean         @default(false) @map("entrega_rider")
   pickupPointDelivery Boolean         @default(false) @map("entrega_punto_recogida")
+  // Franjas en que acepta entregas por rider (US-02.05, #620): por defecto las seis de
+  // services/deliverySlots.ts, así los objetos de antes de la historia las aceptan todas.
+  riderSlots          String[]        @default(["09:00-11:00", "11:00-13:00", "13:00-15:00", "15:00-17:00", "17:00-19:00", "19:00-21:00"]) @map("franjas_rider")
   status              ItemStatus      @default(published) @map("estado")
   createdAt           DateTime        @default(now()) @map("creado_en")
   updatedAt           DateTime        @updatedAt @map("actualizado_en")

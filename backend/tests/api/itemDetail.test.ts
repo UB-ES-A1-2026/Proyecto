@@ -60,6 +60,14 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
       homeDelivery: false,
       riderDelivery: false,
       pickupPointDelivery: false,
+      riderSlots: [
+        '09:00-11:00',
+        '11:00-13:00',
+        '13:00-15:00',
+        '15:00-17:00',
+        '17:00-19:00',
+        '19:00-21:00',
+      ],
       owner: { id: ana.id, username: 'ana', photo: null },
       createdAt: item.createdAt.toISOString(),
     });

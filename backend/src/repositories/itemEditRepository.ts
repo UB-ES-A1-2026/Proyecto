@@ -14,6 +14,7 @@ export function findItemsByOwner(ownerId: string) {
       neighborhood: true,
       address: true,
       status: true,
+      riderSlots: true,
       // Solo existe si lo retiró un admin (US-11.03); sin el admin, que no se muestra.
       moderation: {
         select: { reason: true, details: true, withdrawnAt: true },
@@ -31,6 +32,7 @@ export function findItemOwnerAndStatus(id: string) {
       homeDelivery: true,
       riderDelivery: true,
       pickupPointDelivery: true,
+      riderSlots: true,
       address: true,
     },
   });
@@ -46,6 +48,7 @@ export function updateItemById(
     homeDelivery?: boolean | undefined;
     riderDelivery?: boolean | undefined;
     pickupPointDelivery?: boolean | undefined;
+    riderSlots?: string[] | undefined;
     address?: string | null | undefined;
     neighborhood?: string | undefined;
   },

@@ -26,6 +26,8 @@ export interface PublishItemInput {
   homeDelivery: boolean;
   riderDelivery: boolean;
   pickupPointDelivery: boolean;
+  // Franjas de «Entrega por rider» (US-02.05, #620), ya ordenadas y sin repetidas.
+  riderSlots: string[];
   status: 'published' | 'paused';
 }
 
