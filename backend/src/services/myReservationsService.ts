@@ -79,7 +79,8 @@ export type ReceivedReservation = MyReservation & {
   // El objeto tiene dirección: «Recoger en casa del propietario» se puede marcar.
   canOfferHome: boolean;
   // Hay un objeto en el armario que el propietario tiene que sacar: una cancelada con el objeto ya
-  // dentro (US-05.03, #646). Así «Ver entrega» de las canceladas sale solo cuando hace falta.
+  // dentro (US-05.03, #646) o una en curso con el objeto ya devuelto en la taquilla (US-05.08,
+  // #650). Así «Ver entrega» de las canceladas sale solo cuando hace falta.
   lockerToCollect: boolean;
 };
 

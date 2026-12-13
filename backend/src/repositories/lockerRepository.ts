@@ -140,20 +140,24 @@ export async function withdrawLockerUse(
 }
 
 // Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
-// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida.
+// tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida; en
+// US-05.08 (#650), las en curso con el objeto ya devuelto en la taquilla de la vuelta.
 export async function findReservationsWithLockerToCollect(
   reservationIds: string[],
 ): Promise<Set<string>> {
   if (reservationIds.length === 0) return new Set();
   const uses = await prisma.lockerUse.findMany({
     where: {
-      leg: 'outbound',
       active: true,
       depositedAt: { not: null },
-      delivery: {
-        reservationId: { in: reservationIds },
-        reservation: { status: 'cancelled' },
-      },
+      delivery: { reservationId: { in: reservationIds } },
+      OR: [
+        { leg: 'outbound', delivery: { reservation: { status: 'cancelled' } } },
+        {
+          leg: 'inbound',
+          delivery: { reservation: { status: 'in_progress' } },
+        },
+      ],
     },
     select: { delivery: { select: { reservationId: true } } },
   });
