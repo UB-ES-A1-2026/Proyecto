@@ -205,6 +205,17 @@ describe('GET /api/objetos con maxDistanceKm', () => {
     expect(rows(response)).toEqual([{ title: 'Sants', distanceKm: null }]);
   });
 
+  // Lo que manda un formulario con «Solo este barrio»: la distancia vacía cuenta como si no viniera.
+  it('an empty maxDistanceKm counts as no distance', async () => {
+    const ana = await createTestUser();
+    await createAround(ana.id);
+
+    const response = await search({ neighborhood: 'Sants', maxDistanceKm: '' });
+
+    expect(response.status).toBe(200);
+    expect(rows(response)).toEqual([{ title: 'Sants', distanceKm: null }]);
+  });
+
   it('without maxDistanceKm, a neighborhood that is not in the list returns no items', async () => {
     const ana = await createTestUser();
     await createAround(ana.id);
