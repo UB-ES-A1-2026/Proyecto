@@ -1,5 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /**
  * US-04.08 Ver primero las solicitudes que tengo que responder (issue #534) · tests e2e de la tarea #539
@@ -50,8 +50,14 @@ async function login(page: Page, user: Credentials) {
 // Cuenta nueva con datos únicos
 async function newAccount(request: APIRequestContext): Promise<Account> {
   const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  const user = { username: `pend_${id}`, email: `pend${id}@rentit.test`, password: PASSWORD };
-  const registered = await request.post(`${API_URL}/auth/register`, { data: user });
+  const user = {
+    username: `pend_${id}`,
+    email: `pend${id}@rentit.test`,
+    password: PASSWORD,
+  };
+  const registered = await request.post(`${API_URL}/auth/register`, {
+    data: user,
+  });
   expect(registered.status()).toBe(201);
   const session = await request.post(`${API_URL}/auth/login`, {
     data: { email: user.email, password: user.password },
@@ -99,7 +105,9 @@ async function requestItem(
       params: { startDate: date },
     });
     expect(options.status()).toBe(200);
-    const { pickupPoints } = (await options.json()) as { pickupPoints: { id: string }[] };
+    const { pickupPoints } = (await options.json()) as {
+      pickupPoints: { id: string }[];
+    };
     const created = await request.post(`${API_URL}/reservas`, {
       headers: auth(renter.token),
       data: {
@@ -135,13 +143,21 @@ async function withdrawAsAdmin(request: APIRequestContext, itemIds: string[]) {
   for (const itemId of itemIds) {
     await request.post(`${API_URL}/admin/objetos/${itemId}/retirar`, {
       headers: auth(token),
-      data: { reason: 'other', details: 'Limpieza del e2e de pendientes primero.' },
+      data: {
+        reason: 'other',
+        details: 'Limpieza del e2e de pendientes primero.',
+      },
     });
   }
 }
 
 // Un propietario nuevo con un objeto por solicitud; cada arrendatario nuevo pide el suyo, en orden
-type Scenario = { owner: Account; titles: string[]; itemIds: string[]; reservationIds: string[] };
+type Scenario = {
+  owner: Account;
+  titles: string[];
+  itemIds: string[];
+  reservationIds: string[];
+};
 
 async function scenario(request: APIRequestContext, count: number): Promise<Scenario> {
   const owner = await newAccount(request);
@@ -170,15 +186,17 @@ async function openReceived(page: Page, owner: Account) {
   return page.getByRole('region', { name: 'Recibidas' });
 }
 
-// Los textos de las filas de «Recibidas», en el orden en que salen
-async function rows(received: ReturnType<Page['locator']>): Promise<string[]> {
-  return (await received.locator('button[aria-pressed], button[aria-expanded]').allTextContents())
-    .map((text) => text.trim());
+// Las filas de «Recibidas»
+function rows(received: Locator) {
+  return received.locator('button[aria-pressed], button[aria-expanded]');
 }
 
-function expectOrder(texts: string[], titles: string[]) {
-  expect(texts).toHaveLength(titles.length);
-  titles.forEach((title, index) => expect(texts[index]).toContain(title));
+// Las filas, en el orden en que salen. Espera a que la lista esté pintada: leer los textos de golpe
+// podía dar una lista vacía (#653).
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+async function expectOrder(received: Locator, titles: string[]) {
+  await expect(rows(received)).toHaveCount(titles.length);
+  await expect(rows(received)).toContainText(titles);
 }
 
 test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', () => {
@@ -196,7 +214,7 @@ test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', ()
 
       // A se pidió antes que B: caduca antes y sale la primera
       await expect(received.getByText('Tienes 2 solicitudes por responder.')).toBeVisible();
-      expectOrder(await rows(received), titles);
+      await expectOrder(received, titles);
     } finally {
       await withdrawAsAdmin(request, itemIds);
     }
@@ -218,16 +236,10 @@ test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', ()
 
       await expect(received.getByText('Tienes 1 solicitud por responder.')).toBeVisible();
       // Sin ordenar, la más reciente (C) saldría la primera: pendiente, activa, terminada
-      expectOrder(await rows(received), titles);
-      await expect(received.locator('button[aria-pressed], button[aria-expanded]').nth(0)).toHaveText(
-        /Pendiente$/,
-      );
-      await expect(received.locator('button[aria-pressed], button[aria-expanded]').nth(1)).toHaveText(
-        /Pagada$/,
-      );
-      await expect(received.locator('button[aria-pressed], button[aria-expanded]').nth(2)).toHaveText(
-        /Rechazada$/,
-      );
+      await expectOrder(received, titles);
+      await expect(rows(received).nth(0)).toHaveText(/Pendiente$/);
+      await expect(rows(received).nth(1)).toHaveText(/Pagada$/);
+      await expect(rows(received).nth(2)).toHaveText(/Rechazada$/);
     } finally {
       await withdrawAsAdmin(request, itemIds);
     }
@@ -241,7 +253,7 @@ test.describe('US-04.08 Ver primero las solicitudes que tengo que responder', ()
 
       const received = await openReceived(page, owner);
 
-      expectOrder(await rows(received), titles);
+      await expectOrder(received, titles);
       await expect(page.getByText(/por responder/)).toHaveCount(0);
     } finally {
       await withdrawAsAdmin(request, itemIds);
