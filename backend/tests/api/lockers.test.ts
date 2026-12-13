@@ -11,10 +11,10 @@ import {
   NOT_OWNER_MESSAGE,
   NOT_OWNER_WITHDRAW_MESSAGE,
   NOT_PICKUP_POINT_MESSAGE,
-  NOT_RENTER_MESSAGE,
   noFreeLockerMessage,
 } from '../../src/services/lockerService.js';
 import {
+  IN_LOCKER_MESSAGE,
   NOT_NEXT_STEP_MESSAGE,
   NOT_PAID_MESSAGE,
   NOT_PARTICIPANT_MESSAGE,
@@ -190,7 +190,8 @@ describe('POST /api/entregas/:id/taquilla', () => {
     expect(response.body.locker).toEqual({
       leg: 'outbound',
       number: 1,
-      pickupPoint: { name: POINT_NAME, address: point.address },
+      // Con el id para la URL del QR (US-05.07, #591).
+      pickupPoint: { id: point.id, name: POINT_NAME, address: point.address },
       assignedAt: expect.any(String),
       expiresAt: expect.any(String),
       depositedAt: null,
@@ -517,7 +518,8 @@ describe('DELETE /api/entregas/:id/taquilla', () => {
 });
 
 describe('«Ya tengo el objeto» con el armario', () => {
-  it('con el objeto dentro, lo da por retirado y la taquilla queda libre', async () => {
+  // Desde US-05.07 (#591, tarea #668): con el objeto dentro, se saca con el código del armario.
+  it('con el objeto dentro, da 409 y el objeto sigue en la taquilla', async () => {
     const { id, delivery, ownerToken, renterToken } = await setUp();
     await askLocker(id, ownerToken);
     await deposit(id, ownerToken);
@@ -526,20 +528,11 @@ describe('«Ya tengo el objeto» con el armario', () => {
       .post(`/api/entregas/${id}/recibida`)
       .set('Authorization', `Bearer ${renterToken}`);
 
-    expect(response.status).toBe(200);
-    expect(response.body.reservationStatus).toBe('in_progress');
-    expect(response.body.locker).toBeNull();
-    expect((await track(id, ownerToken)).body.locker).toBeNull();
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: IN_LOCKER_MESSAGE });
     const [use] = await lockerUses(delivery.id);
-    expect(use).toMatchObject({
-      active: null,
-      withdrawnAt: expect.any(Date),
-      releasedAt: null,
-    });
-    // Con la reserva en curso, el armario es para que el arrendatario lo devuelva (US-05.08).
-    const ask = await askLocker(id, ownerToken);
-    expect(ask.status).toBe(403);
-    expect(ask.body).toEqual({ error: NOT_RENTER_MESSAGE });
+    expect(use).toMatchObject({ active: true, withdrawnAt: null });
+    expect((await track(id, renterToken)).body.reservationStatus).toBe('paid');
   });
 
   it('con la taquilla solo guardada, la libera', async () => {
