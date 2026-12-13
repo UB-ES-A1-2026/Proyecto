@@ -115,7 +115,7 @@ const SECTIONS: HelpSection[] = [
         En la <Link to="/">página de inicio</Link>, escribe en «¿Qué quieres alquilar?» lo que
         necesitas, por ejemplo «taladro».
       </>,
-      'Pulsa «Buscar». Verás los objetos disponibles cuyo nombre o descripción contienen ese texto, con su precio por día y su barrio.',
+      'Pulsa «Buscar». Verás los objetos disponibles cuyo nombre o descripción contienen ese texto, con su precio por día y su barrio. Si cambias el texto en la página de resultados, se actualizan solos unos instantes después de dejar de escribir.',
       'Pulsa el nombre de un objeto para abrir su ficha.',
     ],
     note: 'Si no hay ningún objeto con ese texto, verás un aviso. Los objetos que su propietario ha pausado o retirado no salen en la búsqueda.',
@@ -126,7 +126,7 @@ const SECTIONS: HelpSection[] = [
     steps: [
       'En los resultados de la búsqueda, usa el panel de filtros. En el móvil, ábrelo con el botón «Filtros».',
       'Elige una categoría, un precio máximo por día, un barrio de la lista o varios a la vez.',
-      'Pulsa «Aplicar filtros». Solo verás los objetos que cumplen todo, y cada filtro activo aparece sobre los resultados.',
+      'Los resultados se actualizan solos al cambiar cada filtro (el precio, cuando dejas de escribir). Solo verás los objetos que cumplen todo, y cada filtro activo aparece sobre los resultados.',
       'Para quitar un filtro, pulsa su ✕. Para quitarlos todos, pulsa «Limpiar filtros» y volverás a los resultados de tu búsqueda.',
     ],
     note: 'El precio máximo tiene que ser mayor que 0. Si no es válido, verás el error debajo del campo y el filtro no se aplica.',
@@ -139,7 +139,7 @@ const SECTIONS: HelpSection[] = [
     steps: [
       'En el panel de filtros de la búsqueda, elige tu barrio en «Barrio».',
       'En «Distancia», deja «Solo este barrio» o elige «Hasta 1 km», «Hasta 3 km» o «Hasta 5 km».',
-      'Pulsa «Aplicar filtros». Verás primero los objetos más cercanos, y cada uno dice si está en ese barrio o a cuántos kilómetros.',
+      'Los resultados se actualizan solos. Verás primero los objetos más cercanos, y cada uno dice si está en ese barrio o a cuántos kilómetros.',
       'Para dejar de filtrar por distancia, pulsa la ✕ del filtro del barrio o «Limpiar filtros».',
     ],
     note: 'La distancia es aproximada: se mide de centro a centro de los barrios, igual que la tarifa del rider. Si eliges una distancia sin barrio, verás «Elige un barrio para filtrar por distancia.» y el filtro no se aplica.',

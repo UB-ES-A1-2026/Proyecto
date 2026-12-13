@@ -1,7 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
 // «Barrio» como lista y «Distancia» (US-03.08, #629; wireframe US-03.08-distancia): generado con
 // asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026.
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Category } from '../services/categoryService';
 import {
   DISTANCE_OPTIONS,
@@ -30,8 +30,13 @@ type FiltersPanelProps = {
   onClear: () => void;
 };
 
+// Espera del precio máximo antes de aplicarlo, mientras se escribe.
+export const PRICE_DEBOUNCE_MS = 300;
+
 // Formulario del panel de filtros (US-03.02, #118; wireframe US-03.02-filtrar-objetos).
-// No sabe nada de la URL: recibe los filtros actuales y avisa al aplicar o limpiar.
+// No sabe nada de la URL: recibe los filtros actuales y avisa al aplicar o limpiar. Los filtros se
+// aplican solos al cambiarlos (el precio, tras una espera); sin botón «Aplicar filtros». Mejora de
+// la búsqueda automática: generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 export function FiltersPanel({
   id,
   open,
@@ -63,12 +68,25 @@ export function FiltersPanel({
   if (filtersKey !== shownFiltersKey) {
     setShownFiltersKey(filtersKey);
     setCategoryId(initialFilters.categoryId ?? '');
-    setMaxPrice(initialFilters.maxPrice ?? '');
+    // El precio que se acaba de aplicar se escribe tal cual está en la URL («1,5» → «1.5»): si es el
+    // mismo, no se toca para no mover el cursor mientras se escribe.
+    setMaxPrice((current) =>
+      isValidMaxPrice(current) && normalizeMaxPrice(current) === (initialFilters.maxPrice ?? '')
+        ? current
+        : (initialFilters.maxPrice ?? ''),
+    );
     setNeighborhood(initialFilters.neighborhood ?? '');
     setMaxDistanceKm(initialFilters.maxDistanceKm ?? '');
     setMaxPriceError(false);
     setNeighborhoodError(false);
   }
+
+  const priceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latest = useRef({ values: { categoryId, maxPrice, neighborhood, maxDistanceKm }, onApply });
+  useEffect(() => {
+    latest.current = { values: { categoryId, maxPrice, neighborhood, maxDistanceKm }, onApply };
+  });
+  useEffect(() => () => clearTimeout(priceTimer.current), []);
 
   function serverMessage(field: FilterKey): string | null {
     return serverError?.field === field && hiddenServerError !== serverError
@@ -95,24 +113,41 @@ export function FiltersPanel({
     : serverMessage('neighborhood');
   const distanceMessage = serverMessage('maxDistanceKm');
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isValidMaxPrice(maxPrice)) {
+  // Valida y aplica. Si algo no es válido, enseña el error y no aplica nada.
+  function apply(values: Record<FilterKey, string>) {
+    if (!isValidMaxPrice(values.maxPrice)) {
       setMaxPriceError(true);
       return;
     }
     // Criterio 4 de US-03.08: una distancia sin barrio no se aplica.
-    if (maxDistanceKm && !neighborhood) {
+    if (values.maxDistanceKm && !values.neighborhood) {
       setNeighborhoodError(true);
-      neighborhoodRef.current?.focus();
       return;
     }
-    onApply({
-      categoryId,
-      maxPrice: normalizeMaxPrice(maxPrice),
-      neighborhood,
-      maxDistanceKm,
-    });
+    setMaxPriceError(false);
+    setNeighborhoodError(false);
+    latest.current.onApply({ ...values, maxPrice: normalizeMaxPrice(values.maxPrice) });
+  }
+
+  // Un cambio de desplegable se aplica al momento, con lo que haya en el precio.
+  function applyChange(change: Partial<Record<FilterKey, string>>) {
+    clearTimeout(priceTimer.current);
+    apply({ ...latest.current.values, ...change });
+  }
+
+  // El precio espera a que se deje de escribir.
+  function schedulePrice(value: string) {
+    clearTimeout(priceTimer.current);
+    priceTimer.current = setTimeout(
+      () => apply({ ...latest.current.values, maxPrice: value }),
+      PRICE_DEBOUNCE_MS,
+    );
+  }
+
+  // Intro en el precio lo aplica sin esperar.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applyChange({});
   }
 
   function handleClear() {
@@ -122,6 +157,7 @@ export function FiltersPanel({
     setMaxDistanceKm('');
     setMaxPriceError(false);
     setNeighborhoodError(false);
+    clearTimeout(priceTimer.current);
     onClear();
   }
 
@@ -149,6 +185,7 @@ export function FiltersPanel({
             onChange={(event) => {
               setCategoryId(event.target.value);
               hideServerError('categoryId');
+              applyChange({ categoryId: event.target.value });
             }}
           >
             <option value="">Todas</option>
@@ -179,6 +216,7 @@ export function FiltersPanel({
               setMaxPrice(event.target.value);
               setMaxPriceError(false);
               hideServerError('maxPrice');
+              schedulePrice(event.target.value);
             }}
           />
           {priceMessage && (
@@ -204,6 +242,7 @@ export function FiltersPanel({
               setNeighborhood(event.target.value);
               setNeighborhoodError(false);
               hideServerError('neighborhood');
+              applyChange({ neighborhood: event.target.value });
             }}
           >
             <option value="">Todos</option>
@@ -236,6 +275,8 @@ export function FiltersPanel({
               setMaxDistanceKm(event.target.value);
               setNeighborhoodError(false);
               hideServerError('maxDistanceKm');
+              if (event.target.value && !neighborhood) neighborhoodRef.current?.focus();
+              applyChange({ maxDistanceKm: event.target.value });
             }}
           >
             <option value="">Solo este barrio</option>
@@ -254,9 +295,6 @@ export function FiltersPanel({
       </div>
 
       <div className="filters-actions">
-        <button type="submit" className="button-secondary filters-apply">
-          Aplicar filtros
-        </button>
         <button type="button" className="button-quiet" onClick={handleClear}>
           Limpiar filtros
         </button>
