@@ -576,9 +576,12 @@ model StatePhoto {
 // y cuándo, los cuatro o ninguno (CHECK). descripcion y comentario no vacíos: CHECK en la migración.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
 enum IncidentType {
-  damage      @map("danio")
-  late_return @map("retraso_devolucion")
-  no_return   @map("no_devolucion")
+  damage          @map("danio")
+  late_return     @map("retraso_devolucion")
+  no_return       @map("no_devolucion")
+  // Los abre el arrendatario con el alquiler en curso (US-09.04, #642).
+  arrived_damaged @map("llegado_daniado")
+  not_arrived     @map("no_llegado")
 
   @@map("tipo_incidencia")
 }

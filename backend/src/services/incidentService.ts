@@ -1,8 +1,9 @@
-// Abrir una incidencia como propietario (US-09.01, #76, tarea #456). Contrato en
+// Abrir una incidencia (US-09.01, #76, tarea #456; US-09.04, #449, tarea #642). Contrato en
 // docs/modelo-datos.md. El propietario la abre desde «Mis solicitudes» → «Recibidas» con el alquiler
-// en curso o en las 48 h siguientes a la devolución. Mientras está abierta, la fianza no se libera
+// en curso o en las 48 h siguientes a la devolución; el arrendatario, desde «Enviadas» y solo con el
+// alquiler en curso. Mientras está abierta, la fianza no se libera
 // (depositService.releaseReturnedDeposits): la resuelve el admin en US-11.04.
-// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 28/11/2026 y 13/12/2026
 import {
   Prisma,
   type DepositStatus,
@@ -18,12 +19,21 @@ import {
 } from '../repositories/incidentRepository.js';
 import { RETURN_REVIEW_HOURS } from './depositService.js';
 import { notify } from './notificationService.js';
-import { incidentOpened } from './reservationNotices.js';
+import {
+  incidentOpened,
+  incidentOpenedByRenter,
+} from './reservationNotices.js';
 
-export const INCIDENT_TYPES: readonly IncidentType[] = [
+// Cada parte tiene sus tipos: el propietario, lo que pasa con la devolución; el arrendatario, lo
+// que pasa con la entrega (US-09.04).
+export const OWNER_INCIDENT_TYPES: readonly IncidentType[] = [
   'damage',
   'late_return',
   'no_return',
+];
+export const RENTER_INCIDENT_TYPES: readonly IncidentType[] = [
+  'arrived_damaged',
+  'not_arrived',
 ];
 export const MAX_DESCRIPTION = 2000;
 
@@ -31,9 +41,11 @@ export const TYPE_MESSAGE = 'Elige el tipo de incidencia.';
 export const DESCRIPTION_MESSAGE =
   'El campo "descripción" no es correcto, revísalo.';
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado este alquiler.';
-export const NOT_OWNER_MESSAGE =
-  'Solo el propietario puede abrir una incidencia de este alquiler.';
+export const NOT_PARTY_MESSAGE =
+  'Solo el propietario o el arrendatario pueden abrir una incidencia de este alquiler.';
 export const OUT_OF_TIME_MESSAGE = `Solo se puede abrir una incidencia con el alquiler en curso o en las ${RETURN_REVIEW_HOURS} h siguientes a la devolución.`;
+export const RENTER_OUT_OF_TIME_MESSAGE =
+  'Solo se puede abrir una incidencia con el alquiler en curso.';
 export const ALREADY_OPEN_MESSAGE = 'Este alquiler ya tiene una incidencia.';
 
 const UUID_PATTERN =
@@ -79,12 +91,25 @@ export function canOpenIncident(
   );
 }
 
-function validate(body: unknown): {
+// El arrendatario, para el botón de «Enviadas»: con el alquiler en curso y sin incidencia. Las
+// mismas reglas que el POST.
+export function canRenterOpenIncident(reservation: {
+  status: string;
+  incident: object | null;
+}): boolean {
+  return reservation.incident === null && reservation.status === 'in_progress';
+}
+
+function validate(
+  body: unknown,
+  allowedTypes: readonly IncidentType[],
+): {
   type: IncidentType;
   description: string;
 } {
   const { type, description } = (body ?? {}) as Record<string, unknown>;
-  if (!(INCIDENT_TYPES as readonly unknown[]).includes(type)) {
+  // Un tipo de la otra parte cuenta como no elegido: el formulario de cada uno solo ofrece los suyos.
+  if (!(allowedTypes as readonly unknown[]).includes(type)) {
     throw new AppError(400, TYPE_MESSAGE, 'type');
   }
   const text = typeof description === 'string' ? description.trim() : '';
@@ -107,16 +132,24 @@ export async function openIncident(
   if (!reservation) {
     throw new AppError(404, NOT_FOUND_MESSAGE);
   }
-  if (reservation.item.ownerId !== userId) {
-    throw new AppError(403, NOT_OWNER_MESSAGE);
+  const isOwner = reservation.item.ownerId === userId;
+  if (!isOwner && reservation.renterId !== userId) {
+    throw new AppError(403, NOT_PARTY_MESSAGE);
   }
+  const outOfTime = isOwner ? OUT_OF_TIME_MESSAGE : RENTER_OUT_OF_TIME_MESSAGE;
   if (reservation.incident) {
     throw new AppError(409, ALREADY_OPEN_MESSAGE);
   }
-  if (!isWithinIncidentWindow(reservation, now)) {
-    throw new AppError(409, OUT_OF_TIME_MESSAGE);
+  const inTime = isOwner
+    ? isWithinIncidentWindow(reservation, now)
+    : canRenterOpenIncident(reservation);
+  if (!inTime) {
+    throw new AppError(409, outOfTime);
   }
-  const { type, description } = validate(body);
+  const { type, description } = validate(
+    body,
+    isOwner ? OWNER_INCIDENT_TYPES : RENTER_INCIDENT_TYPES,
+  );
 
   let incident: Awaited<ReturnType<typeof createIncident>>;
   try {
@@ -136,13 +169,15 @@ export async function openIncident(
     }
     // La fianza se ha liberado justo antes (48 h cumplidas o «Ha vuelto en buen estado»).
     if (error instanceof DepositAlreadyReleased) {
-      throw new AppError(409, OUT_OF_TIME_MESSAGE);
+      throw new AppError(409, outOfTime);
     }
     throw error;
   }
 
-  // Ya está abierta: el aviso al arrendatario (US-06.03) va después y nunca la hace fallar.
-  await notify(incidentOpened(reservation));
+  // Ya está abierta: el aviso a la otra parte (US-06.03) va después y nunca la hace fallar.
+  await notify(
+    isOwner ? incidentOpened(reservation) : incidentOpenedByRenter(reservation),
+  );
   const { id, status, createdAt } = incident;
   return { id, type, description, status, createdAt };
 }
