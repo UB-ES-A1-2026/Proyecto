@@ -883,6 +883,26 @@ Cambiar las franjas no afecta a las solicitudes que ya existen. Que la solicitud
 
 En Prisma, el campo es `Item.riderSlots`.
 
+## Buscar por distancia a un barrio (Sprint 3 · US-03.08 · #589 · tarea #631)
+
+No añade tablas ni columnas: usa `objeto.barrio` y los centros de los barrios de `services/neighborhoods.ts` (ADR 0005).
+
+| Decisión | Por qué |
+|---|---|
+| La misma distancia que la tarifa del rider | De centro a centro de barrio × 1,3 (`routeDistanceKm`), redondeada a 1 decimal. Así «a 2,2 km» en la búsqueda y la tarifa de la entrega cuadran. El límite entra: «Hasta 1 km» incluye 1,0. |
+| El barrio se compara exacto | Se elige de la lista de `GET /api/barrios`. Con «contiene», «Poblenou» traía también los de «Diagonal Mar i el Front Marítim del Poblenou». |
+| Se ordena en el backend, no en SQL | El orden depende de la distancia entre barrios, que no está en la BD. Se traen los objetos de los barrios cercanos (solo id, barrio y fecha), se ordenan y se pagina; después se cargan los de la página. Son pocos. |
+| Los barrios escritos a mano no salen al filtrar por distancia | Sin centro no se sabe a qué distancia están. Sin distancia, un barrio que no es de la lista da 0 objetos, para que los enlaces antiguos no den error. |
+
+**API:** `GET /api/objetos` acepta `maxDistanceKm` (`1`, `3` o `5`), junto a los filtros de siempre.
+
+- Con `maxDistanceKm`, salen los objetos cuyo barrio está a esa distancia o menos de `neighborhood` (el propio barrio cuenta como 0), del más cercano al más lejano. Si empatan, del más nuevo al más antiguo y por id. `page` y `total` funcionan igual.
+- Cada objeto lleva `distanceKm`: con 1 decimal (`0` en el mismo barrio), o `null` si no se ha pedido `maxDistanceKm`.
+- Errores **400**:
+  - «Elige un barrio para filtrar por distancia.» (`field: "neighborhood"`): `maxDistanceKm` sin barrio;
+  - «El campo "distancia" no es correcto, revísalo.» (`field: "maxDistanceKm"`): un valor que no es 1, 3 ni 5;
+  - «El campo "barrio" no es correcto, revísalo.» (`field: "neighborhood"`): con `maxDistanceKm`, un barrio que no está en la lista.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
