@@ -129,7 +129,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     const section = await lockerSection();
     expect(
       section.getByText(
-        'Si no quieres quedar con bruno, deja el objeto en una taquilla del punto de recogida y él lo recogerá cuando quiera.',
+        'Si no quieres quedar con bruno, deja el objeto en una taquilla del punto de recogida para que lo recoja cuando quiera.',
       ),
     ).toBeVisible();
     await user.click(section.getByRole('button', { name: 'Dejar en el armario' }));
