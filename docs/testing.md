@@ -661,6 +661,18 @@ Datos: sesión de ana. Los objetos de prueba se publican **pausados y en Sarrià
 | CP-FRA-05 | 2. Guardar sin franjas | Sesión de ana; objeto suyo con 15:00-17:00 | 1. «Mis objetos» → «Editar» 2. Desmarcar la franja 3. «Guardar» | Sale «Elige al menos una franja de entrega.», la ventana sigue abierta, no se envía ningún `PATCH` y la API sigue devolviendo `["15:00-17:00"]` | `franjas-rider.spec.ts` · criterio 2 |
 | CP-FRA-06 | 4. Los objetos de antes aceptan todas | Sesión de ana; seed cargado | 1. Abrir la ficha del taladro 2. «Mis objetos» → «Editar» en el taladro 3. «Cancelar» | La API devuelve las seis franjas, la ficha dice «Entrega por rider: de 09:00 a 21:00» y la ventana de editar sale con las seis marcadas | `franjas-rider.spec.ts` · criterio 4 |
 
+### US-10.04 Ver cuánto he ganado por semana y por mes (#595) · S3-T87 (#698)
+
+Datos: para entregar con rider hacen falta las fotos del estado (US-09.02), que sin S3 (local y CI) no se pueden subir. Por eso las sumas se comprueban con las entregas hechas de dani (seis en el seed, 32 €; otros specs pueden terminar más), calculando lo esperado desde `GET /api/trabajos/hechos`. El caso a cero usa un rider nuevo con un trabajo aceptado sin entregar, sobre un objeto propio que el admin retira al acabar. No se cambia nada del seed y el spec se puede repetir sin volver a cargarlo. Los límites de la semana (lunes), del mes (día 1) y la hora de Madrid los cubren los tests del backend (#605).
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-GAN-01 | 1, 2 y 3. Las cifras suman la tarifa de las entregas terminadas | Sesión de dani; seed cargado | 1. Consultar `GET /api/trabajos/hechos` y `GET /api/trabajos/ganancias` 2. Pulsar «Trabajos» en la cabecera 3. Pulsar «Hechas» | La API da la suma de las tarifas y el número de entregas de la semana (de lunes a domingo), del mes, del total y de cada mes, según el día de la entrega en Madrid. Arriba de la lista salen «Esta semana», «Este mes» y «Total» con esos euros y entregas, y «Por meses» con «Mes», «Entregas» y «Ganado» | `ganancias.spec.ts` · suman la tarifa |
+| CP-GAN-02 | (Error) Sin entregas. 3. Solo cuentan las terminadas | Rider nuevo con un trabajo aceptado sin entregar | 1. Consultar `GET /api/trabajos/ganancias` 2. Abrir «Trabajos» → «Hechas» | Las tres cifras salen a 0 € y «0 entregas», `byMonth` es `[]`, no hay «Por meses» ni tabla y abajo sale «Todavía no has hecho ninguna entrega.» | `ganancias.spec.ts` · sin entregas terminadas |
+| CP-GAN-03 | 2. «Por meses», del más reciente al más antiguo | Sesión de dani; `GET /api/trabajos/ganancias` simulado con tres meses de dos años | 1. Abrir «Trabajos» → «Hechas» | Cada cifra muestra sus euros y entregas («1 entrega» en singular) y la tabla tiene una fila por mes en el orden de la respuesta, como «Diciembre de 2026», con sus entregas y lo ganado | `ganancias.spec.ts` · cada mes |
+| CP-GAN-04 | (Error) Falla la carga | Sesión de dani; `GET /api/trabajos/ganancias` responde 500 (simulado) | 1. Abrir «Trabajos» → «Hechas» | Avisa «No hemos podido cargar tus ganancias.» sin cifras, y la lista de entregas hechas se sigue viendo | `ganancias.spec.ts` · error |
+| CP-GAN-05 | (Error) Solo riders aceptados | Sesión de ana (no rider); sin sesión | 1. `GET /api/trabajos/ganancias` con su token y sin token | `403` «Solo los riders aceptados pueden ver los trabajos.» y, sin sesión, `401` con su error | `ganancias.spec.ts` · rider aceptado |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
