@@ -1,9 +1,15 @@
 // La campana de la cabecera (US-06.03, #71; tarea #481).
 // Generado con asistencia de IA (Claude) – pendiente de revisión
-import { act, screen, waitFor, within } from '@testing-library/react';
+// Mejora #717: lista compacta. Generado con asistencia de IA – revisado por Max, 13/12/2026
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MyNotifications, Notification } from '../src/services/notificationService';
+import type {
+  MyNotifications,
+  Notification,
+  NotificationType,
+} from '../src/services/notificationService';
+import { Icon, type IconName } from '../src/components/Icon';
 import { renderRoute } from './renderRoute';
 import { apiTracking, sseResponse, tracking } from './trackingFixtures';
 
@@ -19,6 +25,7 @@ const SESSION = {
 function notification(overrides: Partial<Notification> = {}): Notification {
   return {
     id: 'n1',
+    type: 'request_accepted',
     message: 'Han aceptado tu solicitud de Taladro percutor Bosch',
     read: false,
     createdAt: '2026-12-02T09:20:00.000Z',
@@ -29,16 +36,32 @@ function notification(overrides: Partial<Notification> = {}): Notification {
 
 const DELIVERY = notification({
   id: 'n2',
+  type: 'delivery_status',
   message: 'El rider ha recogido Hidrolimpiadora Kärcher',
   createdAt: '2026-12-02T08:45:00.000Z',
   link: '/entregas/r1',
 });
 const READ = notification({
   id: 'n3',
+  type: 'request_received',
   message: 'marta te ha enviado una solicitud de Proyector Full HD',
   createdAt: '2026-11-25T08:30:00.000Z',
   read: true,
 });
+
+// La marca de una fila. Los SVG se incrustan como data URI: se compara con el que genera <Icon>.
+function markOf(link: HTMLElement): string {
+  const icon = link.querySelector<HTMLElement>('.notification-mark .icon');
+  expect(icon).toHaveAttribute('aria-hidden', 'true');
+  return icon!.style.getPropertyValue('--icon-url');
+}
+
+function iconUrl(name: IconName): string {
+  const { container, unmount } = render(<Icon name={name} />);
+  const url = container.querySelector<HTMLElement>('.icon')!.style.getPropertyValue('--icon-url');
+  unmount();
+  return url;
+}
 
 const NO_PHOTOS = { photos: [], confirmedAt: null, canEdit: false };
 
@@ -112,8 +135,17 @@ describe('Campana de notificaciones (US-06.03)', () => {
   });
 
   it('al pulsarla se ve la lista en dos secciones, nuevas y leídas, en el orden de la API', async () => {
+    // La hora relativa se calcula con la de ahora: se fija a 5 min después del primer aviso.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T09:25:00.000Z'));
     const user = userEvent.setup();
-    const olderUnread = notification({ id: 'n4', message: 'ana te ha valorado', link: '/ayuda' });
+    const olderUnread = notification({
+      id: 'n4',
+      type: 'rating_received',
+      message: 'ana te ha valorado',
+      createdAt: '2026-12-01T09:00:00.000Z',
+      link: '/ayuda',
+    });
     mockApi(() => ({
       unreadCount: 3,
       notifications: [notification(), DELIVERY, READ, olderUnread],
@@ -129,14 +161,78 @@ describe('Campana de notificaciones (US-06.03)', () => {
       within(screen.getByRole('list', { name }))
         .getAllByRole('link')
         .map((link) => link.textContent);
+    // Cada fila: título según el tipo, el texto de la API y la hora relativa.
     expect(texts('Nuevas')).toEqual([
-      expect.stringMatching(/^Han aceptado tu solicitud.* 02\/12\/2026, \d{2}:20$/),
-      expect.stringMatching(/^El rider ha recogido/),
-      expect.stringMatching(/^ana te ha valorado/),
+      'Solicitud aceptada Han aceptado tu solicitud de Taladro percutor Bosch hace 5 min',
+      'Entrega El rider ha recogido Hidrolimpiadora Kärcher hace 40 min',
+      'Nueva valoración ana te ha valorado ayer',
     ]);
     expect(texts('Leídas')).toEqual([
-      expect.stringMatching(/^marta te ha enviado.* 25\/11\/2026, \d{2}:30$/),
+      'Nueva solicitud marta te ha enviado una solicitud de Proyector Full HD 25 nov.',
     ]);
+  });
+
+  it('cada fila lleva la marca de su tipo, la hora con su fecha y, si no está leída, se distingue', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T09:25:00.000Z'));
+    const user = userEvent.setup();
+    mockApi(() => ({ unreadCount: 1, notifications: [notification(), READ] }));
+
+    renderRoute('/ayuda');
+    await user.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+
+    const unread = screen.getByRole('link', { name: /Han aceptado tu solicitud/ });
+    expect(unread).toHaveClass('notification', 'is-unread');
+    expect(unread.querySelector('.notification-title')).toHaveTextContent('Solicitud aceptada');
+    // La marca y el punto son decorativos: el lector de pantalla ya tiene la sección «Nuevas».
+    expect(markOf(unread)).toBe(iconUrl('check_circle'));
+    expect(unread.querySelector('.notification-dot')).toHaveAttribute('aria-hidden', 'true');
+    const time = within(unread).getByText('hace 5 min');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('dateTime', '2026-12-02T09:20:00.000Z');
+    expect(time).toHaveAttribute('title', expect.stringMatching(/^02\/12\/2026, \d{2}:20$/));
+
+    const read = screen.getByRole('link', { name: /marta te ha enviado/ });
+    expect(read).toHaveClass('notification');
+    expect(read).not.toHaveClass('is-unread');
+    expect(read.querySelector('.notification-title')).toHaveTextContent('Nueva solicitud');
+    expect(markOf(read)).toBe(iconUrl('mail'));
+    expect(read.querySelector('.notification-dot')).toBeNull();
+  });
+
+  it('con la lista abierta, la hora relativa se pone al día cada minuto y el texto entero sale al pasar el ratón', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-02T09:25:00.000Z'));
+    mockApi(() => ({ unreadCount: 1, notifications: [notification()] }));
+
+    renderRoute('/ayuda');
+    fireEvent.click(await screen.findByRole('button', { name: 'Notificaciones, 1 sin leer' }));
+    const row = await screen.findByRole('link', { name: /Han aceptado tu solicitud/ });
+    expect(within(row).getByText('hace 5 min')).toBeInTheDocument();
+    expect(row.querySelector('.notification-message')).toHaveAttribute(
+      'title',
+      'Han aceptado tu solicitud de Taladro percutor Bosch',
+    );
+
+    // Dos minutos después (el reloj falso también avanza la fecha): dos repasos.
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+
+    expect(within(row).getByText('hace 7 min')).toBeInTheDocument();
+  });
+
+  it('un tipo que la web aún no conoce sale como «Aviso», con la campana', async () => {
+    const user = userEvent.setup();
+    const unknown = { ...READ, type: 'tipo_nuevo' as NotificationType, message: 'Algo ha pasado' };
+    mockApi(() => ({ unreadCount: 0, notifications: [unknown] }));
+
+    renderRoute('/ayuda');
+    await user.click(screen.getByRole('button', { name: 'Notificaciones' }));
+
+    const link = await screen.findByRole('link', { name: /^Aviso Algo ha pasado/ });
+    expect(link.querySelector('.notification-title')).toHaveTextContent('Aviso');
+    expect(markOf(link)).toBe(iconUrl('notifications'));
   });
 
   it('una sección sin notificaciones no sale', async () => {
