@@ -376,7 +376,7 @@ const SECTIONS: HelpSection[] = [
         </table>
       </>,
     ],
-    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
+    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar, ni tampoco cuando el rider ya ha recogido el objeto.',
   },
   // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
