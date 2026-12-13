@@ -414,8 +414,10 @@ body:has(.chat-page) .app-footer {
 .chat-input {
   flex: 1;
   min-width: 0;
-  /* Unas 5 líneas (1,4 de interlineado) más el relleno. */
-  max-height: calc(1.4em * 5 + 1.25rem);
+  /* Unas 6 líneas (1,4 de interlineado) más el relleno y el borde (mejora #716). Hasta ahí, sin
+     barra de scroll: la quita ChatComposer y solo la vuelve a poner cuando el texto no cabe. */
+  max-height: calc(1.4em * 6 + 1.25rem + 2 * var(--border-width));
+  overflow-y: hidden;
   padding: 0.625rem 1rem;
   font: inherit;
   line-height: 1.4;
@@ -657,4 +659,40 @@ body:has(.chat-page) .app-footer {
 .conversation-row-skeleton {
   border: var(--border-width) solid var(--color-border-soft);
   border-radius: var(--radius-large);
+}
+
+/*
+ * Lista y conversación en la misma pantalla (mejora #716), desde el mismo corte que «Mis
+ * solicitudes» (useWideLayout, 1360 px): la lista a la izquierda, con scroll propio, y la conversación
+ * a la derecha, a la altura de la ventana. La elegida se marca como la solicitud elegida.
+ */
+.conversations-master-detail {
+  --conversations-pane-height: calc(100dvh - var(--header-height) - 9.5rem);
+
+  display: grid;
+  grid-template-columns: minmax(20rem, 1fr) minmax(0, 2fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.conversations-master-list {
+  max-height: var(--conversations-pane-height);
+  min-height: 26rem;
+  padding: var(--space-xs);
+  margin: calc(-1 * var(--space-xs));
+  overflow-y: auto;
+}
+
+.conversations-detail-pane .chat-page {
+  max-width: none;
+  height: var(--conversations-pane-height);
+}
+
+.conversations-detail-pane .chat-not-found {
+  min-height: 20rem;
+}
+
+.conversation-row.is-selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
