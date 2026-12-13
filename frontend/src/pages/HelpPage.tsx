@@ -265,6 +265,21 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
   },
+  // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
+  // por Kai.
+  {
+    id: 'mis-pagos',
+    title: 'Ver tus pagos',
+    steps: [
+      <>
+        Con la sesión iniciada, pulsa «Mi perfil» y después «<Link to="/mis-pagos">Mis pagos</Link>
+        ».
+      </>,
+      'Verás lo que has pagado por cada alquiler, del más reciente al más antiguo: el objeto, las fechas, el alquiler, la entrega, el total y la fianza con su estado. En las reservas canceladas, también la penalización y lo que se te devolvió.',
+      'Pulsa un pago para abrir su solicitud en «Mis solicitudes».',
+    ],
+    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada.',
+  },
   {
     id: 'publicar',
     title: 'Publicar un objeto',
