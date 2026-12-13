@@ -981,7 +981,7 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 **API.** `:id` es el de la reserva. Ninguno lleva cuerpo y todos devuelven el seguimiento completo (`DeliveryTracking`) con `200`:
 
 - `POST /api/entregas/:id/taquilla`: guarda la taquilla libre de número más bajo del punto, o devuelve la que ya tenía. Solo el propietario, con la reserva pagada, la entrega pendiente en un punto de recogida y las fotos de la entrega confirmadas.
-- `POST /api/entregas/:id/taquilla/depositada`: «Ya lo he dejado». Avisa al arrendatario (`estado_entrega`: «{objeto} ya está en el armario de {punto}») y publica `entrega.estado`.
+- `POST /api/entregas/:id/taquilla/depositada`: «Ya lo he dejado». Avisa al arrendatario (`estado_entrega`: «{objeto} ya está en el armario de {punto}») y publica `entrega.estado` con `status: "in_locker"` (la entrega sigue en su estado; el front solo mira `reservationId` para recargar).
 - `DELETE /api/entregas/:id/taquilla`: la suelta antes de dejar nada.
 - `POST /api/entregas/:id/taquilla/recogida`: el propietario saca el objeto de una reserva cancelada.
 
@@ -1030,7 +1030,7 @@ Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. 
 No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mismos endpoints, con el cambio de Kai en #592.
 
 - **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla. La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
-- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado`.
+- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "in_locker"`.
 - **`recogida` en la vuelta:** con la reserva en curso y el objeto dentro, en una sola transacción pone `retirada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = ahora. Las 48 h de revisión y la fianza empiezan entonces. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409.
 - **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.

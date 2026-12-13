@@ -199,7 +199,7 @@ describe('vuelta completa en el armario', () => {
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renter.id, owner.id],
       'entrega.estado',
-      expect.objectContaining({ reservationId: id, status: 'delivered' }),
+      expect.objectContaining({ reservationId: id, status: 'in_locker' }),
     );
 
     vi.mocked(publish).mockClear();
