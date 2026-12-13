@@ -184,6 +184,7 @@ function ReservationSummary({
   status,
   badge,
   actionChip,
+  incidentOpen = false,
 }: {
   reservation: Reservation;
   status: string;
@@ -191,6 +192,9 @@ function ReservationSummary({
   // Algo que hacer en la solicitud: «Sin rider» o «Esperando elección» (US-05.04) y «Elige otra
   // entrega» (US-05.05).
   actionChip?: { label: string; tone: 'accent' | 'neutral' } | null;
+  // Hay una incidencia abierta (mejora #713; generado con asistencia de IA (Claude) – pendiente de
+  // revisar por Kai).
+  incidentOpen?: boolean;
 }) {
   return (
     <>
@@ -211,6 +215,13 @@ function ReservationSummary({
             {' '}
             <span className="manage-visually-hidden">·</span>{' '}
             <span className={`badge delivery-chip is-${actionChip.tone}`}>{actionChip.label}</span>
+          </>
+        )}
+        {incidentOpen && (
+          <>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className="badge delivery-chip is-accent">Incidencia abierta</span>
           </>
         )}
       </span>
@@ -291,6 +302,7 @@ export function ReservationCard({
         : mustChoose
           ? ({ label: 'Elige otra entrega', tone: 'accent' } as const)
           : null;
+  const incidentOpen = reservation.incident?.status === 'open';
   const requesterLabel = role === 'sent' ? 'Propietario' : 'Solicitada por';
   // Con la reserva cancelada y el objeto aún en el armario del punto de recogida, el propietario
   // tiene que entrar a recogerlo (US-05.03, #641): lo dice `lockerToCollect` (API de #646).
@@ -303,7 +315,12 @@ export function ReservationCard({
     <article ref={cardRef} className={`reservation-card card${selected ? ' is-selected' : ''}`}>
       {view === 'detail' ? (
         <div className="reservation-card-toggle reservation-card-heading">
-          <ReservationSummary reservation={reservation} status={status} badge={statusStyle.badge} />
+          <ReservationSummary
+            reservation={reservation}
+            status={status}
+            badge={statusStyle.badge}
+            incidentOpen={incidentOpen}
+          />
         </div>
       ) : (
         // El botón se lee «<objeto> · <fechas> · <estado>»: los puntos solo son para el lector.
@@ -320,6 +337,7 @@ export function ReservationCard({
             status={status}
             badge={statusStyle.badge}
             actionChip={actionChip}
+            incidentOpen={incidentOpen}
           />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
