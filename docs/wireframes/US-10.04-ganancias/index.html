@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-10.04 Ver cuánto he ganado por semana y por mes · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-10.04 Ver cuánto he ganado por semana y por mes</h1>
+      <p class="wf-historia">
+        Como <strong>rider</strong>, quiero <strong>ver cuánto he ganado esta semana y este mes</strong> para <strong>saber si
+        me compensa seguir haciendo entregas</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #595 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
+      </p>
+      <p class="wf-meta">
+        Va arriba de la pestaña «Hechas» de US-10.02 (#79), que tiene su propio wireframe con la lista. Lo ganado por entrega
+        es su tarifa (3, 5 o 7 € según la distancia, US-05.01). En el ejemplo, hoy es el sábado 12 de diciembre de 2026.
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Trabajos» <code>/trabajos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip wf-activo">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip">Hechas (5)</span><span class="wf-marca">1</span>
+            </p>
+            <div class="wf-caja">Trabajos disponibles (US-10.01)</div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La pestaña «Hechas» de US-10.02. Las ganancias salen arriba de su lista.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Hechas»</p>
+
+    <section class="wf-pantalla" data-captura="2-ganancias">
+      <h2><span class="wf-paso">2</span>Ganancias arriba de las entregas hechas <code>/trabajos/hechas</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos/hechas">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip wf-activo">Hechas (5)</span>
+            </p>
+            <div class="wf-columnas wf-tres">
+              <div class="wf-tarjeta"><span class="wf-ayuda">Esta semana <span class="wf-marca">1</span></span><span class="wf-cifra">12,00 €</span><span class="wf-ayuda">2 entregas</span></div>
+              <div class="wf-tarjeta"><span class="wf-ayuda">Este mes <span class="wf-marca">2</span></span><span class="wf-cifra">17,00 €</span><span class="wf-ayuda">3 entregas</span></div>
+              <div class="wf-tarjeta"><span class="wf-ayuda">Total <span class="wf-marca">3</span></span><span class="wf-cifra">29,00 €</span><span class="wf-ayuda">5 entregas</span></div>
+            </div>
+            <h4>Por meses <span class="wf-marca">4</span></h4>
+            <table class="wf-tabla">
+              <tr><th>Mes</th><th class="wf-num">Entregas</th><th class="wf-num">Ganado</th></tr>
+              <tr><td>Diciembre de 2026</td><td class="wf-num">3</td><td class="wf-num">17,00 €</td></tr>
+              <tr><td>Noviembre de 2026</td><td class="wf-num">2</td><td class="wf-num">12,00 €</td></tr>
+            </table>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Entregas hechas, por días (US-10.02)</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (1)</span>
+              <span class="wf-chip wf-activo">Hechas (5)</span>
+            </p>
+            <div class="wf-tarjeta"><span class="wf-ayuda">Esta semana</span><span class="wf-cifra">12,00 €</span><span class="wf-ayuda">2 entregas</span></div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta"><span class="wf-ayuda">Este mes</span><span class="wf-cifra">17,00 €</span><span class="wf-ayuda">3 entregas</span></div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta"><span class="wf-ayuda">Total</span><span class="wf-cifra">29,00 €</span><span class="wf-ayuda">5 entregas</span></div>
+            <h4>Por meses</h4>
+            <table class="wf-tabla">
+              <tr><th>Mes</th><th class="wf-num">Entregas</th><th class="wf-num">Ganado</th></tr>
+              <tr><td>Dic. 2026</td><td class="wf-num">3</td><td class="wf-num">17,00 €</td></tr>
+              <tr><td>Nov. 2026</td><td class="wf-num">2</td><td class="wf-num">12,00 €</td></tr>
+            </table>
+          </div>
+          <div class="wf-barra-inferior"><span>Trabajos</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: la suma de las tarifas de las entregas terminadas de esta semana, de lunes a domingo en hora de Madrid
+          (aquí, del 7 al 13 de diciembre), y cuántas son. «1 entrega» en singular.
+        </li>
+        <li>Criterio 1: lo mismo, del día 1 del mes en curso hasta hoy.</li>
+        <li>Criterio 1: todas sus entregas terminadas desde el principio. Coincide con el número de la pestaña «Hechas».</li>
+        <li>
+          Criterio 2: cada mes con entregas, del más reciente al más antiguo, con cuántas hizo y lo ganado. Los meses sin
+          entregas no salen. Criterio 3: cada entrega cuenta en el día en que se marcó «Entregada», con su tarifa.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si todavía no ha entregado nada</p>
+
+    <section class="wf-pantalla" data-captura="3-sin-entregas">
+      <h2><span class="wf-paso">3</span>Sin entregas: todo a 0 € <code>/trabajos/hechas</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/trabajos/hechas">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Trabajos</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Trabajos</h3>
+            <p class="wf-chips">
+              <span class="wf-chip">Disponibles (2)</span>
+              <span class="wf-chip">Mis trabajos (0)</span>
+              <span class="wf-chip wf-activo">Hechas (0)</span>
+            </p>
+            <div class="wf-columnas wf-tres">
+              <div class="wf-tarjeta"><span class="wf-ayuda">Esta semana</span><span class="wf-cifra">0,00 €</span><span class="wf-ayuda">0 entregas</span></div>
+              <div class="wf-tarjeta"><span class="wf-ayuda">Este mes</span><span class="wf-cifra">0,00 €</span><span class="wf-ayuda">0 entregas</span></div>
+              <div class="wf-tarjeta"><span class="wf-ayuda">Total</span><span class="wf-cifra">0,00 €</span><span class="wf-ayuda">0 entregas</span></div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta wf-centrado">
+              <p class="wf-texto">Todavía no has hecho ninguna entrega. <span class="wf-marca">1</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Las tres cifras a 0 € y sin «Por meses», como dice la historia. Debajo, el aviso de US-10.02. Si no cargan las
+          ganancias, la lista se ve igual y en su lugar sale «No hemos podido cargar tus ganancias.».
+        </li>
+      </ol>
+    </section>
+  </body>
+</html>
