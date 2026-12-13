@@ -883,6 +883,22 @@ Cambiar las franjas no afecta a las solicitudes que ya existen. Que la solicitud
 
 En Prisma, el campo es `Item.riderSlots`.
 
+## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
+
+No añade tablas ni columnas: se calcula en la consulta, con un `findMany` del rango que devuelve solo `fecha_inicio` y se agrupa por semanas en el servicio.
+
+| Decisión | Por qué |
+|---|---|
+| Un alquiler es una reserva `pagada`, `en_curso` o `finalizada` | Los mismos que «Alquileres» de US-11.02. Las `pendiente`, `aceptada`, `rechazada`, `cancelada` (aunque se pagaran) y `caducada` no cuentan. |
+| Cuenta en la semana en que empieza (`fecha_inicio`) | Decisión al partir la historia (12/12). `fecha_inicio` es solo fecha, así que se compara con fechas, sin horas. |
+| Semanas de lunes a domingo en hora de España | «Hoy» es `todayInSpain(now)`: el domingo a las 23:30 UTC ya es lunes en España y la última semana pasa a ser la nueva. |
+| Siempre 8 semanas, también las que están a 0 | La última es la semana en curso, aunque no haya acabado. El front dibuja las 8 barras sin rellenar huecos. |
+| El seed no cambia | Las entregas hechas del rider (US-10.02) ya caen en semanas anteriores, así que se ven varias barras. |
+
+**API** (solo admin: sin sesión, 401; cualquier otro usuario, 403 «Solo un admin puede ver el resumen del panel.», el mismo texto que US-11.02):
+
+- `GET /api/admin/resumen/semanas` → `{ "weeks": [{ "weekStart": "2026-10-19", "rentals": 2 }, …, { "weekStart": "2026-12-07", "rentals": 2 }] }`, de la semana más antigua a la actual. `weekStart` es el lunes (`AAAA-MM-DD`) y `rentals`, los alquileres que empiezan entre ese lunes y el domingo, los dos incluidos.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
