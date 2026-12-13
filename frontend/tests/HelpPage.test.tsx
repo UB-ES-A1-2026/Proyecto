@@ -16,6 +16,7 @@ const SECTIONS = [
   { id: 'buscar', title: 'Buscar un objeto' },
   { id: 'filtrar', title: 'Filtrar los resultados' },
   { id: 'distancia', title: 'Buscar cerca de un barrio' },
+  { id: 'mapa', title: 'Ver los resultados en un mapa' },
   { id: 'ver-objeto', title: 'Ver la ficha de un objeto' },
   { id: 'favoritos', title: 'Guardar un objeto en favoritos' },
   { id: 'mis-favoritos', title: 'Ver tus favoritos' },

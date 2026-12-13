@@ -144,6 +144,19 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'La distancia es aproximada: se mide de centro a centro de los barrios, igual que la tarifa del rider. Si eliges una distancia sin barrio, verás «Elige un barrio para filtrar por distancia.» y el filtro no se aplica.',
   },
+  // «Ver los resultados en un mapa» (US-03.04, #659): generado con asistencia de IA (Claude) –
+  // pendiente de revisar por Kai.
+  {
+    id: 'mapa',
+    title: 'Ver los resultados en un mapa',
+    steps: [
+      'En los resultados de la búsqueda, pulsa «Mapa», encima de los objetos.',
+      'Verás un mapa de Barcelona con un círculo en cada barrio que tiene resultados y, dentro, cuántos objetos hay. Debajo del mapa están los mismos barrios en una lista.',
+      'Pulsa un círculo o un barrio de la lista: debajo salen los objetos de ese barrio. Si hay muchos, pulsa «Ver más».',
+      'Los filtros funcionan igual que en la lista. Para volver a la lista con los mismos filtros, pulsa «Lista».',
+    ],
+    note: 'El círculo está en el centro del barrio, nunca en la dirección del propietario. Si el mapa no carga, verás «No se ha podido cargar el mapa.» y podrás seguir con la lista.',
+  },
   {
     id: 'ver-objeto',
     title: 'Ver la ficha de un objeto',

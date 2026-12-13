@@ -12,10 +12,13 @@ import { Icon } from '../components/Icon';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { NoResultsWithFilters, SearchFilters } from '../components/SearchFilters';
 import { SearchBar } from '../components/SearchBar';
+import { SearchMapView } from '../components/SearchMapView';
+import { readView, writeView, type SearchView } from '../utils/searchMap';
 import { ApiError } from '../services/apiClient';
 import { searchItems, type SearchParams, type SearchResponse } from '../services/searchService';
 
-// Generado con asistencia de IA – revisado por Danyal, 31/10/2026
+// Generado con asistencia de IA – revisado por Danyal, 31/10/2026. Vista «Mapa» (US-03.04, #659):
+// generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 export function SearchPage() {
   const location = useLocation();
   const [, setSearchParams] = useSearchParams();
@@ -30,6 +33,11 @@ export function SearchPage() {
   const page = Math.max(1, Number.parseInt(pageParam, 10) || 1);
   // «?q=» vacío viene de limpiar los filtros sin texto: se muestran todos los objetos.
   const hasCriteria = urlParams.has('q') || countActiveFilters(filters) > 0;
+  // «Lista» o «Mapa» (US-03.04, #659): en la URL, para que los filtros sigan al cambiar de vista.
+  const view = readView(urlParams);
+  // Lo que cambia los resultados (sin la vista ni la página): con esto se recarga el mapa.
+  const criteriaParams = new URLSearchParams({ q, categoryId, maxPrice, neighborhood });
+  const criteriaKey = criteriaParams.toString();
 
   const [result, setResult] = useState<{ search: string; data: SearchResponse } | null>(null);
   const [errorState, setErrorState] = useState<{
@@ -39,7 +47,7 @@ export function SearchPage() {
   } | null>(null);
 
   useEffect(() => {
-    if (!hasCriteria) return;
+    if (!hasCriteria || view === 'map') return;
 
     let ignore = false;
     const currentSearch = location.search;
@@ -78,6 +86,7 @@ export function SearchPage() {
   }, [
     location.search,
     hasCriteria,
+    view,
     q,
     pageParam,
     categoryId,
@@ -98,6 +107,26 @@ export function SearchPage() {
     [currentError],
   );
   const loading = hasCriteria && !response && !error;
+
+  function changeView(next: SearchView) {
+    if (next === view) return;
+    setSearchParams((current) => writeView(current, next));
+  }
+
+  // Si hay filtros, la causa son ellos: se ofrece quitarlos (US-03.02, #118). Igual en el mapa.
+  const emptyNotice =
+    countActiveFilters(filters) > 0 ? (
+      <NoResultsWithFilters />
+    ) : (
+      <div className="card empty-state">
+        <Icon name="search_off" />
+        <p>
+          {q
+            ? `No hemos encontrado ningún objeto para «${q}».`
+            : 'No hemos encontrado ningún objeto.'}
+        </p>
+      </div>
+    );
 
   function navigateToPage(nextPage: number) {
     setSearchParams((current) => {
@@ -129,7 +158,38 @@ export function SearchPage() {
           ) : (
             <>
               <h1 className="page-title">{q ? `Resultados para «${q}»` : 'Resultados'}</h1>
-              {loading ? (
+              <div className="filter-chips search-view-toggle" role="group" aria-label="Vista">
+                <button
+                  type="button"
+                  className="filter-chip"
+                  aria-pressed={view === 'list'}
+                  onClick={() => changeView('list')}
+                >
+                  Lista
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip"
+                  aria-pressed={view === 'map'}
+                  onClick={() => changeView('map')}
+                >
+                  Mapa
+                </button>
+              </div>
+              {view === 'map' ? (
+                <SearchMapView
+                  key={criteriaKey}
+                  criteria={{
+                    q: q || undefined,
+                    categoryId: categoryId || undefined,
+                    maxPrice: maxPrice || undefined,
+                    neighborhood: neighborhood || undefined,
+                  }}
+                  searchKey={criteriaKey}
+                  emptyNotice={emptyNotice}
+                  onShowList={() => changeView('list')}
+                />
+              ) : loading ? (
                 <>
                   <p role="status" className="page-subtitle">
                     Buscando…
@@ -141,19 +201,7 @@ export function SearchPage() {
                   {error}
                 </p>
               ) : response && response.items.length === 0 ? (
-                // Si hay filtros, la causa son ellos: se ofrece quitarlos (US-03.02, #118)
-                countActiveFilters(filters) > 0 ? (
-                  <NoResultsWithFilters />
-                ) : (
-                  <div className="card empty-state">
-                    <Icon name="search_off" />
-                    <p>
-                      {q
-                        ? `No hemos encontrado ningún objeto para «${q}».`
-                        : 'No hemos encontrado ningún objeto.'}
-                    </p>
-                  </div>
-                )
+                emptyNotice
               ) : response ? (
                 <>
                   <p className="page-subtitle">
