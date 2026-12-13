@@ -163,6 +163,32 @@ describe('SearchPage: vista «Mapa» (US-03.04)', () => {
     );
   });
 
+  it('en el mapa, un filtro y el texto de la búsqueda se aplican solos y llegan a la API', async () => {
+    const fetchMock = mockApi(defaultHandler);
+    const user = userEvent.setup();
+    const { router } = renderRoute('/buscar?q=bici&vista=mapa');
+    await screen.findByRole('button', { name: 'Pin Gràcia 21' });
+
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Deporte');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${API}/objetos/mapa?q=bici&categoryId=${CATEGORY}`,
+        expect.objectContaining({ method: 'GET' }),
+      ),
+    );
+
+    const search = screen.getByRole('searchbox', { name: '¿Qué quieres alquilar?' });
+    await user.clear(search);
+    await user.type(search, 'sierra');
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${API}/objetos/mapa?q=sierra&categoryId=${CATEGORY}`,
+        expect.objectContaining({ method: 'GET' }),
+      ),
+    );
+    expect(router.state.location.search).toContain('vista=mapa');
+  });
+
   it('al pulsar un pin salen las tarjetas de ese barrio con los mismos filtros, y «Ver más» añade las siguientes', async () => {
     const fetchMock = mockApi(defaultHandler);
     const user = userEvent.setup();
