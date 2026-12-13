@@ -775,6 +775,21 @@ Datos: para entregar con rider hacen falta las fotos del estado (US-09.02), que 
 | CP-GAN-04 | (Error) Falla la carga | Sesión de dani; `GET /api/trabajos/ganancias` responde 500 (simulado) | 1. Abrir «Trabajos» → «Hechas» | Avisa «No hemos podido cargar tus ganancias.» sin cifras, y la lista de entregas hechas se sigue viendo | `ganancias.spec.ts` · error |
 | CP-GAN-05 | (Error) Solo riders aceptados | Sesión de ana (no rider); sin sesión | 1. `GET /api/trabajos/ganancias` con su token y sin token | `403` «Solo los riders aceptados pueden ver los trabajos.» y, sin sesión, `401` con su error | `ganancias.spec.ts` · rider aceptado |
 
+### US-11.07 Ver los alquileres por semana en un gráfico (#596) · S3-T88 (#699)
+
+<!-- Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. -->
+
+Datos: el gráfico cuenta los alquileres de toda la BD, así que ningún test espera cifras fijas: la web se compara con `GET /api/admin/resumen/semanas` y los cambios se miden como diferencia antes/después. El criterio 2 usa dos cuentas nuevas y un objeto propio con título único; al acabar cancela sus reservas y retira el objeto. «Sin alquileres», el fallo de la API y las cifras fijas del criterio 3 se simulan. El spec se puede repetir sin volver a cargar el seed.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-GRA-01 | 1. Las últimas 8 semanas | Sesión de admin; seed cargado | 1. Pulsar «Panel» en la cabecera | El Resumen tiene «Alquileres por semana» con 8 barras, de lunes consecutivos y la última la semana de hoy. Debajo de cada una «d/m», encima su número, igual que en la API, y el total | `grafico-semanal.spec.ts` · criterio 1 |
+| CP-GRA-02 | 2. Cada cifra cuadra con las reservas | Sesión de admin; propietario, arrendatario y objeto nuevos | 1. Pedir el objeto para hoy 2. Aceptar (queda pagada) 3. Pedir y aceptar otra para la semana que viene 4. Cancelar la de hoy | Pendiente no cuenta; pagada suma 1 solo en la semana en curso; la de la semana que viene no entra; cancelada deja de contar. La web enseña las mismas cifras | `grafico-semanal.spec.ts` · criterio 2 |
+| CP-GRA-03 | 3. El número sin color ni ratón | Sesión de admin; móvil (375 px); respuesta simulada con cifras fijas | 1. Abrir el Resumen 2. Pulsar «Ver las cifras en una tabla» | Las 8 cifras se ven escritas sobre las barras, sin desplazamiento horizontal; la descripción del gráfico resume el total y la semana con más; la tabla da «Del d/m al d/m» (la última «(esta semana)») y su cifra | `grafico-semanal.spec.ts` · criterio 3 |
+| CP-GRA-04 | 4. Sin alquileres | Sesión de admin; las 8 semanas a 0 (simulado) | 1. Abrir el Resumen | «Todavía no hay alquileres.», sin gráfico ni tabla | `grafico-semanal.spec.ts` · criterio 4 |
+| CP-GRA-05 | (Error) Falla la carga | Sesión de admin; la API responde 500 (simulado) | 1. Abrir el Resumen | El panel dice «No hemos podido cargar el gráfico.» y las tarjetas del Resumen siguen | `grafico-semanal.spec.ts` · error |
+| CP-GRA-06 | (Error) Solo el admin | Sin sesión; cuenta nueva sin permisos | 1. `GET /api/admin/resumen/semanas` 2. Abrir `/admin` | `401` sin sesión y `403` con la cuenta nueva, sin cifras; no tiene «Panel» y `/admin` la saca | `grafico-semanal.spec.ts` · solo el admin |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
