@@ -635,6 +635,20 @@ Datos: bruno tiene en el seed tres favoritos de ana (la «Escalera de aluminio d
 | CP-FAV-06 | (Supuesto) Riders | Sesión de dani (rider aceptado) | 1. Abrir la ficha del taladro 2. `PUT /api/objetos/<id>/favorito` con su token | No sale el corazón; la API responde `403` «Las cuentas de rider no pueden guardar favoritos.» | `guardar-favorito.spec.ts` · rider |
 | CP-FAV-07 | (Error) Falla al guardar | Sesión de vecino2; guardar y quitar fallan (simulado) | 1. Abrir la ficha del taladro 2. Pulsar «Guardar en favoritos» | Avisa «No se ha podido guardar. Inténtalo de nuevo.» y el corazón vuelve a estar vacío; el objeto no queda guardado | `guardar-favorito.spec.ts` · error |
 
+### US-03.08 Filtrar los objetos por distancia a un barrio (#589) · S3-T70 (#654)
+
+En «Buscar» (`/buscar`), sin sesión. Otros specs publican objetos en Sants, Gràcia y Poblenou, así que lo que sale se compara con `GET /api/objetos` en el momento del test. Del seed: Sants tiene objetos, Les Corts está a 2,2 km y Gràcia a 4,5 km; El Raval no tiene ninguno a 3 km o menos.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-DIS-01 | 1. Barrio en lista y Distancia | Seed cargado | 1. Abrir `/buscar` 2. Mirar el panel de filtros | «Barrio» es una lista que empieza en «Todos» y tiene Sants, Les Corts, Gràcia y El Raval. «Distancia» tiene «Solo este barrio» (elegida), «Hasta 1 km», «Hasta 3 km» y «Hasta 5 km» | `filtrar-distancia.spec.ts` · CP-DIS-01 |
+| CP-DIS-02 | 2. Solo lo de dentro, del más cercano al más lejano | Seed cargado | 1. Elegir Sants y «Hasta 3 km» 2. «Aplicar filtros» 3. Cambiar a «Hasta 5 km» y aplicar | La URL lleva `neighborhood=Sants&maxDistanceKm=3`. Salen los objetos de la API, en su orden y con su total: todos a 3 km o menos, de menos a más, con Les Corts y sin Gràcia. Con 5 km entra Gràcia, detrás de Les Corts | `filtrar-distancia.spec.ts` · CP-DIS-02 |
+| CP-DIS-03 | 3. Cada tarjeta dice a cuántos km está | Sants y «Hasta 3 km» aplicados | 1. Leer cada tarjeta 2. Cambiar a «Solo este barrio» y aplicar | Cada tarjeta dice «{barrio} · a {X} km» con la distancia de la API, o «Sants · en este barrio» si es del mismo barrio (p. ej. «Les Corts · a 2,2 km»). Con «Solo este barrio» solo salen los de Sants y ninguna tarjeta lleva distancia | `filtrar-distancia.spec.ts` · CP-DIS-03 |
+| CP-DIS-04 | 4. (Error) Distancia sin barrio | «Barrio» en «Todos» | 1. Elegir «Hasta 3 km» 2. «Aplicar filtros» 3. Elegir Sants y aplicar | Sale «Elige un barrio para filtrar por distancia.» en el panel, «Barrio» queda marcado como no válido, la URL no cambia y no se busca nada con distancia. Al elegir Sants se aplica y el error desaparece | `filtrar-distancia.spec.ts` · CP-DIS-04 |
+| CP-DIS-05 | (Error) Sin resultados | Seed cargado | 1. Elegir El Raval y «Hasta 3 km» 2. «Aplicar filtros» | La API da 0 y sale el aviso de siempre: «No hay objetos que cumplan estos filtros.», sin tarjetas | `filtrar-distancia.spec.ts` · CP-DIS-05 |
+| CP-DIS-06 | (Al terminar) Limpiar quita la distancia | Sants y «Hasta 1 km» aplicados | 1. Mirar los filtros activos 2. Pulsar «Limpiar filtros» del panel | El filtro activo dice «Sants · hasta 1 km». Al limpiar, la URL ya no lleva barrio ni distancia, no queda ningún filtro activo, «Barrio» vuelve a «Todos» y «Distancia» a «Solo este barrio» | `filtrar-distancia.spec.ts` · CP-DIS-06 |
+| CP-DIS-07 | (Móvil) Se lee entera | Pantalla de 390 × 844 | 1. Abrir «Filtros» 2. Elegir Sants y «Hasta 3 km» y aplicar 3. Ir a una tarjeta de Les Corts | El botón dice «Filtros (1)», la tarjeta se ve con «Les Corts · a 2,2 km» sin cortar y la página no se desplaza en horizontal | `filtrar-distancia.spec.ts` · CP-DIS-07 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
