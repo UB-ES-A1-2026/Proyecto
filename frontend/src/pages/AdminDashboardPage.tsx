@@ -18,7 +18,7 @@ const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', curre
 const RECENT_COUNT = 5;
 
 // Sin `to`, la cifra no lleva a ninguna sección y se pinta como una tarjeta sin enlace (US-11.02).
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
 function Metric({
   to,
   icon,
@@ -93,7 +93,7 @@ export function AdminDashboardPage() {
   // Alquileres y volumen (US-11.02, #635). AdminRoute ya deja fuera a quien no es admin. Con la sesión
   // caducada o la cuenta bloqueada (401) se cierra la sesión, como en el resto del panel; cualquier
   // otro fallo (también un 403) deja las cifras en «—».
-  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
   useEffect(() => {
     if (!token) return;
     let ignore = false;

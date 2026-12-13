@@ -289,7 +289,7 @@ describe('panel de administración (US-11.03)', () => {
   });
 });
 
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
 describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
   it('enseña alquileres, alquileres en curso y volumen, sin enlace', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(ADMIN));

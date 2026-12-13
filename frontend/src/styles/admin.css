@@ -224,7 +224,7 @@
 /* Cifras del resumen. En el ordenador (desde 1024 px), tres columnas: las tres de siempre arriba y
    las de alquileres (US-11.02) debajo. Dos en tablet y una en el móvil (US-11.05). Cada cifra encoge
    con el ancho de su tarjeta (.admin-metric-value) para que un importe largo («123.456,78 €») quepa.
-   Generado con asistencia de IA (Claude) – pendiente de revisar por Kai */
+   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026 */
 .admin-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
