@@ -708,7 +708,10 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'aria-expanded',
       'false',
     );
-    expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]);
+    // Bug #652: el scroll va en un useEffect, que React puede ejecutar en una tarea posterior a la
+    // que pinta la tarjeta (en el CI lento, después de que findByRole ya haya terminado): se espera.
+    // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/12/2026
+    await waitFor(() => expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]));
 
     await user.click(card());
     expect(card()).toHaveAttribute('aria-expanded', 'false');
