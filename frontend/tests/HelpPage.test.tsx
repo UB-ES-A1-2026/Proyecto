@@ -155,7 +155,12 @@ describe('página de ayuda (#89)', () => {
     ).toBeVisible();
     expect(section.getByText(/«Devuelto en el armario · esperando a …»/)).toBeVisible();
     expect(
-      section.getByText(/pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada»/),
+      section.getByText(
+        /pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto\./,
+      ),
+    ).toBeVisible();
+    expect(
+      section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
     ).toBeVisible();
     expect(
       section.getByText(/En un punto de recogida no hay «He devuelto el objeto»/),

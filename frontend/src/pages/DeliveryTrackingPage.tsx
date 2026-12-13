@@ -428,7 +428,8 @@ export function DeliveryTrackingPage() {
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
 
-        {/* Armario del punto de recogida, solo para el propietario (US-05.03, #641). */}
+        {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
+            quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
         {token && (
           <LockerPanel
             tracking={current}
