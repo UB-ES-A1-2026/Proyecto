@@ -648,6 +648,19 @@ Datos: en el seed, dani (rider aceptado) tiene seis entregas hechas (`DEMO_RIDER
 | CP-HEC-05 | (Error) Falla la carga | Sesión de dani; `GET /api/trabajos/hechos` responde 500 (simulado) | 1. Abrir `/trabajos/hechas` 2. Pulsar «Reintentar» cuando la API vuelva a responder | Avisa «No hemos podido cargar tus entregas. Inténtalo de nuevo más tarde.» sin lista; al reintentar sale la lista con su número | `entregas-hechas.spec.ts` · error |
 | CP-HEC-06 | (Error) Solo riders aceptados | Sesiones de ana (no rider) y carla (pendiente); sin sesión | 1. Mirar la cabecera 2. Abrir `/trabajos/hechas` 3. `GET /api/trabajos/hechos` con su token y sin token | No tienen «Trabajos» en la cabecera y vuelven al inicio; la API responde `403` «Solo los riders aceptados pueden ver los trabajos.» y, sin sesión, `401` con su error | `entregas-hechas.spec.ts` · solo riders aceptados |
 
+### US-02.05 Elegir en qué franjas acepto entregas por rider (#54) · S3-T63 (#638)
+
+Datos: sesión de ana. Los objetos de prueba se publican **pausados y en Sarrià**, con un título único, para no cambiar los recuentos de los e2e de buscar, filtrar y distancia; los de editar se crean por la API. El criterio 4 usa el taladro del seed (de ana, con «Entrega por rider»), que existe desde antes de la historia y ningún e2e cambia su entrega; el test solo lo lee. El spec se puede repetir sin volver a cargar el seed.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-FRA-01 | 1. Salen las seis franjas marcadas | Sesión de ana | 1. «Publicar un objeto» 2. Marcar «Entrega por rider» 3. Desmarcar 13:00-15:00, quitar el rider y volver a marcarlo | Antes de marcar el rider no está «Franjas en que puedes entregar»; al marcarlo salen sus seis casillas, todas marcadas. Al quitar el rider se esconden y al volver salen como estaban (sin 13:00-15:00) | `franjas-rider.spec.ts` · criterio 1 |
+| CP-FRA-02 | 2. Publicar sin franjas | Sesión de ana | 1. Rellenar el anuncio con rider y dirección 2. Desmarcar las seis franjas 3. Pulsar «Publicar» | Sale «Elige al menos una franja de entrega.» en las franjas, el foco va a 09:00-11:00, la URL sigue en `/objetos/nuevo` y no se envía ningún `POST` | `franjas-rider.spec.ts` · criterio 2 |
+| CP-FRA-03 | 3. La ficha muestra las franjas al publicar | Sesión de ana | 1. Rellenar el anuncio con rider 2. Dejar 19:00-21:00, 09:00-11:00 y 17:00-19:00 3. Publicar | Va a la ficha, que dice «Entrega por rider: de 09:00 a 11:00 y de 17:00 a 21:00»; la API devuelve `riderSlots` ordenadas: `["09:00-11:00", "17:00-19:00", "19:00-21:00"]` | `franjas-rider.spec.ts` · criterio 3 |
+| CP-FRA-04 | 3. La ficha muestra las franjas al editar | Sesión de ana; objeto suyo con 09:00-11:00, 17:00-19:00 y 19:00-21:00 | 1. «Mis objetos» → «Editar» 2. Marcar 11:00-13:00 3. «Guardar» 4. Abrir la ficha | La ventana enseña el rider marcado y las tres franjas guardadas. Al guardar se cierra, la API devuelve las cuatro y la ficha dice «Entrega por rider: de 09:00 a 13:00 y de 17:00 a 21:00» | `franjas-rider.spec.ts` · criterio 3 |
+| CP-FRA-05 | 2. Guardar sin franjas | Sesión de ana; objeto suyo con 15:00-17:00 | 1. «Mis objetos» → «Editar» 2. Desmarcar la franja 3. «Guardar» | Sale «Elige al menos una franja de entrega.», la ventana sigue abierta, no se envía ningún `PATCH` y la API sigue devolviendo `["15:00-17:00"]` | `franjas-rider.spec.ts` · criterio 2 |
+| CP-FRA-06 | 4. Los objetos de antes aceptan todas | Sesión de ana; seed cargado | 1. Abrir la ficha del taladro 2. «Mis objetos» → «Editar» en el taladro 3. «Cancelar» | La API devuelve las seis franjas, la ficha dice «Entrega por rider: de 09:00 a 21:00» y la ventana de editar sale con las seis marcadas | `franjas-rider.spec.ts` · criterio 4 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
