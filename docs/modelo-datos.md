@@ -819,6 +819,34 @@ Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta
 
 En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
 
+## Incidencias que abre el arrendatario (Sprint 3 · US-09.04 · #449 · tarea #642)
+
+La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_incidencia`. No hay tablas ni columnas nuevas: la tabla `incidencia` ya guarda quién la abre (`abierta_por`) y solo deja una por alquiler.
+
+| Valor | En Prisma | Quién lo usa |
+|---|---|---|
+| `llegado_daniado` | `arrived_damaged` | El arrendatario: «Ha llegado dañado» |
+| `no_llegado` | `not_arrived` | El arrendatario: «No ha llegado» |
+
+| Decisión | Por qué |
+|---|---|
+| Cada parte, sus tipos | El propietario sigue con `danio`, `retraso_devolucion` y `no_devolucion` (lo que pasa con la devolución); el arrendatario, con los dos nuevos (lo que pasa con la entrega). Un tipo de la otra parte da el mismo 400 que no elegir ninguno. |
+| El arrendatario, solo con el alquiler en curso | Es cuando le acaba de llegar el objeto. El propietario sigue pudiendo hasta 48 h después de la devolución. |
+| Una por alquiler, la abra quien la abra | Lo impone el índice único de `reserva_id`: si dos la abren a la vez, la segunda recibe 409. |
+| Mismo endpoint y misma resolución | El admin la ve y la resuelve igual en US-11.04: solo cambia el tipo. |
+
+**API** (`POST /api/reservas/:id/incidencia`, el mismo de US-09.01):
+
+- El arrendatario manda `{ "type": "arrived_damaged" | "not_arrived", "description": "…" }` y recibe la misma respuesta 201.
+- Errores nuevos o que cambian:
+  - **400** «Elige el tipo de incidencia.» (`field: "type"`) si usa un tipo de la otra parte;
+  - **409** «Solo se puede abrir una incidencia con el alquiler en curso.» al arrendatario fuera de plazo;
+  - **403** «Solo el propietario o el arrendatario pueden abrir una incidencia de este alquiler.» para cualquier otra persona (antes también recibía 403 el arrendatario).
+- En «Enviadas», `canOpenIncident` es `true` con el alquiler en curso y sin incidencia.
+- Aviso `incidencia_abierta` al propietario: «{arrendatario} ha abierto una incidencia en el alquiler de {objeto}», que lleva a «Recibidas».
+
+**Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
