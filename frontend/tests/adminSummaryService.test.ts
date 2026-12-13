@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAdminSummary } from '../src/services/adminSummaryService';
 import { ApiError } from '../src/services/apiClient';

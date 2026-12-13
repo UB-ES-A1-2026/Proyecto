@@ -1,4 +1,4 @@
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
 import { apiRequest } from './apiClient';
 
 // Cifras de alquileres del Resumen del panel (US-11.02, #635). Contrato publicado en #81.

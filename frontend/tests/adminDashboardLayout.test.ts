@@ -23,7 +23,7 @@ describe('resumen del panel de admin en pantallas estrechas', () => {
 
 // US-11.02 (#635): seis cifras en dos filas de tres en el ordenador (desde 1024 px), dos columnas en
 // tablet y una en el móvil. La cifra encoge con su tarjeta para que un importe largo quepa.
-// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
 function metricsColumnsAt(maxWidth: number): string | undefined {
   const re = new RegExp(
     `@media \\(max-width: ${maxWidth}px\\) \\{\\s*\\.admin-metrics \\{\\s*grid-template-columns:\\s*([^;]+);`,
