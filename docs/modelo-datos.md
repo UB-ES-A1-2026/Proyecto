@@ -1058,6 +1058,21 @@ No añade tablas ni columnas: se calcula en la consulta, con un `findMany` del r
 
 - `GET /api/admin/resumen/semanas` → `{ "weeks": [{ "weekStart": "2026-10-19", "rentals": 2 }, …, { "weekStart": "2026-12-07", "rentals": 2 }] }`, de la semana más antigua a la actual. `weekStart` es el lunes (`AAAA-MM-DD`) y `rentals`, los alquileres que empiezan entre ese lunes y el domingo, los dos incluidos.
 
+## Objetos por barrio para el mapa (Sprint 3 · US-03.04 · #59 · tarea #667)
+
+No toca el esquema: se calcula en la consulta, agrupando `objeto` por `barrio`.
+
+**API** (contrato en #59):
+
+- `GET /api/objetos/mapa`: público, como `GET /api/objetos`, con los mismos filtros (`q`, `categoryId`, `maxPrice` y `neighborhood`), las mismas validaciones y los mismos errores 400 con `{ error, field }`. No lleva `page`.
+- Respuesta: `{ "pins": [{ "neighborhood", "lat", "lng", "count" }], "total", "unmapped" }`.
+  - Un pin por cada barrio de la lista (`NEIGHBORHOOD_CENTRES`) con al menos un objeto. `lat` y `lng` son el centro del barrio, nunca datos del objeto, así que el mapa no se acerca a la dirección del propietario.
+  - Orden: `count` de mayor a menor y, si empatan, por nombre.
+  - `unmapped`: objetos con un barrio escrito a mano que no está en la lista; no tienen pin.
+  - `total` es lo mismo que `total` de `GET /api/objetos` con esos filtros (publicados y de usuarios activos), y siempre es la suma de `count` + `unmapped`.
+  - Sin resultados: `{ "pins": [], "total": 0, "unmapped": 0 }`.
+- Desde esta tarea, `neighborhood` en `GET /api/objetos` y en el mapa es **igualdad exacta**, no «contiene»: las tarjetas de un pin se piden a `GET /api/objetos` con ese barrio y tienen que ser solo las suyas (con «contiene», «Poblenou» traía también «Diagonal Mar i el Front Marítim del Poblenou»). Es el mismo cambio que hace US-03.08 (#631).
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
