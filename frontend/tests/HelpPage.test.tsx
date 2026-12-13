@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: 'cerrar-sesion', title: 'Cerrar sesión' },
   { id: 'buscar', title: 'Buscar un objeto' },
   { id: 'filtrar', title: 'Filtrar los resultados' },
+  { id: 'distancia', title: 'Buscar cerca de un barrio' },
   { id: 'ver-objeto', title: 'Ver la ficha de un objeto' },
   { id: 'favoritos', title: 'Guardar un objeto en favoritos' },
   { id: 'solicitar', title: 'Solicitar un alquiler' },
@@ -83,6 +84,18 @@ describe('página de ayuda (#89)', () => {
     );
     expect(section).toHaveTextContent('La categoría no se puede cambiar.');
     expect(section).not.toHaveTextContent('no se pueden cambiar');
+  });
+
+  // US-03.08 (#629): la ayuda cuenta las opciones de distancia y el error de la historia.
+  it('«Buscar cerca de un barrio» explica las distancias y el error sin barrio', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Buscar cerca de un barrio' });
+    expect(section).toHaveTextContent(
+      'deja «Solo este barrio» o elige «Hasta 1 km», «Hasta 3 km» o «Hasta 5 km».',
+    );
+    expect(section).toHaveTextContent('Verás primero los objetos más cercanos');
+    expect(section).toHaveTextContent('«Elige un barrio para filtrar por distancia.»');
   });
 
   it('«Consultar tus solicitudes» nombra todos los estados de «Mis solicitudes»', () => {
