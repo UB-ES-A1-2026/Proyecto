@@ -456,7 +456,34 @@ describe('La incidencia abierta en la tarjeta', () => {
         <ReservationCard reservation={opened} role="sent" view="detail" />
       </MemoryRouter>,
     );
-    expect(screen.queryByText(/Incidencia abierta/)).toBeNull();
+    // El arrendatario solo ve la etiqueta, sin el tipo ni la fianza (mejora #713).
+    expect(screen.getByText('Incidencia abierta')).toBeVisible();
+    expect(screen.queryByText(/Incidencia abierta ·/)).toBeNull();
+  });
+
+  it('la etiqueta «Incidencia abierta» sale a los dos solo mientras la incidencia está abierta', () => {
+    const incident = { id: 'i1', type: 'damage', createdAt: INCIDENT.createdAt } as const;
+    const open = reservation({ canOpenIncident: false, incident: { ...incident, status: 'open' } });
+    const resolved = reservation({
+      canOpenIncident: false,
+      incident: { ...incident, status: 'resolved' },
+    });
+    for (const role of ['received', 'sent'] as const) {
+      const { unmount } = render(
+        <MemoryRouter>
+          <ReservationCard reservation={open} role={role} view="detail" />
+        </MemoryRouter>,
+      );
+      expect(screen.getAllByText(/^Incidencia abierta/)[0]).toBeVisible();
+      unmount();
+      const { unmount: unmountResolved } = render(
+        <MemoryRouter>
+          <ReservationCard reservation={resolved} role={role} view="detail" />
+        </MemoryRouter>,
+      );
+      expect(screen.queryByText('Incidencia abierta')).toBeNull();
+      unmountResolved();
+    }
   });
 
   it('una fianza cobrada (alquiler largo) también se enseña como «Retenida»', () => {
