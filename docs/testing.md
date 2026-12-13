@@ -750,6 +750,19 @@ Del seed se usa el «Altavoz Bluetooth JBL» de bruno, que solo se entrega por r
 | CP-HOR-05 | Flujo y «Al terminar» | Sesión de ana | 1. Elegir 17:00 – 19:00, dirección y barrio 2. «Continuar» 3. Pagar con `4242 4242 4242 4242` | «Confirmar y pagar» dice «Entrega por rider · 17:00 – 19:00» y la solicitud se envía | `franjas-solicitud.spec.ts` · CP-HOR-05 |
 | CP-HOR-06 | (Error) La franja deja de valer | Objeto propio de bruno con 17:00-19:00 | 1. ana llega a «Confirmar y pagar» 2. bruno cambia a 19:00-21:00 3. ana confirma 4. «Cambiar la entrega» | «Esa hora de entrega no está disponible.»; vuelve al paso «Entrega» con el error en «Hora de entrega», la dirección guardada y solo 19:00 – 21:00 | `franjas-solicitud.spec.ts` · CP-HOR-06 |
 
+### US-05.08 Devolver el objeto en el armario del punto de recogida (#592) · S3-T83 (#683)
+
+Del seed se usa la «Hamaca de playa plegable» de bruno, en curso con ana y con entrega en el Mercat de la Barceloneta. Es el único alquiler del seed en ese punto, así que sus 4 taquillas están libres, y ningún otro e2e la usa. Los casos van en orden y el último finaliza el alquiler: para repetirlos hay que volver a ejecutar `db:seed`. Si no, el spec lo dice al empezar.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-DEV-01 | 1. Ve «Devolver en el armario» | Sesión de ana, hamaca «En curso» | 1. «Mis solicitudes» → «Enviadas» → hamaca → «Ver entrega» | En «Armario del punto de recogida»: «Devuelve el objeto en una taquilla del punto de recogida y bruno lo recogerá cuando quiera.» y el botón «Devolver en el armario» activo | `devolver-armario.spec.ts` · CP-DEV-01 |
+| CP-DEV-02 | (Error) Solo el arrendatario | Sesión de bruno | 1. Abrir la entrega de la hamaca 2. `POST /api/entregas/:id/taquilla` como bruno | No ve «Devolver en el armario» y la API responde `403` «Solo el arrendatario puede devolver el objeto en el armario.» | `devolver-armario.spec.ts` · CP-DEV-02 |
+| CP-DEV-03 | 2. Se asigna una taquilla libre | Sesión de ana | 1. «Devolver en el armario» 2. «Ya no lo dejaré en el armario» | «Deja Hamaca de playa plegable en la taquilla N de Mercat de la Barceloneta.» (N de 1 a 4) y «Te la guardamos hasta las HH:MM.». Al soltarla, «Hemos liberado la taquilla N.» y vuelve el botón | `devolver-armario.spec.ts` · CP-DEV-03 |
+| CP-DEV-04 | (Error) Sin taquillas libres | Sesión de ana; la API responde `409` (simulada: el seed solo tiene este alquiler en el punto; el 409 real lo prueba `lockerReturn.test.ts`) | 1. «Devolver en el armario» | «No quedan taquillas libres en Mercat de la Barceloneta. Inténtalo más tarde.», sin taquilla asignada y con el botón | `devolver-armario.spec.ts` · CP-DEV-04 |
+| CP-DEV-05 | 3. «Devuelto en el armario» y aviso | Sesión de ana | 1. «Devolver en el armario» 2. «Ya lo he dejado» 3. «Sí, ya lo he dejado» | La ventana dice que bruno recibirá un aviso y que el alquiler seguirá «En curso». Después: «Listo. Hemos avisado a bruno para que lo recoja.», el paso actual «Devuelto en el armario · esperando a bruno» y «Taquilla N de Mercat de la Barceloneta, …». bruno tiene la notificación «ana ha dejado Hamaca de playa plegable en el armario de Mercat de la Barceloneta» | `devolver-armario.spec.ts` · CP-DEV-05 |
+| CP-DEV-06 | Al terminar: el propietario lo recoge | Sesión de bruno, hamaca en la taquilla | 1. Abrir la entrega 2. «Ya lo he recogido» 3. «Sí, ya lo he recogido» | «Hamaca de playa plegable está en la taquilla N de Mercat de la Barceloneta.» y el paso «Devuelto en el armario · taquilla N». Después: «Listo. El alquiler ha finalizado y la taquilla N ya está libre.», «Finalizada (hecho)» y la reserva `finished` | `devolver-armario.spec.ts` · CP-DEV-06 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
