@@ -853,6 +853,20 @@ La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objeto
 
 En Prisma, el modelo es `Favorite` (relaciones `User.favorites` e `Item.favoritedBy`).
 
+## Cifras del Resumen del panel (Sprint 3 · US-11.02 · #81 · tarea #636)
+
+No añade tablas ni columnas: se calcula en la consulta, sin almacén de datos aparte.
+
+| Decisión | Por qué |
+|---|---|
+| Un alquiler es una reserva `pagada`, `en_curso` o `finalizada` | Es cuando se ha cobrado. Las `pendiente`, las `aceptada` sin pago del flujo antiguo, las `rechazada`, las `cancelada` (aunque se pagaran antes) y las `caducada` no cuentan. |
+| El volumen es `reserva.precio_total` | Solo el alquiler. La tarifa de entrega y la fianza están en `pago` y no se suman, ni tampoco las penalizaciones o los reembolsos. |
+| La suma se hace en la BD con `Decimal` | Sin floats: 0,10 + 0,20 da 0,30. |
+
+**API** (solo admin activo; si no, 403 «Solo un admin puede ver el resumen del panel.»):
+
+- `GET /api/admin/resumen` → `{ "rentals": 9, "rentalsInProgress": 2, "rentalVolume": "486.50" }`. `rentals` son los alquileres, `rentalsInProgress` los que están `en_curso` y `rentalVolume` la suma de su `precio_total` con 2 decimales (`"0.00"` sin ninguno).
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
