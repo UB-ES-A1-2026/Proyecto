@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
 import { getAdminSummary, type AdminSummary } from '../services/adminSummaryService';
 import { ApiError } from '../services/apiClient';
+import { WeeklyRentalsPanel } from '../components/WeeklyRentalsPanel';
 import { searchItems, type SearchResponse } from '../services/searchService';
 import { VEHICLE_LABELS } from '../utils/riderLabels';
 
@@ -177,6 +178,9 @@ export function AdminDashboardPage() {
           hint={summaryError ? 'No se ha podido calcular' : 'Sin entregas ni fianzas'}
         />
       </div>
+
+      {/* Gráfico de las últimas 8 semanas (US-11.07, #658), debajo de las cifras. */}
+      <WeeklyRentalsPanel />
 
       <div className="admin-panels">
         <section className="admin-panel card" aria-labelledby="admin-pendientes">
