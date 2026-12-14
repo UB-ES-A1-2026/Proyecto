@@ -269,7 +269,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | `actualizado_en` | fecha y hora | sí | se actualiza al modificar | Auditoría |
 
 Reglas que deben cumplir los endpoints:
-- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1). El nombre se compara sin distinguir mayúsculas: si existe «Ana», «ana» ya está en uso (bug #741).
+- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1). El nombre se compara sin distinguir mayúsculas: si existe «Ana», «ana» ya está en uso (bug #741). Se compara con `lower(nombre_usuario) = lower(…)`, igual que el índice, y no con `ILIKE`, para que «_» y «%» no hagan de comodín («ana_1» no choca con «anax1»).
 - La contraseña tiene como mínimo 8 caracteres (criterio de Jira para US-01) y se guarda solo como hash.
 - Los campos de S2/S3 se pueden añadir más adelante con una migración nueva; están aquí para que el diseño no cambie de forma.
 
