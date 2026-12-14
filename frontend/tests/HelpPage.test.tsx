@@ -12,6 +12,7 @@ const SECTIONS = [
   { id: 'ganancias', title: 'Ver cuánto has ganado' },
   { id: 'iniciar-sesion', title: 'Iniciar sesión' },
   { id: 'ver-perfil', title: 'Ver y editar tu perfil' },
+  { id: 'verificar-identidad', title: 'Verificar tu identidad' },
   { id: 'cerrar-sesion', title: 'Cerrar sesión' },
   { id: 'buscar', title: 'Buscar un objeto' },
   { id: 'filtrar', title: 'Filtrar los resultados' },
@@ -170,6 +171,21 @@ describe('página de ayuda (#89)', () => {
         /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
       ),
     ).toBeInTheDocument();
+  });
+
+  // Tarea #765: «Verificar tu identidad» (US-01.5, #49). Generado con asistencia de IA – revisado por
+  // Max, 14/12/2026
+  it('«Verificar tu identidad» explica el botón, la foto, la pendiente y el rechazo', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Verificar tu identidad' }));
+    expect(section.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil');
+    expect(section.getByText(/«Verificar mi identidad»/)).toBeInTheDocument();
+    expect(
+      section.getByText(/DNI, NIE o pasaporte \(JPG, PNG o WebP, hasta 5 MB\)/),
+    ).toBeInTheDocument();
+    expect(section.getByText(/«Verificación pendiente»/)).toBeInTheDocument();
+    expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
   });
 
   // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
