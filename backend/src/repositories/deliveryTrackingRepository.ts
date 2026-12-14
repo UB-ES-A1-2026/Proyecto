@@ -51,6 +51,8 @@ export function findReservationForTracking(reservationId: string) {
   });
 }
 
+class DeliveryConflict extends Error {}
+
 // Hora de cada estado del rider antes de la entrega.
 const RIDER_STEP_TIME = {
   picked_up: 'pickedUpAt',
@@ -59,17 +61,35 @@ const RIDER_STEP_TIME = {
 
 // Pasa la entrega de `from` a `to` y guarda la hora. Solo cambia si sigue en `from`: con un doble
 // clic o dos peticiones a la vez, la segunda no encuentra la entrega en `from` y devuelve false.
+// Bug #739: tampoco si la reserva ya no está pagada. El UPDATE de la entrega espera a una
+// cancelación en marcha (bloquea la entrega con FOR UPDATE) y, después, la reserva se vuelve a leer
+// en otra sentencia, ya con la cancelación confirmada: si está cancelada, se deshace y false.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export async function moveDelivery(
   reservationId: string,
   from: DeliveryStatus,
   to: keyof typeof RIDER_STEP_TIME,
   at: Date,
 ): Promise<boolean> {
-  const { count } = await prisma.delivery.updateMany({
-    where: { reservationId, status: from },
-    data: { status: to, [RIDER_STEP_TIME[to]]: at },
-  });
-  return count === 1;
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.delivery.updateMany({
+        where: { reservationId, status: from },
+        data: { status: to, [RIDER_STEP_TIME[to]]: at },
+      });
+      const stillPaid = await transaction.reservation.count({
+        where: { id: reservationId, status: 'paid' },
+      });
+      if (count !== 1 || stillPaid !== 1) {
+        // Deshace lo que se haya cambiado dentro de la transacción.
+        throw new DeliveryConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof DeliveryConflict) return false;
+    throw error;
+  }
 }
 
 // Suma un intento fallido de código, solo mientras queden intentos: así nunca pasa del máximo,
@@ -84,8 +104,6 @@ export async function recordFailedCodeAttempt(
   });
   return count === 1;
 }
-
-class DeliveryConflict extends Error {}
 
 // Con el código correcto: la entrega pasa a «Entregada» y la reserva a «En curso», las dos en la
 // misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
