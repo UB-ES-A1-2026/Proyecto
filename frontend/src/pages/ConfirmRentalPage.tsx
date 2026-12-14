@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { RentalCheckout } from '../components/RentalCheckout';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -24,7 +25,11 @@ export function ConfirmRentalPage() {
   const { session } = useAuth();
   const token = session?.token;
   const [result, setResult] = useState<LoadState | null>(null);
-  const requestKey = JSON.stringify([id, token]);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir el objeto.
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([id, token, attempt]);
 
   const dates = rentalDatesFrom(searchParams);
   // La entrega elegida en la ficha (US-05.01). Sin ella (enlace copiado, pestaña nueva) se vuelve a
@@ -81,9 +86,12 @@ export function ConfirmRentalPage() {
   if (current?.status === 'error') {
     return (
       <section className="confirm-rental">
-        <p role="alert" className="form-error">
-          {current.message}
-        </p>
+        <LoadError
+          title="Confirmar y pagar"
+          message={current.message}
+          onRetry={() => setAttempt((value) => value + 1)}
+          back={{ to: datesPath, label: 'Volver al objeto' }}
+        />
       </section>
     );
   }

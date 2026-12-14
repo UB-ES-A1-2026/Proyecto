@@ -537,6 +537,58 @@ describe('barrio y distancia (US-03.08, #629)', () => {
   });
 });
 
+// Bug #749: «Reintentar» junto a cada desplegable que no ha cargado.
+describe('reintentar las listas del panel (#749)', () => {
+  it('«Reintentar» vuelve a pedir las categorías y el desplegable se llena', async () => {
+    let categoriesCalls = 0;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).endsWith('/categorias')) {
+        categoriesCalls += 1;
+        return categoriesCalls === 1
+          ? Response.json({ error: 'caído' }, { status: 503 })
+          : Response.json(CATEGORIES);
+      }
+      return Response.json([]);
+    });
+    const user = userEvent.setup();
+    renderFilters('/buscar?q=taladro');
+
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar las categorías.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await within(screen.getByLabelText('Categoría')).findByRole('option', {
+        name: CATEGORIES[0]?.name,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No se han podido cargar las categorías.')).not.toBeInTheDocument();
+  });
+
+  it('«Reintentar» vuelve a pedir los barrios y el desplegable se llena', async () => {
+    let neighborhoodsCalls = 0;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).endsWith('/categorias')) return Response.json(CATEGORIES);
+      neighborhoodsCalls += 1;
+      return neighborhoodsCalls === 1
+        ? Response.json({ error: 'caído' }, { status: 503 })
+        : Response.json(['Sants', 'Gràcia']);
+    });
+    const user = userEvent.setup();
+    renderFilters('/buscar?q=taladro');
+
+    await user.click(screen.getByRole('button', { name: 'Filtros' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar los barrios.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await within(screen.getByLabelText('Barrio')).findByRole('option', { name: 'Sants' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('errores de la API en su campo (US-03.08, #629)', () => {
   function renderWithError(entry: string, field: FilterKey, message: string) {
     const router = createMemoryRouter(

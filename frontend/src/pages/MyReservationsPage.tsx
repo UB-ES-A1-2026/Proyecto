@@ -5,6 +5,7 @@ import { DeliveryChoice } from '../components/DeliveryChoice';
 import { DeliveryOffer } from '../components/DeliveryOffer';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { MarkGoodCondition } from '../components/MarkGoodCondition';
 import { OpenIncident } from '../components/OpenIncident';
 import { OpenConversationButton } from '../components/OpenConversationButton';
@@ -175,6 +176,10 @@ export function MyReservationsPage() {
   const token = session?.token;
   const [reservations, setReservations] = useState<MyReservations | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir la lista.
+  const [attempt, setAttempt] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useWideLayout();
@@ -232,7 +237,7 @@ export function MyReservationsPage() {
     return () => {
       ignore = true;
     };
-  }, [token, clearSession, visit]);
+  }, [token, clearSession, visit, attempt]);
 
   // Al responder a una solicitud, su tarjeta pasa al estado nuevo sin volver a pedir la lista.
   function handleDecided(updated: DecidedReservation) {
@@ -424,10 +429,13 @@ export function MyReservationsPage() {
         </p>
       )}
       {error ? (
-        <p role="alert" className="form-error manage-notice">
-          <Icon name="error" />
-          {error}
-        </p>
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((current) => current + 1);
+          }}
+        />
       ) : ordered && wide ? (
         <ReservationsMasterDetail
           key={visit}

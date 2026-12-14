@@ -492,6 +492,30 @@ describe('apartado «Entrega» al editar (US-05.01, #307)', () => {
   });
 });
 
+// Bug #749: si fallan los barrios, la ventana ofrece «Reintentar» en vez de quedarse sin salida.
+it('«Reintentar» vuelve a pedir los barrios y abre el formulario', async () => {
+  let neighborhoodsCalls = 0;
+  mockFetch((url) => {
+    if (url.endsWith('/usuarios/me/objetos')) return Response.json(LIST);
+    if (url.endsWith('/barrios')) {
+      neighborhoodsCalls += 1;
+      return neighborhoodsCalls === 1
+        ? Response.json({ error: 'caído' }, { status: 503 })
+        : Response.json(NEIGHBORHOODS);
+    }
+    return Response.json(ITEM);
+  });
+  const { user, dialog } = await openEditor();
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'No se han podido cargar los barrios.',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+
+  expect(await within(dialog).findByDisplayValue('Taladro percutor')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Barrio')).toHaveDisplayValue('Gràcia');
+});
+
 describe('franjas de «Entrega por rider» al editar (US-02.05, #613)', () => {
   const RIDER_ITEM = { ...ITEM, riderDelivery: true, riderSlots: ['17:00-19:00', '19:00-21:00'] };
 

@@ -206,7 +206,7 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
 
     expect(await screen.findByText('Sin fianza')).toBeInTheDocument();
     expect(screen.getByText('Este objeto no tiene fotos.')).toBeInTheDocument();
-    expect(screen.getByText('a convenir con el propietario')).toBeInTheDocument();
+    expect(screen.getByText('A convenir con el propietario')).toBeInTheDocument();
   });
 
   it('muestra la disponibilidad de anuncios pausados y retirados', async () => {
