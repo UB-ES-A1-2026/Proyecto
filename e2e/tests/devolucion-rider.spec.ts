@@ -1,13 +1,15 @@
 // US-10.05 Hacer la devolución de un objeto como rider (issue #734) · tests e2e de la tarea #777
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 14/12/2026
 //
-// Datos del seed: la «Máquina de raclette para 6» de ana, en curso con bruno y con entrega por
-// rider, tal como la deja el spec de US-05.10 (#774): sin vuelta pedida. El spec empieza pidiendo
-// la vuelta como bruno por la API y los casos van en orden; el último la entrega y finaliza el
-// alquiler. El rider es una cuenta nueva aceptada por el admin: ni dani (tiene seis entregas en el
-// seed que miran `entregas-hechas` y `ganancias`) ni oscar (`entregas-hechas` espera que no tenga
-// ninguna entrega hecha). Las vueltas no piden fotos, así que no hace falta S3. «Aceptar» con 409
-// (otro rider se adelanta, el arrendatario cancela) se simula: ya no queda ninguna vuelta real.
+// Datos del seed: la «Freidora de aire de 5 litros» (DEV_RETURN_RESERVATION en backend/prisma/demoData.ts),
+// un alquiler en curso con rider y sin vuelta, con propietario y arrendatario propios (vuelta_dueno y
+// vuelta_inquilino) y creado solo para este spec: el último caso la finaliza y así no toca la raclette de
+// ana y bruno, que usa devolver-con-rider.spec.ts, ni las cifras de otros specs. El spec empieza
+// pidiendo la vuelta como el arrendatario por la API y los casos van en orden. El rider es una cuenta
+// nueva aceptada por el admin: ni dani (tiene seis entregas en el seed que miran `entregas-hechas` y
+// `ganancias`) ni oscar (`entregas-hechas` espera que no tenga ninguna entrega hecha). Las vueltas no
+// piden fotos, así que no hace falta S3. «Aceptar» con 409 (otro rider se adelanta, el arrendatario
+// cancela) se simula: ya no queda ninguna vuelta real.
 import {
   test,
   expect,
@@ -20,13 +22,14 @@ import {
 const API_URL = process.env.API_URL ?? 'http://localhost:3000/api';
 const PASSWORD = 'Rentit2026';
 const ADMIN = { email: 'admin@rentit.test', password: PASSWORD };
-const ANA = { email: 'ana@rentit.test', password: PASSWORD };
-const BRUNO = { email: 'bruno@rentit.test', password: PASSWORD };
-type User = typeof ANA;
+const OWNER = { email: 'vuelta.dueno@rentit.test', password: PASSWORD };
+const RENTER = { email: 'vuelta.inquilino@rentit.test', password: PASSWORD };
+const OWNER_NAME = 'vuelta_dueno';
+type User = typeof OWNER;
 
-const ITEM = 'Máquina de raclette para 6';
-// La dirección de bruno: de donde el rider recoge el objeto
-const PICKUP_ADDRESS = 'Carrer de Pallars, 120, 3º 1ª';
+const ITEM = 'Freidora de aire de 5 litros';
+// La dirección del arrendatario: de donde el rider recoge el objeto
+const PICKUP_ADDRESS = 'Carrer de Floridablanca, 77, 2º 3ª';
 const RETURN_RIDER_ACCEPTED =
   'Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto.';
 const WRONG_CODE = 'El código no es correcto. Te quedan 4 intentos.';
@@ -36,7 +39,7 @@ const NO_LONGER_NEEDED = 'El arrendatario ya no necesita esta devolución.';
 // Por debajo de 1360 px «Trabajos» es una lista de tarjetas, cada una con su «Aceptar»
 test.use({ viewport: { width: 1280, height: 900 }, timezoneId: 'Europe/Madrid' });
 
-// El spec deja la raclette «Finalizada»: un reintento no encontraría el alquiler en curso. El CI
+// El spec deja el alquiler «Finalizado»: un reintento no encontraría el alquiler en curso. El CI
 // siembra la BD en cada ejecución; en local, repetirlo exige volver a cargar el seed.
 test.describe.configure({ mode: 'serial', retries: 0 });
 
@@ -147,7 +150,7 @@ function formatCode(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
-// La tarjeta de la vuelta de la raclette, en la lista que esté abierta
+// La tarjeta de la vuelta del alquiler, en la lista que esté abierta
 function jobCard(page: Page): Locator {
   return page.getByRole('listitem').filter({ hasText: ITEM });
 }
@@ -175,24 +178,24 @@ function tripBlock(page: Page): Locator {
 
 test.beforeAll(async ({ request }) => {
   const sent = await request.get(`${API_URL}/usuarios/me/reservas`, {
-    headers: auth(await apiToken(request, BRUNO)),
+    headers: auth(await apiToken(request, RENTER)),
   });
   expect(sent.status()).toBe(200);
   const { sent: reservations } = (await sent.json()) as {
     sent: { id: string; status: string; item: { title: string } }[];
   };
-  const raclette = reservations.find((reservation) => reservation.item.title === ITEM);
+  const rental = reservations.find((reservation) => reservation.item.title === ITEM);
   expect(
-    raclette?.status,
-    'La raclette de bruno tiene que estar «En curso»: ejecuta `npm run db:seed` antes de repetir este spec',
+    rental?.status,
+    'El alquiler de la freidora tiene que estar «En curso»: ejecuta `npm run db:seed` antes de repetir este spec',
   ).toBe('in_progress');
-  reservationId = raclette!.id;
+  reservationId = rental!.id;
 
   rider = await newRider(request);
 
   // Sin vuelta: si la dejó pendiente un intento anterior (de este spec o del de US-05.10), se cancela
-  const headers = auth(await apiToken(request, BRUNO));
-  const before = await tracking(request, BRUNO);
+  const headers = auth(await apiToken(request, RENTER));
+  const before = await tracking(request, RENTER);
   if (before.returnTrip) {
     expect(before.returnTrip.status, 'La vuelta ya tiene rider: vuelve a cargar el seed').toBe(
       'pending',
@@ -202,12 +205,12 @@ test.beforeAll(async ({ request }) => {
     });
     expect(cancelled.status()).toBe(200);
   }
-  // El spec empieza con la vuelta pedida por bruno
+  // El spec empieza con la vuelta pedida por el arrendatario
   const requested = await request.post(`${API_URL}/entregas/${reservationId}/vuelta`, { headers });
   expect(requested.status(), await requested.text()).toBe(201);
 
   // El código de la vuelta lo ve solo la propietaria
-  const code = (await tracking(request, ANA)).returnTrip?.code;
+  const code = (await tracking(request, OWNER)).returnTrip?.code;
   expect(code).toMatch(/^\d{6}$/);
   ownerCode = code as string;
 });
@@ -237,8 +240,8 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     await expect(card).not.toContainText(PICKUP_ADDRESS);
     await expect(card.getByRole('button', { name: `Aceptar ${ITEM}` })).toBeEnabled();
 
-    // ana (propietaria) ve el código en el seguimiento; el rider aún no lo necesita
-    const owner = await pageAs(browser, ANA);
+    // el propietario ve el código en el seguimiento; el rider aún no lo necesita
+    const owner = await pageAs(browser, OWNER);
     try {
       await openTracking(owner);
       await expect(tripBlock(owner)).toContainText('Buscando rider');
@@ -251,8 +254,8 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     }
   });
 
-  // Aceptar: con las direcciones en «Mis trabajos»; bruno ya no puede marcarla él
-  test('[CP-DVR-06] al aceptar, «Mis trabajos» enseña las direcciones y bruno ya no ve «He devuelto el objeto»', async ({
+  // Aceptar: con las direcciones en «Mis trabajos»; el arrendatario ya no puede marcarla él
+  test('[CP-DVR-06] al aceptar, «Mis trabajos» enseña las direcciones y el arrendatario ya no ve «He devuelto el objeto»', async ({
     page,
     browser,
     request,
@@ -284,8 +287,8 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     await expect(card).toContainText(mine!.deliveryAddress as string);
     await expect(card.getByRole('link', { name: 'Ver seguimiento' })).toBeVisible();
 
-    // bruno ve la vuelta asignada y ya no puede marcarla él
-    const renter = await pageAs(browser, BRUNO);
+    // el arrendatario ve la vuelta asignada y ya no puede marcarla él
+    const renter = await pageAs(browser, RENTER);
     try {
       await openTracking(renter);
       await expect(tripBlock(renter)).toContainText('Asignada');
@@ -295,11 +298,11 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
       await renter.context().close();
     }
     const returned = await request.post(`${API_URL}/entregas/${reservationId}/devuelta`, {
-      headers: auth(await apiToken(request, BRUNO)),
+      headers: auth(await apiToken(request, RENTER)),
     });
     expect(returned.status()).toBe(409);
     expect((await returned.json()).error).toBe(RETURN_RIDER_ACCEPTED);
-    expect((await tracking(request, BRUNO)).reservationStatus).toBe('in_progress');
+    expect((await tracking(request, RENTER)).reservationStatus).toBe('in_progress');
   });
 
   // Error: código incorrecto. Para escribir el código hay que llegar a «En camino»: los dos primeros
@@ -319,7 +322,7 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     await expect(trip.getByRole('button', { name: 'Marcar como En camino' })).toBeVisible();
     await trip.getByRole('button', { name: 'Marcar como En camino' }).click();
     await expect(trip.getByRole('button', { name: 'Marcar como Devuelta' })).toBeVisible();
-    await expect(trip.getByText('Pídeselo al propietario (ana).')).toBeVisible();
+    await expect(trip.getByText(`Pídeselo al propietario (${OWNER_NAME}).`)).toBeVisible();
 
     const wrong = ownerCode === '000000' ? '111111' : '000000';
     await page.getByLabel('Código de devolución').fill(wrong);
@@ -332,8 +335,8 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     );
   });
 
-  // Entregar con el código de la propietaria: la vuelta termina y el alquiler finaliza
-  test('[CP-DVR-08] con el código de ana, Devuelta: «Objeto devuelto correctamente» y los dos ven «Alquiler finalizado.»', async ({
+  // Entregar con el código del propietario: la vuelta termina y el alquiler finaliza
+  test('[CP-DVR-08] con el código del propietario, Devuelta: «Objeto devuelto correctamente» y los dos ven «Alquiler finalizado.»', async ({
     page,
     browser,
     request,
@@ -349,7 +352,7 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Objeto devuelto correctamente' }),
     ).toBeVisible();
-    await expect(page.getByText(`${ITEM} · devuelto a ana`)).toBeVisible();
+    await expect(page.getByText(`${ITEM} · devuelto a ${OWNER_NAME}`)).toBeVisible();
     await page.getByRole('link', { name: 'Volver a mis trabajos' }).click();
     await expect(page).toHaveURL(/\/trabajos/);
 
@@ -362,8 +365,8 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
     expect(await returnJob(request, rider, 'trabajos/hechos')).toBeTruthy();
     expect(await returnJob(request, rider, 'trabajos/mios')).toBeUndefined();
 
-    // ana y bruno: el alquiler está finalizado
-    for (const user of [ANA, BRUNO]) {
+    // propietario y arrendatario: el alquiler está finalizado
+    for (const user of [OWNER, RENTER]) {
       const other = await pageAs(browser, user);
       try {
         await openTracking(other);
@@ -373,11 +376,11 @@ test.describe('US-10.05 Hacer la devolución de un objeto como rider', () => {
         await other.context().close();
       }
     }
-    expect((await tracking(request, BRUNO)).reservationStatus).toBe('finished');
-    expect((await tracking(request, ANA)).returnTrip?.status).toBe('delivered');
+    expect((await tracking(request, RENTER)).reservationStatus).toBe('finished');
+    expect((await tracking(request, OWNER)).returnTrip?.status).toBe('delivered');
   });
 
-  // Errores de «Aceptar» (simulados: la raclette ya está devuelta y no queda ninguna vuelta real)
+  // Errores de «Aceptar» (simulados: el alquiler ya está devuelto y no queda ninguna vuelta real)
   test('[CP-DVR-09] si otro rider se adelanta o el arrendatario cancela, avisa «Ya asignado a otro rider.» y «El arrendatario ya no necesita esta devolución.»', async ({
     page,
   }) => {
