@@ -12,7 +12,8 @@ const lockerUseSelect = {
   locker: {
     select: {
       number: true,
-      pickupPoint: { select: { name: true, address: true } },
+      // El id va en la URL del QR (US-05.07, #591).
+      pickupPoint: { select: { id: true, name: true, address: true } },
     },
   },
 } satisfies Prisma.LockerUseSelect;
@@ -228,4 +229,122 @@ export async function settleLockerUses(
     where: { delivery: { reservationId }, active: true, depositedAt: null },
     data: { releasedAt: at, active: null },
   });
+}
+
+// Código para abrir la taquilla (US-05.07, #591 · tarea #668)
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+
+// Guarda el hash del código nuevo y sustituye al anterior. Solo con el objeto dentro y sin sacar:
+// false si ya no lo está.
+export async function setLockerCode(
+  useId: string,
+  codeHash: string,
+  codeExpiresAt: Date,
+): Promise<boolean> {
+  const { count } = await prisma.lockerUse.updateMany({
+    where: {
+      id: useId,
+      active: true,
+      depositedAt: { not: null },
+      withdrawnAt: null,
+    },
+    data: { codeHash, codeExpiresAt },
+  });
+  return count === 1;
+}
+
+export type LockerUseWithCode = {
+  id: string;
+  leg: LockerLeg;
+  codeHash: string;
+  lockerNumber: number;
+  reservationId: string;
+};
+
+// Los usos de las taquillas del punto que se pueden abrir ahora con un código: objeto dentro, código
+// sin caducar y la reserva en el estado de su tramo (en la ida, pagada). Como mucho uno por taquilla.
+export async function findLockerUsesWithCode(
+  pickupPointId: string,
+  now: Date,
+): Promise<LockerUseWithCode[]> {
+  const uses = await prisma.lockerUse.findMany({
+    where: {
+      active: true,
+      depositedAt: { not: null },
+      withdrawnAt: null,
+      codeHash: { not: null },
+      codeExpiresAt: { gt: now },
+      locker: { pickupPointId },
+      leg: 'outbound',
+      delivery: { reservation: { status: 'paid' } },
+    },
+    select: {
+      id: true,
+      leg: true,
+      codeHash: true,
+      locker: { select: { number: true } },
+      delivery: { select: { reservationId: true } },
+    },
+  });
+  return uses.map((use) => ({
+    id: use.id,
+    leg: use.leg,
+    codeHash: use.codeHash ?? '',
+    lockerNumber: use.locker.number,
+    reservationId: use.delivery.reservationId,
+  }));
+}
+
+class LockerOpenConflict extends Error {}
+
+// Abrir la taquilla de la ida con el código, todo en una transacción: el uso queda retirado y sin
+// código, y la entrega pasa a «Entregada» y la reserva a «En curso», como con «Ya tengo el objeto».
+// El UPDATE solo encuentra el uso si sigue sin retirar y con el código vigente: si llegan dos
+// peticiones a la vez, solo una gana. false si ha perdido o la reserva ya no estaba pagada.
+// Tarea #668 (revisión de seguridad): solo con el MISMO hash que se ha comprobado. Si entre la
+// comprobación con bcrypt y el UPDATE se ha pedido un código nuevo (el hash cambia) o lo ha usado otra
+// petición, el UPDATE no encuentra nada y el código viejo no abre.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function withdrawOutboundWithCode(
+  useId: string,
+  reservationId: string,
+  at: Date,
+  verifiedHash: string,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          active: true,
+          withdrawnAt: null,
+          codeHash: verifiedHash,
+          codeExpiresAt: { gt: at },
+        },
+        data: {
+          withdrawnAt: at,
+          active: null,
+          codeHash: null,
+          codeExpiresAt: null,
+        },
+      });
+      if (use.count !== 1) return false;
+      const delivery = await transaction.delivery.updateMany({
+        where: { reservationId, status: 'pending' },
+        data: { status: 'delivered', deliveredAt: at },
+      });
+      const reservation = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'paid' },
+        data: { status: 'in_progress' },
+      });
+      if (delivery.count !== 1 || reservation.count !== 1) {
+        // Deshace la retirada: la taquilla sigue con el objeto y el código.
+        throw new LockerOpenConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerOpenConflict) return false;
+    throw error;
+  }
 }

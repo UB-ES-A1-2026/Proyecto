@@ -969,6 +969,8 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 | `retirada_en` | TIMESTAMP? | Se sacó el objeto: «Ya tengo el objeto» o «Recoger del armario» |
 | `liberada_en` | TIMESTAMP? | Se soltó sin dejar nada: a mano, al cancelar, al recibir sin usarla o al caducar (con la hora de `caduca_en`) |
 | `activa` | BOOLEAN? | `true` mientras el uso no ha acabado; NULL cuando hay `retirada_en` o `liberada_en` |
+| `codigo_hash` | TEXT? | Hash bcrypt del código para abrir la taquilla (US-05.07, #591). NULL sin código o ya usado |
+| `codigo_caduca_en` | TIMESTAMP? | Hasta cuándo vale el código: 30 min desde que se pide. Va junto a `codigo_hash` (CHECK) |
 
 | Decisión | Por qué |
 |---|---|
@@ -986,7 +988,7 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 - `DELETE /api/entregas/:id/taquilla`: la suelta antes de dejar nada.
 - `POST /api/entregas/:id/taquilla/recogida`: el propietario saca el objeto de una reserva cancelada.
 
-Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, address }, assignedAt, expiresAt, depositedAt } | null`.
+Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { id, name, address }, assignedAt, expiresAt, depositedAt } | null` (`id` desde US-05.07, para la URL del QR).
 
 - El propietario lo recibe desde que la guarda hasta que se saca el objeto.
 - El arrendatario lo recibe solo con el objeto dentro y la reserva sin cancelar.
@@ -1041,6 +1043,37 @@ No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mi
 - **Riesgo, sin resolver (lo apuntó Kai):** mientras el objeto está en el armario la reserva sigue en curso y la fianza retenida. Si el propietario tarda días en sacarlo, la retención de la tarjeta podría caducar antes. No se hace nada automático.
 
 **Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
+
+### Código del armario (Sprint 3 · US-05.07 · #591 · tarea #668)
+
+La migración `anade_codigo_a_uso_taquilla` añade `codigo_hash` y `codigo_caduca_en` a `uso_taquilla`. Sigue el contrato del comentario de Kai en #591.
+
+| Decisión | Por qué |
+|---|---|
+| Dos columnas en `uso_taquilla` y no la tabla `codigo_entrega` del ADR 0006 | Cada uso tiene una sola retirada, y `retirada_en` ya dice que el código se ha usado. |
+| El código se guarda con bcrypt (`BCRYPT_ROUNDS`), no con HMAC | No hace falta un secreto nuevo en Render. El armario solo compara los códigos vigentes de sus 4 taquillas, así que el coste no se nota. |
+| 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, con `node:crypto` | Sin 0, O, 1 ni I, que se confunden al escribirlo. Se enseña como `XXXX-XXXX`; al abrir da igual mayúsculas, guion o espacios. |
+| Se genera al pulsar «Mostrar el código», vale 30 min y el nuevo sustituye al anterior | En la BD solo queda el hash: el código en claro sale solo en esa respuesta, nunca en logs, avisos ni correos. |
+| Abrir es una transacción con `UPDATE … WHERE retirada_en IS NULL` | Si llegan dos peticiones con el mismo código, solo una abre. |
+| Límite de intentos en memoria (`lockerAttempts.ts`) | 5 fallos (cualquier 400) desde la misma IP en el mismo armario en 10 minutos lo bloquean 10 minutos; un acierto no borra los fallos. Sin dependencias nuevas. Se pierde al reiniciar el servidor. La IP real llega con `app.set('trust proxy', 1)`. |
+
+**API:**
+
+- `POST /api/entregas/:id/taquilla/codigo` (sesión, sin cuerpo): en la ida (reserva pagada), solo el arrendatario y con el objeto dentro. `200` con `{ code: "K7PM-Q2XD", expiresAt, locker: { number, pickupPoint: { id, name, address } } }`.
+- `GET /api/armarios` (público): `[{ id, name, address }]`, los puntos de recogida por nombre.
+- `POST /api/armarios/:pickupPointId/abrir` (público) con `{ code }`: si coincide con un código vigente de ese punto, retira el objeto y hace lo mismo que «Ya tengo el objeto» (entrega `entregada`, reserva `in_progress`, aviso y correo `received` al propietario y `entrega.estado`). `200` con `{ lockerNumber, pickupPoint: { name } }`, sin datos de la reserva ni de las personas.
+- `POST /api/entregas/:id/recibida` con el objeto dentro de la taquilla: `409`. Con la taquilla solo guardada, sigue igual (la libera).
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 400 | Este código no es válido. (`field: "code"`) | Formato incorrecto, de otro punto, ya usado, caducado, sustituido o de una reserva que ya no está pagada. Siempre igual, para no dar pistas |
+| 404 | Este armario no existe. | `pickupPointId` que no es un punto de recogida |
+| 429 | Demasiados intentos. Espera 10 minutos y vuelve a probar. | Tras 5 fallos desde la misma IP en ese armario; mientras dura no se mira el código |
+| 403 | Solo el arrendatario puede ver el código del armario. | `taquilla/codigo` pedido por el propietario o el rider |
+| 409 | El objeto todavía no está en el armario. | `taquilla/codigo` sin taquilla o sin `depositada_en` |
+| 409 | El objeto está en el armario: ábrelo con tu código. | `recibida` con el objeto dentro |
+
+**Datos de demo:** la «Mochila de trekking de 40 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Centre Cívic Cotxeres de Sants y ya dentro de la taquilla 1, sin código. Repetir el seed la vuelve a dejar dentro.
 
 ## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
 
