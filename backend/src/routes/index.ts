@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { adminIncidentRoutes } from './adminIncidentRoutes.js';
+import { adminVerificationRoutes } from './adminVerificationRoutes.js';
 import { adminItemRoutes } from './adminItemRoutes.js';
 import { adminUserRoutes } from './adminUserRoutes.js';
 import { adminWeeklyRentalsRoutes } from './adminWeeklyRentalsRoutes.js';
@@ -51,6 +52,9 @@ apiRoutes.use(eventRoutes);
 apiRoutes.use(adminRiderRoutes);
 apiRoutes.use(adminItemRoutes);
 apiRoutes.use(adminIncidentRoutes);
+// Tarea #767: verificaciones de identidad (US-11.06). Generado con asistencia de IA – revisado por
+// Alex, 14/12/2026
+apiRoutes.use(adminVerificationRoutes);
 apiRoutes.use(adminSummaryRoutes);
 apiRoutes.use(adminUserRoutes);
 apiRoutes.use(adminWeeklyRentalsRoutes);

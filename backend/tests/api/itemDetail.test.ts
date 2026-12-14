@@ -68,7 +68,7 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
         '17:00-19:00',
         '19:00-21:00',
       ],
-      owner: { id: ana.id, username: 'ana', photo: null },
+      owner: { id: ana.id, username: 'ana', photo: null, verified: false },
       createdAt: item.createdAt.toISOString(),
     });
   });
@@ -85,6 +85,7 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
       id: ana.id,
       username: 'ana',
       photo: null,
+      verified: false, // Tarea #767 (US-11.06), IA – revisado por Alex, 14/12/2026
     });
     expect(response.body).not.toHaveProperty('ownerId');
     expect(response.body).not.toHaveProperty('latitude');
