@@ -34,4 +34,25 @@ describe('returnTripChanged', () => {
       },
     ]);
   });
+
+  // Tarea #775: los pasos del rider de la vuelta (US-10.05, #734), a las dos personas.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each([
+    ['assigned', 'Un rider ha aceptado la devolución de Máquina de raclette'],
+    ['picked_up', 'El rider ha recogido Máquina de raclette para devolverlo'],
+    ['on_the_way', 'Máquina de raclette vuelve de camino'],
+    [
+      'delivered',
+      'Se ha devuelto Máquina de raclette. El alquiler ha finalizado.',
+    ],
+  ] as const)('tells both of them when the return is %s', (change, message) => {
+    expect(returnTripChanged(reservation, change)).toEqual(
+      ['bruno-id', 'ana-id'].map((userId) => ({
+        userId,
+        type: 'delivery_status',
+        message,
+        reservationId: 'reserva-1',
+      })),
+    );
+  });
 });
