@@ -55,7 +55,8 @@ describe('apiDownload', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://localhost:3000/api/pagos/p1/recibo');
     expect(init).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer abc' } });
-    expect(blob).toBeInstanceOf(Blob);
+    // Sin toBeInstanceOf: en CI el Blob de la respuesta y el de jsdom pueden ser de «mundos» distintos.
+    expect(blob.type).toBe('application/pdf');
     expect(await blob.text()).toBe('%PDF-1.4');
   });
 
