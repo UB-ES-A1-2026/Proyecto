@@ -83,6 +83,15 @@ describe('página de ayuda (#89)', () => {
     ]);
   });
 
+  // Bug #739. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Cancelar una reserva» avisa de que con el rider ya con el objeto no se puede', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Cancelar una reserva' })).toHaveTextContent(
+      'ni tampoco cuando el rider ya ha recogido el objeto.',
+    );
+  });
+
   // Bug #425: la ayuda tiene que cuadrar con lo que deja hacer la app.
   it('«Editar un objeto» dice que se pueden cambiar el barrio, la entrega y la dirección', () => {
     renderRoute('/ayuda');
