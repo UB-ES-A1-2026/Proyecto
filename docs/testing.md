@@ -744,6 +744,20 @@ Con bruno solo se lee. En el seed tiene varios pagos cobrados y la «Tienda de c
 | CP-PAG-05 | 4. (Error) Sin pagos | Cuenta recién registrada | 1. «Mi perfil» → «Mis pagos» | «Todavía no has hecho ningún pago.», sin tarjetas y con «Buscar objetos» a `/buscar` | `mis-pagos.spec.ts` · CP-PAG-05 |
 | CP-PAG-06 | (Error) Sin sesión y fallo de carga | Sin sesión; después, bruno con la API simulada en `500` | 1. `GET /api/usuarios/me/pagos` sin token 2. Abrir `/mis-pagos` 3. Entrar, abrir con el fallo y «Reintentar» | `401` y lleva al login. Con el fallo, «No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde.»; al reintentar salen los pagos | `mis-pagos.spec.ts` · CP-PAG-06 |
 
+### US-07.03 Descargar el recibo de un pago (#594) · S3-T112 (#763)
+
+Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+
+Con bruno solo se lee: en el seed tiene varios pagos cobrados y la «Tienda de campaña para 4 personas» cancelada con penalización (de ana). Lo esperado sale de `GET /api/usuarios/me/pagos` en cada ejecución, no de cifras fijas. El PDF se comprueba de verdad: la respuesta es `application/pdf`, el fichero descargado se llama `recibo-rentit-<8 primeros del id en mayúsculas>.pdf`, empieza por `%PDF-` y su texto (sin comprimir, cada texto en un `(…) Tj`, con el euro como byte `0x80`) lleva los datos del pago. No añade dependencias ni cambia el seed.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-RCB-01 | 1. Botón en cada pago | Sesión de bruno | 1. «Mi perfil» → «Mis pagos» | Hay tantos «Descargar recibo» como pagos de la API, uno en cada tarjeta | `descargar-recibo.spec.ts` · CP-RCB-01 |
+| CP-RCB-02 | 2. Recibo de un pago no cancelado | Sesión de bruno; un pago no cancelado con fianza | 1. Pulsar «Descargar recibo» en su tarjeta | La API responde `200` con `application/pdf`, `Content-Disposition` con `recibo-rentit-<ref>.pdf` y `Cache-Control: no-store`. El fichero se llama así, empieza por `%PDF-`, tiene el tamaño de `Content-Length` y su texto lleva «Rentit», la referencia, la fecha del pago, «Arrendatario: bruno», el propietario, el objeto, las fechas, «Alquiler», «Entrega» y «Total» con los importes de la API y la fianza con su estado; sin «Penalización». Sigue en `/mis-pagos` y el botón vuelve a estar activo | `descargar-recibo.spec.ts` · CP-RCB-02 |
+| CP-RCB-03 | 2. Recibo de una reserva cancelada | Sesión de bruno | 1. Pulsar «Descargar recibo» en la tarjeta de la tienda cancelada | El PDF lleva «Reserva cancelada», «Penalización» y «Reembolso» con los importes de la API (y «Te devolvimos … por rider» si la API trae `deliveryRefundAmount`) | `descargar-recibo.spec.ts` · CP-RCB-03 |
+| CP-RCB-04 | 3. Solo el arrendatario | Pago de la tienda de bruno; ana (propietaria) y una cuenta nueva | 1. `GET /api/pagos/<id>/recibo` sin token 2. Con ana 3. Con la cuenta nueva 4. Con bruno | `401` sin token. `403` «Solo el arrendatario de este pago puede descargar su recibo.» con ana y con la cuenta nueva, sin PDF. Con bruno, `200`, `application/pdf` y `%PDF-` | `descargar-recibo.spec.ts` · CP-RCB-04 |
+| CP-RCB-05 | (Error) Falla la generación | Sesión de bruno con `GET /api/pagos/*/recibo` simulado en `500` | 1. Pulsar «Descargar recibo» en la tienda 2. Quitar el fallo y pulsar otra vez | Con el fallo, en esa tarjeta «No se ha podido generar el recibo. Inténtalo de nuevo.», sin descarga, el botón activo y sigue en `/mis-pagos`. Al reintentar se descarga el PDF y desaparece el aviso | `descargar-recibo.spec.ts` · CP-RCB-05 |
+
 ### US-05.03 Dejar el objeto en el armario del punto de recogida (#68) · S3-T71 (#656)
 
 Datos: la «Nevera portátil de 24 litros» de ana, pagada por bruno a 5 días (3 días a 6 €), en el punto de recogida «Mercat de Sant Antoni» y con las fotos de la entrega confirmadas. Es el único alquiler del seed en ese punto, así que sus 4 taquillas empiezan libres, y no la usa ningún otro e2e. Sin S3 no se pueden subir fotos por la API, así que no se puede crear otra reserva con las fotos confirmadas. Por eso:
