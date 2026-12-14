@@ -51,7 +51,7 @@ const SECTIONS: HelpSection[] = [
       'En «Disponibles» verás las entregas agrupadas por día, cada una con el objeto, el barrio de recogida y el de entrega, la franja y la tarifa.',
       'Pulsa «Aceptar» en la que quieras hacer. Pasa a «Mis trabajos», con la dirección completa de la recogida y de la entrega y «Ver seguimiento», y puedes seguir aceptando otras.',
     ],
-    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista.',
+    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista. Además de las entregas verás devoluciones, con la etiqueta «Devolución»: en ellas recoges el objeto en casa del arrendatario y se lo llevas al propietario. Las haces igual: las aceptas, y al marcar «Devuelta» escribes el «Código de devolución» que te da el propietario.',
   },
   {
     id: 'entregas-hechas',
@@ -297,8 +297,8 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
-  // Devolver con un rider (US-05.10, #733), lo que ve quien alquila; #734 añade la parte del rider.
-  // Tarea #771. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Devolver con un rider (US-05.10, #733), lo que ve quien alquila; #734 añade el código del
+  // propietario (tarea #776) y la parte del rider, en «Aceptar trabajos de entrega». Tarea #771. Generado con asistencia de IA – revisado por Max, 14/12/2026.
   {
     id: 'devolver-rider',
     title: 'Devolver el objeto con un rider',
@@ -308,6 +308,8 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Pedir un rider» y confirma con «Sí, pedir un rider». Verás «Devolución con rider» con sus pasos: «Buscando rider», «Asignada», «Recogida», «En camino» y «Devuelta». Avisaremos al propietario.',
       'Mientras ningún rider lo acepte, puedes pulsar «Ya no necesito rider» para cancelarlo, o devolverlo tú y pulsar «He devuelto el objeto»: el alquiler pasa a «Finalizada» y cancelamos el rider.',
       'Cuando un rider lo acepta, verás quién es y ya no puedes cancelarlo ni marcar «He devuelto el objeto»: el rider lo marca al entregarlo. Si eres el propietario, en «Ver entrega» verás los mismos pasos.',
+      'Si eres el propietario, en esos pasos verás «Tu código de devolución». Dáselo al rider cuando te traiga el objeto: lo necesita para marcar «Devuelta». Si el rider te dice que se ha bloqueado, pulsa «Generar un código nuevo» y el anterior deja de valer.',
+      'Cuando el rider marca «Devuelta», el alquiler pasa a «Finalizada» y se cobra la tarifa con la tarjeta del alquiler. El propietario tiene 48 horas para revisar cómo ha vuelto el objeto.',
     ],
     note: 'Solo se puede pedir un rider a la vez para cada alquiler, siempre «Lo antes posible». Si lo cancelas, no se cobra nada y puedes volver a pedirlo.',
   },

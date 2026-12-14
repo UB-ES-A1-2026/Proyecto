@@ -2,7 +2,9 @@
 // «Trabajos» de un rider aceptado (US-10.01, #293): los disponibles, agrupados por día, cada uno con
 // su botón «Aceptar», y «Mis trabajos», con la dirección completa. Sustituye a la pantalla
 // provisional de US-10.03. «Hechas» (US-10.02, #602): las entregas ya terminadas, con lo ganado
-// arriba (US-10.04, #603).
+// arriba (US-10.04, #603). Tarea #776 (US-10.05, #734): también las devoluciones con rider, con la
+// etiqueta «Devolución» y claves `${leg}-${id}`. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useMatch } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
@@ -11,19 +13,22 @@ import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
 import {
   acceptJob,
+  acceptReturnJob,
   ASAP_SLOT,
   getAvailableJobs,
   getDoneJobs,
   getEarnings,
   getMyJobs,
+  jobKey,
   type AvailableJob,
   type DoneJob,
   type Earnings,
   type EarningsTotal,
+  type JobLeg,
   type JobStatus,
   type MyJob,
 } from '../services/riderJobService';
-import { STEP_LABELS } from '../utils/deliveryTracking';
+import { RETURN_STEP_LABELS, STEP_LABELS } from '../utils/deliveryTracking';
 
 const AVAILABLE_PATH = '/trabajos';
 const MINE_PATH = '/trabajos/mios';
@@ -32,6 +37,8 @@ const DONE_PATH = '/trabajos/hechas';
 const LOAD_FAILED = 'No se han podido cargar los trabajos.';
 const DONE_LOAD_FAILED = 'No hemos podido cargar tus entregas. Inténtalo de nuevo más tarde.';
 const EARNINGS_LOAD_FAILED = 'No hemos podido cargar tus ganancias.';
+// 409 de la API cuando el arrendatario canceló la devolución mientras tanto.
+const RETURN_CANCELLED = 'El arrendatario ya no necesita esta devolución.';
 const ACCEPT_FAILED = 'No se ha podido aceptar el trabajo. Inténtalo de nuevo.';
 
 const priceFormatter = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -52,7 +59,7 @@ const madridTimeFormatter = new Intl.DateTimeFormat('es-ES', {
 
 // Aviso del último «Aceptar»: aceptado, ya era de otro rider (criterio 4) o error.
 type NoticeContent =
-  { kind: 'accepted' | 'taken'; title: string } | { kind: 'error'; message: string };
+  { kind: 'accepted' | 'taken' | 'cancelled'; title: string } | { kind: 'error'; message: string };
 type Notice = NoticeContent & { id: number };
 
 // Estados de la entrega con los textos del seguimiento (US-05.02, #67).
@@ -235,14 +242,21 @@ export function RiderJobsPage() {
   // trabajos» y la página se queda en «Disponibles» para seguir aceptando.
   async function accept(job: AvailableJob) {
     if (!token) return;
-    setAcceptingJob(job.id, true);
+    const key = jobKey(job);
+    const notThis = (entry: AvailableJob) => jobKey(entry) !== key;
+    setAcceptingJob(key, true);
     try {
-      const { job: accepted } = await acceptJob(token, job.id);
-      setAvailable((current) => current && current.filter((entry) => entry.id !== job.id));
+      const { job: accepted } = await (job.leg === 'return'
+        ? acceptReturnJob(token, job.id)
+        : acceptJob(token, job.id));
+      setAvailable((current) => current && current.filter(notThis));
       setMine(
         (current) =>
           current &&
-          [...current.filter((entry) => entry.id !== accepted.id), accepted].sort(byStart),
+          // El de la API trae `leg`; si no, el de la tarjeta aceptada.
+          [...current.filter((entry) => jobKey(entry) !== key), { ...accepted, leg: job.leg }].sort(
+            byStart,
+          ),
       );
       showNotice({ kind: 'accepted', title: job.item.title });
     } catch (error: unknown) {
@@ -252,15 +266,18 @@ export function RiderJobsPage() {
       }
       // 409: otro rider lo aceptó antes (o ya no está disponible). Sale de la lista y se recarga.
       if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
-        setAvailable((current) => current && current.filter((entry) => entry.id !== job.id));
-        showNotice({ kind: 'taken', title: job.item.title });
+        setAvailable((current) => current && current.filter(notThis));
+        showNotice({
+          kind: error.message === RETURN_CANCELLED ? 'cancelled' : 'taken',
+          title: job.item.title,
+        });
         setAttempt((current) => current + 1);
         return;
       }
       const showApiMessage = error instanceof ApiError && [0, 403].includes(error.status);
       showNotice({ kind: 'error', message: showApiMessage ? error.message : ACCEPT_FAILED });
     } finally {
-      setAcceptingJob(job.id, false);
+      setAcceptingJob(key, false);
     }
   }
 
@@ -356,6 +373,14 @@ function AcceptNotice({ notice }: { notice: Notice }) {
           </span>
         </p>
       )}
+      {notice.kind === 'cancelled' && (
+        <p role="alert" className="jobs-taken">
+          <Icon name="warning" />
+          <span>
+            <strong>{notice.title}</strong>: {RETURN_CANCELLED}
+          </span>
+        </p>
+      )}
       {notice.kind === 'error' && (
         <p role="alert" className="form-error manage-notice">
           <Icon name="error" />
@@ -407,6 +432,15 @@ function Place({ address, neighborhood }: { address: string | null; neighborhood
   );
 }
 
+// «Entrega» (ida) o «Devolución» (vuelta): el mismo objeto puede salir dos veces.
+function LegBadge({ leg }: { leg: JobLeg }) {
+  return leg === 'return' ? (
+    <span className="badge badge-return">Devolución</span>
+  ) : (
+    <span className="badge badge-neutral">Entrega</span>
+  );
+}
+
 function JobFee({ fee }: { fee: string | null }) {
   if (fee === null) return null;
   return (
@@ -433,7 +467,7 @@ function JobsMasterDetail<T extends AvailableJob>({
   renderDetail: (job: T) => ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = jobs.find((job) => job.id === selectedId) ?? jobs[0];
+  const selected = jobs.find((job) => jobKey(job) === selectedId) ?? jobs[0];
 
   return (
     <div className="jobs-master-detail">
@@ -446,24 +480,27 @@ function JobsMasterDetail<T extends AvailableJob>({
               aria-label={`Trabajos de ${formatDay(group.day)}`}
             >
               {group.jobs.map((job) => {
-                const isSelected = job.id === selected.id;
+                const isSelected = jobKey(job) === jobKey(selected);
                 return (
                   <li
-                    key={job.id}
+                    key={jobKey(job)}
                     className={`job-card job-row${isSelected ? ' is-selected' : ''}`}
                   >
                     <div className="job-main">
-                      <h3 className="job-title">
-                        {/* Toda la fila elige el trabajo: el botón se estira sobre la tarjeta. */}
-                        <button
-                          type="button"
-                          className="job-select"
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedId(job.id)}
-                        >
-                          {job.item.title}
-                        </button>
-                      </h3>
+                      <div className="job-header">
+                        <LegBadge leg={job.leg} />
+                        <h3 className="job-title">
+                          {/* Toda la fila elige el trabajo: el botón se estira sobre la tarjeta. */}
+                          <button
+                            type="button"
+                            className="job-select"
+                            aria-pressed={isSelected}
+                            onClick={() => setSelectedId(jobKey(job))}
+                          >
+                            {job.item.title}
+                          </button>
+                        </h3>
+                      </div>
                       <span className="job-slot">
                         <Icon name="schedule" />
                         {formatSlot(job.slot)}
@@ -477,7 +514,7 @@ function JobsMasterDetail<T extends AvailableJob>({
           </Fragment>
         ))}
       </div>
-      <section key={selected.id} className="job-card job-detail" aria-label="Trabajo elegido">
+      <section key={jobKey(selected)} className="job-card job-detail" aria-label="Trabajo elegido">
         {renderDetail(selected)}
       </section>
     </div>
@@ -500,7 +537,10 @@ function AvailableJobContent({
     <>
       <div className="job-main">
         {showDay && <p className="job-detail-day">{formatDay(job.startDate)}</p>}
-        <h3 className="job-title">{job.item.title}</h3>
+        <div className="job-header">
+          <LegBadge leg={job.leg} />
+          <h3 className="job-title">{job.item.title}</h3>
+        </div>
         <JobRoute pickup={job.pickupNeighborhood} delivery={job.deliveryNeighborhood ?? '—'} />
         <span className="job-slot">
           <Icon name="schedule" />
@@ -531,6 +571,7 @@ function MyJobContent({ job, showDay = false }: { job: MyJob; showDay?: boolean 
       <div className="job-main">
         {showDay && <p className="job-detail-day">{formatDay(job.startDate)}</p>}
         <div className="job-header">
+          <LegBadge leg={job.leg} />
           <h3 className="job-title">{job.item.title}</h3>
           <span className="badge badge-success">{STATUS_LABELS[job.status] ?? job.status}</span>
         </div>
@@ -581,7 +622,12 @@ function AvailableJobsList({
         jobs={jobs}
         dayOf={startDay}
         renderDetail={(job) => (
-          <AvailableJobContent job={job} busy={accepting.has(job.id)} onAccept={onAccept} showDay />
+          <AvailableJobContent
+            job={job}
+            busy={accepting.has(jobKey(job))}
+            onAccept={onAccept}
+            showDay
+          />
         )}
       />
     );
@@ -594,8 +640,12 @@ function AvailableJobsList({
           <DayHeading day={group.day} />
           <ul className="jobs-list" aria-label={`Trabajos de ${formatDay(group.day)}`}>
             {group.jobs.map((job) => (
-              <li key={job.id} className="job-card">
-                <AvailableJobContent job={job} busy={accepting.has(job.id)} onAccept={onAccept} />
+              <li key={jobKey(job)} className="job-card">
+                <AvailableJobContent
+                  job={job}
+                  busy={accepting.has(jobKey(job))}
+                  onAccept={onAccept}
+                />
               </li>
             ))}
           </ul>
@@ -628,7 +678,7 @@ function MyJobsList({ jobs }: { jobs: MyJob[] }) {
           <DayHeading day={group.day} />
           <ul className="jobs-list">
             {group.jobs.map((job) => (
-              <li key={job.id} className="job-card">
+              <li key={jobKey(job)} className="job-card">
                 <MyJobContent job={job} />
               </li>
             ))}
@@ -647,13 +697,16 @@ function DoneJobContent({ job, showDay = false }: { job: DoneJob; showDay?: bool
       <div className="job-main">
         {showDay && <p className="job-detail-day">{formatDay(deliveredDay(job))}</p>}
         <div className="job-header">
+          <LegBadge leg={job.leg} />
           <h3 className="job-title">{job.item.title}</h3>
-          <span className="badge badge-success">{STATUS_LABELS.delivered}</span>
+          <span className="badge badge-success">
+            {job.leg === 'return' ? RETURN_STEP_LABELS.delivered : STATUS_LABELS.delivered}
+          </span>
         </div>
         <JobRoute pickup={job.pickupNeighborhood} delivery={job.deliveryNeighborhood ?? '—'} />
         <span className="job-slot">
           <Icon name="schedule" />
-          {formatSlot(job.slot)} · Entregada a las{' '}
+          {formatSlot(job.slot)} · {job.leg === 'return' ? 'Devuelta' : 'Entregada'} a las{' '}
           {madridTimeFormatter.format(new Date(job.deliveredAt))}
         </span>
       </div>
@@ -729,7 +782,7 @@ function DoneJobsTab({
           <DayHeading day={group.day} />
           <ul className="jobs-list" aria-label={`Entregas de ${formatDay(group.day)}`}>
             {group.jobs.map((job) => (
-              <li key={job.id} className="job-card">
+              <li key={jobKey(job)} className="job-card">
                 <DoneJobContent job={job} />
               </li>
             ))}
