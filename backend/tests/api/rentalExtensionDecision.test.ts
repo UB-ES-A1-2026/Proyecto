@@ -504,6 +504,52 @@ describe('POST /api/reservas/:id/ampliacion/aceptar', () => {
   });
 });
 
+describe('GET /api/usuarios/me/reservas después de responder', () => {
+  it('las dos partes ven la fecha de fin nueva y la ampliación aceptada; tras rechazar, la fecha de siempre', async () => {
+    const { reservation, anaToken } = await setUp();
+    const brunoToken = await loginAs('bruno@rentit.test');
+
+    await respond('aceptar', anaToken, reservation.id);
+    const [sent, received] = await Promise.all([
+      request(app)
+        .get('/api/usuarios/me/reservas')
+        .set('Authorization', `Bearer ${brunoToken}`),
+      request(app)
+        .get('/api/usuarios/me/reservas')
+        .set('Authorization', `Bearer ${anaToken}`),
+    ]);
+
+    expect(sent.body.sent[0]).toMatchObject({
+      id: reservation.id,
+      endDate: day(3),
+      totalPrice: '50.00',
+      extension: { status: 'accepted', newEndDate: day(3) },
+      // Ya respondida: puede pedir otra.
+      canRequestExtension: true,
+    });
+    expect(received.body.received[0]).toMatchObject({
+      id: reservation.id,
+      endDate: day(3),
+      extension: { status: 'accepted' },
+    });
+  });
+
+  it('tras rechazar, el arrendatario ve la ampliación rechazada y la fecha de fin de siempre', async () => {
+    const { reservation, anaToken } = await setUp();
+    const brunoToken = await loginAs('bruno@rentit.test');
+
+    await respond('rechazar', anaToken, reservation.id);
+    const sent = await request(app)
+      .get('/api/usuarios/me/reservas')
+      .set('Authorization', `Bearer ${brunoToken}`);
+
+    expect(sent.body.sent[0]).toMatchObject({
+      endDate: day(1),
+      extension: { status: 'rejected' },
+    });
+  });
+});
+
 describe('POST /api/reservas/:id/ampliacion/rechazar', () => {
   it('200: suelta el bloqueo, la fecha de fin no cambia y avisa al arrendatario', async () => {
     const { bruno, reservation, extension, extensionReference, anaToken } =
