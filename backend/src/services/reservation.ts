@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
 import type { CancellationReason, ReservationStatus } from '@prisma/client';
 import type { ReservationWithDetail } from '../repositories/detailIncludes.js';
+import { shownDeposit } from './paymentLimits.js';
 import {
   buildDeliveryView,
   type DeliveryView,
@@ -67,7 +68,8 @@ export function toReservationDetail(
     startDate: toIsoDate(reservation.startDate),
     endDate: toIsoDate(reservation.endDate),
     totalPrice: reservation.totalPrice.toFixed(2),
-    deposit: reservation.item.deposit.toFixed(2),
+    // Bug #742: la fianza que no se retiene (menos de 0,50 €) no sale en el desglose.
+    deposit: shownDeposit(reservation.item.deposit),
     // Sin pago (reservas del flujo antiguo) o sin entrega todavía (US-05.01): 0.
     deliveryAmount: reservation.payment
       ? reservation.payment.deliveryAmount.toFixed(2)
