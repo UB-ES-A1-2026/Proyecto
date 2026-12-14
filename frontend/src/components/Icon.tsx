@@ -40,6 +40,8 @@ export type IconName =
   | 'handshake'
   | 'help'
   | 'home'
+  // Tarea #765: documento de identidad y «Verificado» (US-01.5). Revisado por Max, 14/12/2026
+  | 'id_card'
   | 'hourglass_top'
   | 'image'
   | 'info'
@@ -70,6 +72,7 @@ export type IconName =
   | 'task_alt'
   | 'travel_explore'
   | 'tune'
+  | 'verified'
   | 'visibility'
   | 'visibility_off'
   | 'warning'

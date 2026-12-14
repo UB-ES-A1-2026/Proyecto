@@ -72,17 +72,27 @@ export async function moveDelivery(
   return count === 1;
 }
 
-// Suma un intento fallido de código, solo mientras queden intentos: así nunca pasa del máximo,
-// ni con dos peticiones a la vez. Devuelve false si ya estaba bloqueado.
-export async function recordFailedCodeAttempt(
+// Bug #740: comprueba el código y, si no es el bueno, cuenta el intento en una sola sentencia.
+// Con varias peticiones a la vez, cada UPDATE espera a que acabe el anterior sobre la misma fila y
+// vuelve a mirar `intentos_codigo` ya actualizado: así nunca se comparan más de `maxAttempts`
+// códigos, aunque lleguen cientos a la vez. null si ya estaba bloqueado (no se compara nada);
+// `attempts`, los intentos fallidos después de este.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function checkDeliveryCode(
   reservationId: string,
+  code: string,
   maxAttempts: number,
-): Promise<boolean> {
-  const { count } = await prisma.delivery.updateMany({
-    where: { reservationId, codeAttempts: { lt: maxAttempts } },
-    data: { codeAttempts: { increment: 1 } },
-  });
-  return count === 1;
+): Promise<{ matches: boolean; attempts: number } | null> {
+  const rows = await prisma.$queryRaw<{ matches: boolean; attempts: number }[]>`
+    UPDATE entrega
+    SET intentos_codigo = CASE
+      WHEN codigo_entrega = ${code} THEN intentos_codigo
+      ELSE intentos_codigo + 1
+    END
+    WHERE reserva_id = ${reservationId}::uuid AND intentos_codigo < ${maxAttempts}
+    RETURNING COALESCE(codigo_entrega = ${code}, false) AS matches,
+      intentos_codigo::int AS attempts`;
+  return rows[0] ?? null;
 }
 
 class DeliveryConflict extends Error {}
