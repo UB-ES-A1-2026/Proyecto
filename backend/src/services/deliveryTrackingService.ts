@@ -19,9 +19,12 @@ import {
 import { findActiveLockerUse } from '../repositories/lockerRepository.js';
 import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
+import { secureDepositBeforeHandover } from './depositService.js';
 import { sendReservationEmail } from './emailService.js';
 import { toLockerView, type LockerView } from './lockerView.js';
 import { publish } from './realtimeService.js';
+import { formatDateRange } from './reservationEmails.js';
+import { todayInSpain } from './reservationService.js';
 
 export const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
 export const NOT_PARTICIPANT_MESSAGE =
@@ -48,6 +51,29 @@ export const ALREADY_DELIVERED_MESSAGE =
 // US-09.02 (#454): el objeto no sale de manos del propietario sin las fotos de su estado.
 export const NO_STATE_PHOTOS_MESSAGE =
   'El propietario todavía no ha subido las fotos del estado.';
+
+// Bug #737: el objeto no se entrega antes del inicio, y la fianza se retiene antes de entregarlo.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function notStartedMessage(startDate: Date): string {
+  return `El alquiler empieza ${formatDateRange(startDate, startDate)}: hasta ese día no se puede entregar el objeto.`;
+}
+export const DEPOSIT_NOT_HELD_MESSAGE =
+  'No se ha podido retener la fianza, así que el objeto todavía no se puede entregar. Inténtalo de nuevo en unos minutos.';
+
+// Antes de que el objeto salga de manos del propietario («Ya tengo el objeto» en el domicilio o en
+// el armario, «Recogida» con rider): ya es la fecha de inicio (en España) y la fianza está retenida
+// o cobrada. Si sigue pendiente, se intenta retener ahora; si no se puede, 402.
+async function assertHandoverAllowed(
+  reservation: { id: string; startDate: Date },
+  now: Date,
+): Promise<void> {
+  if (todayInSpain(now) < toIsoDate(reservation.startDate)) {
+    throw new AppError(409, notStartedMessage(reservation.startDate));
+  }
+  if (!(await secureDepositBeforeHandover(reservation.id))) {
+    throw new AppError(402, DEPOSIT_NOT_HELD_MESSAGE);
+  }
+}
 
 async function assertStatePhotosConfirmed(
   reservationId: string,
@@ -284,9 +310,11 @@ export async function advanceDelivery(
     throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
   }
 
-  // El rider recoge el objeto del propietario: antes tienen que estar sus fotos (US-09.02).
+  // El rider recoge el objeto del propietario: antes tienen que estar sus fotos (US-09.02), ser el
+  // día de inicio y estar retenida la fianza (bug #737).
   if (status === 'picked_up') {
     await assertStatePhotosConfirmed(reservationId);
+    await assertHandoverAllowed(reservation, now);
   }
 
   let changed: boolean;
@@ -344,6 +372,8 @@ export async function confirmReceived(
   }
   if (delivery.status === 'pending') {
     await assertStatePhotosConfirmed(reservationId);
+    // Bug #737: no antes del inicio y con la fianza retenida.
+    await assertHandoverAllowed(reservation, now);
   }
   if (
     delivery.status !== 'pending' ||

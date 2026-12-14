@@ -262,6 +262,8 @@ const SECTIONS: HelpSection[] = [
       // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
       'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
+      // Bug #737: generado con asistencia de IA – revisado por Alex, 14/12/2026
+      'El objeto se entrega a partir del día en que empieza el alquiler, no antes. En ese momento se retiene la fianza (o se cobra, si el alquiler dura más de un día) con la tarjeta con la que pagaste; si no se puede, el objeto no se entrega hasta que se pueda cobrar.',
       // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
       // (Claude) – pendiente de revisar por Kai
       'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
