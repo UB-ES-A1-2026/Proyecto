@@ -343,6 +343,18 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Avisamos al propietario y el admin revisa la incidencia y decide qué pasa con el pago. Cada alquiler tiene una sola incidencia: si ya la ha abierto el propietario, no verás el botón.',
   },
+  // Tarea #779: «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  {
+    id: 'pedir-mas-dias',
+    title: 'Pedir más días de un alquiler',
+    steps: [
+      'En «Mis solicitudes», abre en «Enviadas» el alquiler, que tiene que estar «En curso», y pulsa «Pedir más días».',
+      'En el calendario verás tu alquiler marcado y tu fecha de fin actual con un borde discontinuo («Fin actual»). Los días de otras reservas salen como «Reservado» y no se pueden elegir. Elige la nueva fecha de fin: tiene que ser posterior a la actual.',
+      'Revisa los días de más y el importe, por ejemplo «2 días más × 10,00 € = 20,00 €», y pulsa «Confirmar y pagar».',
+      'El alquiler mostrará «Ampliación pendiente hasta el…» hasta que el propietario responda. Si acepta, la fecha de fin pasa a ser la nueva.',
+    ],
+    note: 'El importe se bloquea en la tarjeta con la que pagaste el alquiler, sin volver a escribirla, y solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza no cambia. Solo puedes tener una ampliación pendiente a la vez y no puedes pedirla si ya ha pasado la fecha de fin. Si tu tarjeta pide confirmar el pago con tu banco (como la de prueba de 3D Secure), no se podrá bloquear: usa la 4242 4242 4242 4242.',
+  },
   {
     id: 'cancelar',
     title: 'Cancelar una reserva',

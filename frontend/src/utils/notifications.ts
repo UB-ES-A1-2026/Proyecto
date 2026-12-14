@@ -20,6 +20,10 @@ const KINDS: Record<NotificationType, NotificationKind> = {
   delivery_chosen: { title: 'Entrega elegida', icon: 'task_alt' },
   delivery_not_chosen: { title: 'Entrega sin elegir', icon: 'cancel' },
   deposit_released: { title: 'Fianza devuelta', icon: 'payments' },
+  // Tarea #779: ampliación (US-04.06 y US-04.10). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  extension_requested: { title: 'Ampliación pedida', icon: 'event' },
+  extension_accepted: { title: 'Ampliación aceptada', icon: 'check_circle' },
+  extension_rejected: { title: 'Ampliación rechazada', icon: 'cancel' },
 };
 
 // Un tipo que la web todavía no conoce se enseña igual, con un título genérico.
