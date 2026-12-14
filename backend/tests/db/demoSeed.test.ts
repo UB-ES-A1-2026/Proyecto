@@ -586,6 +586,65 @@ describe('solicitudes de la demo', () => {
     expect(canRenterOpenIncident(again)).toBe(true);
   });
 
+  it('deja la mochila pagada dentro de la taquilla 1 de Cotxeres de Sants, sin código (US-05.07)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: 'Mochila de trekking de 40 litros' } },
+      include: { item: true, delivery: { include: { pickupPoint: true } } },
+    });
+    expect(rental).toMatchObject({ status: 'paid', renterId: userIds[1] });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.delivery).toMatchObject({
+      status: 'pending',
+      pickupPoint: { name: 'Centre Cívic Cotxeres de Sants' },
+    });
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: rental.delivery!.id },
+      include: { locker: true },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'outbound',
+      active: true,
+      depositedAt: expect.any(Date),
+      withdrawnAt: null,
+      codeHash: null,
+      locker: { number: 1 },
+    });
+    // Es el único alquiler en ese punto.
+    expect(
+      await prisma.delivery.count({
+        where: { pickupPointId: rental.delivery!.pickupPointId },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vuelve a dejar la mochila dentro y sin código', async () => {
+    const userIds = await seedWithReservations();
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: {
+        reservation: { item: { title: 'Mochila de trekking de 40 litros' } },
+      },
+    });
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { withdrawnAt: TODAY, active: null },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: delivery.id },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      active: true,
+      withdrawnAt: null,
+      codeHash: null,
+    });
+  });
+
   it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {
     const userIds = await seedWithReservations();
     const rental = await prisma.reservation.findFirstOrThrow({

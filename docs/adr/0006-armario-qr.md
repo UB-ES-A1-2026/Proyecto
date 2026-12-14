@@ -1,11 +1,32 @@
 # ADR 0006 · Armario del barrio: códigos QR de un solo uso
 
-- **Estado:** Propuesto (11/11/2026), pendiente de revisión del equipo
-- **Fecha:** 11/11/2026
+- **Estado:** Aceptado (13/12/2026) con los cambios de la actualización de US-05.07 (#591): manda lo que dice esa sección; el texto original queda debajo como historial. (Propuesto el 11/11/2026.)
+- **Fecha:** 11/11/2026 · actualizado el 14/12/2026 con lo implementado en US-05.07 (tarea #668)
 - **Responsable:** Max (spike SP-05, #94)
-- **Relacionado:** [ADR 0001](0001-stack.md), [ADR 0004](0004-tiempo-real.md), [ADR 0005](0005-mapas-geolocalizacion.md), [`docs/modelo-datos.md`](../modelo-datos.md) (`entrega`, `punto_recogida`), prototipo en [`spikes/sp05-armario-qr/`](../../spikes/sp05-armario-qr/)
+- **Relacionado:** [ADR 0001](0001-stack.md), [ADR 0004](0004-tiempo-real.md), [ADR 0005](0005-mapas-geolocalizacion.md), [`docs/modelo-datos.md`](../modelo-datos.md) (`entrega`, `punto_recogida`, `taquilla`, `uso_taquilla`), prototipo en [`spikes/sp05-armario-qr/`](../../spikes/sp05-armario-qr/)
 
 > Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026.
+
+## Actualización del 13/12/2026 (US-05.07 · #591 · tarea #668): lo que se ha implementado
+
+> Tarea #668: adenda con lo implementado. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+
+**Qué cambia.** Las taquillas llegaron con US-05.03 (#68): tablas `taquilla` (4 por punto de recogida) y `uso_taquilla` (un uso por entrega y tramo, con `depositada_en` y `retirada_en`). Sobre eso, US-05.07 añade el código para sacar el objeto, con el contrato que Kai publicó en #591 y la API de Marc (PR #678). Se aparta de las decisiones 1, 4, 5 y 7 en esto:
+
+| Este ADR proponía | Se ha hecho | Por qué |
+|---|---|---|
+| Tabla nueva `codigo_entrega` con `proposito`, `usado_en` y `caduca_en` | Dos columnas en `uso_taquilla`: `codigo_hash` y `codigo_caduca_en` (migración `20261213200000_anade_codigo_a_uso_taquilla`), con un CHECK que las obliga a ir juntas y solo con `depositada_en` puesto | Cada uso tiene una sola retirada, y `retirada_en` ya dice que el código se ha usado. Dejar el objeto no necesita código: lo confirma el propietario con su sesión («Ya lo he dejado», US-05.03). |
+| Código corto con HMAC-SHA256 y un secreto nuevo (`CODIGO_CORTO_SECRET`) | **bcrypt** con `BCRYPT_ROUNDS`, como las contraseñas | Sin secreto nuevo en Render ni excepción a AGENTS.md. El armario solo compara los códigos vigentes de sus 4 taquillas, así que el coste de bcrypt no se nota. `hashToken` sigue sin usarse para el código. |
+| Token de 128 bits en el QR y código corto aparte | **Un solo código**: 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` con `node:crypto`, que se enseña como `XXXX-XXXX`. El QR lleva la URL de la pantalla del armario con ese mismo código: `{web}/armario/{pickupPointId}?codigo=XXXXXXXX` | Un solo valor que se puede escanear o escribir. Al abrir da igual mayúsculas, guion o espacios. |
+| Código nuevo cada vez que se abre la pantalla | Se genera al pulsar «Mostrar el código» (`POST /api/entregas/:id/taquilla/codigo`, solo el arrendatario y con el objeto dentro) y sustituye al anterior | Ni recargar, ni el tiempo real, ni otro dispositivo lo cambian por sorpresa. El código en claro solo sale en esa respuesta: nunca en logs, avisos ni correos. |
+| Caducidad de 15 min para el código corto y 24 h para el QR | **30 minutos** (`LOCKER_CODE_TTL_MS`) | Lo decidió el equipo en #591. |
+| `intentos_fallidos` en la BD, 5 por entrega | Tabla `intento_armario` (`backend/src/services/lockerAttempts.ts`): cada petición apunta su intento antes de mirar el código (con un cerrojo por IP y armario, para que las simultáneas no se cuelen) y lo borra si acierta. Más de 5 fallos de **una IP** en 10 min en ese armario dan 429 y no se mira el código. **No hay límite global por armario**: bloquearía a todos los usuarios legítimos por culpa de uno (denegación de servicio). La IP real llega con `app.set('trust proxy', 1)` (no la cabecera cruda). Revisión de seguridad del 14/12 (Alex) | Al teclear en la pantalla de un armario no se sabe de qué entrega es el código, así que los fallos no se pueden atribuir a un uso: se frenan por IP, y la fuerza bruta repartida entre muchas IP la impide la entropía del código (cuentas abajo). En la BD: no se pierde al reiniciar ni depende de una sola instancia. |
+| `GET /abrir?c=<token>` con confirmación y `POST` | Pantalla del armario pública (`/armario/:pickupPointId`): el QR solo rellena el campo y abrir siempre es `POST /api/armarios/:pickupPointId/abrir` con el botón «Abrir taquilla» | Se mantiene la decisión 6: un previsualizador de enlaces no gasta el código. |
+| Lectura con la cámara nativa | En la demo **no se lee con la cámara**: el código va escrito debajo del QR y se escribe o se pega en la pantalla del armario | La pantalla del armario se simula en el mismo navegador. |
+
+**Cómo queda.** Abrir es una transacción: `UPDATE … SET retirada_en = now(), codigo_hash = NULL … WHERE retirada_en IS NULL` (si llegan dos peticiones con el mismo código, solo una gana), y después lo mismo que «Ya tengo el objeto»: entrega `entregada`, reserva `in_progress`, aviso y correo `received` al propietario y `entrega.estado` por SSE. Todos los fallos dan el mismo 400 «Este código no es válido.», sin decir si existe, es de otro punto, está usado o ha caducado. Con el objeto dentro, `POST /api/entregas/:id/recibida` da 409: se saca con el código. El QR lo dibuja el frontend con `qrcode` (dependencia aprobada por Kai en #591). La vuelta (el propietario recoge con código) queda para US-05.09 (#593). Detalle de la API y de los errores en [`docs/modelo-datos.md`](../modelo-datos.md#código-del-armario-sprint-3--us-0507--591--tarea-668).
+
+---
 
 ## Contexto
 
@@ -105,3 +126,7 @@ La pregunta del spike: **¿cómo simulamos de forma creíble en la demo una taqu
 - Probar el prototipo con un **móvil real** en la Wi-Fi de la demo (no se ha podido comprobar en este spike).
 - US-05.03 sigue sin tareas ni wireframe: hay que crearlo (norma del #162) antes de programar pantallas.
 - Si prospera, escribir el flujo de devolución y el estado de la casilla (libre/ocupada) en el modelo.
+
+## Fuerza bruta repartida entre IP (US-05.07, #668)
+
+El freno por IP no detiene a quien use muchas IP, y un límite global por armario sería peor (cualquiera dejaría sin abrir a todos). La defensa es el código: 8 caracteres de un alfabeto de 32 son 32⁸ = 2⁴⁰ ≈ 1,1 · 10¹² códigos. Como mucho hay 4 códigos vigentes a la vez en un armario (una taquilla cada uno) y cada uno vale 30 minutos, así que un intento acierta con probabilidad ≈ 4 / 1,1 · 10¹² ≈ 3,6 · 10⁻¹². Cada IP gasta 5 intentos por ventana de 10 min, es decir 15 en los 30 min de vida de un código. Para un 50 % de acertar hacen falta unos 1,4 · 10¹¹ intentos, o sea unas 9 · 10⁹ IP distintas durante esos 30 minutos. No es viable. Los códigos se guardan solo como hash bcrypt, así que ni leer la BD los da.
