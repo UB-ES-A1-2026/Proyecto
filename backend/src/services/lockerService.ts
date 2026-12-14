@@ -6,6 +6,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
 // Bug #738: en la vuelta, dejarlo sí finaliza el alquiler; el propietario lo saca después.
 // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Tarea #679 (US-05.09): en la vuelta, el propietario ya no lo saca con «Ya lo he recogido» sino
+// con el código del armario (lockerCodeService). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { LockerLeg } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
@@ -15,12 +17,12 @@ import {
   markLockerDeposited,
   releaseLockerUse,
   withdrawLockerUse,
-  withdrawReturnAndFinish,
   type ActiveLockerUse,
 } from '../repositories/lockerRepository.js';
 import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import {
   getDeliveryTracking,
+  IN_LOCKER_MESSAGE,
   loadTracking,
   NOT_NEXT_STEP_MESSAGE,
   NOT_PAID_MESSAGE,
@@ -30,11 +32,7 @@ import { sendReservationEmail } from './emailService.js';
 import { isLockerUseLive, LOCKER_HOLD_MS } from './lockerView.js';
 import { notify } from './notificationService.js';
 import { publish } from './realtimeService.js';
-import {
-  lockerCollected,
-  lockerDeposited,
-  lockerReturned,
-} from './reservationNotices.js';
+import { lockerDeposited, lockerReturned } from './reservationNotices.js';
 
 export const NOT_OWNER_MESSAGE =
   'Solo el propietario puede dejar el objeto en el armario.';
@@ -229,9 +227,10 @@ export async function releaseLocker(
   return getDeliveryTracking(userId, reservationId);
 }
 
-// POST /api/entregas/:id/taquilla/recogida: el propietario saca el objeto. Con la reserva cancelada,
-// el que dejó él en la ida. Con el alquiler en curso, el que devolvió el arrendatario: el alquiler
-// pasa a «Finalizada», como con «He devuelto el objeto», y las 48 h y la fianza empiezan ahora.
+// POST /api/entregas/:id/taquilla/recogida: el propietario saca el objeto que dejó él en la ida de
+// una reserva cancelada (#68). En la vuelta (tarea #679), con el objeto dentro responde 409: se
+// saca con el código del armario, que es lo que lo deja libre (y finaliza los dejados antes del
+// bug #738).
 export async function withdrawFromLocker(
   userId: string,
   reservationId: string,
@@ -255,29 +254,12 @@ export async function withdrawFromLocker(
     return getDeliveryTracking(userId, reservationId);
   }
 
-  // Bug #738: el alquiler ya acabó al dejarlo; sacarlo solo deja la taquilla libre.
-  if (reservation.status === 'finished') {
-    const use = await findActiveLockerUse(delivery.id, 'inbound');
-    if (!use?.depositedAt || !(await withdrawLockerUse(use.id, now))) {
-      throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
-    }
-    publishChange(loaded, 'finished', now);
-    await notify(lockerCollected(reservation));
-    return getDeliveryTracking(userId, reservationId);
-  }
-
-  // Objetos que se dejaron antes del bug #738, con el alquiler aún en curso.
-  if (reservation.status === 'in_progress') {
-    const use = await findActiveLockerUse(delivery.id, 'inbound');
-    if (
-      !use?.depositedAt ||
-      !(await withdrawReturnAndFinish(use.id, reservationId, now))
-    ) {
-      throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
-    }
-    publishChange(loaded, 'finished', now);
-    await notify(lockerCollected(reservation));
-    return getDeliveryTracking(userId, reservationId);
+  if (
+    (reservation.status === 'in_progress' ||
+      reservation.status === 'finished') &&
+    (await findActiveLockerUse(delivery.id, 'inbound'))?.depositedAt
+  ) {
+    throw new AppError(409, IN_LOCKER_MESSAGE);
   }
 
   throw new AppError(409, NOT_NEXT_STEP_MESSAGE);

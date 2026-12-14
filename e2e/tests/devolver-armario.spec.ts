@@ -4,10 +4,11 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 /**
  * US-05.08 Devolver el objeto en el armario del punto de recogida (issue #592) · tests e2e
  * Un test por criterio de aceptación y por error (casos CP-DEV-01..06 de docs/testing.md) · tarea #683.
+ * Desde US-05.09 (tarea #679), el propietario saca la hamaca con el código (CP-DEV-06 ya no la saca).
  * Necesita el frontend y el backend en marcha y `npm run db:seed` ejecutado. Del seed se usa la
  * «Hamaca de playa plegable» de bruno, en curso con ana y con entrega en el Mercat de la
  * Barceloneta: es el único alquiler del seed en ese punto, así que sus 4 taquillas están libres, y
- * ningún otro e2e la usa. Los tests van en orden y el último finaliza el alquiler: para repetirlos
+ * ningún otro e2e la usa. Los tests van en orden y CP-DEV-05 finaliza el alquiler: para repetirlos
  * hay que volver a ejecutar `db:seed`, que deja la hamaca otra vez en curso.
  */
 const API_URL = process.env.API_URL ?? 'http://localhost:3000/api';
@@ -220,8 +221,11 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
     );
   });
 
-  // Al terminar: el propietario lo recoge y la taquilla queda libre (el alquiler ya acabó, bug #738)
-  test('[CP-DEV-06] el propietario ve en qué taquilla está y lo recoge; el alquiler ya está «Finalizada»', async ({
+  // Al terminar: el propietario ve en qué taquilla está; el alquiler ya acabó (bug #738). Desde
+  // US-05.09 (tarea #679) lo saca con el código del armario: ese paso lo prueba CP-QRV-05
+  // (recuperar-con-qr.spec.ts), y aquí se comprueba que la API ya no lo saca con «recogida».
+  // Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  test('[CP-DEV-06] el propietario ve en qué taquilla está; el alquiler ya está «Finalizada» y se saca con el código', async ({
     page,
     request,
   }) => {
@@ -230,17 +234,16 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
     const collect = page.getByRole('region', { name: 'Recoger del armario' });
     await expect(collect).toContainText(`${ITEM} está en la taquilla ${lockerNumber} de ${POINT}.`);
     await expect(step(page, `Devuelto en el armario · taquilla ${lockerNumber}`)).toBeVisible();
-
-    await collect.getByRole('button', { name: 'Ya lo he recogido' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Ya lo he recogido' });
-    await expect(dialog).toContainText(`El alquiler de «${ITEM}» ya está finalizado desde que ana lo dejó`);
-    await dialog.getByRole('button', { name: 'Sí, ya lo he recogido' }).click();
-
-    await expect(successNotice(page)).toHaveText(
-      `Listo. La taquilla ${lockerNumber} ya está libre.`,
-    );
     await expect(page.locator('.tracking-steps li').last()).toContainText(/Finalizada \(hecho\)/);
-    await expect(collect).toHaveCount(0);
     expect((await hammock(request))?.status).toBe('finished');
+
+    const token = await apiToken(request, BRUNO);
+    const withdrawn = await request.post(`${API_URL}/entregas/${reservationId}/taquilla/recogida`, {
+      headers: auth(token),
+    });
+    expect(withdrawn.status()).toBe(409);
+    expect(await withdrawn.json()).toEqual({
+      error: 'El objeto está en el armario: ábrelo con tu código.',
+    });
   });
 });
