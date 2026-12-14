@@ -51,6 +51,9 @@ export const ALREADY_DELIVERED_MESSAGE =
 // US-09.02 (#454): el objeto no sale de manos del propietario sin las fotos de su estado.
 export const NO_STATE_PHOTOS_MESSAGE =
   'El propietario todavía no ha subido las fotos del estado.';
+// US-05.07 (#591): con el objeto dentro del armario, se saca con el código, no con «Ya tengo el objeto».
+export const IN_LOCKER_MESSAGE =
+  'El objeto está en el armario: ábrelo con tu código.';
 
 // Bug #737: el objeto no se entrega antes del inicio, y la fianza se retiene antes de entregarlo.
 // Generado con asistencia de IA – revisado por Alex, 14/12/2026
@@ -369,6 +372,13 @@ export async function confirmReceived(
   }
   if (reservation.status !== 'paid') {
     throw new AppError(409, NOT_PAID_MESSAGE);
+  }
+  // Con la taquilla solo guardada, sigue igual: «Ya tengo el objeto» la libera (#646).
+  if (
+    mode === 'pickup_point' &&
+    (await findActiveLockerUse(delivery.id))?.depositedAt
+  ) {
+    throw new AppError(409, IN_LOCKER_MESSAGE);
   }
   if (delivery.status === 'pending') {
     await assertStatePhotosConfirmed(reservationId);
