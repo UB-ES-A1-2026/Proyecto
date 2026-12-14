@@ -205,12 +205,15 @@ function startedDepositStatus(days: number): 'held' | 'collected' {
 }
 
 // Fecha (sin hora) a N días de `today`, a medianoche UTC, como guarda Prisma las columnas DATE.
+// «Hoy» es el día de España, como en la API (todayInSpain de reservationService, que no se importa
+// para no cargar la pasarela de pago): entre las 00:00 y las 02:00 en Madrid en UTC aún es ayer y
+// las reservas que empiezan «hoy» quedarían como empezadas ayer.
+// Bug #737: «hoy» del seed = «hoy» de la API. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function daysFrom(today: Date, days: number): Date {
-  const midnight = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate(),
-  );
+  const spainToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+  }).format(today);
+  const midnight = Date.parse(`${spainToday}T00:00:00.000Z`);
   return new Date(midnight + days * DAY_MS);
 }
 
@@ -477,6 +480,9 @@ async function upsertDemoReservation(
     (reservation.status === 'finished' && reservation.returned === true) ||
     reservation.status === 'cancelled';
   if (hasPayment) {
+    const paymentStatus = reservation.incident
+      ? 'paid'
+      : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS];
     await prisma.payment.create({
       data: {
         reservationId: id,
@@ -484,9 +490,10 @@ async function upsertDemoReservation(
         // Con rider, la tarifa se bloquea y se cobra con el alquiler (US-05.01).
         deliveryAmount: delivery.fee ?? 0,
         depositAmount: item.deposit,
-        status: reservation.incident
-          ? 'paid'
-          : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS],
+        status: paymentStatus,
+        // Bug #743: los cobrados (pagados o reembolsados) llevan la fecha del cobro, la de «Mis
+        // pagos»; los bloqueados, no. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+        paidAt: paymentStatus === 'authorized' ? null : new Date(),
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
         // está en curso (US-09.01) o se devolvió ayer (US-09.05) ya se retuvo o se cobró.

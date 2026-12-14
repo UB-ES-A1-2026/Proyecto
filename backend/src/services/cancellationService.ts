@@ -11,6 +11,7 @@ import {
 } from '../repositories/cancellationRepository.js';
 import { findReservationDetail } from '../repositories/reservationDecisionRepository.js';
 import {
+  isDeliveryUnderway,
   planCancellation,
   type CancelRole,
   type CancellationPlan,
@@ -25,6 +26,9 @@ export const NOT_FOUND_MESSAGE = 'No hemos encontrado esta reserva.';
 export const NOT_PARTICIPANT_MESSAGE =
   'Solo el arrendatario o el propietario pueden cancelar esta reserva.';
 export const NOT_CANCELLABLE_MESSAGE = 'Esta reserva ya no se puede cancelar.';
+// Bug #739. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export const DELIVERY_UNDERWAY_MESSAGE =
+  'El rider ya ha recogido el objeto: la reserva ya no se puede cancelar.';
 export const CANCEL_FAILED_MESSAGE =
   'No se ha podido cancelar. Inténtalo de nuevo.';
 
@@ -73,6 +77,16 @@ async function findParticipantReservation(
   throw new AppError(403, NOT_PARTICIPANT_MESSAGE);
 }
 
+// 409 de cuando no se puede cancelar: con el rider en marcha se explica por qué (bug #739).
+function notCancellable(reservation: ReservationToCancel): AppError {
+  return new AppError(
+    409,
+    isDeliveryUnderway(reservation.deliveryStatus)
+      ? DELIVERY_UNDERWAY_MESSAGE
+      : NOT_CANCELLABLE_MESSAGE,
+  );
+}
+
 // Lo que costaría cancelar hoy, desde la posición de quien pregunta.
 export async function getCancellationPreview(
   userId: string,
@@ -86,7 +100,7 @@ export async function getCancellationPreview(
   );
   const plan = planCancellation(role, reservation, now);
   if (!plan) {
-    throw new AppError(409, NOT_CANCELLABLE_MESSAGE);
+    throw notCancellable(reservation);
   }
 
   return {
@@ -134,7 +148,7 @@ export async function cancelReservation(
     now,
   );
   if (!planCancellation(role, reservation, now)) {
-    throw new AppError(409, NOT_CANCELLABLE_MESSAGE);
+    throw notCancellable(reservation);
   }
 
   // Se vuelve a decidir dentro de la transacción, con la reserva bloqueada.
@@ -145,7 +159,11 @@ export async function cancelReservation(
     moveMoney,
   );
   if (!cancelled) {
-    throw new AppError(409, NOT_CANCELLABLE_MESSAGE);
+    // Otra petición se ha adelantado (la otra parte ha cancelado o el rider lo ha recogido).
+    const current = await findReservationToCancel(id);
+    throw current
+      ? notCancellable(current)
+      : new AppError(409, NOT_CANCELLABLE_MESSAGE);
   }
 
   const detail = await findReservationDetail(id);

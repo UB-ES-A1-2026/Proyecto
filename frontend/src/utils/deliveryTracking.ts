@@ -258,6 +258,16 @@ export function isReturnLeg(
 export const RETURN_IN_LOCKER_MESSAGE =
   'En un punto de recogida, el objeto se devuelve en el armario.';
 
+// Bug #737: el objeto no se entrega antes de la fecha de inicio. La API responde 409 «El alquiler
+// empieza el 8 de diciembre de 2026: hasta ese día no se puede entregar el objeto.» a «Ya tengo el
+// objeto» y a «Recogida» del rider: se enseña tal cual, no como un paso que ya no está disponible.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function isNotStartedMessage(message: string): boolean {
+  return /^El alquiler empieza el .+: hasta ese día no se puede entregar el objeto\.$/.test(
+    message,
+  );
+}
+
 // La taquilla guardada ya ha pasado su hora (sin el objeto dentro): se enseña como caducada sin
 // esperar a que la API lo diga al pulsar.
 export function isLockerExpired(locker: DeliveryLocker | null, now: number = Date.now()): boolean {

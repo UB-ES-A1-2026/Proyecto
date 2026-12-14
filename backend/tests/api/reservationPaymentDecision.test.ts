@@ -139,6 +139,43 @@ describe('POST /api/reservas/:id/aceptar con pago', () => {
     });
   });
 
+  // Bug #743: «Mis pagos» enseñaba la fecha de la solicitud; la del cobro se guarda al aceptar.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('guarda la fecha del cobro en el pago al aceptar', async () => {
+    const { item, renter, ownerToken } = await setUp();
+    const reservation = await pending(item.id, renter.id, {
+      reference: 'simulado_a',
+    });
+    const before = new Date();
+
+    await decide('aceptar', reservation.id, ownerToken);
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(payment.paidAt).toBeInstanceOf(Date);
+    expect(payment.paidAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(payment.paidAt!.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(payment.paidAt!.getTime()).toBeGreaterThan(
+      payment.createdAt.getTime(),
+    );
+  });
+
+  it('si el cobro falla no guarda la fecha del cobro', async () => {
+    const { item, renter, ownerToken } = await setUp();
+    const reservation = await pending(item.id, renter.id, {
+      reference: 'simulado_a',
+    });
+    vi.mocked(capture).mockRejectedValueOnce(new Error('Stripe caído'));
+
+    await decide('aceptar', reservation.id, ownerToken);
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(payment.paidAt).toBeNull();
+  });
+
   it('con un pago de demo (sin referencia) paga sin llamar a la pasarela', async () => {
     const { item, renter, ownerToken } = await setUp();
     const reservation = await pending(item.id, renter.id, { reference: null });

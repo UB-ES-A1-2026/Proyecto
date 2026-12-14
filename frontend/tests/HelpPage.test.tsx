@@ -84,6 +84,15 @@ describe('página de ayuda (#89)', () => {
     ]);
   });
 
+  // Bug #739. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Cancelar una reserva» avisa de que con el rider ya con el objeto no se puede', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Cancelar una reserva' })).toHaveTextContent(
+      'ni tampoco cuando el rider ya ha recogido el objeto.',
+    );
+  });
+
   // Bug #425: la ayuda tiene que cuadrar con lo que deja hacer la app.
   it('«Editar un objeto» dice que se pueden cambiar el barrio, la entrega y la dirección', () => {
     renderRoute('/ayuda');
@@ -200,6 +209,19 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
   });
 
+  // Bug #737: el objeto se entrega desde la fecha de inicio y con la fianza retenida.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Seguir la entrega» dice que no se entrega antes del inicio y que se retiene la fianza', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /El objeto se entrega a partir del día en que empieza el alquiler, no antes\. En ese momento se retiene la fianza/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
   it('«Ver tus pagos» enlaza a «Mis pagos»', () => {
@@ -207,6 +229,15 @@ describe('página de ayuda (#89)', () => {
 
     const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
     expect(section.getByRole('link', { name: 'Mis pagos' })).toHaveAttribute('href', '/mis-pagos');
+  });
+
+  // Tarea #762 (US-07.03, #594). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('«Ver tus pagos» explica «Descargar recibo» y que no lleva IVA', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
+    expect(section.getByText(/Pulsa «Descargar recibo» en un pago/)).toBeInTheDocument();
+    expect(section.getByText(/no lleva IVA ni datos fiscales/)).toBeInTheDocument();
   });
 
   // US-05.03 (#641): el armario del punto de recogida. Generado con asistencia de IA (Claude) –

@@ -276,6 +276,8 @@ const SECTIONS: HelpSection[] = [
       // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
       'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
+      // Bug #737: generado con asistencia de IA – revisado por Alex, 14/12/2026
+      'El objeto se entrega a partir del día en que empieza el alquiler, no antes. En ese momento se retiene la fianza (o se cobra, si el alquiler dura más de un día) con la tarjeta con la que pagaste; si no se puede, el objeto no se entrega hasta que se pueda cobrar.',
       // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
       // (Claude) – pendiente de revisar por Kai
       'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
@@ -391,7 +393,7 @@ const SECTIONS: HelpSection[] = [
         </table>
       </>,
     ],
-    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
+    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar, ni tampoco cuando el rider ya ha recogido el objeto.',
   },
   // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
@@ -405,8 +407,9 @@ const SECTIONS: HelpSection[] = [
       </>,
       'Verás lo que has pagado por cada alquiler, del más reciente al más antiguo: el objeto, las fechas, el alquiler, la entrega, el total y la fianza con su estado. En las reservas canceladas, también la penalización y lo que se te devolvió.',
       'Pulsa un pago para abrir su solicitud en «Mis solicitudes».',
+      'Pulsa «Descargar recibo» en un pago para guardar su recibo en PDF, con el desglose, la fianza y, si se canceló, la penalización y el reembolso.',
     ],
-    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada.',
+    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada. El recibo es de la demo: no lleva IVA ni datos fiscales.',
   },
   {
     id: 'publicar',

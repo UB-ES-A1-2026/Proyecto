@@ -30,6 +30,7 @@ import {
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
   RETURN_IN_LOCKER_MESSAGE,
+  isNotStartedMessage,
   STEP_LABELS,
   type StepView,
 } from '../utils/deliveryTracking';
@@ -233,11 +234,13 @@ export function DeliveryTrackingPage() {
         requestError instanceof ApiError &&
         requestError.status === 409 &&
         (requestError.message === NO_STATE_PHOTOS_MESSAGE ||
-          requestError.message === RETURN_IN_LOCKER_MESSAGE)
+          requestError.message === RETURN_IN_LOCKER_MESSAGE ||
+          isNotStartedMessage(requestError.message))
       ) {
         // Faltan las fotos del estado (US-09.02), o en un punto de recogida se devuelve en el armario
         // (US-05.08, #647; generado con asistencia de IA (Claude) – pendiente de revisar por Kai): se
-        // dice eso, no que el paso ya no está disponible.
+        // dice eso, no que el paso ya no está disponible. Lo mismo antes de la fecha de inicio
+        // (bug #737; generado con asistencia de IA – revisado por Alex, 14/12/2026).
         setActionError(requestError.message);
         load();
       } else if (requestError instanceof ApiError && requestError.status === 409) {
