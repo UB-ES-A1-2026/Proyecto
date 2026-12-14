@@ -1,10 +1,15 @@
-import type { DepositStatus, ReservationStatus } from '@prisma/client';
+import type {
+  DeliveryStatus,
+  DepositStatus,
+  ReservationStatus,
+} from '@prisma/client';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import {
   CANCEL_FAILED_MESSAGE,
+  DELIVERY_UNDERWAY_MESSAGE,
   NOT_CANCELLABLE_MESSAGE,
 } from '../../src/services/cancellationService.js';
 import { refund, release } from '../../src/services/paymentGateway.js';
@@ -694,6 +699,79 @@ describe('POST /api/reservas/:id/cancelar: pendiente y aceptada sin pago', () =>
     expect(vi.mocked(release)).not.toHaveBeenCalled();
     expect(vi.mocked(refund)).not.toHaveBeenCalled();
   });
+});
+
+// Bug #739: con el objeto ya en manos del rider (recogida o en camino) ninguna de las dos partes
+// cancela. Antes de que lo recoja (pendiente o asignada), sí.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('cancelar con la entrega por rider en marcha (bug #739)', () => {
+  async function withRiderDelivery(status: DeliveryStatus) {
+    const context = await setUp();
+    const rider = await createTestUser({
+      username: 'rita',
+      email: 'rita@rentit.test',
+    });
+    const reservation = await createReservation(
+      context.item.id,
+      context.renter.id,
+      { startInDays: 0, payment: { delivery: 3 } },
+    );
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: {
+        deliveryMode: 'rider',
+        delivery: {
+          create: {
+            status,
+            riderId: status === 'pending' ? null : rider.id,
+            deliveryCode: '048213',
+          },
+        },
+      },
+    });
+    return { ...context, reservation };
+  }
+
+  it.each(['picked_up', 'on_the_way'] as const)(
+    'con la entrega %s, ni el arrendatario ni el propietario pueden cancelar: 409 y nada cambia',
+    async (deliveryStatus) => {
+      const { reservation, renterToken, ownerToken } =
+        await withRiderDelivery(deliveryStatus);
+
+      for (const token of [renterToken, ownerToken]) {
+        const shown = await preview(reservation.id, token);
+        expect(shown.status).toBe(409);
+        expect(shown.body).toEqual({ error: DELIVERY_UNDERWAY_MESSAGE });
+
+        const response = await cancel(reservation.id, token);
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual({ error: DELIVERY_UNDERWAY_MESSAGE });
+      }
+
+      expect(vi.mocked(refund)).not.toHaveBeenCalled();
+      expect(vi.mocked(release)).not.toHaveBeenCalled();
+      expect(await stored(reservation.id)).toMatchObject({
+        status: 'paid',
+        payment: 'paid',
+        deposit: 'held',
+        cancellation: null,
+      });
+    },
+  );
+
+  it.each(['pending', 'assigned'] as const)(
+    'con la entrega %s todavía se puede cancelar',
+    async (deliveryStatus) => {
+      const { reservation, ownerToken } =
+        await withRiderDelivery(deliveryStatus);
+
+      expect((await preview(reservation.id, ownerToken)).status).toBe(200);
+      const response = await cancel(reservation.id, ownerToken);
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe('cancelled');
+    },
+  );
 });
 
 describe('POST /api/reservas/:id/cancelar: concurrencia y fechas', () => {

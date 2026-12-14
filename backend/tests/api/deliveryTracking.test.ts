@@ -5,7 +5,7 @@ import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
 import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 import { publish } from '../../src/services/realtimeService.js';
@@ -58,8 +58,11 @@ async function setUp(
   });
   // Los puntos de recogida los crea la migración.
   const point = await prisma.pickupPoint.findFirstOrThrow();
+  // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
   const reservation = await createTestReservation(item.id, renter.id, {
     status: 'paid',
+    startDate: dayInSpain(0),
+    endDate: dayInSpain(2),
   });
   const withRider = mode === 'rider';
   await prisma.reservation.update({
@@ -113,8 +116,8 @@ describe('GET /api/entregas/:id', () => {
       reservationId: reservation.id,
       role: 'renter',
       item: { id: item.id, title: item.title },
-      startDate: '2036-12-01',
-      endDate: '2036-12-03',
+      startDate: dayInSpain(0),
+      endDate: dayInSpain(2),
       slot: 'asap',
       renter: { id: renter.id, username: 'bruno' },
       owner: { id: owner.id, username: 'ana' },
@@ -292,7 +295,7 @@ describe('GET /api/entregas/:id', () => {
     const old = await createTestReservation(
       reservation.itemId,
       reservation.renterId,
-      { startDate: '2036-12-20', endDate: '2036-12-21' },
+      { startDate: dayInSpain(20), endDate: dayInSpain(21) },
     );
 
     const response = await track(old.id, renterToken);

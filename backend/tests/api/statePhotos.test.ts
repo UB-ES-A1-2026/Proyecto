@@ -5,7 +5,7 @@ import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 import { publish } from '../../src/services/realtimeService.js';
 
@@ -106,8 +106,11 @@ async function setUp(mode: DeliveryMode = 'home') {
     homeDelivery: true,
     riderDelivery: true,
   });
+  // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
   const reservation = await createTestReservation(item.id, renter.id, {
     status: 'paid',
+    startDate: dayInSpain(0),
+    endDate: dayInSpain(2),
   });
   await prisma.reservation.update({
     where: { id: reservation.id },

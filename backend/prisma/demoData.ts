@@ -392,6 +392,23 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Solo para el alquiler pagado con el objeto ya en el armario (US-05.07, #668): ningún otro e2e lo
+  // usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 0,
+    category: 'Camping y viajes',
+    title: 'Mochila de trekking de 40 litros',
+    description:
+      'Mochila con espalda ventilada, funda para la lluvia y bolsillo para la bolsa de agua. Ideal para salidas de un fin de semana.',
+    dailyPrice: 5,
+    deposit: 25,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sant Antoni, 18, 3º 2ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -454,6 +471,10 @@ export interface DemoReservation {
   // Tarea #770: solo en las que están en curso con rider (US-05.10). El rider de la demo hizo la ida
   // el día de inicio (deliverDemoRiderRentals, después de crear los riders).
   riderDelivered?: true;
+  // El objeto ya está dentro de la taquilla 1 del punto de recogida (US-05.07, #668): en las pagadas,
+  // lo dejó el propietario (ida); en las en curso, quien alquila (vuelta). Así la demo empieza en
+  // «Mostrar el código» sin pasar antes por quien lo deja.
+  lockerDeposited?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -517,7 +538,9 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     renter: 0,
     // La bici solo se ofrece en punto de recogida (US-05.01).
     delivery: { mode: 'pickup_point', pickupPoint: 'Biblioteca Jaume Fuster' },
-    startInDays: 4,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737). Generado con
+    // asistencia de IA – revisado por Alex, 14/12/2026
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -545,7 +568,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     item: { owner: 2, title: 'Cortacésped eléctrico' },
     renter: 1,
     delivery: { mode: 'home' },
-    startInDays: 3,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -561,7 +585,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
       address: 'Carrer de Pallars, 120, 3º 1ª',
       neighborhood: 'Poblenou',
     },
-    startInDays: 2,
+    // Empieza hoy: el rider solo recoge el objeto desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -691,6 +716,23 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     status: 'in_progress',
     deliveryPhotos: true,
     riderDelivered: true,
+  },
+  // Pagada en punto de recogida con la mochila ya dentro de la taquilla 1 del Centre Cívic Cotxeres
+  // de Sants (US-05.07, #668): bruno (jordi en la demo) pulsa «Mostrar el código» en «Entrega de
+  // Mochila…» y lo escribe en la pantalla del armario. Es el único alquiler del seed en ese punto.
+  // Ningún otro e2e debe usarla. Repetir el seed vuelve a dejar la mochila dentro y sin código.
+  {
+    item: { owner: 0, title: 'Mochila de trekking de 40 litros' },
+    renter: 1,
+    delivery: {
+      mode: 'pickup_point',
+      pickupPoint: 'Centre Cívic Cotxeres de Sants',
+    },
+    startInDays: 2,
+    days: 3,
+    status: 'paid',
+    deliveryPhotos: true,
+    lockerDeposited: true,
   },
 ];
 

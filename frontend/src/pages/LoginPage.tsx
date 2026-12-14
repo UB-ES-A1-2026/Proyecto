@@ -2,6 +2,7 @@
 // Bug #750 (con sesión, ir al inicio): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -66,6 +67,8 @@ function getInitialEmail(state: unknown): string {
 }
 
 export function LoginPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Iniciar sesión');
   const location = useLocation();
   const [email, setEmail] = useState(() => getInitialEmail(location.state));
   const [password, setPassword] = useState('');

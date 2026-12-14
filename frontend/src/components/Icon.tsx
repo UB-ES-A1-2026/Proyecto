@@ -29,6 +29,7 @@ export type IconName =
   | 'description'
   | 'devices'
   | 'directions_bike'
+  | 'download'
   | 'edit'
   | 'do_not_disturb_on'
   | 'error'
