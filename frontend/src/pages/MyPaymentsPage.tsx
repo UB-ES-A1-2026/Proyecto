@@ -1,5 +1,6 @@
 // «Mis pagos» (US-07.02, #657): wireframe docs/wireframes/US-07.02-mis-pagos y contrato de #73.
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Tarea #782: entradas «Ampliación» (US-04.10, #590). Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
@@ -53,6 +54,8 @@ function PaymentCard({ payment }: { payment: PaymentRecord }) {
   const style = statusStyles[payment.reservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const { deposit, cancellation } = payment;
   const paidDay = spainDayFormatter.format(new Date(payment.paidAt));
+  // Una ampliación cobrada: solo «Días de más» y «Total»; ni entrega, ni fianza ni cancelación.
+  const isExtension = payment.kind === 'extension';
 
   return (
     <li className="payment-card card card-hover">
@@ -63,9 +66,12 @@ function PaymentCard({ payment }: { payment: PaymentRecord }) {
             {payment.item.title}
           </Link>
         </h2>
-        <span className={`badge ${style.badge}`}>
-          <Icon name={style.icon} />
-          {status}
+        <span className="payment-card-badges">
+          {isExtension && <span className="badge delivery-chip is-accent">Ampliación</span>}
+          <span className={`badge ${style.badge}`}>
+            <Icon name={style.icon} />
+            {status}
+          </span>
         </span>
       </div>
       <p className="payment-card-meta">
@@ -77,28 +83,32 @@ function PaymentCard({ payment }: { payment: PaymentRecord }) {
       </p>
       <dl className="payment-amounts">
         <div>
-          <dt>Alquiler</dt>
+          <dt>{isExtension ? 'Días de más' : 'Alquiler'}</dt>
           <dd>{money(payment.rentalAmount)}</dd>
         </div>
-        <div>
-          <dt>Entrega</dt>
-          <dd>{money(payment.deliveryAmount)}</dd>
-        </div>
+        {!isExtension && (
+          <div>
+            <dt>Entrega</dt>
+            <dd>{money(payment.deliveryAmount)}</dd>
+          </div>
+        )}
         <div className="payment-amounts-total">
           <dt>Total</dt>
           <dd>{money(payment.totalAmount)}</dd>
         </div>
       </dl>
-      <p className="payment-card-line">
-        {deposit ? (
-          <>
-            Fianza: {money(deposit.amount)} ·{' '}
-            <strong>{DEPOSIT_STATUS_LABELS[deposit.status] ?? deposit.status}</strong>
-          </>
-        ) : (
-          'Sin fianza'
-        )}
-      </p>
+      {!isExtension && (
+        <p className="payment-card-line">
+          {deposit ? (
+            <>
+              Fianza: {money(deposit.amount)} ·{' '}
+              <strong>{DEPOSIT_STATUS_LABELS[deposit.status] ?? deposit.status}</strong>
+            </>
+          ) : (
+            'Sin fianza'
+          )}
+        </p>
+      )}
       {payment.deliveryRefundAmount && (
         <p className="payment-card-line">
           Te devolvimos {money(payment.deliveryRefundAmount)} de la entrega por rider.
