@@ -46,12 +46,22 @@ const DELIVERY_METHODS = [
 ] as const;
 
 // Las fotos están apiladas para fundirse al cambiar; solo la activa se anuncia como imagen.
+// Mejora #757: una foto que no carga (URL caducada o rota) enseña el hueco de «sin foto» y no la
+// imagen rota, también en su miniatura. El hueco ocupa la caja de la galería, así que no salta la
+// maquetación; width y height le dan a las fotos su proporción antes de cargar. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
 function ItemGallery({
   title,
   photos,
   category,
 }: Pick<ItemDetail, 'title' | 'photos' | 'category'>) {
   const [activeIndex, setActiveIndex] = useState(0);
+  // Las fotos cuya imagen no ha cargado: la foto grande y la miniatura comparten dirección.
+  const [brokenIds, setBrokenIds] = useState<string[]>([]);
+
+  function markBroken(id: string) {
+    setBrokenIds((current) => (current.includes(id) ? current : [...current, id]));
+  }
 
   if (photos.length === 0) {
     return (
@@ -62,18 +72,31 @@ function ItemGallery({
     );
   }
 
+  const activeBroken = brokenIds.includes(photos[activeIndex]?.id ?? '');
+
   return (
     <>
       <div className="item-gallery-main">
-        {photos.map((photo, index) => (
-          <img
-            key={photo.id}
-            className="item-gallery-photo"
-            data-active={index === activeIndex}
-            src={photo.url}
-            alt={index === activeIndex ? `Foto ${index + 1} de ${title}` : ''}
-          />
-        ))}
+        {photos.map((photo, index) =>
+          brokenIds.includes(photo.id) ? null : (
+            <img
+              key={photo.id}
+              className="item-gallery-photo"
+              data-active={index === activeIndex}
+              src={photo.url}
+              width={1200}
+              height={800}
+              alt={index === activeIndex ? `Foto ${index + 1} de ${title}` : ''}
+              onError={() => markBroken(photo.id)}
+            />
+          ),
+        )}
+        {activeBroken && (
+          <div className="item-gallery-empty">
+            <Icon name={categoryIcon(category.name)} size="3rem" />
+            <p>No se ha podido cargar la foto.</p>
+          </div>
+        )}
       </div>
       {photos.length > 1 && (
         <ul className="item-gallery-thumbs">
@@ -86,7 +109,19 @@ function ItemGallery({
                 aria-pressed={index === activeIndex}
                 onClick={() => setActiveIndex(index)}
               >
-                <img src={photo.url} alt="" />
+                {brokenIds.includes(photo.id) ? (
+                  <span className="item-gallery-thumb-empty">
+                    <Icon name={categoryIcon(category.name)} size="1.5rem" />
+                  </span>
+                ) : (
+                  <img
+                    src={photo.url}
+                    width={160}
+                    height={120}
+                    alt=""
+                    onError={() => markBroken(photo.id)}
+                  />
+                )}
               </button>
             </li>
           ))}
