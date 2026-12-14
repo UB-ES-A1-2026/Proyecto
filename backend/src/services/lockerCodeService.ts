@@ -20,7 +20,7 @@ import {
 } from '../repositories/pickupPointRepository.js';
 import { loadTracking, NOT_PAID_MESSAGE } from './deliveryTrackingService.js';
 import { sendReservationEmail } from './emailService.js';
-import { isLockerBlocked, recordLockerFailure } from './lockerAttempts.js';
+import { startLockerAttempt } from './lockerAttempts.js';
 import {
   formatLockerCode,
   generateLockerCode,
@@ -132,7 +132,7 @@ async function afterOutboundOpened(
 
 // POST /api/armarios/:pickupPointId/abrir, público. El 400 es siempre el mismo, para no dar pistas:
 // formato incorrecto, de otro punto, ya usado, caducado o sustituido. Cada 400 cuenta como fallo
-// para el límite de intentos de esa IP en ese armario.
+// para el límite de intentos de esa IP y de ese armario.
 export async function openLocker(
   pickupPointId: string,
   rawCode: unknown,
@@ -145,7 +145,9 @@ export async function openLocker(
   if (!point) {
     throw new AppError(404, LOCKER_NOT_FOUND_MESSAGE);
   }
-  if (isLockerBlocked(ip, point.id, now)) {
+  // Apunta el intento antes de mirar el código (ver lockerAttempts.ts): se queda como fallo salvo que acierte.
+  const attempt = await startLockerAttempt(ip, point.id, now);
+  if (!attempt.allowed) {
     throw new AppError(429, TOO_MANY_ATTEMPTS_MESSAGE);
   }
 
@@ -154,11 +156,16 @@ export async function openLocker(
   // Si dos peticiones llegan a la vez con el mismo código, solo una lo retira; la otra es un 400.
   if (
     !use ||
-    !(await withdrawOutboundWithCode(use.id, use.reservationId, now))
+    !(await withdrawOutboundWithCode(
+      use.id,
+      use.reservationId,
+      now,
+      use.codeHash,
+    ))
   ) {
-    recordLockerFailure(ip, point.id, now);
     throw new AppError(400, INVALID_CODE_MESSAGE, 'code');
   }
+  await attempt.succeeded();
 
   await afterOutboundOpened(use.reservationId, now);
   return { lockerNumber: use.lockerNumber, pickupPoint: { name: point.name } };

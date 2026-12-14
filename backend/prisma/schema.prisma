@@ -359,16 +359,33 @@ model Payment {
 
 // Datos de referencia: lugares públicos que crea la migración, como las categorías.
 model PickupPoint {
-  id           String     @id @default(uuid()) @db.Uuid
-  name         String     @map("nombre") @db.VarChar(100)
-  address      String     @map("direccion") @db.VarChar(200)
-  neighborhood String     @map("barrio") @db.VarChar(100)
-  latitude     Decimal    @map("latitud") @db.Decimal(9, 6)
-  longitude    Decimal    @map("longitud") @db.Decimal(9, 6)
-  deliveries   Delivery[]
-  lockers      Locker[]
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String          @map("nombre") @db.VarChar(100)
+  address        String          @map("direccion") @db.VarChar(200)
+  neighborhood   String          @map("barrio") @db.VarChar(100)
+  latitude       Decimal         @map("latitud") @db.Decimal(9, 6)
+  longitude      Decimal         @map("longitud") @db.Decimal(9, 6)
+  deliveries     Delivery[]
+  lockers        Locker[]
+  lockerAttempts LockerAttempt[]
 
   @@map("punto_recogida")
+}
+
+// Intentos de abrir el armario con un código (US-05.07, #591 · tarea #668). Se guardan en la BD y no en
+// memoria para que el límite no se salte reiniciando el servidor ni dependa de una sola instancia.
+// Cada petición apunta el suyo antes de comprobar el código y lo borra si acierta o si está
+// bloqueada: lo que queda son los fallos. Los de hace más de 10 minutos se borran al apuntar.
+// Generado con asistencia de IA (Claude) – revisado por Alex Matos, 14/12/2026
+model LockerAttempt {
+  id            String      @id @default(uuid()) @db.Uuid
+  pickupPointId String      @map("punto_recogida_id") @db.Uuid
+  ip            String      @map("ip") @db.VarChar(64)
+  createdAt     DateTime    @map("creado_en")
+  pickupPoint   PickupPoint @relation(fields: [pickupPointId], references: [id], onDelete: Cascade)
+
+  @@index([pickupPointId, createdAt])
+  @@map("intento_armario")
 }
 
 // Una entrega por reserva. tarifa > 0 cuando no es NULL: CHECK en la migración.

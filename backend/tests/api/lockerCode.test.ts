@@ -7,7 +7,11 @@ import {
   NOT_PAID_MESSAGE,
   NOT_PARTICIPANT_MESSAGE,
 } from '../../src/services/deliveryTrackingService.js';
-import { resetLockerAttempts } from '../../src/services/lockerAttempts.js';
+import { withdrawOutboundWithCode } from '../../src/repositories/lockerRepository.js';
+import {
+  MAX_LOCKER_FAILURES,
+  MAX_LOCKER_POINT_FAILURES,
+} from '../../src/services/lockerAttempts.js';
 import {
   INVALID_CODE_MESSAGE,
   LOCKER_NOT_FOUND_MESSAGE,
@@ -47,7 +51,6 @@ let userCount = 0;
 
 beforeEach(async () => {
   await resetDb();
-  resetLockerAttempts();
   vi.mocked(publish).mockClear();
   vi.mocked(sendMail).mockClear();
   userCount = 0;
@@ -343,6 +346,48 @@ describe('POST /api/armarios/:pickupPointId/abrir', () => {
     ).toBe(1);
   });
 
+  // Revisión de seguridad de #668: la comprobación con bcrypt y la retirada son dos pasos. Si entre
+  // medias se pide un código nuevo, el hash cambia y el código viejo ya no puede abrir.
+  it('un código sustituido entre la comprobación y la retirada no abre', async () => {
+    const { id, point, delivery, renterToken } = await setUp();
+    const first = (await askCode(id, renterToken)).body.code as string;
+    const staleHash = (await lockerUse(delivery.id)).codeHash!;
+    await askCode(id, renterToken);
+
+    const opened = await withdrawOutboundWithCode(
+      (await lockerUse(delivery.id)).id,
+      id,
+      new Date(),
+      staleHash,
+    );
+
+    expect(opened).toBe(false);
+    expect((await lockerUse(delivery.id)).withdrawnAt).toBeNull();
+    expect(
+      (await prisma.reservation.findUniqueOrThrow({ where: { id } })).status,
+    ).toBe('paid');
+    // Con el código viejo escrito en la pantalla tampoco abre.
+    expect((await open(point.id, first)).status).toBe(400);
+  });
+
+  it('muchas peticiones a la vez con el mismo código: solo una abre y la reserva pasa a «En curso» una vez', async () => {
+    const { id, point, delivery, renterToken } = await setUp();
+    const { code } = (await askCode(id, renterToken)).body;
+
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () => open(point.id, code)),
+    );
+
+    expect(responses.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(
+      responses.filter(({ status }) => status === 400 || status === 429),
+    ).toHaveLength(3);
+    expect((await lockerUse(delivery.id)).withdrawnAt).not.toBeNull();
+    expect(
+      (await prisma.reservation.findUniqueOrThrow({ where: { id } })).status,
+    ).toBe('in_progress');
+  });
+
   it('404 si el armario no existe', async () => {
     for (const pointId of [
       '00000000-0000-4000-8000-000000000000',
@@ -401,6 +446,57 @@ describe('límite de intentos del armario', () => {
       (await open(point.id, code, '198.51.100.7, 203.0.113.1')).status,
     ).toBe(429);
     expect((await open(point.id, code, '203.0.113.2')).status).toBe(200);
+  });
+
+  // Revisión de seguridad de #668: los intentos están en la BD y se apuntan antes de mirar el código,
+  // así que peticiones a la vez no se cuelan por encima del límite.
+  it('con muchas peticiones a la vez desde la misma IP, solo pasan 5 a mirar el código', async () => {
+    const { point } = await setUp();
+
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        open(point.id, 'AAAA-AAAA', '203.0.113.9'),
+      ),
+    );
+
+    // Nunca más de 5 llegan a mirar el código (alguna de más puede salir bloqueada si coincide con las
+    // demás en el mismo instante: es lo seguro).
+    const statuses = responses.map(({ status }) => status);
+    const checked = statuses.filter((status) => status === 400).length;
+    expect(checked).toBeGreaterThanOrEqual(1);
+    expect(checked).toBeLessThanOrEqual(MAX_LOCKER_FAILURES);
+    expect(checked + statuses.filter((status) => status === 429).length).toBe(
+      12,
+    );
+    // Solo se guardan los fallos: las bloqueadas no cuentan.
+    expect(await prisma.lockerAttempt.count()).toBe(checked);
+  });
+
+  it('cambiar de IP no da intentos nuevos: el armario entero se bloquea tras 30 fallos', async () => {
+    const { id, point, renterToken } = await setUp();
+    const { code } = (await askCode(id, renterToken)).body;
+
+    for (let attempt = 1; attempt <= MAX_LOCKER_POINT_FAILURES; attempt += 1) {
+      expect(
+        (await open(point.id, 'AAAA-AAAA', `198.51.100.${attempt}`)).status,
+      ).toBe(400);
+    }
+
+    expect((await open(point.id, code, '192.0.2.200')).status).toBe(429);
+  });
+
+  it('los fallos están en la BD, no en memoria: siguen ahí sin que el proceso los recuerde', async () => {
+    const { point } = await setUp();
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await open(point.id, 'AAAA-AAAA', '203.0.113.5');
+    }
+
+    expect(
+      await prisma.lockerAttempt.count({
+        where: { pickupPointId: point.id, ip: '203.0.113.5' },
+      }),
+    ).toBe(5);
+    expect((await open(point.id, 'AAAA-AAAA', '203.0.113.5')).status).toBe(429);
   });
 
   it('un acierto no borra los fallos anteriores', async () => {

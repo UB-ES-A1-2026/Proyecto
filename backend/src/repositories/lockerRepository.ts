@@ -301,10 +301,15 @@ class LockerOpenConflict extends Error {}
 // código, y la entrega pasa a «Entregada» y la reserva a «En curso», como con «Ya tengo el objeto».
 // El UPDATE solo encuentra el uso si sigue sin retirar y con el código vigente: si llegan dos
 // peticiones a la vez, solo una gana. false si ha perdido o la reserva ya no estaba pagada.
+// Tarea #668 (revisión de seguridad): solo con el MISMO hash que se ha comprobado. Si entre la
+// comprobación con bcrypt y el UPDATE se ha pedido un código nuevo (el hash cambia) o lo ha usado otra
+// petición, el UPDATE no encuentra nada y el código viejo no abre.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export async function withdrawOutboundWithCode(
   useId: string,
   reservationId: string,
   at: Date,
+  verifiedHash: string,
 ): Promise<boolean> {
   try {
     return await prisma.$transaction(async (transaction) => {
@@ -313,7 +318,7 @@ export async function withdrawOutboundWithCode(
           id: useId,
           active: true,
           withdrawnAt: null,
-          codeHash: { not: null },
+          codeHash: verifiedHash,
           codeExpiresAt: { gt: at },
         },
         data: {
