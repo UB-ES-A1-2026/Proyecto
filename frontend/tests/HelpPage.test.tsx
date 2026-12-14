@@ -39,6 +39,7 @@ const SECTIONS = [
   { id: 'franjas-rider', title: 'Elegir a qué horas entregas por rider' },
   { id: 'pausar', title: 'Pausar o reanudar un objeto' },
   { id: 'retirar', title: 'Retirar un objeto' },
+  { id: 'teclado', title: 'Moverte por la web con el teclado' },
 ];
 
 const SESSION = {

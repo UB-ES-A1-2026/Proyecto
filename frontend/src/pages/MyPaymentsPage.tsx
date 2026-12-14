@@ -3,6 +3,7 @@
 // Tarea #762 (US-07.03, #594): botón «Descargar recibo» en cada pago. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -187,6 +188,8 @@ function PaymentCard({
 // Los pagos que ha hecho la persona con sesión, del más reciente al más antiguo (el orden lo da la
 // API). Solo lectura: no cobra, no devuelve ni cambia nada, y no hay datos de la tarjeta.
 export function MyPaymentsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis pagos');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [state, setState] = useState<LoadState>({ status: 'loading' });

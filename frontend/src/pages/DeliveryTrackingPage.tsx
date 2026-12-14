@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { LockerPanel } from '../components/LockerPanel';
@@ -119,6 +120,8 @@ function LiveIndicator({ status }: { status: LiveStatus }) {
 // fecha y hora, sin mapa. Lo ven el arrendatario, el propietario y el rider de la reserva; cada uno
 // con sus botones. Los cambios llegan solos por el canal de tiempo real (#289).
 export function DeliveryTrackingPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Seguimiento de la entrega');
   const { id = '' } = useParams();
   const { session, clearSession } = useAuth();
   const token = session?.token;
