@@ -223,7 +223,7 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
 
   // Al terminar: el propietario ve en qué taquilla está; el alquiler ya acabó (bug #738). Desde
   // US-05.09 (tarea #679) lo saca con el código del armario: ese paso lo prueba CP-QRV-05
-  // (recuperar-con-qr.spec.ts), y aquí se comprueba que la API ya no lo saca con «recogida».
+  // (recuperar-del-armario.spec.ts), y aquí se comprueba que la API ya no lo saca con «recogida».
   // Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026
   test('[CP-DEV-06] el propietario ve en qué taquilla está; el alquiler ya está «Finalizada» y se saca con el código', async ({
     page,
