@@ -76,7 +76,12 @@ describe('GET /api/usuarios/me/reservas', () => {
       sent: [
         {
           id: reservation.id,
-          item: { id: item.id, title: item.title },
+          // Tarea #778: precio por día (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+          item: {
+            id: item.id,
+            title: item.title,
+            dailyPrice: item.dailyPrice.toFixed(2),
+          },
           startDate: '2036-12-04',
           endDate: '2036-12-06',
           totalPrice: '15.00',
@@ -93,6 +98,9 @@ describe('GET /api/usuarios/me/reservas', () => {
           receivedRating: null,
           deliveryOffer: null,
           canChooseDelivery: false,
+          // Tarea #778: sin ampliación ni «Pedir más días». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+          extension: null,
+          canRequestExtension: false,
           cancellation: null,
           // US-09.01 (#456): sin incidencia, el arrendatario no la puede abrir y sin pago no hay
           // fianza.

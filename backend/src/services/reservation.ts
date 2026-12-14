@@ -23,7 +23,8 @@ export interface CancellationDetail {
 
 export interface ReservationDetail {
   id: string;
-  item: { id: string; title: string };
+  // Tarea #778: dailyPrice, con 2 decimales, para «Pedir más días» (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  item: { id: string; title: string; dailyPrice: string };
   startDate: string;
   endDate: string;
   totalPrice: string;
@@ -58,7 +59,11 @@ export function toReservationDetail(
 
   return {
     id: reservation.id,
-    item: { id: reservation.item.id, title: reservation.item.title },
+    item: {
+      id: reservation.item.id,
+      title: reservation.item.title,
+      dailyPrice: reservation.item.dailyPrice.toFixed(2),
+    },
     startDate: toIsoDate(reservation.startDate),
     endDate: toIsoDate(reservation.endDate),
     totalPrice: reservation.totalPrice.toFixed(2),
