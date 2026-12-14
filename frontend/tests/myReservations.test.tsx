@@ -29,6 +29,26 @@ function reservation(overrides: Partial<Reservation> = {}): Reservation {
   };
 }
 
+// Lo que devuelve el POST de aceptar/rechazar (`toReservationDetail`): la solicitud sin lo que solo
+// trae la lista «Mis solicitudes» (valoraciones, incidencia, fianza, «otra entrega»…). Bug #747.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function detailOf(full: Reservation) {
+  const { id, item, startDate, endDate, totalPrice, status, renter, owner, createdAt } = full;
+  return {
+    id,
+    item,
+    startDate,
+    endDate,
+    totalPrice,
+    status,
+    renter,
+    owner,
+    createdAt,
+    delivery: full.delivery,
+    expiresAt: full.expiresAt,
+  };
+}
+
 function mockReservations(data: { sent: Reservation[]; received: Reservation[] }) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(data));
 }
@@ -277,12 +297,19 @@ describe('ReservationCard', () => {
 });
 
 describe('Aceptar y rechazar desde Mis solicitudes (US-04.03 y US-04.04, #126)', () => {
+  // Tras responder, la lista se vuelve a pedir (bug #747): ya trae la solicitud respondida.
   function mockApi(data: { sent: Reservation[]; received: Reservation[] }) {
+    let current = data;
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (init?.method !== 'POST') return Response.json(data);
+      if (init?.method !== 'POST') return Response.json(current);
       const status = url.endsWith('/aceptar') ? 'accepted' : 'rejected';
-      return Response.json(reservation({ id: 'r1', status }));
+      const decided = reservation({ id: 'r1', status });
+      current = {
+        ...current,
+        received: current.received.map((entry) => (entry.id === 'r1' ? decided : entry)),
+      };
+      return Response.json(detailOf(decided));
     });
   }
 
@@ -338,6 +365,65 @@ describe('Aceptar y rechazar desde Mis solicitudes (US-04.03 y US-04.04, #126)',
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(String(post?.[0])).toMatch(new RegExp(`${path}$`));
+  });
+});
+
+// Bug #747: al aceptar o rechazar, la solicitud se actualiza entera con la respuesta de la API y la
+// lista se vuelve a pedir (al aceptar, la API rechaza sola las que se solapan).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+describe('tras aceptar o rechazar se actualiza toda la solicitud (bug #747)', () => {
+  const RIDER_DELIVERY = {
+    mode: 'rider' as const,
+    slot: null,
+    pickupPoint: null,
+    fee: '5.00',
+    deliveryNeighborhood: 'Sants',
+    deliveryAddress: null,
+    ownerAddress: null,
+  };
+  const OVERLAPPING = reservation({
+    id: 'r2',
+    item: { id: 'item-1', title: 'Taladro percutor Bosch' },
+    renter: { id: 'u3', username: 'carla' },
+  });
+
+  it('al aceptar se completa con la lista y las solapadas pasan a «Rechazada»', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const pending = reservation({
+      id: 'r1',
+      delivery: RIDER_DELIVERY,
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    });
+    // El POST devuelve solo el detalle (`detailOf`); la segunda lista, sin rider a menos de 24 h, ya
+    // trae `canOfferDelivery`.
+    const accepted = reservation({ id: 'r1', status: 'paid', delivery: RIDER_DELIVERY });
+    const acceptedInList = { ...accepted, canOfferDelivery: true };
+    const lists = [
+      { sent: [], received: [pending, OVERLAPPING] },
+      { sent: [], received: [acceptedInList, { ...OVERLAPPING, status: 'rejected' as const }] },
+    ];
+    let gets = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') return Response.json(detailOf(accepted));
+      if (String(input).endsWith('/usuarios/me/reservas')) {
+        return Response.json(lists[Math.min(gets++, lists.length - 1)]);
+      }
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/mis-solicitudes');
+    // Las dos son del mismo objeto y las mismas fechas: la primera es la de bruno (r1).
+    const [first] = await screen.findAllByRole('button', { name: /Taladro percutor Bosch/ });
+    await user.click(first);
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+    expect(await screen.findByRole('button', { name: 'Ofrecer otra entrega' })).toBeVisible();
+    // La de carla, que se solapaba, ya sale «Rechazada» sin recargar la página.
+    expect(
+      await screen.findByRole('button', { name: /Taladro percutor Bosch.*Rechazada/ }),
+    ).toBeInTheDocument();
+    expect(gets).toBe(2);
   });
 });
 
@@ -708,7 +794,10 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'aria-expanded',
       'false',
     );
-    expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]);
+    // Bug #652: el scroll va en un useEffect, que React puede ejecutar en una tarea posterior a la
+    // que pinta la tarjeta (en el CI lento, después de que findByRole ya haya terminado): se espera.
+    // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/12/2026
+    await waitFor(() => expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]));
 
     await user.click(card());
     expect(card()).toHaveAttribute('aria-expanded', 'false');

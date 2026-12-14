@@ -415,6 +415,35 @@ describe('Mis trabajos', () => {
     );
   });
 
+  // Bug #745: cambiar de pestaña no vuelve a montar la página. Generado con asistencia de IA –
+  // revisado por Max, 14/12/2026.
+  it('cambiar de pestaña no vuelve a pedir los trabajos ni quita el aviso (bug #745)', async () => {
+    logIn();
+    const fetchMock = mockApi({
+      'GET /trabajos': [
+        Response.json({ jobs: [TIENDA, TALADRO] }),
+        Response.json({ jobs: [TIENDA] }),
+      ],
+      'GET /trabajos/mios': [Response.json({ jobs: [] }), Response.json({ jobs: [TALADRO_MIO] })],
+      'POST /trabajos/j2/aceptar': Response.json({ job: TALADRO_MIO }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+    await user.click(await screen.findByRole('button', { name: `Aceptar ${TALADRO.item.title}` }));
+    await screen.findByRole('status');
+    const gets = () => fetchMock.mock.calls.filter(([, init]) => !init?.method).length;
+    const before = gets();
+
+    await user.click(screen.getByRole('link', { name: 'Mis trabajos (1)' }));
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+    // Las pestañas no vuelven a cero mientras tanto.
+    expect(screen.getByRole('link', { name: 'Disponibles (1)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Disponibles (1)' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Has aceptado «Taladro percutor Bosch».');
+    expect(gets()).toBe(before);
+  });
+
   it('la pestaña «Disponibles» vuelve a la lista para aceptar', async () => {
     logIn();
     mockApi({
