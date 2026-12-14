@@ -3,10 +3,12 @@ import type {
   DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
+  ReturnTrip,
   RiderStep,
   TrackingReservationStatus,
   TrackingStep,
 } from '../services/deliveryTrackingService';
+import { formatPrice } from './rental';
 
 // Textos y lista de estados del seguimiento (US-05.02, #67), según el wireframe validado.
 
@@ -281,3 +283,51 @@ export function lockerView(tracking: DeliveryTracking): LockerView | null {
   if (!locker) return 'request';
   return locker.depositedAt ? null : 'assigned';
 }
+
+// Devolución con rider (US-05.10, #733), según el wireframe aprobado el 14/12. Tarea #771. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
+export const RETURN_STEP_LABELS: Record<DeliveryStatus, string> = {
+  pending: 'Buscando rider',
+  assigned: 'Asignada',
+  picked_up: 'Recogida',
+  on_the_way: 'En camino',
+  delivered: 'Devuelta',
+};
+
+const RETURN_STEPS: DeliveryStatus[] = ['assigned', 'picked_up', 'on_the_way', 'delivered'];
+
+// Los pasos de la vuelta: «Buscando rider» solo mientras nadie la ha aceptado (como en la ida) y sin
+// hora (la API la manda con la de la petición, pero el wireframe no la enseña); los demás con la suya. «Devuelta» es el último: va con ✔.
+export function buildReturnSteps(trip: Pick<ReturnTrip, 'status' | 'steps'>): StepView[] {
+  const steps: DeliveryStatus[] =
+    trip.status === 'pending' ? ['pending', ...RETURN_STEPS] : [...RETURN_STEPS];
+  const currentIndex = steps.indexOf(trip.status);
+  return steps.map((step, index) => {
+    let state: StepState = 'todo';
+    if (index < currentIndex) state = 'done';
+    else if (index === currentIndex) state = step === 'delivered' ? 'done' : 'current';
+    const at =
+      state === 'todo' || step === 'pending'
+        ? null
+        : (trip.steps.find((entry) => entry.status === step)?.at ?? null);
+    return { step, label: RETURN_STEP_LABELS[step], state, at };
+  });
+}
+
+// «5.00» → «5,00 €».
+export function formatFee(fee: string): string {
+  return formatPrice(Number(fee));
+}
+
+export const RETURN_REQUESTED_MESSAGE = 'Hemos pedido un rider. Te avisaremos cuando lo acepte.';
+export const RETURN_CANCELLED_MESSAGE = 'Hemos cancelado el rider de la devolución.';
+
+// Los 409 de pedir, cancelar y «He devuelto el objeto» (contrato de #733 y API de #770, que añade el de
+// cancelar sin petición, p. ej. ya cancelada desde otra pestaña): se enseña el texto de la API y se
+// recarga el seguimiento.
+export const RETURN_TRIP_CONFLICTS = [
+  'Solo puedes pedir un rider para devolverlo con el alquiler en curso y entrega por rider.',
+  'Ya has pedido un rider para devolver el objeto.',
+  'Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto.',
+  'No has pedido ningún rider para devolver el objeto.',
+];

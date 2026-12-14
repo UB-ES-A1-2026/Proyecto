@@ -1,9 +1,11 @@
 // Generado con asistencia de IA (Claude)
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildReturnSteps,
   buildSteps,
   describeMode,
   formatDateRange,
+  formatFee,
   formatDeliveryCode,
   formatLockerTime,
   isLockerExpired,
@@ -23,6 +25,8 @@ import {
   RETURNED_LOCKER,
   returnTracking,
   pickupTracking,
+  ASSIGNED_RETURN_TRIP,
+  returnTrip,
   tracking,
 } from './trackingFixtures';
 
@@ -308,5 +312,56 @@ describe('el armario de la vuelta (US-05.08)', () => {
     ['finalizada', { reservationStatus: 'finished' }, null],
   ] as const)('lockerView en la vuelta: %s', (_, overrides, expected) => {
     expect(lockerView(returnTracking(overrides))).toBe(expected);
+  });
+});
+
+// Devolución con rider (US-05.10, #733). Tarea #771. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026.
+describe('buildReturnSteps: los pasos de la vuelta con rider', () => {
+  it('pedida y sin rider: «Buscando rider» es el actual, sin hora, y los demás pendientes', () => {
+    expect(summary(buildReturnSteps(returnTrip()))).toEqual([
+      'Buscando rider:current',
+      'Asignada:todo',
+      'Recogida:todo',
+      'En camino:todo',
+      'Devuelta:todo',
+    ]);
+  });
+
+  it('con rider: «Buscando rider» desaparece y «Asignada» lleva su hora', () => {
+    const steps = buildReturnSteps(ASSIGNED_RETURN_TRIP);
+    expect(summary(steps)).toEqual([
+      'Asignada:current:hora',
+      'Recogida:todo',
+      'En camino:todo',
+      'Devuelta:todo',
+    ]);
+    expect(steps[0].at).toBe('2026-12-13T17:02:00.000Z');
+  });
+
+  it('devuelta: todos hechos, también el último', () => {
+    const at = '2026-12-13T18:00:00.000Z';
+    const trip = returnTrip({
+      status: 'delivered',
+      steps: (['assigned', 'picked_up', 'on_the_way', 'delivered'] as const).map((status) => ({
+        status,
+        at,
+      })),
+    });
+    expect(summary(buildReturnSteps(trip))).toEqual([
+      'Asignada:done:hora',
+      'Recogida:done:hora',
+      'En camino:done:hora',
+      'Devuelta:done:hora',
+    ]);
+  });
+
+  it('un paso alcanzado sin hora en la API sale sin hora', () => {
+    expect(buildReturnSteps(returnTrip({ status: 'assigned' }))[0].at).toBeNull();
+  });
+
+  it('formatFee: «5.00» → «5,00 €»', () => {
+    expect(formatFee('5.00')).toBe('5,00\u00a0€');
+    expect(formatFee('7')).toBe('7,00\u00a0€');
   });
 });

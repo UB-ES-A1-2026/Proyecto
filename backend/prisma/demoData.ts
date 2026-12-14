@@ -375,6 +375,23 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Tarea #770: para pedir un rider de vuelta (US-05.10, #733). Solo por rider.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    owner: 0,
+    category: 'Hogar y jardín',
+    title: 'Máquina de raclette para 6',
+    description:
+      'Raclette eléctrica con plancha de piedra y seis sartenes. Ideal para una cena con amigos.',
+    dailyPrice: 7,
+    deposit: 30,
+    neighborhood: 'Gràcia',
+    address: 'Carrer de Verdi, 12, 1º 2ª',
+    homeDelivery: false,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -434,6 +451,9 @@ export interface DemoReservation {
   // Solo en las finalizadas (US-09.05, #477): se devolvió ayer, no hay incidencia y la fianza sigue
   // retenida o cobrada, así que el propietario aún puede pulsar «Ha vuelto en buen estado».
   returned?: true;
+  // Tarea #770: solo en las que están en curso con rider (US-05.10). El rider de la demo hizo la ida
+  // el día de inicio (deliverDemoRiderRentals, después de crear los riders).
+  riderDelivered?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -651,6 +671,26 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: -1,
     days: 3,
     status: 'in_progress',
+  },
+  // Tarea #770: en curso con rider (US-05.10, #733): empezó ayer y el rider de la demo (dani en
+  // local) le llevó a bruno (jordi) la raclette de ana (laura). bruno pide un rider para devolverla
+  // (y US-10.05, #734, la devuelve con oscar). No se siembra la vuelta: saldría en «Disponibles» de
+  // todos los specs de riders. Solo la usan los e2e de esas dos historias. Repetir el seed borra la
+  // vuelta y la deja otra vez en curso. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    item: { owner: 0, title: 'Máquina de raclette para 6' },
+    renter: 1,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Carrer de Pallars, 120, 3º 1ª',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+    deliveryPhotos: true,
+    riderDelivered: true,
   },
 ];
 
