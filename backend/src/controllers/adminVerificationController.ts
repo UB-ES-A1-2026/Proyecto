@@ -17,6 +17,9 @@ export const getVerification: RequestHandler<{ id: string }> = async (
   request,
   response,
 ) => {
+  // El detalle lleva la URL firmada de un documento de identidad: que no se guarde en ninguna caché.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  response.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
   response.json(
     await adminVerificationService.getVerification(
       request.auth!.userId,

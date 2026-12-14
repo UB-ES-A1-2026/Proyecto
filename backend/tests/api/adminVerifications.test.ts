@@ -263,6 +263,19 @@ describe('GET /api/admin/verificaciones/:id', () => {
     });
   });
 
+  // Tarea #767: el documento es un DNI; ni el navegador ni un proxy deben guardar la URL firmada.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('el detalle no se guarda en caché (lleva una URL firmada de un DNI)', async () => {
+    const { adminToken } = await setup();
+    const { verification } = await createPending('irene');
+
+    const response = await call.detail(verification.id, adminToken);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['pragma']).toBe('no-cache');
+  });
+
   it('photo es null si no hay almacenamiento configurado', async () => {
     const { adminToken } = await setup();
     const { verification } = await createPending('irene');
