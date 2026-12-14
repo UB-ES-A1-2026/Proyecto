@@ -318,6 +318,31 @@ describe('solicitar un alquiler (US-04.01, #121)', () => {
     expect(alert).toHaveTextContent('La fecha de inicio no puede ser anterior a hoy.');
     expect(within(alert).getByRole('link', { name: 'Elegir otras fechas' })).toBeInTheDocument();
   });
+
+  // Bug #742: Stripe no cobra menos de 0,50 €; antes salía «La pasarela de pago no responde».
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('si el total no llega al mínimo de Stripe lo dice con el enlace para elegir otras fechas', async () => {
+    mockFetch(() =>
+      Response.json(
+        {
+          error: 'El importe mínimo que se puede pagar es de 0,50 €: elige más días.',
+          field: 'endDate',
+        },
+        { status: 400 },
+      ),
+    );
+    const user = userEvent.setup();
+    const { onRequested } = renderRentalRequest();
+
+    await confirmRequest(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'El importe mínimo que se puede pagar es de 0,50 €: elige más días.',
+    );
+    expect(within(alert).getByRole('link', { name: 'Elegir otras fechas' })).toBeInTheDocument();
+    expect(onRequested).not.toHaveBeenCalled();
+  });
   it('si falla el envío se queda en el resumen para reintentar', async () => {
     mockFetch(() => Response.json({ error: 'Ha ocurrido un error inesperado.' }, { status: 500 }));
     const user = userEvent.setup();

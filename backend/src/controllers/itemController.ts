@@ -6,6 +6,7 @@ import { DELIVERY_SLOTS } from '../services/deliverySlots.js';
 import { parseAddress, parseRiderSlots } from '../services/itemDelivery.js';
 import { invalidFieldMessage } from '../services/itemService.js';
 import { isKnownNeighborhood } from '../services/neighborhoods.js';
+import { isChargeable, isValidDeposit } from '../services/paymentLimits.js';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +43,12 @@ function readAmount(
         ? value.trim()
         : '';
   if (!AMOUNT_PATTERN.test(text)) invalid(field, label);
-  if (!allowZero && Number(text) === 0) invalid(field, label);
+  // Bug #742: lo que Stripe puede cobrar o retener: el precio, de 0,50 € a 999.999,99 €, y la
+  // fianza, 0 o igual. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  const amount = Number(text);
+  if (!(allowZero ? isValidDeposit(amount) : isChargeable(amount))) {
+    invalid(field, label);
+  }
   return text;
 }
 

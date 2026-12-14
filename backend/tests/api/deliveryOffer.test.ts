@@ -225,7 +225,13 @@ describe('aviso de «sin rider» al leer', () => {
     await get('/notificaciones', ownerToken);
     await get('/usuarios/me/reservas', ownerToken);
 
-    expect(await notificationsOf(owner.id)).toEqual([]);
+    // Bug #736: la que empezó ayer sin rider se cancela sola (aviso «solicitud cancelada»), pero
+    // nunca da el de «sin rider». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    expect(
+      (await notificationsOf(owner.id)).filter(
+        ({ type }) => type !== 'request_cancelled',
+      ),
+    ).toEqual([]);
   });
 
   it('solo avisa al propietario: ni al arrendatario ni a un tercero', async () => {
