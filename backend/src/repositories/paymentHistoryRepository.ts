@@ -39,3 +39,48 @@ export function findPaymentsOfRenter(renterId: string) {
 export type RenterPayment = Awaited<
   ReturnType<typeof findPaymentsOfRenter>
 >[number];
+
+// Tarea #761: el pago de un recibo (US-07.03, #594). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Va por pago.id, nunca por «el pago de la reserva» (US-04.10 creará pagos extra de la misma
+// reserva). Lleva lo mismo que «Mis pagos» y además el estado, el arrendatario y los nombres de
+// usuario del arrendatario y del propietario. Solo lee: nunca las referencias de Stripe.
+export function findPaymentForReceipt(paymentId: string) {
+  return prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: {
+      id: true,
+      status: true,
+      rentalAmount: true,
+      deliveryAmount: true,
+      depositAmount: true,
+      depositStatus: true,
+      createdAt: true,
+      reservation: {
+        select: {
+          id: true,
+          renterId: true,
+          startDate: true,
+          endDate: true,
+          status: true,
+          deliveryMode: true,
+          renter: { select: { username: true } },
+          item: {
+            select: {
+              id: true,
+              title: true,
+              owner: { select: { username: true } },
+            },
+          },
+          delivery: { select: { offeredAt: true, fee: true } },
+          cancellation: {
+            select: { penaltyAmount: true, refundAmount: true },
+          },
+        },
+      },
+    },
+  });
+}
+
+export type ReceiptPayment = NonNullable<
+  Awaited<ReturnType<typeof findPaymentForReceipt>>
+>;
