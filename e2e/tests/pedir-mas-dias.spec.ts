@@ -176,8 +176,14 @@ test.describe('US-04.06 Pedir más días de un alquiler en curso', () => {
     expect(rental.canRequestExtension).toBe(true);
     expect(rental.extension).toBeNull();
     expect(rental.item.dailyPrice).toBe('10.00');
-    const paid = await paidRental(request);
-    expect(paid.canRequestExtension).toBe(false);
+    // Solo se puede ampliar lo que está en curso (bruno tiene otros alquileres en curso en el seed)
+    const sent = (await reservations(request, await apiToken(request, BRUNO))).sent;
+    expect(sent.some((candidate) => candidate.status === 'paid')).toBe(true);
+    for (const candidate of sent) {
+      expect(candidate.canRequestExtension, `${candidate.item.title} (${candidate.status})`).toBe(
+        candidate.status === 'in_progress',
+      );
+    }
 
     const brunoContext = await browser.newContext();
     const brunoPage = await brunoContext.newPage();
@@ -187,9 +193,18 @@ test.describe('US-04.06 Pedir más días de un alquiler en curso', () => {
     await expect(
       current.getByRole('button', { name: `Pedir más días de ${PATINETE}` }),
     ).toBeVisible();
-    const notPaid = await openCard(brunoPage, paid.item.title);
-    await expect(notPaid.locator('.reservation-card-status')).not.toHaveText('En curso');
-    await expect(notPaid.getByRole('button', { name: /Pedir más días/ })).toHaveCount(0);
+    // Un alquiler pagado, abierto, no lleva el botón
+    const paidCard = brunoPage
+      .getByRole('region', { name: 'Enviadas' })
+      .locator('.reservation-card')
+      .filter({ has: brunoPage.locator('.reservation-card-status', { hasText: 'Pagada' }) })
+      .first();
+    await paidCard.locator('.reservation-card-toggle').click();
+    await expect(paidCard.locator('.reservation-card-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(paidCard.getByRole('button', { name: /Pedir más días/ })).toHaveCount(0);
     await brunoContext.close();
 
     // La propietaria ve el mismo alquiler en «Recibidas» y no puede pedirlo.
