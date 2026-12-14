@@ -106,7 +106,8 @@ export function LockerPanel({
 
   const { reservationId, item, renter, owner } = tracking;
   const expired = view === 'assigned' && isLockerExpired(locker, now);
-  // Vuelta (US-05.08): la otra persona es el propietario, no hacen falta fotos y recogerlo finaliza.
+  // Vuelta (US-05.08): la otra persona es el propietario y no hacen falta fotos. Desde el bug #738 el
+  // alquiler acaba al dejarlo; recogerlo solo deja la taquilla libre. Generado con asistencia de IA – revisado por Alex, 14/12/2026
   const returning = isReturnLeg(tracking);
   const other = returning ? owner.username : renter.username;
 
@@ -134,7 +135,7 @@ export function LockerPanel({
         onUpdated(
           await collectFromLocker(token, reservationId),
           returning
-            ? `Listo. El alquiler ha finalizado y la taquilla ${number} ya está libre.`
+            ? `Listo. La taquilla ${number} ya está libre.`
             : `Listo. La taquilla ${number} ya está libre.`,
         );
       }
@@ -231,7 +232,7 @@ export function LockerPanel({
               question={`¿Has recogido el objeto de la taquilla ${locker.number}? No se puede deshacer`}
               text={
                 returning
-                  ? `El alquiler de «${item.title}» pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.`
+                  ? `El alquiler de «${item.title}» ya está finalizado desde que ${renter.username} lo dejó, y las 48 h para revisar cómo ha vuelto cuentan desde entonces. La taquilla quedará libre.`
                   : 'La taquilla quedará libre para otra persona.'
               }
               confirm="Sí, ya lo he recogido"
@@ -293,7 +294,7 @@ export function LockerPanel({
               question={`¿Has dejado el objeto en la taquilla ${locker.number}? No se puede deshacer`}
               text={
                 returning
-                  ? `${other} recibirá un aviso para recogerlo en ${locker.pickupPoint.name}. El alquiler seguirá «En curso» hasta que lo recoja.`
+                  ? `${other} recibirá un aviso para recogerlo en ${locker.pickupPoint.name}. Al dejarlo, el alquiler pasa a «Finalizada».`
                   : `${other} recibirá un aviso para recoger «${item.title}» en ${locker.pickupPoint.name}.`
               }
               confirm="Sí, ya lo he dejado"
