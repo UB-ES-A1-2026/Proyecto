@@ -39,9 +39,29 @@ export const DEPOSIT_STATUS_LABELS: Record<DepositStatus, string> = {
   returned: 'Devuelta',
 };
 
+// Tarea #779: ampliación de un alquiler en curso (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+// «pending»: el importe está bloqueado; «accepted»: cobrado y la fecha de fin ya es la nueva;
+// «rejected» y «expired»: liberado (US-04.10, #590).
+export type ExtensionStatus = 'pending' | 'accepted' | 'rejected' | 'expired';
+
+// La última ampliación pedida de la reserva. Las fechas, «AAAA-MM-DD»; el importe, texto con 2
+// decimales; expiresAt (ISO), hasta cuándo puede responder el propietario, solo si está pendiente.
+export type RentalExtension = {
+  id: string;
+  previousEndDate: string;
+  newEndDate: string;
+  extraDays: number;
+  amount: string;
+  status: ExtensionStatus;
+  expiresAt: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+};
+
 export type Reservation = {
   id: string;
-  item: { id: string; title: string };
+  // dailyPrice (texto con 2 decimales): para «{N} días más × {precio}» (US-04.06).
+  item: { id: string; title: string; dailyPrice?: string };
   startDate: string;
   endDate: string;
   totalPrice: string;
@@ -94,6 +114,10 @@ export type Reservation = {
   // Solo en «Recibidas» (US-05.03, #646): cancelada con el objeto aún en el armario, hasta que el
   // propietario lo saca. Enseña «Ver entrega» para llegar a «Recoger del armario».
   lockerToCollect?: boolean;
+  // US-04.06 (#65): la última ampliación, en cualquier estado, o null si nunca se ha pedido (en las
+  // dos listas); y si quien mira puede pulsar «Pedir más días» (siempre false en «Recibidas»).
+  extension?: RentalExtension | null;
+  canRequestExtension?: boolean;
 };
 
 export type CancellationReason = 'item_withdrawn' | 'delivery_not_chosen';
