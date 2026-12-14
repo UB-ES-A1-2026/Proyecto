@@ -3,6 +3,7 @@
 // por Max, 13/12/2026
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { UserAvatar } from '../components/UserAvatar';
 import { useAuth } from '../context/useAuth';
@@ -48,6 +49,8 @@ function ConversationsSkeleton() {
 // hook y mismo corte de 1360 px). En el móvil y en pantallas estrechas, la lista y, al abrir una, la
 // conversación a pantalla completa, como hasta ahora.
 export function ConversationsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mensajes');
   const { id } = useParams();
   const wide = useWideLayout();
   if (id !== undefined && !wide) return <ConversationView key={id} id={id} />;
