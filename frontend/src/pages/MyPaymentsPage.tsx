@@ -1,13 +1,19 @@
 // «Mis pagos» (US-07.02, #657): wireframe docs/wireframes/US-07.02-mis-pagos y contrato de #73.
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Tarea #762 (US-07.03, #594): botón «Descargar recibo» en cada pago. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import { getMyPayments, type PaymentRecord } from '../services/paymentHistoryService';
+import {
+  downloadPaymentReceipt,
+  getMyPayments,
+  type PaymentRecord,
+} from '../services/paymentHistoryService';
 import { DEPOSIT_STATUS_LABELS } from '../services/reservationService';
+import { downloadBlob } from '../utils/downloadFile';
 import { formatDateRange } from '../utils/deliveryTracking';
 import { formatPrice } from '../utils/rental';
 import { statusLabels, statusStyles, UNKNOWN_STATUS_STYLE } from '../utils/reservationStatus';
@@ -16,6 +22,7 @@ import '../styles/payments.css';
 // Textos de la historia y del wireframe.
 const EMPTY_MESSAGE = 'Todavía no has hecho ningún pago.';
 const LOAD_ERROR = 'No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde.';
+const RECEIPT_ERROR = 'No se ha podido generar el recibo. Inténtalo de nuevo.';
 
 // Día del pago en España, «YYYY-MM-DD», para escribirlo igual que las fechas del alquiler.
 const spainDayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' });
@@ -49,11 +56,48 @@ function PaymentsSkeleton() {
   );
 }
 
-function PaymentCard({ payment }: { payment: PaymentRecord }) {
+// Referencia del recibo: 8 primeros caracteres del id del pago, en mayúsculas (como el backend).
+function receiptFilename(paymentId: string): string {
+  return `recibo-rentit-${paymentId.slice(0, 8).toUpperCase()}.pdf`;
+}
+
+function PaymentCard({
+  payment,
+  token,
+  onSessionExpired,
+}: {
+  payment: PaymentRecord;
+  token: string | undefined;
+  onSessionExpired: () => void;
+}) {
   const status = statusLabels[payment.reservationStatus] ?? String(payment.reservationStatus);
   const style = statusStyles[payment.reservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const { deposit, cancellation } = payment;
   const paidDay = spainDayFormatter.format(new Date(payment.paidAt));
+  const [downloading, setDownloading] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
+  // Los pagos extra de una ampliación (futuro US-04.10, `kind: 'extension'`) no llevan botón;
+  // el campo aún no existe en la API, así que sin él se muestra siempre.
+  const hasReceipt = (payment as { kind?: string }).kind !== 'extension';
+
+  async function downloadReceipt() {
+    if (!token || downloading) return;
+    setReceiptError(false);
+    setDownloading(true);
+    try {
+      const pdf = await downloadPaymentReceipt(token, payment.id);
+      downloadBlob(pdf, receiptFilename(payment.id));
+    } catch (requestError: unknown) {
+      // Sesión caducada: se cierra y PrivateRoute lleva a «Iniciar sesión».
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setReceiptError(true);
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <li className="payment-card card card-hover">
@@ -116,6 +160,26 @@ function PaymentCard({ payment }: { payment: PaymentRecord }) {
             <dd>{money(cancellation.refundAmount)}</dd>
           </div>
         </dl>
+      )}
+      {hasReceipt && (
+        <div className="payment-receipt">
+          {/* Va por encima del enlace que cubre la tarjeta (z-index en payments.css). */}
+          <button
+            type="button"
+            className="button-secondary payment-receipt-button"
+            onClick={() => void downloadReceipt()}
+            disabled={downloading}
+            aria-busy={downloading}
+          >
+            <Icon name="download" size="1.25rem" />
+            {downloading ? 'Descargando…' : 'Descargar recibo'}
+          </button>
+          {receiptError && (
+            <p role="alert" className="payment-receipt-error">
+              {RECEIPT_ERROR}
+            </p>
+          )}
+        </div>
       )}
     </li>
   );
@@ -195,7 +259,12 @@ export function MyPaymentsPage() {
         ) : (
           <ul className="payment-list stagger">
             {state.payments.map((payment) => (
-              <PaymentCard key={payment.id} payment={payment} />
+              <PaymentCard
+                key={payment.id}
+                payment={payment}
+                token={token}
+                onSessionExpired={clearSession}
+              />
             ))}
           </ul>
         ))}

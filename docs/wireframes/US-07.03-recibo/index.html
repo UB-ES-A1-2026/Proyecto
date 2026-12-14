@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-07.03 Descargar el recibo de un pago · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* El PDF del recibo: una hoja A4 (595 × 842 pt) a escala, con el texto en el orden del contrato (#594). */
+      .wf-hoja { width: 446px; min-height: 631px; padding: 34px 40px; border: 1.5px solid var(--gris-claro); background: var(--pantalla); box-shadow: 4px 4px 0 var(--gris-claro); font-family: Helvetica, Arial, sans-serif; font-size: 11.5px; line-height: 1.5; }
+      .wf-hoja p { margin: 0; }
+      .wf-hoja hr { margin: 10px 0; border: 0; border-top: 1px solid var(--tinta); }
+      .wf-pdf-marca { font-size: 22px; font-weight: bold; }
+      .wf-pdf-titulo { margin-bottom: 4px !important; font-size: 14px; font-weight: bold; }
+      .wf-pdf-tabla { display: grid; grid-template-columns: 200px 90px; margin: 2px 0 6px; }
+      .wf-importe { text-align: right; }
+      .wf-pdf-pie { color: var(--gris); font-size: 10px; }
+      .wf-descarga { display: inline-block; margin: 0 0 10px; padding: 6px 10px; border: 1.5px dashed var(--gris); border-radius: var(--radio); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-07.03 Descargar el recibo de un pago</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>descargar el recibo de un pago en PDF</strong>, para <strong>guardarlo o enseñarlo</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #594 · Tarea #762 (S3-T111) · Dónde ocurre: en «Mis pagos» (<code>/mis-pagos</code>, US-07.02,
+        <a href="../US-07.02-mis-pagos/">wireframe</a>), con un botón «Descargar recibo» en cada pago · Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Sin página nueva: el PDF lo genera el servidor (<code>GET /api/pagos/:id/recibo</code>) y el navegador lo guarda. Las pantallas
+        4 y 5 dibujan el PDF descargado. Tarea #762: wireframe de la historia. Generado con asistencia de IA – revisado por Max, 14/12/2026
+      </p>
+    </header>
+
+<section class="wf-pantalla" data-captura="1-entrada">
+  <h2><span class="wf-paso">1</span>Punto de entrada: «Mis pagos» con «Descargar recibo» en cada pago <code>/mis-pagos</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+</nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo.</p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong><br />20–22 dic. 2026 · Pagado el 10 dic. 2026</p><span class="wf-chip">Pagada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />24,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />4,50 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>28,50 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<span class="wf-boton wf-secundario">⇩ Descargar recibo</span><span class="wf-marca">1</span>
+</div>
+<p class="wf-texto"></p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Tienda de campaña para 4 personas</u></strong><br />18–20 dic. 2026 · Pagado el 5 dic. 2026</p><span class="wf-chip">Cancelada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />16,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>16,00 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 30,00 € · <strong>Liberada</strong></p>
+<p class="wf-texto">Penalización: 5,60 € · Reembolso: 10,40 €</p>
+<span class="wf-boton wf-secundario">⇩ Descargar recibo</span><span class="wf-marca">2</span>
+</div>
+</div>
+</div>
+<div class="wf-movil">
+<nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<div class="wf-tarjeta">
+<p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong></p>
+<span class="wf-chip">Pagada</span>
+<p class="wf-ayuda">20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
+<p class="wf-texto">Alquiler: 24,00 €<br />Entrega: 4,50 €<br /><strong>Total: 28,50 €</strong></p>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<span class="wf-boton wf-secundario wf-ancho">⇩ Descargar recibo</span>
+</div>
+</div>
+<div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio 1: cada pago lleva un botón secundario con icono de descarga, «Descargar recibo», debajo de la fianza (y de la penalización, si la hay). Se llega desde Cabecera → «Mi perfil» → «Mis pagos». En el móvil, el botón ocupa el ancho de la tarjeta.</li>
+<li>La tarjeta entera abre la solicitud (enlace estirado del título); el botón queda por encima (<code>position: relative; z-index: 1</code>), así que pulsarlo descarga el recibo y <strong>no</strong> abre «Mis solicitudes».</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Clic en «Descargar recibo» del taladro</p>
+
+
+<section class="wf-pantalla" data-captura="2-descargando">
+  <h2><span class="wf-paso">2</span>Generando el recibo: «Descargando…» <code>/mis-pagos</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+</nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo.</p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong><br />20–22 dic. 2026 · Pagado el 10 dic. 2026</p><span class="wf-chip">Pagada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />24,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />4,50 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>28,50 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<span class="wf-boton wf-secundario wf-desactivado">⇩ Descargando…</span><span class="wf-marca">1</span>
+</div>
+<p class="wf-texto"></p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Tienda de campaña para 4 personas</u></strong><br />18–20 dic. 2026 · Pagado el 5 dic. 2026</p><span class="wf-chip">Cancelada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />16,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>16,00 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 30,00 € · <strong>Liberada</strong></p>
+<p class="wf-texto">Penalización: 5,60 € · Reembolso: 10,40 €</p>
+<span class="wf-boton wf-secundario">⇩ Descargar recibo</span><span class="wf-marca">2</span>
+</div>
+</div>
+</div>
+<div class="wf-movil">
+<nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<div class="wf-tarjeta">
+<p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong></p>
+<span class="wf-chip">Pagada</span>
+<p class="wf-ayuda">20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
+<p class="wf-texto">Alquiler: 24,00 €<br />Entrega: 4,50 €<br /><strong>Total: 28,50 €</strong></p>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<span class="wf-boton wf-secundario wf-ancho wf-desactivado">⇩ Descargando…</span>
+</div>
+</div>
+<div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio añadido: solo en esa tarjeta, el botón pasa a «Descargando…», desactivado (<code>aria-busy</code>), mientras se pide el PDF como <code>Blob</code> (<code>downloadPaymentReceipt</code>). Al llegar, se guarda como <code>recibo-rentit-1B2C3D4E.pdf</code> (8 primeros caracteres del id del pago en mayúsculas) y el botón vuelve a «Descargar recibo». La página no cambia.</li>
+<li>Las demás tarjetas no cambian y se pueden seguir usando.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Si falla la generación (error de la API o sin conexión)</p>
+
+
+<section class="wf-pantalla" data-captura="3-error">
+  <h2><span class="wf-paso">3</span>Error: no se ha podido generar el recibo <code>/mis-pagos</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+</nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo.</p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong><br />20–22 dic. 2026 · Pagado el 10 dic. 2026</p><span class="wf-chip">Pagada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />24,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />4,50 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>28,50 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<p class="wf-error">No se ha podido generar el recibo. Inténtalo de nuevo. <span class=wf-marca>1</span></p>
+<span class="wf-boton wf-secundario">⇩ Descargar recibo</span><span class="wf-marca">2</span>
+</div>
+<p class="wf-texto"></p>
+<div class="wf-tarjeta">
+<div class="wf-fila"><p class="wf-texto"><strong><u>Tienda de campaña para 4 personas</u></strong><br />18–20 dic. 2026 · Pagado el 5 dic. 2026</p><span class="wf-chip">Cancelada</span></div>
+<div class="wf-columnas wf-tres">
+<p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />16,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+<p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>16,00 €</strong></p>
+</div>
+<p class="wf-texto">Fianza: 30,00 € · <strong>Liberada</strong></p>
+<p class="wf-texto">Penalización: 5,60 € · Reembolso: 10,40 €</p>
+<span class="wf-boton wf-secundario">⇩ Descargar recibo</span>
+</div>
+</div>
+</div>
+<div class="wf-movil">
+<nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+<div class="wf-contenido">
+<p class="wf-ayuda">← Mi perfil</p>
+<h3 class="wf-h1">Mis pagos</h3>
+<div class="wf-tarjeta">
+<p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong></p>
+<span class="wf-chip">Pagada</span>
+<p class="wf-ayuda">20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
+<p class="wf-texto">Alquiler: 24,00 €<br />Entrega: 4,50 €<br /><strong>Total: 28,50 €</strong></p>
+<p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+<p class="wf-error">No se ha podido generar el recibo. Inténtalo de nuevo.</p>
+<span class="wf-boton wf-secundario wf-ancho">⇩ Descargar recibo</span>
+</div>
+</div>
+<div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Texto de la historia, solo en esa tarjeta (<code>role="alert"</code>), para cualquier fallo salvo 401: error de la API (403, 404, 500…) o sin conexión. No se descarga nada. Con 401 se cierra la sesión, como al cargar la lista.</li>
+<li>El botón vuelve a estar activo para reintentar; al pulsarlo otra vez, el mensaje se quita.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Destino: el PDF que se descarga (pago sin cancelar, con fianza)</p>
+
+
+<section class="wf-pantalla" data-captura="4-recibo">
+  <h2><span class="wf-paso">4</span>Destino: recibo de un pago pagado con fianza <code>recibo-rentit-1B2C3D4E.pdf</code></h2>
+  <div class="wf-dispositivos">
+<div><div class="wf-descarga">⇩ recibo-rentit-1B2C3D4E.pdf <span class="wf-marca">1</span></div>
+<div class="wf-hoja">
+<p class="wf-pdf-marca">Rentit</p>
+<p class="wf-pdf-titulo">Recibo de pago <span class="wf-marca">2</span></p>
+<p>Referencia: 1B2C3D4E</p>
+<p>Fecha del pago: 10/12/2026</p>
+<hr />
+<p>Arrendatario: bruno</p>
+<p>Propietario: ana <span class="wf-marca">3</span></p>
+<p>Objeto: Taladro percutor Bosch</p>
+<p>Fechas del alquiler: del 20/12/2026 al 22/12/2026</p>
+<hr />
+<p><b>Desglose</b> <span class="wf-marca">4</span></p>
+<div class="wf-pdf-tabla"><span>Alquiler</span><span class="wf-importe">24,00 €</span><span>Entrega</span><span class="wf-importe">4,50 €</span><span><b>Total</b></span><span class="wf-importe"><b>28,50 €</b></span></div>
+<p>Fianza: 50,00 € · Retenida <span class="wf-marca">5</span></p>
+<hr />
+<p class="wf-pdf-pie">Recibo generado por Rentit el 14/12/2026. Sin IVA ni datos fiscales: es un recibo de la demo. <span class="wf-marca">6</span></p>
+</div></div>
+  </div>
+  <ol class="wf-notas">
+<li>El archivo se llama <code>recibo-rentit-{referencia}.pdf</code>; la referencia son los 8 primeros caracteres del id del pago en mayúsculas, nunca las referencias de Stripe. El navegador lo guarda en descargas; «Mis pagos» sigue igual.</li>
+<li>Una hoja A4 con «Rentit», «Recibo de pago», la referencia y la fecha del pago (<code>dd/mm/aaaa</code>, hora de España).</li>
+<li>Arrendatario y propietario son los nombres de usuario (no hay nombre real). Debajo, el objeto y las fechas del alquiler.</li>
+<li>Desglose con los mismos importes que «Mis pagos» (<code>Intl.NumberFormat</code> en euros): «Alquiler», «Entrega» y «Total» en negrita.</li>
+<li>La fianza con su estado (Pendiente, Retenida, Liberada, Ejecutada o Devuelta), o «Sin fianza». Si se le devolvió la tarifa del rider (US-05.05): «Te devolvimos 4,50 € de la entrega por rider.».</li>
+<li>Pie fijo. Sin IVA, datos fiscales, correos ni datos de la tarjeta. Solo lo puede descargar el arrendatario de ese pago: al resto, 403 «Solo el arrendatario de este pago puede descargar su recibo.».</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Recibo de la tienda de campaña, cancelada después de pagar</p>
+
+
+<section class="wf-pantalla" data-captura="5-recibo-cancelado">
+  <h2><span class="wf-paso">5</span>Recibo de una reserva cancelada: penalización y reembolso <code>recibo-rentit-7E4A90C2.pdf</code></h2>
+  <div class="wf-dispositivos">
+<div><div class="wf-descarga">⇩ recibo-rentit-7E4A90C2.pdf</div>
+<div class="wf-hoja">
+<p class="wf-pdf-marca">Rentit</p>
+<p class="wf-pdf-titulo">Recibo de pago</p>
+<p>Referencia: 7E4A90C2</p>
+<p>Fecha del pago: 05/12/2026</p>
+<hr />
+<p>Arrendatario: bruno</p>
+<p>Propietario: ana</p>
+<p>Objeto: Tienda de campaña para 4 personas</p>
+<p>Fechas del alquiler: del 18/12/2026 al 20/12/2026</p>
+<hr />
+<p><b>Desglose</b></p>
+<div class="wf-pdf-tabla"><span>Alquiler</span><span class="wf-importe">16,00 €</span><span>Entrega</span><span class="wf-importe">0,00 €</span><span><b>Total</b></span><span class="wf-importe"><b>16,00 €</b></span></div>
+<p>Fianza: 30,00 € · Liberada</p>
+<p><b>Reserva cancelada</b> <span class="wf-marca">1</span></p>
+<div class="wf-pdf-tabla"><span>Penalización</span><span class="wf-importe">5,60 €</span><span>Reembolso</span><span class="wf-importe">10,40 €</span></div>
+<hr />
+<p class="wf-pdf-pie">Recibo generado por Rentit el 14/12/2026. Sin IVA ni datos fiscales: es un recibo de la demo.</p>
+</div></div>
+  </div>
+  <ol class="wf-notas">
+<li>Solo si se canceló después de pagar: «Reserva cancelada» y, debajo, «Penalización» (lo que se quedó la otra parte) y «Reembolso» (lo que se le devolvió), con los mismos importes que la tarjeta de «Mis pagos». Si se canceló sola por no elegir otra entrega, penalización 0,00 € y reembolso del total. En un pago sin cancelar no sale este bloque (pantalla 4).</li>
+  </ol>
+</section>
+
+  </body>
+</html>
