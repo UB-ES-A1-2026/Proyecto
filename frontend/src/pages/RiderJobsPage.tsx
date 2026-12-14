@@ -487,17 +487,20 @@ function JobsMasterDetail<T extends AvailableJob>({
                     className={`job-card job-row${isSelected ? ' is-selected' : ''}`}
                   >
                     <div className="job-main">
-                      <h3 className="job-title">
-                        {/* Toda la fila elige el trabajo: el botón se estira sobre la tarjeta. */}
-                        <button
-                          type="button"
-                          className="job-select"
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedId(jobKey(job))}
-                        >
-                          {job.item.title}
-                        </button>
-                      </h3>
+                      <div className="job-header">
+                        <LegBadge leg={job.leg} />
+                        <h3 className="job-title">
+                          {/* Toda la fila elige el trabajo: el botón se estira sobre la tarjeta. */}
+                          <button
+                            type="button"
+                            className="job-select"
+                            aria-pressed={isSelected}
+                            onClick={() => setSelectedId(jobKey(job))}
+                          >
+                            {job.item.title}
+                          </button>
+                        </h3>
+                      </div>
                       <span className="job-slot">
                         <Icon name="schedule" />
                         {formatSlot(job.slot)}
