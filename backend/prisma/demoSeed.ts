@@ -1,6 +1,7 @@
 // Funciones comunes de los seeds (#97): crear usuarios y objetos sin duplicarlos si se ejecutan
 // varias veces. Las usan seed.ts (desarrollo) y seed-demo.ts (demo en producción).
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 31/10/2026
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import {
   UserRole,
@@ -17,6 +18,7 @@ import type { NewNotification } from '../src/services/notificationService.js';
 import {
   deliveryChanged,
   deliveryOffered,
+  extensionRequested,
   requestAccepted,
   requestCancelled,
   requestReceived,
@@ -26,6 +28,7 @@ import {
 import {
   DEMO_DEMAND_ITEM,
   DEMO_DEMAND_REQUESTS,
+  DEMO_EXTENSIONS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
   DEMO_NEIGHBOUR_RESERVATIONS,
@@ -585,6 +588,92 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Crea las ampliaciones pendientes de DEMO_EXTENSIONS (US-04.10, #590) en los alquileres en curso de
+// DEMO_RESERVATIONS, con el importe que calcula la API y un bloqueo simulado (la pasarela simulada lo
+// cobra o lo suelta sin hacer nada). Va después de upsertDemoReservations y de
+// upsertDemoNotifications (que borra los avisos de esas reservas): repetir el seed borra las
+// ampliaciones respondidas al probar (upsertDemoReservation) y las vuelve a dejar pendientes, con la
+// fecha de fin original. Devuelve cuántas ha creado.
+export async function upsertDemoExtensions(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  for (const demo of DEMO_EXTENSIONS) {
+    const ownerId = userIds[demo.item.owner];
+    const renterId = userIds[demo.renter];
+    const reservation = await prisma.reservation.findFirst({
+      where: {
+        renterId,
+        status: 'in_progress',
+        item: { ownerId, title: demo.item.title },
+      },
+      select: {
+        id: true,
+        endDate: true,
+        renter: { select: { id: true, username: true } },
+        item: {
+          select: {
+            title: true,
+            dailyPrice: true,
+            owner: { select: { id: true, username: true } },
+          },
+        },
+      },
+    });
+    if (!reservation) {
+      throw new Error(
+        `No existe el alquiler en curso de «${demo.item.title}»: crea antes las solicitudes (upsertDemoReservations)`,
+      );
+    }
+
+    const newEndDate = daysFrom(now, demo.newEndInDays);
+    const extraDays = Math.round(
+      (newEndDate.getTime() - reservation.endDate.getTime()) / DAY_MS,
+    );
+    const createdAt = new Date(now.getTime() - demo.hoursAgo * 60 * 60 * 1000);
+    await prisma.rentalExtension.deleteMany({
+      where: { reservationId: reservation.id },
+    });
+    await prisma.rentalExtension.create({
+      data: {
+        reservationId: reservation.id,
+        previousEndDate: reservation.endDate,
+        newEndDate,
+        amount: reservation.item.dailyPrice.times(extraDays),
+        paymentReference: `simulado_ampliacion_${randomUUID()}`,
+        createdAt,
+        expiresAt: new Date(createdAt.getTime() + 48 * 60 * 60 * 1000),
+      },
+    });
+    await prisma.notification.deleteMany({
+      where: {
+        reservationId: reservation.id,
+        type: {
+          in: [
+            'extension_requested',
+            'extension_accepted',
+            'extension_rejected',
+          ],
+        },
+      },
+    });
+    if (demo.notice) {
+      await prisma.notification.createMany({
+        data: extensionRequested(reservation, newEndDate).map((notice) => ({
+          ...notice,
+          reservationId: notice.reservationId ?? null,
+          read: false,
+          createdAt,
+        })),
+      });
+    }
+  }
+
+  return DEMO_EXTENSIONS.length;
 }
 
 // Tarea #778: reservas de vecinos. Generado con asistencia de IA – revisado por Alex, 14/12/2026
