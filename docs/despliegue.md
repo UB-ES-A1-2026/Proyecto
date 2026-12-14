@@ -276,6 +276,33 @@ La contraseña de todas es el secreto `DEMO_PASSWORD`, y también la de los veci
 
 Los objetos de la demo todavía no tienen fotos: llegarán con la subida de fotos (#106).
 
+## Armario: la IP del cliente (US-05.07)
+
+<!-- Tarea #772: comprobación post-despliegue de req.ip. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+El límite de intentos de la pantalla del armario (`POST /api/armarios/:pickupPointId/abrir`, tabla `intento_armario`) va **por IP y armario**: tras 5 códigos equivocados en 10 minutos, esa IP recibe 429 en ese armario. La IP es `req.ip`, que con `app.set('trust proxy', 1)` (`backend/src/app.ts`) es la última de `X-Forwarded-For`: la que añade el proxy de Render. Eso solo es cierto si entre el cliente y Express hay **un solo** proxy. Si Render pusiera otro salto delante, `req.ip` sería la de ese proxy, igual para todo el mundo, y los 5 fallos de una persona dejarían el armario bloqueado para todas.
+
+**Después de desplegar en preproducción y en producción una versión con US-05.07** (y si Render cambia algo de su red), comprueba:
+
+1. Tu IP pública: `curl -s https://api64.ipify.org` (puede salir IPv6; con `https://api.ipify.org`, la IPv4).
+2. Un intento fallido en un armario que no se use en ese momento (cuenta como 1 fallo de tu IP y se borra a los 10 minutos):
+   ```bash
+   curl -s -X POST <API_URL>/armarios/a1c0a1e0-5b01-4d6a-9e10-0000000000a5/abrir \
+     -H 'Content-Type: application/json' -d '{"code":"AAAAAAAA"}'
+   ```
+   → `{"error":"Este código no es válido.","field":"code"}` (el id es el de «Biblioteca Ignasi Iglésias - Can Fabra»).
+3. Lo mismo con una IP falsa en la cabecera: añade `-H 'X-Forwarded-For: 203.0.113.7'`.
+4. En el *SQL Editor* de Supabase de ese entorno:
+   ```sql
+   SELECT ip, creado_en FROM intento_armario ORDER BY creado_en DESC LIMIT 5;
+   ```
+   Las dos filas nuevas tienen que llevar **tu IP del paso 1**, y ninguna `203.0.113.7`.
+
+| Resultado | Qué significa | Qué hacer |
+|---|---|---|
+| Tu IP en las dos filas | Correcto: un solo proxy y la cabecera del cliente no cuenta | Nada |
+| Una IP privada (`10.…`, `172.16-31.…`, `192.168.…`) o de Render, y desde otra red (los datos del móvil) sale la misma | Hay más de un salto: todos los clientes comparten IP y el límite por IP y armario se compartiría | Cambiar `trust proxy` al número de saltos en `backend/src/app.ts` (zona sensible: PR con aprobación). Nunca `true`: el cliente podría falsear su IP con la cabecera |
+| `203.0.113.7` en la fila del paso 3 | Se confía en la cabecera del cliente: cualquiera se salta el límite cambiando de IP falsa | Lo mismo: revisar `trust proxy` |
+
 ## Problemas conocidos
 
 | Síntoma | Causa | Qué hacer |

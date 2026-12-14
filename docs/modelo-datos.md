@@ -1057,7 +1057,19 @@ La migración `anade_codigo_a_uso_taquilla` añade `codigo_hash` y `codigo_caduc
 | 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, con `node:crypto` | Sin 0, O, 1 ni I, que se confunden al escribirlo. Se enseña como `XXXX-XXXX`; al abrir da igual mayúsculas, guion o espacios. |
 | Se genera al pulsar «Mostrar el código», vale 30 min y el nuevo sustituye al anterior | En la BD solo queda el hash: el código en claro sale solo en esa respuesta, nunca en logs, avisos ni correos. |
 | Abrir es una transacción con `UPDATE … WHERE retirada_en IS NULL` | Si llegan dos peticiones con el mismo código, solo una abre. |
-| Límite de intentos en memoria (`lockerAttempts.ts`) | 5 fallos (cualquier 400) desde la misma IP en el mismo armario en 10 minutos lo bloquean 10 minutos; un acierto no borra los fallos. Sin dependencias nuevas. Se pierde al reiniciar el servidor. La IP real llega con `app.set('trust proxy', 1)`. |
+| Límite de intentos en la BD (tabla `intento_armario`, `lockerAttempts.ts`) | Tras 5 fallos (cualquier 400) desde la misma IP en el mismo armario en 10 minutos, el siguiente intento da 429 hasta que el más antiguo sale de la ventana. Solo por IP y armario: no hay límite global del armario, que cualquiera podría gastar para dejar sin abrir a los demás. Al estar en la BD no se pierde al reiniciar el servidor ni depende de una sola instancia. Sin dependencias nuevas. La IP real llega con `app.set('trust proxy', 1)` (comprobación en [despliegue.md](despliegue.md#armario-la-ip-del-cliente-us-0507)). |
+
+<!-- Tarea #772: tabla intento_armario. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+La migración `crea_intento_armario` añade la tabla **`intento_armario`** (`LockerAttempt`), con los intentos de abrir un armario con un código:
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | |
+| `punto_recogida_id` | UUID → `punto_recogida` | Cascade: los intentos no son historial |
+| `ip` | VARCHAR(64) | `req.ip` de quien escribe el código en la pantalla del armario |
+| `creado_en` | TIMESTAMP | Cuándo se intentó |
+
+Índice `(punto_recogida_id, creado_en)`. Cada petición a `POST /api/armarios/:pickupPointId/abrir` apunta su fila **antes** de comprobar el código, dentro de una transacción con un cerrojo de la BD por IP y punto (`pg_advisory_xact_lock`): así, peticiones a la vez cuentan una detrás de otra y nunca pasan más de 5. Si la IP ya tiene 5 filas en los últimos 10 minutos, no apunta nada y responde 429 sin mirar el código. Si acierta, borra su fila: lo que queda son los fallos. Las filas de más de 10 minutos se borran al apuntar (las de esa IP y punto siempre; las de todos, de vez en cuando), así que la tabla no crece.
 
 **API:**
 
@@ -1070,7 +1082,7 @@ La migración `anade_codigo_a_uso_taquilla` añade `codigo_hash` y `codigo_caduc
 |---|---|---|
 | 400 | Este código no es válido. (`field: "code"`) | Formato incorrecto, de otro punto, ya usado, caducado, sustituido o de una reserva que ya no está pagada. Siempre igual, para no dar pistas |
 | 404 | Este armario no existe. | `pickupPointId` que no es un punto de recogida |
-| 429 | Demasiados intentos. Espera 10 minutos y vuelve a probar. | Tras 5 fallos desde la misma IP en ese armario; mientras dura no se mira el código |
+| 429 | Demasiados intentos. Espera 10 minutos y vuelve a probar. | Tras 5 fallos desde la misma IP en ese armario en 10 minutos (el 6.º intento ya es 429); mientras dura no se mira el código |
 | 403 | Solo el arrendatario puede ver el código del armario. | `taquilla/codigo` pedido por el propietario o el rider |
 | 409 | El objeto todavía no está en el armario. | `taquilla/codigo` sin taquilla o sin `depositada_en` |
 | 409 | El objeto está en el armario: ábrelo con tu código. | `recibida` con el objeto dentro |
@@ -1144,4 +1156,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
