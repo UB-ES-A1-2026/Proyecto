@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 21/11/2026
 // Trabajos del rider (US-10.01, #292): un test por cada caso del contrato.
+// Tarea #775: los trabajos llevan `leg` (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { DeliveryMode, DeliveryStatus } from '@prisma/client';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -200,6 +201,8 @@ describe('GET /api/trabajos', () => {
       jobs: [
         {
           id: job.id,
+          // Tarea #775 (US-10.05): la ida.
+          leg: 'outbound',
           item: { id: item.id, title: 'Taladro percutor Bosch' },
           startDate: day(2),
           slot: '09:00-11:00',
@@ -307,6 +310,8 @@ describe('POST /api/trabajos/:id/aceptar', () => {
     expect(response.body).toEqual({
       job: {
         id: job.id,
+        // Tarea #775 (US-10.05): la ida.
+        leg: 'outbound',
         item: { id: item.id, title: 'Taladro percutor Bosch' },
         startDate: day(2),
         slot: 'asap',
@@ -491,6 +496,8 @@ describe('GET /api/trabajos/mios', () => {
     ]);
     expect(response.body.jobs[0]).toEqual({
       id: sooner.id,
+      // Tarea #775 (US-10.05): la ida.
+      leg: 'outbound',
       item: { id: item.id, title: 'Taladro percutor Bosch' },
       startDate: day(1),
       slot: 'asap',

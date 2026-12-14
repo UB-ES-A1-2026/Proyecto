@@ -184,6 +184,14 @@ export async function loadTracking(userId: string, reservationId: string) {
   else if (userId === reservation.item.ownerId) viewer = 'owner';
   else if (delivery.riderId !== null && userId === delivery.riderId)
     viewer = 'rider';
+  // Tarea #775 (US-10.05): el rider de la vuelta también la sigue, aunque no hiciera la ida. Solo
+  // puede avanzar lo suyo: advanceDelivery mira el rider de la ida y advanceReturn el de la vuelta.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  else if (
+    reservation.riderReturn?.riderId != null &&
+    userId === reservation.riderReturn.riderId
+  )
+    viewer = 'rider';
   else throw new AppError(403, NOT_PARTICIPANT_MESSAGE);
 
   return {
@@ -376,7 +384,8 @@ export async function advanceDelivery(
   const loaded = await loadTracking(userId, reservationId);
   const { reservation, delivery, mode, viewer } = loaded;
 
-  if (mode !== 'rider' || viewer !== 'rider') {
+  // Tarea #775: el rider de la vuelta también es «rider», pero la ida no es suya.
+  if (mode !== 'rider' || viewer !== 'rider' || delivery.riderId !== userId) {
     throw new AppError(403, NOT_RIDER_MESSAGE);
   }
   if (reservation.status !== 'paid') {
