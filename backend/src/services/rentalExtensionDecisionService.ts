@@ -3,6 +3,7 @@
 // aceptar se cobra lo bloqueado y cambia la fecha de fin; al rechazar se libera. Contrato en el
 // comentario «Contrato de la API» de #590.
 // Tarea #781: aceptar y rechazar la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Tarea #781: rechazar y caducar con releaseOrRefund (cobro bien y commit fallido). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import { AppError } from '../errors/appError.js';
 import {
   acceptExtensionIfAvailable,
@@ -15,7 +16,7 @@ import {
   type ReceivedReservation,
 } from './myReservationsService.js';
 import { notify } from './notificationService.js';
-import { capture, release } from './paymentGateway.js';
+import { capture, releaseOrRefund } from './paymentGateway.js';
 import { isExtensionOverdue } from './rentalExtension.js';
 import { NOT_FOUND_MESSAGE } from './rentalExtensionService.js';
 import { RELEASE_FAILED_MESSAGE } from './reservationDecisionService.js';
@@ -107,8 +108,9 @@ export async function acceptExtension(
     case 'overlapping':
       throw new AppError(409, NOT_AVAILABLE_MESSAGE, 'endDate');
     case 'expired':
-      // La caducidad ya está confirmada: se suelta el bloqueo (de mejor esfuerzo) y no hay aviso.
-      await releaseHoldsBestEffort(result.releaseReferences);
+      // La caducidad ya está confirmada: se suelta el bloqueo (de mejor esfuerzo) y no hay aviso. Si
+      // un intento anterior lo cobró sin llegar a confirmarse, se reembolsa (tarea #781).
+      await releaseHoldsBestEffort(result.releaseReferences, releaseOrRefund);
       throw new AppError(409, EXTENSION_EXPIRED_MESSAGE);
     case 'accepted':
       break;
@@ -138,7 +140,8 @@ export async function rejectExtension(
     now,
     async (reference) => {
       try {
-        await release(reference);
+        // Tarea #781: si se cobró al aceptar y falló el commit, se reembolsa en vez de soltar.
+        await releaseOrRefund(reference);
       } catch (error) {
         logGatewayError('liberar', error);
         throw new AppError(502, RELEASE_FAILED_MESSAGE);

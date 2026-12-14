@@ -366,7 +366,9 @@ export async function acceptExtensionIfAvailable(
 
         // Lo último antes de confirmar: si el cobro falla, no queda nada a medias. Si cobra y falla
         // el commit, sigue pendiente con el importe cobrado; el reintento vuelve a cobrar y Stripe lo
-        // trata como éxito (ya cobrado), así que nunca se cobra dos veces.
+        // trata como éxito (ya cobrado), así que nunca se cobra dos veces. Y si en vez de eso se
+        // rechaza o caduca, se suelta con releaseOrRefund, que reembolsa lo ya cobrado (tarea #781,
+        // ADR 0003 punto 8). Generado con asistencia de IA – revisado por Alex, 14/12/2026
         if (extension.paymentReference) {
           await capture(extension.paymentReference);
         }
@@ -414,7 +416,8 @@ export function rejectExtensionIfPending(
       }
       if (extension.paymentReference) {
         // Si se libera y luego falla el commit, el reintento vuelve a liberar: Stripe lo trata como
-        // éxito (ya cancelado).
+        // éxito (ya cancelado). `release` es releaseOrRefund: si se cobró al aceptar y falló el
+        // commit, lo reembolsa (tarea #781).
         await release(extension.paymentReference);
       }
       return true;
