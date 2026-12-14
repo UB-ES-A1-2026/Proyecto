@@ -12,6 +12,7 @@ const SECTIONS = [
   { id: 'ganancias', title: 'Ver cuánto has ganado' },
   { id: 'iniciar-sesion', title: 'Iniciar sesión' },
   { id: 'ver-perfil', title: 'Ver y editar tu perfil' },
+  { id: 'verificar-identidad', title: 'Verificar tu identidad' },
   { id: 'cerrar-sesion', title: 'Cerrar sesión' },
   { id: 'buscar', title: 'Buscar un objeto' },
   { id: 'filtrar', title: 'Filtrar los resultados' },
@@ -95,6 +96,18 @@ describe('página de ayuda (#89)', () => {
     expect(section).not.toHaveTextContent('no se pueden cambiar');
   });
 
+  // Bug #742: Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Publicar un objeto» y «Editar un objeto» explican los límites del precio y la fianza', () => {
+    renderRoute('/ayuda');
+
+    for (const name of ['Publicar un objeto', 'Editar un objeto']) {
+      const section = screen.getByRole('region', { name });
+      expect(section).toHaveTextContent(
+        'El precio por día va de 0,50 € a 999.999,99 €. La fianza es 0 (sin fianza) o también de 0,50 € a 999.999,99 €',
+      );
+    }
+  });
+
   // US-03.08 (#629): la ayuda cuenta las opciones de distancia y el error de la historia.
   it('«Buscar cerca de un barrio» explica las distancias y el error sin barrio', () => {
     renderRoute('/ayuda');
@@ -172,6 +185,21 @@ describe('página de ayuda (#89)', () => {
     ).toBeInTheDocument();
   });
 
+  // Tarea #765: «Verificar tu identidad» (US-01.5, #49). Generado con asistencia de IA – revisado por
+  // Max, 14/12/2026
+  it('«Verificar tu identidad» explica el botón, la foto, la pendiente y el rechazo', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Verificar tu identidad' }));
+    expect(section.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil');
+    expect(section.getByText(/«Verificar mi identidad»/)).toBeInTheDocument();
+    expect(
+      section.getByText(/DNI, NIE o pasaporte \(JPG, PNG o WebP, hasta 5 MB\)/),
+    ).toBeInTheDocument();
+    expect(section.getByText(/«Verificación pendiente»/)).toBeInTheDocument();
+    expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
+  });
+
   // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
   it('«Ver tus pagos» enlaza a «Mis pagos»', () => {
@@ -209,7 +237,13 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/«Devuelto en el armario · esperando a …»/)).toBeVisible();
     expect(
       section.getByText(
-        /pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto\./,
+        // Bug #738: el alquiler acaba al dejarlo. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+        /pulsa «Ya lo he dejado»: el alquiler pasa a «Finalizada» y avisaremos al propietario\./,
+      ),
+    ).toBeVisible();
+    expect(
+      section.getByText(
+        /Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario\./,
       ),
     ).toBeVisible();
     expect(

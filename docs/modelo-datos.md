@@ -38,6 +38,8 @@ erDiagram
   CONVERSACION ||--o{ MENSAJE : "contiene"
   USUARIO ||--o{ MENSAJE : "envía"
   USUARIO ||--o{ NOTIFICACION : "recibe"
+  USUARIO ||--o{ VERIFICACION_IDENTIDAD : "pide"
+  USUARIO |o--o{ VERIFICACION_IDENTIDAD : "revisa (admin)"
 
   USUARIO {
     id id PK
@@ -256,20 +258,20 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | Campo | Tipo | Obligatorio | Restricciones | Para qué |
 |---|---|---|---|---|
 | `id` | id (entero autoincremental o UUID) | sí | PK | Identificador |
-| `nombre_usuario` | texto (3-30) | sí | único | US-01.1: campo «nombre de usuario» |
+| `nombre_usuario` | texto (3-30) | sí | único, sin distinguir mayúsculas (índice único sobre `lower(nombre_usuario)`, bug #741) | US-01.1: campo «nombre de usuario» |
 | `email` | texto (≤ 255) | sí | único, guardado en minúsculas | US-01.1 / US-01.2: login por correo |
 | `password_hash` | texto | sí | nunca la contraseña en claro (bcrypt o argon2) | Seguridad |
 | `foto_url` | texto | no | | US-01.4 perfil público (S2) |
 | `bio` | texto (≤ 500) | no | | US-01.4 perfil público (S2) |
 | `rol` | enum `usuario`, `admin` | sí | por defecto `usuario` | US-11.01 panel admin (S3) |
 | `es_rider` | booleano | sí | por defecto `false` | US-10.01 riders (S2) |
-| `verificado` | booleano | sí | por defecto `false` | US-01.5 verificación (si da tiempo) |
+| `verificado` | booleano | sí | por defecto `false` | US-01.5 verificación: lo pone a `true` el admin al aprobar (US-11.06); ver la tabla `verificacion_identidad` |
 | `estado` | enum `activo`, `bloqueado` | sí | por defecto `activo` | Bloqueo desde el panel admin |
 | `creado_en` | fecha y hora | sí | por defecto «ahora» | Auditoría |
 | `actualizado_en` | fecha y hora | sí | se actualiza al modificar | Auditoría |
 
 Reglas que deben cumplir los endpoints:
-- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1).
+- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1). El nombre se compara sin distinguir mayúsculas: si existe «Ana», «ana» ya está en uso (bug #741). Se compara con `lower(nombre_usuario) = lower(…)`, igual que el índice, y no con `ILIKE`, para que «_» y «%» no hagan de comodín («ana_1» no choca con «anax1»).
 - La contraseña tiene como mínimo 8 caracteres (criterio de Jira para US-01) y se guarda solo como hash.
 - Los campos de S2/S3 se pueden añadir más adelante con una migración nueva; están aquí para que el diseño no cambie de forma.
 
@@ -413,7 +415,7 @@ Columnas nuevas de `entrega`, en la migración `seguimiento_entrega`. Es solo un
 | Rider | `en_camino` → `entregada` | El rider, con el código de 6 cifras que le enseña el arrendatario. |
 | Domicilio o punto de recogida | `pendiente` → `entregada` | El arrendatario, con «Ya tengo el objeto». |
 
-Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto», el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
+Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto» (o, en un punto de recogida, al dejarlo en la taquilla de la vuelta, bug #738), el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
 
 | Decisión | Por qué |
 |---|---|
@@ -548,6 +550,8 @@ Al cancelar se avisa en tiempo real (`entrega.estado` con `status: "cancelled"`,
 
 Antes de cancelar se caducan las solicitudes pendientes vencidas del usuario (#343), así que una pendiente que ya venció da `409`. Las llamadas a la pasarela se hacen dentro de la transacción, antes de confirmar: primero la fianza (soltar un bloqueo se puede repetir sin riesgo) y, lo último, el reembolso del alquiler.
 
+**Pagada cuyo inicio pasó sin entrega (bug #736):** con el inicio ya pasado no se puede cancelar (`409`), así que una reserva `pagada` en la que nadie entregó el objeto (ningún rider aceptó o no lo recogió, o el propietario no lo dejó en el armario) se quedaba pagada para siempre. Ahora se cancela sola, como la cancelación automática de US-05.05: si va **por rider o a un punto de recogida**, está `pagada`, su `fecha_inicio` es anterior a hoy en España (el propio día de inicio aún se puede entregar) y la entrega sigue `pendiente` (ningún rider la aceptó) o, por rider, `asignada` **sin fotos de la entrega confirmadas** por el propietario (`foto_estado` de la fase `entrega` con `confirmada_en`; sin ellas el rider no puede marcar «Recogido», así que el objeto no pudo salir), pasa a `cancelada` **sin motivo** (`motivo_cancelacion` `NULL`), sin fila en `cancelacion` y con todo devuelto: alquiler y tarifa en un solo reembolso y la fianza según su estado (igual que `entrega_sin_elegir`). No se cancelan las que tienen una otra entrega sin elegir (eso es US-05.05, con su aviso) ni las de punto de recogida en las que el propietario dejó el objeto en la taquilla de la ida (sí entregó); si solo había una taquilla guardada y vacía, se suelta. **Límite conocido:** con **recogida en casa del propietario** no se cancela nunca sola, porque la entrega solo cambia cuando el arrendatario pulsa «Ya tengo el objeto»: quien recibe el objeto en mano y no lo marca se quedaría el objeto y el reembolso. Ahí el arrendatario tiene la incidencia y el admin. Lo mismo con **rider `asignada` y las fotos de la entrega confirmadas**: «Recogido» lo marca el rider, no el propietario, y un rider (o una segunda cuenta de rider del propio arrendatario) podría llevarse el objeto sin marcarlo; como no se sabe si cambió de manos, no se cancela sola (review de #795). Lo hacen `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` de cualquiera de las dos partes, con la misma transacción bloqueada y vuelta a comprobar: el reembolso y los avisos salen una sola vez y, si la pasarela falla, no cambia nada y la siguiente lectura lo reintenta. Avisa a los dos en la campana con el tipo `solicitud_cancelada` («Se ha cancelado tu solicitud de {objeto} porque no se entregó antes del inicio. Te hemos devuelto todo.» y, al propietario, «Se ha cancelado la solicitud de {objeto} de {arrendatario} porque no se entregó antes del inicio.») y en tiempo real a los dos y al rider, si había aceptado. <!-- Bug #736: cancelación automática sin entrega. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+
 **Datos de demo:** `DEMO_RESERVATIONS` incluye, dos pagadas que jordi alquila a marta (bruno a ana en local) y que solo usa cancelar: la «Tabla de paddle surf hinchable» a 12 días (cancelar es gratis) y la «Silla de coche para bebé» a 4 días (penalización del 35 %), y una ya **cancelada** por bruno con su fila de `cancelacion` («Tienda de campaña»: 35 % de 16 € = 5,60 € para ana, 10,40 € devueltos a bruno). Repetir el seed rehace las cancelaciones.
 
 ## Trabajos del rider (Sprint 2 · US-10.01 · #292)
@@ -578,7 +582,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -602,6 +606,8 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / el punto de recogida {punto}} para {objeto}.» (`entrega_elegida`) |
 | Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega.» y, si había pago, « Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
 | «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
+| Pedir la verificación de identidad (US-01.5) | Todos los admins activos | «{usuario} ha pedido verificar su identidad» (`verificacion_pedida`, lleva a `/admin/verificaciones`) |
+| Un admin aprueba o rechaza la verificación (US-11.06) | Quien la pidió | `verificacion_aprobada` / `verificacion_rechazada`, con el motivo; llevan a `/perfil` |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
@@ -742,7 +748,7 @@ En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider
 La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tabla ni columna nueva: `motivo_cancelacion.entrega_sin_elegir` y `tipo_notificacion.entrega_elegida` y `entrega_sin_elegir`. En Prisma: `CancellationReason.delivery_not_chosen` y `NotificationType.delivery_chosen` y `delivery_not_chosen`.
 
 **Elegir** (`POST /api/reservas/:id/otra-entrega/elegir`, solo el arrendatario; contrato en el [README](../README.md#post-reservasidotra-entregaelegir-privado-solo-el-arrendatario)). Solo con una oferta pendiente: reserva `aceptada` o `pagada`, `modo_entrega = rider`, sin rider y con `modos_ofrecidos`, y mientras no haya empezado (se puede elegir hasta el propio día de inicio). En una sola transacción, con el objeto y la reserva bloqueados (como al cancelar):
-- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino` y `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida; `tarifa` a `NULL` salvo que se devuelva: entonces se conserva, y sale como `deliveryOffer.refundedDeliveryAmount`, nunca como tarifa de la entrega) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
+- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino` y `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida; `tarifa` a `NULL` salvo que se devuelva: entonces se conserva, y sale como `deliveryOffer.refundedDeliveryAmount`, nunca como tarifa de la entrega) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola por no elegir (con punto de recogida, sí si el inicio pasa sin dejar el objeto en el armario: bug #736) y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
 - Se devuelve **toda la tarifa del rider** (`pago.importe_entrega`) como reembolso parcial del cobro del alquiler (`refund(referencia_alquiler, tarifa)`), `pago.importe_entrega` pasa a 0 y el pago sigue `pagado`; la fianza no se toca. Si la pasarela falla, se deshace todo (502) y se puede reintentar.
 - Se avisa al propietario en la campana (con el nombre del punto si es de recogida).
 - `GET /api/reservas/:id/otra-entrega/puntos` lista los puntos de recogida entre los que elegir (misma forma y orden que US-05.01), porque el propietario puede ofrecer ese modo aunque el objeto no lo tenga activado.
@@ -826,6 +832,40 @@ Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta
 **Datos de demo:** nacho (`nacho@rentit.test` en local, `nacho@demo.rentit.test` en producción) ya está bloqueado por el admin con el motivo «Pedía pagos fuera de Rentit con anuncios falsos.». Para bloquear a alguien en directo, cualquiera de los vecinos (`vecino1`…`vecino6`). Repetir el seed lo deja igual.
 
 En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
+
+## Tabla `verificacion_identidad` (Sprint 3 · US-01.5 · #49)
+
+<!-- Tarea #764 (S3-T96). Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+La crea la migración `verificacion_identidad` (tarea S3-T96, #764), la única de US-01.5 y US-11.06 (#586). Una fila por petición: un usuario puede tener varias (si se la rechazan, pide otra), pero **como mucho una `pendiente`**. La revisión ya va aquí para que US-11.06 no necesite otra migración. `usuario.verificado` ya existía (Sprint 0).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | UUID | sí | PK | |
+| `usuario_id` | UUID | sí | FK → `usuario.id`, borrado restringido; índice `(usuario_id, creada_en)` | Quién la pide |
+| `clave_documento` | `varchar(200)` | no | `CHECK ((estado = 'pendiente') = (clave_documento IS NOT NULL))` | Clave de la foto del documento en el bucket (`verificaciones/<usuarioId>/<uuid>.<ext>`). Se pone a `null` al resolverla, cuando se borra la foto |
+| `estado` | enum `estado_verificacion` (`pendiente`, `aprobada`, `rechazada`) | sí | por defecto `pendiente`; índice `(estado, creada_en)` | |
+| `creada_en` | `timestamp(3)` | sí | por defecto ahora | Orden de la lista del admin (la más antigua primero) y la última del usuario |
+| `revisada_por_id` | UUID | no | FK → `usuario.id`, borrado restringido; `CHECK (estado <> 'pendiente' OR revisada_por_id IS NULL)` | Admin que la resolvió (US-11.06) |
+| `revisada_en` | `timestamp(3)` | no | `CHECK ((estado = 'pendiente') = (revisada_en IS NULL))` | Cuándo (US-11.06) |
+| `motivo_rechazo` | `varchar(500)` | no | `CHECK ((estado = 'rechazada') = (motivo_rechazo IS NOT NULL))` y no en blanco | Lo que verá el usuario (US-11.06) |
+
+En la misma migración, `tipo_notificacion` gana `verificacion_pedida`, `verificacion_aprobada` y `verificacion_rechazada`. En Prisma: `IdentityVerification` (`IdentityVerificationStatus` `pending | approved | rejected`), con las relaciones `User.identityVerifications` y `User.reviewedVerifications`, y `NotificationType.verification_requested`, `verification_approved` y `verification_rejected`.
+
+| Decisión | Por qué |
+|---|---|
+| Una sola pendiente sin índice parcial | Prisma 6 no declara índices parciales y `migrate dev` los vería como deriva. `createPendingVerification` abre una transacción que bloquea la fila del usuario (`SELECT … FROM usuario … FOR UPDATE`), comprueba `verificado` y si ya tiene una pendiente, e inserta. Dos envíos a la vez se ejecutan uno detrás de otro: el segundo recibe 409. |
+| Solo cuentas de usuario | La insignia sirve para confiar en quien publica o alquila. Un rider no hace ninguna de las dos cosas y un admin podría aprobarse a sí mismo: 403. |
+| El usuario nunca vuelve a ver su foto | La API no devuelve la clave ni una URL del documento al usuario; solo los endpoints del admin (US-11.06) firman la lectura. |
+| La clave la decide el backend | `verificaciones/<idUsuario>/<uuid>.<ext>`. Al confirmar solo se acepta una clave que case con `^verificaciones/<idUsuario>/<uuid>\.(jpg\|png\|webp)$`: nunca la de otro usuario ni otra carpeta. |
+| Si da 409 después de subir, se borra el fichero | No se guardará nunca. Salvo si es la clave de la propia pendiente (la misma petición confirmada dos veces): ese documento es el que revisará el admin. |
+| Historial | Ni quien la pidió ni el admin que la revisó se pueden borrar (`ON DELETE RESTRICT`). |
+
+**API** (con sesión; sin token, 401; sobre `/me`, así que no se puede pedir por otro):
+- `POST /api/usuarios/me/verificacion/subida` con `{ contentType, size }` → **201** `{ key, uploadUrl, expiresIn }`, como la foto de perfil. Errores, en este orden: **403** «Esta cuenta no puede pedir la verificación de identidad.»; **409** «Tu identidad ya está verificada.» o «Ya has pedido la verificación: la estamos revisando.»; **400** de `contentType` o `size` (JPG, PNG o WebP de hasta 5 MB); **503** sin almacenamiento.
+- `POST /api/usuarios/me/verificacion` con `{ key }` → **201** con el perfil propio (el de `GET /api/usuarios/:id`) ya con `verification.status = "pending"`. Errores: **400** `field: "key"` «Sube una foto de tu documento.», «La clave de la foto no es válida.», «No se ha subido ninguna foto con esa clave.» o «La foto no es válida: …» (se comprueban existencia, tamaño, tipo y *magic bytes*, y se borra si no vale); **403** y **409** como arriba (se vuelven a comprobar dentro de la transacción); **503**. Después de guardar, aviso `verificacion_pedida` a todos los admins activos; si falla, la petición queda guardada.
+- `GET /api/usuarios/:id` (y `PATCH /api/usuarios/me`, `POST /api/usuarios/me/foto`) ganan `verification`: `{ status, rejectionReason, requestedAt }` de la última petición, solo en el perfil propio; `null` para cualquier otra persona, sin sesión o si nunca la ha pedido.
+
+**Datos de demo** (`upsertDemoVerifications`, idempotente; contraseña de siempre): irene pendiente (pedida ayer) y pablo rechazado hace 2 días con «La foto está borrosa y no se lee el nombre.» en los dos seeds; lucia, marcos y sofia pendientes (hace 3, 2 y 1 h) solo en `seed.ts`, para los e2e de US-11.06. Las pendientes usan la clave fija `verificaciones/demo/documento-ejemplo.jpg`, que no casa con el patrón por usuario y por eso no se borra al resolver; en staging y producción hay que subir una vez una imagen de un documento claramente falso («ESPÉCIMEN»), nunca uno real. El admin del seed tiene un aviso sin leer por cada pendiente y pablo, el de su rechazo, leído. `upsertDemoVerifiedOwner`: ana (local) / laura (producción) ya están verificadas, con una petición aprobada por el admin y sin clave. Repetir el seed deshace lo resuelto al probar.
 
 ## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
 
@@ -993,7 +1033,7 @@ Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, addre
 - El rider, nunca.
 - Una taquilla caducada o un objeto ya retirado dan `null`.
 
-Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` en una reserva en curso con el objeto ya devuelto en la taquilla de la vuelta, hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` con el objeto ya devuelto en la taquilla de la vuelta (la reserva ya `finished` desde el bug #738, o en curso si se dejó antes), hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
 
 Errores (`{ error }`, sin `field`):
 
@@ -1030,15 +1070,15 @@ Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. 
 
 No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mismos endpoints, con el cambio de Kai en #592.
 
-- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla. La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
-- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "in_locker"`.
-- **`recogida` en la vuelta:** con la reserva en curso y el objeto dentro, en una sola transacción pone `retirada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = ahora. Las 48 h de revisión y la fianza empiezan entonces. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409.
+- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
+- **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
+- **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
 - **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
   - 403 «Solo el arrendatario puede devolver el objeto en el armario.» (pedir, dejar o soltar con el alquiler en curso);
   - 403 «Solo el propietario puede recoger el objeto del armario.» (`recogida`, en la ida cancelada y en la vuelta).
-- **Riesgo, sin resolver (lo apuntó Kai):** mientras el objeto está en el armario la reserva sigue en curso y la fianza retenida. Si el propietario tarda días en sacarlo, la retención de la tarjeta podría caducar antes. No se hace nada automático.
+- **Riesgo resuelto con el bug #738:** antes, mientras el objeto estaba en el armario la reserva seguía en curso y la fianza retenida, y si el propietario no lo sacaba el alquiler no acababa nunca (la retención de la tarjeta caducaba). Ahora la cuenta de 48 h empieza al dejarlo, como con «He devuelto el objeto».
 
 **Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
 
@@ -1109,4 +1149,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `verificacion_identidad` (US-01.5 y US-11.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-01.5, US-11.06 |

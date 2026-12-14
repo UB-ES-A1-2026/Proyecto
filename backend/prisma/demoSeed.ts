@@ -1202,3 +1202,157 @@ export async function upsertDemoFavorites(
   }
   return DEMO_FAVORITES.items.length;
 }
+
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026 (Tarea #764)
+// Peticiones de verificación de identidad de la demo (US-01.5, #49). Los usuarios son nuevos, solo
+// para esto, para no cambiar los datos de los e2e que ya existen (ana, bruno, vecinos, riders).
+// La clave de las pendientes es fija y no casa con `verificaciones/<idUsuario>/<uuid>`, así que
+// US-11.06 no la borra al resolver y repetir el seed vuelve a enseñar la misma imagen de ejemplo
+// (en staging y producción se sube una vez; tiene que ser un documento claramente falso).
+export const DEMO_VERIFICATION_KEY =
+  'verificaciones/demo/documento-ejemplo.jpg';
+export const DEMO_VERIFICATION_REJECTION =
+  'La foto está borrosa y no se lee el nombre.';
+
+export interface DemoVerification {
+  user: SeedUser;
+  status: 'pending' | 'rejected';
+  // Cuándo la pidió, en horas hacia atrás. La rechazada la revisó el admin 24 h después.
+  hoursAgo: number;
+}
+
+// irene (pendiente, para la demo en directo) y pablo (rechazado) en los dos seeds; lucia, marcos y
+// sofia (pendientes) solo en el de desarrollo, porque las consumen los e2e de US-11.06.
+export function demoVerifications(
+  domain: string,
+  forReviewTests: boolean,
+): DemoVerification[] {
+  const rows: [string, DemoVerification['status'], number][] = [
+    ['irene', 'pending', 24],
+    ['pablo', 'rejected', 72],
+    ...(forReviewTests
+      ? ([
+          ['lucia', 'pending', 3],
+          ['marcos', 'pending', 2],
+          ['sofia', 'pending', 1],
+        ] as const)
+      : []),
+  ];
+  return rows.map(([username, status, hoursAgo]) => ({
+    user: { username, email: `${username}@${domain}` },
+    status,
+    hoursAgo,
+  }));
+}
+
+async function findSeedAdminId(
+  prisma: PrismaClient,
+  adminEmail: string,
+): Promise<string> {
+  const admin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+    select: { id: true },
+  });
+  if (!admin) {
+    throw new Error(
+      `No existe el admin ${adminEmail}: crea antes los usuarios del seed`,
+    );
+  }
+  return admin.id;
+}
+
+// Guarda las peticiones de `verifications` (userIds en el mismo orden, de upsertUsers) con los
+// avisos que crearía la API: uno sin leer al admin por cada pendiente y, a quien se la rechazaron,
+// el aviso del rechazo ya leído. Repetir el seed deshace lo que se haya resuelto al probar.
+export async function upsertDemoVerifications(
+  prisma: PrismaClient,
+  verifications: readonly DemoVerification[],
+  userIds: readonly string[],
+  adminEmail: string,
+  now = new Date(),
+): Promise<number> {
+  const adminId = await findSeedAdminId(prisma, adminEmail);
+  const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+
+  for (const [index, { user, status, hoursAgo }] of verifications.entries()) {
+    const userId = userIds[index];
+    if (!userId) throw new Error(`Falta el usuario ${user.username}`);
+    const requestedMessage = `${user.username} ha pedido verificar su identidad`;
+    const rejected = status === 'rejected';
+
+    await prisma.$transaction([
+      prisma.identityVerification.deleteMany({ where: { userId } }),
+      prisma.notification.deleteMany({
+        where: {
+          OR: [
+            {
+              userId: adminId,
+              type: 'verification_requested',
+              message: requestedMessage,
+            },
+            {
+              userId,
+              type: { in: ['verification_approved', 'verification_rejected'] },
+            },
+          ],
+        },
+      }),
+      prisma.user.update({ where: { id: userId }, data: { verified: false } }),
+      prisma.identityVerification.create({
+        data: {
+          userId,
+          status,
+          createdAt: at(hoursAgo),
+          documentKey: rejected ? null : DEMO_VERIFICATION_KEY,
+          reviewedById: rejected ? adminId : null,
+          reviewedAt: rejected ? at(hoursAgo - 24) : null,
+          rejectionReason: rejected ? DEMO_VERIFICATION_REJECTION : null,
+        },
+      }),
+      prisma.notification.create({
+        data: rejected
+          ? {
+              userId,
+              type: 'verification_rejected',
+              message: `No hemos podido verificar tu identidad: ${DEMO_VERIFICATION_REJECTION}`,
+              read: true,
+              createdAt: at(hoursAgo - 24),
+            }
+          : {
+              userId: adminId,
+              type: 'verification_requested',
+              message: requestedMessage,
+              createdAt: at(hoursAgo),
+            },
+      }),
+    ]);
+  }
+  return verifications.length;
+}
+
+// La dueña de casi todos los objetos (ana en desarrollo, laura en producción) ya está verificada:
+// `verificado = true` y una petición aprobada por el admin hace un mes, sin clave (su foto ya se
+// borró). Repetir el seed la deja igual.
+export async function upsertDemoVerifiedOwner(
+  prisma: PrismaClient,
+  userId: string,
+  adminEmail: string,
+  now = new Date(),
+): Promise<void> {
+  const adminId = await findSeedAdminId(prisma, adminEmail);
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+  await prisma.$transaction([
+    prisma.identityVerification.deleteMany({ where: { userId } }),
+    prisma.identityVerification.create({
+      data: {
+        userId,
+        status: 'approved',
+        createdAt: daysAgo(30),
+        reviewedById: adminId,
+        reviewedAt: daysAgo(29),
+      },
+    }),
+    prisma.user.update({ where: { id: userId }, data: { verified: true } }),
+  ]);
+}
