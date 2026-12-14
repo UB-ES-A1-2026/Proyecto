@@ -173,7 +173,14 @@ export function SearchPage() {
       <SearchBar initialQuery={q} onQueryChange={changeQuery} />
 
       <div className="search-layout">
-        <SearchFilters serverError={fieldError} />
+        {/* Bug #809: si la búsqueda no carga, un solo aviso y un solo «Reintentar» (el de la
+            vista de error), que vuelve a pedir también las listas del panel. Generado con
+            asistencia de IA – revisado por Max, 14/12/2026. */}
+        <SearchFilters
+          serverError={fieldError}
+          hideListErrors={error !== null}
+          retryKey={attempt}
+        />
 
         <div className="search-content">
           {!hasCriteria ? (
