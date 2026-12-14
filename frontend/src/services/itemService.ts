@@ -34,6 +34,8 @@ export type ItemDetail = {
     username: string;
     // URL de su foto de perfil, o null si no tiene (US-03.05): sale junto a su nombre.
     photo: string | null;
+    // Tarea #768: insignia «Verificado» junto a «Publicado por» (US-11.06, #586). Generado con asistencia de IA – revisado por Max, 14/12/2026
+    verified: boolean;
   };
   createdAt: string;
 };

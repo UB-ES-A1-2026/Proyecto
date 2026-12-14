@@ -1042,3 +1042,10 @@ a.admin-row-title:hover {
     stroke: CanvasText;
   }
 }
+
+/* Verificaciones de identidad (US-11.06, #768): la foto del documento a un tamaño legible. */
+.admin-verification-photo img {
+  max-height: 28rem;
+  object-fit: contain;
+  background: var(--color-surface);
+}
