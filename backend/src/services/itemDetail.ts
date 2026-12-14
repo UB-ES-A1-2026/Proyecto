@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/11/2026
 import type { ItemWithDetail } from '../repositories/detailIncludes.js';
+import { shownDeposit } from './paymentLimits.js';
 
 // Representación pública de un objeto: la devuelven POST /api/objetos (#14) y
 // GET /api/objetos/:id (#119). Del propietario solo salen id, username y la URL de su foto de
@@ -47,7 +48,8 @@ export function toItemDetail(
     title: item.title,
     description: item.description,
     dailyPrice: item.dailyPrice.toFixed(2),
-    deposit: item.deposit.toFixed(2),
+    // Bug #742: la fianza que no se retiene (menos de 0,50 €) sale como «Sin fianza».
+    deposit: shownDeposit(item.deposit),
     neighborhood: item.neighborhood,
     status: item.status,
     category: item.category,

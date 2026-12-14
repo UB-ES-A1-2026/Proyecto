@@ -164,3 +164,20 @@ export function returnTracking(overrides: Partial<DeliveryTracking> = {}): Deliv
     ...overrides,
   });
 }
+
+// Bug #738: quien alquila lo ha dejado en el armario y el alquiler ya está «Finalizada», aunque el
+// propietario aún no lo haya sacado (la devolución es la hora del depósito). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function returnedTracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTracking {
+  const depositedAt = RETURNED_LOCKER.depositedAt!;
+  return returnTracking({
+    reservationStatus: 'finished',
+    locker: RETURNED_LOCKER,
+    history: [
+      { status: 'delivered', at: '2026-12-15T09:30:00.000Z' },
+      { status: 'in_progress', at: '2026-12-15T09:30:00.000Z' },
+      { status: 'finished', at: depositedAt },
+      { status: 'returned_to_locker', at: depositedAt },
+    ],
+    ...overrides,
+  });
+}

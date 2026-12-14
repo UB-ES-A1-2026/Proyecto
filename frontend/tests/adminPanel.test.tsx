@@ -268,6 +268,57 @@ describe('panel de administración (US-11.03)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  // Bug #752: al retirar el único objeto de la última página, el listado vuelve a la anterior.
+  it('al retirar el único objeto de la última página vuelve a la página anterior', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    let withdrawn = false;
+    const firstPage = Array.from({ length: 20 }, (_, index) =>
+      item(`p${index + 1}`, `Objeto ${index + 1}`),
+    );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/admin/objetos/i21/retirar') && init?.method === 'POST') {
+        withdrawn = true;
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/categorias')) return Response.json([]);
+      if (url.includes('/objetos')) {
+        const page = Number(new URL(url).searchParams.get('page') ?? '1');
+        if (withdrawn) {
+          const items = page === 1 ? firstPage : [];
+          return Response.json({ items, page, pageSize: 20, total: 20 });
+        }
+        const items = page === 1 ? firstPage : [item('i21', 'Escalera')];
+        return Response.json({ items, page, pageSize: 20, total: 21 });
+      }
+      return Response.json([]);
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/objetos');
+
+    await screen.findByText('Página 1 de 2');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    const list = await screen.findByRole('table', { name: 'Objetos publicados' });
+    await user.click(await within(list).findByRole('button', { name: 'Retirar Escalera' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Retirar anuncio' }));
+    await user.click(dialog.getByRole('radio', { name: /Posible estafa/ }));
+    await user.click(dialog.getByRole('button', { name: 'Retirar anuncio' }));
+
+    expect(
+      await within(await screen.findByRole('table', { name: 'Objetos publicados' })).findByText(
+        'Objeto 1',
+        { selector: '.admin-cell-title' },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No hay objetos publicados/)).not.toBeInTheDocument();
+    const lastRequest = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/objetos?'))
+      .at(-1);
+    expect(new URL(String(lastRequest)).searchParams.get('page')).toBe('1');
+  });
+
   it('«Otro motivo» pide detalles y «Cancelar» no retira nada', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
     const fetchMock = mockApi();
@@ -378,6 +429,45 @@ describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
     );
     // La sesión sigue abierta: solo un 401 la cierra.
     expect(localStorage.getItem('rentit.session')).not.toBeNull();
+  });
+
+  // Bug #746: si falla /admin/riders, las cifras de riders no se quedan cargando para siempre.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('si fallan los riders, sus cifras muestran «—» y el panel lo dice, sin quedarse cargando (bug #746)', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    const base = mockApi();
+    base.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/admin/resumen')) return Response.json(SUMMARY);
+      if (url.includes('/admin/riders')) {
+        return Response.json({ error: 'Error interno' }, { status: 500 });
+      }
+      if (url.includes('/objetos')) {
+        return Response.json({ items: [], page: 1, pageSize: 20, total: 0 });
+      }
+      return Response.json({ status: 'ok' });
+    });
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    const panel = within(
+      (await main.findByRole('heading', { name: 'Solicitudes por revisar' })).closest(
+        'section',
+      ) as HTMLElement,
+    );
+    expect(
+      await panel.findByText(
+        'No hemos podido cargar las solicitudes. Inténtalo de nuevo más tarde.',
+      ),
+    ).toBeInTheDocument();
+    for (const label of ['Riders activos', 'Solicitudes pendientes']) {
+      const card = main.getByText(label).closest('.admin-metric');
+      expect(card).toHaveTextContent(new RegExp(`^${label}—No se han podido contar$`));
+      expect(card).toHaveAttribute('aria-busy', 'false');
+      expect(card).toHaveAttribute('data-highlight', 'false');
+    }
+    expect(panel.queryByText('No hay solicitudes pendientes.')).not.toBeInTheDocument();
   });
 
   it('un 403 deja «—» y no cierra la sesión', async () => {

@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Max Jaume, 18/10/2026 y 19/10/2026
+// Bug #750 (con sesión, ir al inicio): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -54,8 +55,11 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { saveSession } = useAuth();
+  const { session, saveSession } = useAuth();
   const navigate = useNavigate();
+  // Quien ya tenía sesión al abrir la página va al inicio; quien acaba de registrarse aquí sigue
+  // su camino con el `navigate` de abajo, sin que el `Navigate` lo pise.
+  const [justSignedUp, setJustSignedUp] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -85,8 +89,9 @@ export function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const session = await register(username, email, password);
-      saveSession(session);
+      const newSession = await register(username, email, password);
+      setJustSignedUp(true);
+      saveSession(newSession);
       navigate('/', { replace: true });
     } catch (error) {
       // US-01.1 pide el mismo texto para un dato inválido y para un correo ya registrado (409).
@@ -105,6 +110,8 @@ export function RegisterPage() {
     const ids = [hint, errors[field] ? `register-${field}-error` : undefined].filter(Boolean);
     return ids.length > 0 ? ids.join(' ') : undefined;
   }
+
+  if (session && !justSignedUp) return <Navigate to="/" replace />;
 
   return (
     <section className="auth-card card">
