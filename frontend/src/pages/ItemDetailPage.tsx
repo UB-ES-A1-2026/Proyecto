@@ -4,6 +4,7 @@ import { FavoriteButton, FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { OpenConversationButton } from '../components/OpenConversationButton';
 import { RentalRequest } from '../components/RentalRequest';
 import { UserAvatar } from '../components/UserAvatar';
@@ -200,7 +201,11 @@ export function ItemDetailPage() {
   const { session } = useAuth();
   const token = session?.token;
   const [result, setResult] = useState<ItemDetailState | null>(null);
-  const requestKey = JSON.stringify([id, token]);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir el objeto.
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([id, token, attempt]);
 
   useEffect(() => {
     let ignore = false;
@@ -252,9 +257,12 @@ export function ItemDetailPage() {
 
   if (currentResult.status === 'error') {
     return (
-      <p role="alert" className="form-error">
-        {currentResult.message}
-      </p>
+      <LoadError
+        title="Ficha del objeto"
+        message={currentResult.message}
+        onRetry={() => setAttempt((current) => current + 1)}
+        back={{ to: '/', label: 'Volver al inicio' }}
+      />
     );
   }
 
