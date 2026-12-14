@@ -29,6 +29,7 @@ const RIDER = {
 
 function payment(overrides: Partial<PaymentRecord> = {}): PaymentRecord {
   return {
+    kind: 'rental',
     id: 'p1',
     reservationId: 'res-1',
     item: { id: 'o1', title: 'Taladro percutor Bosch' },
@@ -118,6 +119,45 @@ afterEach(() => {
 
 describe('«Mis pagos» (US-07.02, #657)', () => {
   // Criterio 1
+  // Tarea #782 (US-04.10, #590): generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('una ampliación cobrada sale con el chip «Ampliación», «Días de más» y sin entrega ni fianza', async () => {
+    mockApi(() =>
+      Response.json([
+        payment({
+          kind: 'extension',
+          id: 'e1',
+          startDate: '2026-12-15',
+          endDate: '2026-12-16',
+          reservationStatus: 'in_progress',
+          rentalAmount: '24.00',
+          deliveryAmount: '0.00',
+          totalAmount: '24.00',
+          deposit: null,
+        }),
+      ]),
+    );
+    renderRoute('/mis-pagos');
+
+    const [card] = await screen.findAllByRole('listitem');
+    expect(within(card).getByText('Ampliación')).toBeInTheDocument();
+    expect(within(card).getByText('Días de más')).toBeInTheDocument();
+    expect(within(card).getByText('Total')).toBeInTheDocument();
+    expect(within(card).getAllByText(/24,00/)).toHaveLength(2);
+    expect(within(card).queryByText('Entrega')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Alquiler')).not.toBeInTheDocument();
+    expect(within(card).queryByText(/fianza/i)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/recibo/i)).not.toBeInTheDocument();
+  });
+
+  it('el pago del alquiler no lleva el chip «Ampliación»', async () => {
+    mockApi();
+    renderRoute('/mis-pagos');
+
+    const cards = await screen.findAllByRole('listitem');
+    expect(within(cards[0]).queryByText('Ampliación')).not.toBeInTheDocument();
+    expect(within(cards[0]).getByText('Entrega')).toBeInTheDocument();
+  });
+
   it('desde «Mi perfil», «Mis pagos» lleva a la lista de pagos', async () => {
     mockApi();
     const user = userEvent.setup();

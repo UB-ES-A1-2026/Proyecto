@@ -12,6 +12,7 @@ import { OpenIncident } from '../components/OpenIncident';
 import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
+import { ExtensionDecision } from '../components/ExtensionDecision';
 import { RequestExtension } from '../components/RequestExtension';
 import { useAuth } from '../context/useAuth';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -391,6 +392,14 @@ export function MyReservationsPage() {
             reservationId={reservation.id}
             status={reservation.status}
             onDecided={handleDecided}
+            onOutdated={refreshReservations}
+          />
+        )}
+        {/* Aceptar o rechazar la ampliación pendiente (US-04.10, #590). */}
+        {role === 'received' && (
+          <ExtensionDecision
+            reservation={reservation}
+            onDecided={handleOffered}
             onOutdated={refreshReservations}
           />
         )}

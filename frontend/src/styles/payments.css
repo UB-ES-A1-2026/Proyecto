@@ -120,3 +120,11 @@
     justify-content: space-between;
   }
 }
+
+/* Tarea #782: chip «Ampliación» junto al estado (US-04.10, #590). */
+.payment-card-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}

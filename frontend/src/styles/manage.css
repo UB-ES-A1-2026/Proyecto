@@ -796,6 +796,12 @@
   background-color: var(--color-surface);
 }
 
+/* Tarea #782: ampliación pendiente en «Recibidas» (US-04.10, #590). */
+.extension-decision-text,
+.extension-decision .field-hint {
+  margin: 0 0 var(--space-sm);
+}
+
 @media (max-width: 1000px) {
   .reservation-sections {
     grid-template-columns: minmax(0, 1fr);

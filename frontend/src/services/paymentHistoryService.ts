@@ -6,6 +6,10 @@ import type { DepositStatus, ReservationStatus } from './reservationService';
 // Un pago ya cobrado de la persona con sesión. El dinero llega como texto con dos decimales
 // («28.50»), como el resto de importes de la API.
 export type PaymentRecord = {
+  // Tarea #782 (US-04.10, #590): «extension» es una ampliación aceptada y cobrada, con su propia
+  // entrada: su id es el de la ampliación, las fechas son los días de más y no tiene entrega, fianza
+  // ni cancelación. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  kind: 'rental' | 'extension';
   id: string;
   reservationId: string;
   item: { id: string; title: string };
