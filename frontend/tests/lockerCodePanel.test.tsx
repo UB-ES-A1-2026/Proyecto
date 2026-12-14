@@ -1,12 +1,21 @@
 // Recoger el objeto del armario con el código QR en «Entrega de {objeto}» (US-05.07, #591; tarea
 // #660), según el wireframe aprobado el 14/12 y el contrato de #591. Generado con asistencia de IA –
 // revisado por Max, 14/12/2026
+// Tarea #661 (US-05.09, #593): lo mismo en la vuelta, para el propietario. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeliveryTracking } from '../src/services/deliveryTrackingService';
 import { renderRoute } from './renderRoute';
-import { apiTracking, DEPOSITED_LOCKER, lockerTracking, sseResponse } from './trackingFixtures';
+import {
+  apiTracking,
+  DEPOSITED_LOCKER,
+  lockerTracking,
+  returnedTracking,
+  returnTracking,
+  RETURNED_LOCKER,
+  sseResponse,
+} from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -331,5 +340,83 @@ describe('Recoger del armario con el código (US-05.07, #591)', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(localStorage.getItem('rentit.session')).toBeNull();
+  });
+});
+
+// US-05.09 (#593; tarea #661): el propietario saca el objeto devuelto con el mismo código. Desde el
+// bug #738 el alquiler ya está «Finalizada» desde que lo dejaron.
+describe('Recuperar mi objeto del armario con el código (US-05.09, #593)', () => {
+  const OWNER_RETURNED = returnedTracking({ role: 'owner', pickupAddress: null });
+
+  it('el propietario ve «Mostrar el código», sin «Ya lo he recogido», y pide el código', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi([OWNER_RETURNED], [() => codeResponse('H4RT-9WKM')]);
+
+    renderRoute('/entregas/r1');
+    const section = await codeSection();
+
+    expect(
+      section.getByText(
+        'Bicicleta de montaña talla M está en la taquilla 2 de Biblioteca Jaume Fuster.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ya lo he recogido' })).not.toBeInTheDocument();
+    await user.click(section.getByRole('button', { name: 'Mostrar el código' }));
+
+    expect(await section.findByText('H4RT-9WKM')).toBeVisible();
+    expect(
+      section.getByText(
+        'El alquiler ya está «Finalizada»: las 48 h para revisar cómo ha vuelto cuentan desde que lo dejaron.',
+      ),
+    ).toBeVisible();
+    expect(calls(fetchMock, 'POST', '/taquilla/codigo')).toHaveLength(1);
+  });
+
+  it('si se dejó antes del bug #738 (alquiler en curso), avisa de que al abrir pasará a «Finalizada»', async () => {
+    const user = userEvent.setup();
+    mockApi(
+      [returnTracking({ role: 'owner', pickupAddress: null, locker: RETURNED_LOCKER })],
+      [() => codeResponse('H4RT-9WKM')],
+    );
+
+    renderRoute('/entregas/r1');
+    const section = await codeSection();
+    await user.click(section.getByRole('button', { name: 'Mostrar el código' }));
+
+    expect(
+      await section.findByText(
+        'Cuando abras la taquilla, el alquiler pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('el arrendatario que lo dejó no ve el bloque ni pide código', async () => {
+    const fetchMock = mockApi([returnedTracking()]);
+
+    renderRoute('/entregas/r1');
+
+    expect(await screen.findByText(/Devuelto en el armario · esperando a ana/)).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Recoger del armario' })).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'POST', '/taquilla/codigo')).toHaveLength(0);
+  });
+
+  it('403 para quien no es el propietario: se enseña el mensaje de la API', async () => {
+    const user = userEvent.setup();
+    mockApi(
+      [OWNER_RETURNED],
+      [
+        () =>
+          Response.json(
+            { error: 'Solo el propietario puede ver el código del armario.' },
+            { status: 403 },
+          ),
+      ],
+    );
+
+    renderRoute('/entregas/r1');
+    const section = await codeSection();
+    await user.click(section.getByRole('button', { name: 'Mostrar el código' }));
+
+    expect(await section.findByRole('alert')).toBeVisible();
   });
 });

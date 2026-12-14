@@ -3,6 +3,7 @@
 // código; se enseña el QR (la URL de la pantalla del armario) y, debajo, el mismo código en grande.
 // El código vive solo en el estado de este bloque: en la BD solo queda su hash, así que recargar o
 // un cambio por tiempo real no generan otro. Generado con asistencia de IA – revisado por Max, 14/12/2026
+// Tarea #661 (US-05.09, #593): también en la vuelta, para el propietario, con el aviso de las 48 h. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
@@ -101,6 +102,15 @@ export function LockerCodePanel({
     </button>
   );
 
+  // En la vuelta (US-05.09) abrir la taquilla no cambia el alquiler: desde el bug #738 ya está
+  // «Finalizada» desde que lo dejaron (si se dejó antes del arreglo, finaliza al abrir).
+  const returnNote =
+    locker.leg !== 'return'
+      ? null
+      : tracking.reservationStatus === 'finished'
+        ? 'El alquiler ya está «Finalizada»: las 48 h para revisar cómo ha vuelto cuentan desde que lo dejaron.'
+        : 'Cuando abras la taquilla, el alquiler pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.';
+
   const pickupPointId = code?.locker.pickupPoint.id ?? locker.pickupPoint.id;
   const kioskPath = code ? lockerKioskPath(pickupPointId, code.code) : null;
 
@@ -131,6 +141,7 @@ export function LockerCodePanel({
             armario o enséñale el QR.
           </p>
           <p className="field-hint">Si sales de esta página, tendrás que pedir otro.</p>
+          {returnNote && <p className="field-hint">{returnNote}</p>}
           {error && (
             <p id={errorId} role="alert" className="field-error">
               {error}

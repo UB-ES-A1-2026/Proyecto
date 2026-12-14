@@ -296,7 +296,7 @@ const SECTIONS: HelpSection[] = [
       'En el armario, escanea el QR o escribe el código en su pantalla y pulsa «Abrir taquilla». Da igual si lo escribes en mayúsculas o minúsculas, con guion o sin él.',
       'Saldrá «Taquilla … abierta»: recoge el objeto y cierra la puerta. La entrega pasa a «Entregada» y el alquiler, a «En curso», sin que tengas que pulsar nada más.',
     ],
-    note: 'El código vale 30 minutos. Si caduca, pulsa «Pedir otro código»; al pedir otro, el anterior deja de valer. Si sales de la página, tendrás que pedir otro. Con 5 códigos equivocados en el mismo armario, se bloquea durante 10 minutos. Mientras el objeto está en el armario no hay «Ya tengo el objeto»: solo se saca con el código.',
+    note: 'El código vale 30 minutos. Si caduca, pulsa «Pedir otro código»; al pedir otro, el anterior deja de valer. Si sales de la página, tendrás que pedir otro. Con 5 códigos equivocados en el mismo armario, se bloquea durante 10 minutos. Mientras el objeto está en el armario no hay «Ya tengo el objeto»: solo se saca con el código. El mismo código sirve al propietario para recuperar el objeto que se ha devuelto en el armario (ver «Devolver el objeto en el armario»).',
   },
   // Devolver en el armario (US-05.08, #647): generado con asistencia de IA (Claude) – pendiente de
   // revisar por Kai
@@ -308,7 +308,8 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Devolver en el armario»: te guardamos una taquilla libre del mismo punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
       // Bug #738: Generado con asistencia de IA – revisado por Alex, 14/12/2026
       'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado»: el alquiler pasa a «Finalizada» y avisaremos al propietario. La entrega mostrará «Devuelto en el armario · esperando a …» hasta que lo saque.',
-      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido» y la taquilla quedará libre. Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario.',
+      // Tarea #661 (US-05.09): Generado con asistencia de IA – revisado por Max, 14/12/2026
+      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Pulsa «Mostrar el código» y escríbelo en la pantalla del armario (o enséñale el QR): al abrirse la taquilla, el objeto es tuyo. El alquiler ya está «Finalizada» desde que lo dejaron, y las 48 horas para revisar cómo ha vuelto cuentan desde entonces.',
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
