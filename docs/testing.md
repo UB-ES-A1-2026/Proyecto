@@ -71,10 +71,13 @@ En el CI (#19, `.github/workflows/ci.yml`) se ejecutan **todos** los tests e2e, 
 - Para iniciar sesión se usan los usuarios del seed (`ana@rentit.test` / `Rentit2026`), así que antes hay que ejecutar `npm run db:seed` en `backend/`.
 - Lo que crea un test (por ejemplo, un usuario nuevo) lleva datos únicos en cada ejecución (`uniqueUser()`), para que se pueda repetir sin chocar con datos de ejecuciones anteriores.
 - Los tests se ejecutan **uno a uno** (`workers: 1` en `playwright.config.ts`). Van contra los servidores de desarrollo, y con varios navegadores a la vez la API tarda demasiado en responder y los tests fallan por timeout.
-- Ningún test depende de que otro se haya ejecutado antes.
+- Ningún test depende de que otro se haya ejecutado antes. Lo que sale en una lista compartida (un título del seed, un barrio, el total de objetos) lo cambian otros specs, así que el test crea sus propios datos con un nombre único o compara con lo que devuelve la API en ese momento. Lo que el seed reserva para un solo spec (la carpa, la trona, la cafetera) lo dice `backend/prisma/demoData.ts`.
+- Sin esperas de tiempo fijo en los tests unitarios (`setTimeout`): se espera a la condición con `vi.waitFor` o a la promesa que se resuelve cuando ocurre el evento (TR-11, #759). En los e2e, a las aserciones de Playwright, que ya reintentan.
+- Los e2e que cambian la BD (`cambia la BD`) llevan `retries: 0` porque no se pueden repetir sin volver a cargar el seed. Por eso, cada paso de esos tests que depende de un clic (desplegar la tarjeta, abrir el formulario o la ventana) se comprueba y se repite si el clic se pierde (`openCard` y `clickUntilVisible` en `abrir-incidencia.spec.ts` y `buen-estado.spec.ts`).
 
 ### Cuando un test falla
 
+0. En el CI, descarga el artefacto `informe-playwright` de la ejecución y ábrelo con `npx playwright show-report <carpeta>`: lleva la traza de cada test que ha fallado, también de los que luego pasaron al reintentar (salen como «Test inestable» en el resumen del run).
 1. `npx playwright show-report`: muestra el paso que ha fallado, el error y una captura.
 2. `npx playwright test --ui`: permite ejecutar el test paso a paso y ver la página en cada momento.
 3. Comprobar a mano en el navegador si el fallo es de la aplicación o del test.
