@@ -5,6 +5,7 @@
 // (releaseReturnedDeposits), también al leer las reservas.
 // Generado con asistencia de IA (Claude) – revisado por Maxim Jaume, 17/11/2026
 import {
+  findDepositForHandover,
   findDepositReference,
   findPendingDeposits,
   findReturnedDepositsToRelease,
@@ -50,6 +51,35 @@ async function undoDeposit(
   }
 }
 
+type PendingDeposit = Awaited<ReturnType<typeof findPendingDeposits>>[number];
+
+// Retiene (alquiler de 1 día) o cobra (más largo) una fianza pendiente con la tarjeta guardada del
+// alquiler. Si la pasarela falla, lanza y la fianza sigue pendiente.
+async function settlePendingDeposit(payment: PendingDeposit): Promise<void> {
+  const days = countRentalDays(
+    payment.reservation.startDate,
+    payment.reservation.endDate,
+  );
+  const collect = days > MAX_HOLD_RENTAL_DAYS;
+  const { reference } = await authorizeDeposit(
+    payment.rentalReference!,
+    toCents(payment.depositAmount),
+    { capture: collect },
+  );
+  const saved = await saveDeposit(
+    payment.id,
+    reference,
+    collect ? 'collected' : 'held',
+  );
+  // Otra lectura la guardó antes o la reserva se canceló mientras tanto (#365): lo que se
+  // acaba de crear en Stripe no tendría referencia en la BD y nunca se liberaría. Pero con
+  // Stripe, dos lecturas a la vez reciben el mismo PaymentIntent (clave de idempotencia):
+  // si es el que ya está guardado, no se toca.
+  if (!saved && (await findDepositReference(payment.id)) !== reference) {
+    await undoDeposit(reference, collect);
+  }
+}
+
 // Retiene o cobra las fianzas pendientes de las reservas del usuario que empiezan mañana o antes.
 // Es de mejor esfuerzo: si falla (tarjeta rechazada, Stripe caído), la fianza sigue pendiente y se
 // reintenta en la siguiente lectura. Nunca lanza.
@@ -65,28 +95,7 @@ export async function settleDueDeposits(
 
     for (const payment of due) {
       try {
-        const days = countRentalDays(
-          payment.reservation.startDate,
-          payment.reservation.endDate,
-        );
-        const collect = days > MAX_HOLD_RENTAL_DAYS;
-        const { reference } = await authorizeDeposit(
-          payment.rentalReference!,
-          toCents(payment.depositAmount),
-          { capture: collect },
-        );
-        const saved = await saveDeposit(
-          payment.id,
-          reference,
-          collect ? 'collected' : 'held',
-        );
-        // Otra lectura la guardó antes o la reserva se canceló mientras tanto (#365): lo que se
-        // acaba de crear en Stripe no tendría referencia en la BD y nunca se liberaría. Pero con
-        // Stripe, dos lecturas a la vez reciben el mismo PaymentIntent (clave de idempotencia):
-        // si es el que ya está guardado, no se toca.
-        if (!saved && (await findDepositReference(payment.id)) !== reference) {
-          await undoDeposit(reference, collect);
-        }
+        await settlePendingDeposit(payment);
       } catch (error) {
         console.error(
           'No se ha podido retener la fianza:',
@@ -155,4 +164,34 @@ export async function releaseReturnedDeposits(
       error instanceof Error ? error.message : 'error desconocido',
     );
   }
+}
+
+// Bug #737: la fianza tiene que estar retenida (o cobrada) antes de entregar el objeto. Si sigue
+// pendiente, se intenta ahora con la misma lógica que settleDueDeposits (ADR 0003). Devuelve false
+// si no se ha podido: entonces el objeto no se entrega. Sin fianza (menos de 0,50 €), sin pago o sin
+// la tarjeta del alquiler guardada (datos de antes de US-07.01) no hay nada que retener.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function secureDepositBeforeHandover(
+  reservationId: string,
+): Promise<boolean> {
+  const payment = await findDepositForHandover(reservationId);
+  if (
+    !payment ||
+    payment.depositStatus !== 'pending' ||
+    payment.depositReference !== null ||
+    payment.rentalReference === null
+  ) {
+    return true;
+  }
+  try {
+    await settlePendingDeposit(payment);
+  } catch (error) {
+    console.error(
+      'No se ha podido retener la fianza antes de la entrega:',
+      error instanceof Error ? error.message : 'error desconocido',
+    );
+  }
+  // Se vuelve a leer: otra petición a la vez puede haberla guardado.
+  const current = await findDepositForHandover(reservationId);
+  return current?.depositStatus !== 'pending';
 }

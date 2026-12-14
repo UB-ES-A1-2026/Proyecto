@@ -153,6 +153,30 @@ describe('planCancellation', () => {
     });
   });
 
+  // Bug #739. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('devuelve null con el rider ya con el objeto (recogida o en camino), no antes', () => {
+    for (const role of ['renter', 'owner'] as const) {
+      for (const deliveryStatus of ['picked_up', 'on_the_way'] as const) {
+        expect(
+          planCancellation(
+            role,
+            { ...paid('2026-11-25'), deliveryStatus },
+            NOW,
+          ),
+        ).toBeNull();
+      }
+      for (const deliveryStatus of ['pending', 'assigned', null] as const) {
+        expect(
+          planCancellation(
+            role,
+            { ...paid('2026-11-25'), deliveryStatus },
+            NOW,
+          ),
+        ).not.toBeNull();
+      }
+    }
+  });
+
   it('pendiente con el importe bloqueado: gratis y se libera el bloqueo', () => {
     const plan = planCancellation(
       'renter',

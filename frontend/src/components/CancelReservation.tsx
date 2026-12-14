@@ -247,7 +247,9 @@ function CancelDialog({
         {reservation.startDate === reservation.endDate ? start : `del ${start} al ${end}`}
         {role === 'received' && ` · solicitada por ${reservation.renter.username}`}
       </p>
-      {preview ? (
+      {/* Bloqueada, lo que costaba cancelar ya no se aplica: solo queda el motivo (bug #739).
+          Generado con asistencia de IA – revisado por Alex, 14/12/2026 */}
+      {preview && !blocked ? (
         <PreviewText preview={preview} reservation={reservation} role={role} />
       ) : (
         !error && (

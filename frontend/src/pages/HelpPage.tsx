@@ -264,6 +264,8 @@ const SECTIONS: HelpSection[] = [
       // Con el objeto en el armario, se recoge con el código (US-05.07, tarea #660): generado con
       // asistencia de IA – revisado por Max, 14/12/2026
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto». Si el propietario lo ha dejado en el armario, se recoge con el código (mira «Recoger el objeto del armario con el código»).',
+      // Bug #737: generado con asistencia de IA – revisado por Alex, 14/12/2026
+      'El objeto se entrega a partir del día en que empieza el alquiler, no antes. En ese momento se retiene la fianza (o se cobra, si el alquiler dura más de un día) con la tarjeta con la que pagaste; si no se puede, el objeto no se entrega hasta que se pueda cobrar.',
       // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
       // (Claude) – pendiente de revisar por Kai
       'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
@@ -392,7 +394,7 @@ const SECTIONS: HelpSection[] = [
         </table>
       </>,
     ],
-    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
+    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar, ni tampoco cuando el rider ya ha recogido el objeto.',
   },
   // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.

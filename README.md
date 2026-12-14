@@ -279,6 +279,7 @@ Respuesta `201`: igual que la del login (el usuario queda con la sesión iniciad
 | `400` | Algún campo no cumple las reglas | `username`, `email` o `password` |
 | `409` | Ya existe una cuenta con ese correo | `email` |
 | `409` | El nombre de usuario ya está en uso | `username` |
+| `429` | Demasiadas altas desde la misma IP en 15 minutos (cuenta junto con `POST /riders`, bug #744) | — |
 
 ### `POST /auth/login`
 
@@ -311,6 +312,9 @@ Respuesta `200`:
 | `401` | No existe ninguna cuenta con ese correo | `email` |
 | `401` | La contraseña no es correcta | `password` |
 | `403` | La cuenta está bloqueada | — |
+| `429` | Demasiados intentos fallidos: desde la misma IP, desde la misma IP con el mismo correo, o con el mismo correo desde todas las IP si esa IP ya ha fallado con él (bug #744) | — |
+
+El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. Solo cuentan los intentos fallidos, en tres capas: 20 por IP cada 15 minutos (`AUTH_RATE_LIMIT_MAX`), 5 por IP y correo cada 15 minutos (`AUTH_RATE_LIMIT_IP_EMAIL_MAX`) y 50 por correo desde todas las IP cada hora (`AUTH_RATE_LIMIT_EMAIL_MAX`; pasado ese umbral solo responde `429` a las IP que ya han fallado con ese correo, así que su dueña entra desde la suya). `AUTH_RATE_LIMIT_MAX=0` quita el límite (solo en local y en el CI). El porqué de cada capa está en `docs/despliegue.md`.
 
 ### `POST /auth/logout` (privado)
 

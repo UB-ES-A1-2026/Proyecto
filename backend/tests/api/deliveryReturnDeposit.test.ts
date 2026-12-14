@@ -5,7 +5,7 @@ import { prisma } from '../../src/repositories/prisma.js';
 import { refund, release } from '../../src/services/paymentGateway.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
 import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 
@@ -44,6 +44,7 @@ async function loginAs(email: string): Promise<string> {
 type Deposit = {
   depositStatus: 'pending' | 'held' | 'collected' | 'charged';
   depositReference: string | null;
+  rentalReference?: string | null;
 };
 
 // Reserva pagada con recogida en casa de ana; bruno ya ha marcado «Ya tengo el objeto», así que
@@ -55,8 +56,11 @@ async function inProgress(deposit: Deposit) {
     where: { email: 'bruno@rentit.test' },
   });
   const item = await createTestItem(owner.id, { homeDelivery: true });
+  // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
   const reservation = await createTestReservation(item.id, renter.id, {
     status: 'paid',
+    startDate: dayInSpain(0),
+    endDate: dayInSpain(2),
   });
   await prisma.reservation.update({
     where: { id: reservation.id },
@@ -183,10 +187,13 @@ describe('fianza 48 h después de la devolución (US-09.01, #456)', () => {
     expect(release).not.toHaveBeenCalled();
   });
 
+  // Desde el bug #737 la fianza se retiene antes de entregar el objeto: solo llega pendiente a la
+  // devolución un pago sin la tarjeta del alquiler guardada (datos de demo o anteriores a US-07.01).
   it('una fianza que no llegó a retenerse queda «liberada» sin llamar a Stripe', async () => {
     const { reservation, token } = await inProgress({
       depositStatus: 'pending',
       depositReference: null,
+      rentalReference: null,
     });
     await returned(reservation.id, token);
     await returnedHoursAgo(reservation.id, 49);

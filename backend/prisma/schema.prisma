@@ -343,6 +343,9 @@ model Payment {
   deliveryAmount   Decimal        @default(0) @map("importe_entrega") @db.Decimal(10, 2)
   depositAmount    Decimal        @map("importe_fianza") @db.Decimal(10, 2)
   status           PaymentStatus  @default(authorized) @map("estado")
+  // Cuándo se cobró: se guarda al aceptar, al capturar el pago. null mientras solo está bloqueado
+  // (o si se liberó sin cobrar). Bug #743. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  paidAt           DateTime?      @map("pagado_en")
   // null = sin fianza: menos de 0,50 €, el mínimo que Stripe puede retener (CHECK en la migración).
   depositStatus    DepositStatus? @map("estado_fianza")
   // Ids de los PaymentIntent de Stripe (T10). null = sin pasarela (datos de demo).

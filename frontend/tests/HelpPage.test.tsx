@@ -84,6 +84,15 @@ describe('página de ayuda (#89)', () => {
     ]);
   });
 
+  // Bug #739. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Cancelar una reserva» avisa de que con el rider ya con el objeto no se puede', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Cancelar una reserva' })).toHaveTextContent(
+      'ni tampoco cuando el rider ya ha recogido el objeto.',
+    );
+  });
+
   // Bug #425: la ayuda tiene que cuadrar con lo que deja hacer la app.
   it('«Editar un objeto» dice que se pueden cambiar el barrio, la entrega y la dirección', () => {
     renderRoute('/ayuda');
@@ -181,6 +190,19 @@ describe('página de ayuda (#89)', () => {
     expect(
       section.getByText(
         /sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos»/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  // Bug #737: el objeto se entrega desde la fecha de inicio y con la fianza retenida.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Seguir la entrega» dice que no se entrega antes del inicio y que se retiene la fianza', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /El objeto se entrega a partir del día en que empieza el alquiler, no antes\. En ese momento se retiene la fianza/,
       ),
     ).toBeInTheDocument();
   });
