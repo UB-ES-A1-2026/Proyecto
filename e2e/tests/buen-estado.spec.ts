@@ -79,11 +79,27 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .first();
 }
 
+// Tarea #759: la tarjeta tiene que quedar desplegada antes de seguir. Si no lo está (un clic que se
+// pierde mientras la página termina de pintar), se vuelve a pulsar; con retries: 0 en «cambia la BD»,
+// un solo clic perdido tumbaba el test. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
   await page.goto('/mis-solicitudes');
   const reservation = card(page, section, title);
-  await reservation.locator('.reservation-card-toggle').click();
+  const toggle = reservation.locator('.reservation-card-toggle');
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   return reservation;
+}
+
+// Pulsa `button` hasta que `opened` esté visible (el formulario o la ventana), sin volver a pulsar
+// si ya se abrió. Tarea #759; generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+async function clickUntilVisible(button: Locator, opened: Locator) {
+  await expect(async () => {
+    if (!(await opened.isVisible())) await button.click({ timeout: 2_000 });
+    await expect(opened).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 async function findReservation(
@@ -366,9 +382,11 @@ test.describe('US-09.05 Marcar que el objeto ha vuelto en buen estado', () => {
 
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', TRONA);
-      await received.getByRole('button', { name: 'Ha vuelto en buen estado' }).click();
       const dialog = page.getByRole('dialog', { name: '¿Ha vuelto en buen estado?' });
-      await expect(dialog).toBeVisible();
+      await clickUntilVisible(
+        received.getByRole('button', { name: 'Ha vuelto en buen estado' }),
+        dialog,
+      );
       await dialog
         .getByRole('button', { name: 'Ha vuelto en buen estado', exact: true })
         .click();

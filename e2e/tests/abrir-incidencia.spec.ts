@@ -72,11 +72,27 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .filter({ has: page.locator('.reservation-card-title', { hasText: title }) });
 }
 
+// Tarea #759: la tarjeta tiene que quedar desplegada antes de seguir. Si no lo está (un clic que se
+// pierde mientras la página termina de pintar), se vuelve a pulsar; con retries: 0 en «cambia la BD»,
+// un solo clic perdido tumbaba el test. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
   await page.goto('/mis-solicitudes');
   const reservation = card(page, section, title);
-  await reservation.locator('.reservation-card-toggle').click();
+  const toggle = reservation.locator('.reservation-card-toggle');
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   return reservation;
+}
+
+// Pulsa `button` hasta que `opened` esté visible (el formulario o la ventana), sin volver a pulsar
+// si ya se abrió. Tarea #759; generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+async function clickUntilVisible(button: Locator, opened: Locator) {
+  await expect(async () => {
+    if (!(await opened.isVisible())) await button.click({ timeout: 2_000 });
+    await expect(opened).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 async function carpa(
@@ -344,14 +360,16 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
 
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', CARPA);
-      await received.getByRole('button', { name: 'Abrir incidencia' }).click();
       const form = received.locator('form.incident-form');
+      await clickUntilVisible(received.getByRole('button', { name: 'Abrir incidencia' }), form);
       await form.getByRole('radio', { name: 'Daño' }).check();
       await form.getByLabel('Descripción').fill(description);
-      await form.getByRole('button', { name: 'Abrir incidencia' }).click();
+      await clickUntilVisible(
+        form.getByRole('button', { name: 'Abrir incidencia' }),
+        page.getByRole('dialog', { name: '¿Abrir una incidencia?' }),
+      );
 
       const dialog = page.getByRole('dialog', { name: '¿Abrir una incidencia?' });
-      await expect(dialog).toBeVisible();
       await expect(dialog.getByText(CARPA)).toBeVisible();
       await expect(dialog.getByText(/solicitada por bruno/)).toBeVisible();
       await expect(dialog.getByText('Tipo: Daño')).toBeVisible();
