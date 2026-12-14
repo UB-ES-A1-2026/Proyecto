@@ -175,6 +175,20 @@ describe('sección «Verificaciones» del panel (US-11.06, #586)', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  // Tarea #768: el documento es un DNI; la foto no manda el Referer al bucket.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('la foto del documento no manda el Referer', async () => {
+    signIn();
+    mockApi();
+    const user = userEvent.setup();
+    await openFirst(user);
+
+    expect(screen.getByRole('img', { name: 'Documento de identidad de irene' })).toHaveAttribute(
+      'referrerpolicy',
+      'no-referrer',
+    );
+  });
+
   it('si la imagen falla al cargar, sale «Foto no disponible»', async () => {
     signIn();
     mockApi();
@@ -214,6 +228,8 @@ describe('sección «Verificaciones» del panel (US-11.06, #586)', () => {
     await openFirst(user);
 
     await user.click(screen.getByRole('button', { name: 'Rechazar' }));
+    // Tarea #768: al pulsar «Rechazar» el foco pasa al motivo. Generado con asistencia de IA – revisado por Max, 14/12/2026
+    expect(screen.getByLabelText('Motivo del rechazo')).toHaveFocus();
     expect(screen.getByText('Lo verá irene. Hasta 500 caracteres.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo del rechazo'), '   ');
     await user.click(screen.getByRole('button', { name: 'Rechazar verificación' }));
