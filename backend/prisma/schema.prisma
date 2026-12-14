@@ -66,6 +66,8 @@ model User {
   blocksMade                UserBlock[]        @relation("BlockingAdmin")
   // Objetos que ha guardado en favoritos (US-02.06).
   favorites                 Favorite[]
+  // Tarea #770: devoluciones con rider que ha aceptado (US-10.05). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  riderReturns              RiderReturn[]      @relation("RiderReturnRider")
 
   @@map("usuario")
 }
@@ -218,6 +220,8 @@ model Reservation {
   // Opcional en la BD (las reservas anteriores a US-05.01 no lo tienen), pero la API lo exige.
   deliveryMode       DeliveryMode?       @map("modo_entrega")
   delivery           Delivery?
+  // Tarea #770: la vuelta con rider, si el arrendatario la pide (US-05.10). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  riderReturn        RiderReturn?
   status             ReservationStatus   @default(pending) @map("estado")
   // Hasta cuándo puede responder el propietario (48 h desde la solicitud, #72). Solo en las pendientes.
   // Por qué se canceló sin que lo pidiera ninguna de las partes (US-11.03); null en el resto.
@@ -439,6 +443,41 @@ enum LockerLeg {
 // Cada vez que una entrega usa una taquilla. Sin confirmar, la taquilla se guarda 2 horas
 // (`expiresAt`); la caducidad se calcula al consultar, sin tareas programadas. El uso acaba al
 // sacar el objeto (`withdrawnAt`) o al soltar la taquilla sin dejar nada (`releasedAt`).
+// Tarea #770: devolución con rider (US-05.10, #733; la hace el rider en US-10.05, #734). Tabla aparte
+// y no una segunda fila de `entrega` (ADR 0009): 0..1 por reserva. Cancelarla antes de que un rider
+// la acepte la borra, así que se puede volver a pedir. Al entregarla, la reserva se finaliza y se
+// escribe `entrega.devuelta_en`, como con «He devuelto el objeto». Los CHECK, en la migración.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+model RiderReturn {
+  id                 String         @id @default(uuid()) @db.Uuid
+  reservationId      String         @unique @map("reserva_id") @db.Uuid
+  // Dónde recoge el rider el objeto: la dirección y el barrio de la ida (casa del arrendatario).
+  pickupAddress      String         @map("direccion_recogida") @db.VarChar(200)
+  pickupNeighborhood String         @map("barrio_recogida") @db.VarChar(100)
+  // La tarifa de la ida. Se cobra al arrendatario al entregar (US-10.05).
+  fee                Decimal        @map("tarifa") @db.Decimal(10, 2)
+  // Los mismos estados que la ida: «pending» es «Buscando rider».
+  status             DeliveryStatus @default(pending) @map("estado")
+  // null justo mientras está pendiente.
+  riderId            String?        @map("rider_id") @db.Uuid
+  // 6 cifras de un solo uso que solo ve el propietario. Se bloquea tras 5 intentos.
+  code               String         @map("codigo") @db.Char(6)
+  codeAttempts       Int            @default(0) @map("intentos_codigo") @db.SmallInt
+  requestedAt        DateTime       @default(now()) @map("solicitada_en")
+  assignedAt         DateTime?      @map("asignada_en")
+  pickedUpAt         DateTime?      @map("recogida_en")
+  onTheWayAt         DateTime?      @map("en_camino_en")
+  deliveredAt        DateTime?      @map("entregada_en")
+  // PaymentIntent del cobro de la tarifa (US-10.05). null si es de demo o el cobro ha fallado.
+  chargeReference    String?        @unique @map("referencia_cobro") @db.VarChar(255)
+  // Restrict: es historial, como las entregas.
+  reservation        Reservation    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  rider              User?          @relation("RiderReturnRider", fields: [riderId], references: [id], onDelete: Restrict)
+
+  @@index([riderId])
+  @@map("devolucion_rider")
+}
+
 model LockerUse {
   id          String    @id @default(uuid()) @db.Uuid
   lockerId    String    @map("taquilla_id") @db.Uuid

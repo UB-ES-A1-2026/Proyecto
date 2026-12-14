@@ -134,6 +134,30 @@ export function deliveryChanged(
   }
 }
 
+// Tarea #770: cambios de la devolución con rider (US-05.10, #733). Pedirla y cancelarla las hace el
+// arrendatario, así que solo avisan al propietario. US-10.05 (#734) añade aquí los pasos del rider.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type ReturnTripNotice = 'requested' | 'cancelled';
+
+export function returnTripChanged(
+  reservation: NoticeReservation,
+  change: ReturnTripNotice,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const message =
+    change === 'requested'
+      ? `${renter.username} ha pedido un rider para devolverte ${item.title}`
+      : `${renter.username} ya no necesita rider para devolver ${item.title}`;
+  return [
+    {
+      userId: item.owner.id,
+      type: 'delivery_status',
+      message,
+      reservationId: id,
+    },
+  ];
+}
+
 // Al arrendatario: el propietario ha dejado el objeto en el armario del punto de recogida
 // (US-05.03, #646). Lleva a «Enviadas», como el resto de avisos de la entrega.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026

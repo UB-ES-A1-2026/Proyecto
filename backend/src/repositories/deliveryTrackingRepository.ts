@@ -25,6 +25,8 @@ export function findReservationForTracking(reservationId: string) {
           title: true,
           ownerId: true,
           address: true,
+          // Tarea #770: para la tarifa de la vuelta si la ida no la guardó (US-05.10).
+          neighborhood: true,
           owner: { select: { id: true, username: true } },
         },
       },
@@ -44,6 +46,25 @@ export function findReservationForTracking(reservationId: string) {
           onTheWayAt: true,
           deliveredAt: true,
           returnedAt: true,
+          rider: { select: { id: true, username: true } },
+          // Tarea #770: la vuelta con rider sale de donde llegó la ida (US-05.10).
+          deliveryAddress: true,
+          deliveryNeighborhood: true,
+          fee: true,
+        },
+      },
+      // Tarea #770: la devolución con rider, si se ha pedido (US-05.10, #733).
+      riderReturn: {
+        select: {
+          status: true,
+          riderId: true,
+          fee: true,
+          code: true,
+          requestedAt: true,
+          assignedAt: true,
+          pickedUpAt: true,
+          onTheWayAt: true,
+          deliveredAt: true,
           rider: { select: { id: true, username: true } },
         },
       },
@@ -133,12 +154,22 @@ const TRANSACTION_TIMEOUT_MS = 20_000;
 // hora de la devolución, las dos en la misma transacción. false si ya no estaba en curso.
 // La fianza ya no se libera aquí (US-09.01, #456): se queda 48 h por si el propietario abre una
 // incidencia, y la libera releaseDeposit (depositService.releaseReturnedDeposits).
+// Tarea #770 (US-05.10): si había pedido un rider para devolverlo y ninguno lo ha aceptado, la
+// petición se borra en la misma transacción; si ya lo ha aceptado uno, no cambia nada y devuelve
+// 'rider_accepted' (lo marcará el rider al entregarlo). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type MarkReturnedResult =
+  'returned' | 'not_in_progress' | 'rider_accepted';
+
+class RiderAcceptedConflict extends Error {}
+
 export async function markReturned(
   reservationId: string,
   at: Date,
-): Promise<boolean> {
+): Promise<MarkReturnedResult> {
   try {
     return await prisma.$transaction(async (transaction) => {
+      // Primero la reserva: su bloqueo hace esperar a quien pide la vuelta o la acepta a la vez
+      // (los dos leen la reserva «En curso» con FOR SHARE).
       const reservation = await transaction.reservation.updateMany({
         where: { id: reservationId, status: 'in_progress' },
         data: { status: 'finished' },
@@ -150,10 +181,19 @@ export async function markReturned(
       if (reservation.count !== 1 || delivery.count !== 1) {
         throw new DeliveryConflict();
       }
-      return true;
+      await transaction.riderReturn.deleteMany({
+        where: { reservationId, status: 'pending', riderId: null },
+      });
+      if (
+        (await transaction.riderReturn.count({ where: { reservationId } })) > 0
+      ) {
+        throw new RiderAcceptedConflict();
+      }
+      return 'returned' as const;
     });
   } catch (error) {
-    if (error instanceof DeliveryConflict) return false;
+    if (error instanceof DeliveryConflict) return 'not_in_progress';
+    if (error instanceof RiderAcceptedConflict) return 'rider_accepted';
     throw error;
   }
 }

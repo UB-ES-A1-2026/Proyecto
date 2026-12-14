@@ -16,6 +16,7 @@ import {
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
+  deliverDemoRiderRentals,
   upsertDemoOfferedDeliveries,
   upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
@@ -90,6 +91,12 @@ async function main(): Promise<void> {
   const riders = await upsertDemoRiders(prisma, DEV_PASSWORD, rounds);
   // dani ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher» (US-05.02, #288).
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
+  // Tarea #770: dani hizo ayer la ida de la raclette, en curso, para pedir un rider de vuelta (US-05.10).
+  await deliverDemoRiderRentals(
+    prisma,
+    [anaId, brunoId, anaId],
+    'dani@rentit.test',
+  );
   // dani ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
   await upsertDemoRiderDeliveries(
     prisma,

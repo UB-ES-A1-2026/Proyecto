@@ -401,6 +401,8 @@ async function upsertDemoReservation(
   await prisma.lockerUse.deleteMany({
     where: { delivery: { reservationId: id } },
   });
+  // Tarea #770: sin rider de vuelta (US-05.10): se borra el que se haya pedido al probar.
+  await prisma.riderReturn.deleteMany({ where: { reservationId: id } });
 
   // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
   // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del
@@ -955,6 +957,54 @@ export async function assignDemoRider(
   }
 
   return assigned;
+}
+
+// Tarea #770: el rider indicado hizo la ida de las reservas de DEMO_RESERVATIONS con
+// riderDelivered (US-05.10, #733): aceptó el día antes del inicio y entregó a las 10:00 UTC del día
+// de inicio, como las entregas hechas de US-10.02. Va después de upsertDemoRiders. Devuelve cuántas
+// entregas ha cambiado. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function deliverDemoRiderRentals(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  riderEmail: string,
+  today = new Date(),
+): Promise<number> {
+  const rider = await prisma.user.findUnique({
+    where: { email: riderEmail },
+    select: { id: true },
+  });
+  if (!rider) {
+    throw new Error(
+      `No existe el rider «${riderEmail}»: crea antes los riders (upsertDemoRiders)`,
+    );
+  }
+
+  let delivered = 0;
+  for (const reservation of DEMO_RESERVATIONS) {
+    if (!reservation.riderDelivered) continue;
+    const ownerId = userIds[reservation.item.owner];
+    const renterId = userIds[reservation.renter];
+    const start = daysFrom(today, reservation.startInDays);
+    const { count } = await prisma.delivery.updateMany({
+      where: {
+        reservation: {
+          renterId,
+          item: { ownerId, title: reservation.item.title },
+        },
+      },
+      data: {
+        riderId: rider.id,
+        status: 'delivered',
+        assignedAt: new Date(start.getTime() - DAY_MS),
+        pickedUpAt: new Date(start.getTime() + 9 * 60 * 60 * 1000),
+        onTheWayAt: new Date(start.getTime() + 9.5 * 60 * 60 * 1000),
+        deliveredAt: new Date(start.getTime() + 10 * 60 * 60 * 1000),
+      },
+    });
+    delivered += count;
+  }
+
+  return delivered;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
