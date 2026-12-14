@@ -153,6 +153,37 @@ describe('publicar un objeto (US-02.01, #13)', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
   });
 
+  // Bug #742: Stripe no cobra menos de 0,50 € ni más de 999.999,99 €. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each([
+    [{ dailyPrice: '0,20' }, 'precio', 'Precio por día (€)'],
+    [{ dailyPrice: '1000000' }, 'precio', 'Precio por día (€)'],
+    [{ deposit: '0,30' }, 'fianza', 'Fianza (€)'],
+    [{ deposit: '1000000' }, 'fianza', 'Fianza (€)'],
+  ])('rechaza %j, fuera de los límites de Stripe, y no hace POST', async (values, name, label) => {
+    const user = userEvent.setup();
+    const { fetchMock } = mockApi();
+    renderPublishPage();
+    await fillValidForm(user, values);
+
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(screen.getByText(`El campo "${name}" no es correcto, revísalo.`)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  });
+
+  it('explica los límites del precio y de la fianza bajo cada campo', () => {
+    mockApi();
+    renderPublishPage();
+
+    expect(screen.getByLabelText('Precio por día (€)')).toHaveAccessibleDescription(
+      'De 0,50 € a 999.999,99 €, con hasta 2 decimales',
+    );
+    expect(screen.getByLabelText('Fianza (€)')).toHaveAccessibleDescription(
+      'Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €',
+    );
+  });
+
   it('rechaza el nombre vacío y no hace POST', async () => {
     const user = userEvent.setup();
     const { fetchMock } = mockApi();
@@ -375,6 +406,60 @@ describe('publicar un objeto (US-02.01, #13)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se han podido cargar las categorías.',
     );
+  });
+
+  // Bug #749: si falla una lista, el desplegable ofrece «Reintentar» y, al cargar, se puede elegir.
+  it('«Reintentar» vuelve a pedir las categorías y el desplegable se llena', async () => {
+    const user = userEvent.setup();
+    let categoriesCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/categorias')) {
+        categoriesCalls += 1;
+        return categoriesCalls === 1
+          ? Response.json({ error: 'caído' }, { status: 503 })
+          : Response.json(CATEGORIES);
+      }
+      if (url.endsWith('/barrios')) return Response.json(NEIGHBORHOODS);
+      return Response.json({});
+    });
+    renderPublishPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar las categorías.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    const categoria = screen.getByLabelText('Categoría');
+    expect(
+      await within(categoria).findByRole('option', { name: CATEGORIES[0]?.name }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('«Reintentar» vuelve a pedir los barrios y el desplegable se llena', async () => {
+    const user = userEvent.setup();
+    let neighborhoodsCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/categorias')) return Response.json(CATEGORIES);
+      if (url.endsWith('/barrios')) {
+        neighborhoodsCalls += 1;
+        return neighborhoodsCalls === 1
+          ? Response.json({ error: 'caído' }, { status: 503 })
+          : Response.json(NEIGHBORHOODS);
+      }
+      return Response.json({});
+    });
+    renderPublishPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar los barrios.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await within(screen.getByLabelText('Barrio')).findByRole('option', { name: 'Sants' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('apartado «Entrega» (US-05.01, #307)', () => {

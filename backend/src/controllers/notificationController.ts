@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 import type { RequestHandler } from 'express';
 import { notifyOwnersWithoutRider } from '../services/noRiderService.js';
+import { cancelPaidWithoutDelivery } from '../services/noDeliveryService.js';
 import { cancelUnchosenOffers } from '../services/unchosenOfferService.js';
 import * as notificationService from '../services/notificationService.js';
 
@@ -10,6 +11,9 @@ export const getMyNotifications: RequestHandler = async (request, response) => {
   await notifyOwnersWithoutRider(request.auth!.userId);
   // Y la cancelación de lo que ninguno ha elegido a tiempo (US-05.05): tampoco hay tarea programada.
   await cancelUnchosenOffers(request.auth!.userId);
+  // Bug #736: y las pagadas cuyo inicio pasó sin entrega. Generado con asistencia de IA – revisado
+  // por Alex, 14/12/2026
+  await cancelPaidWithoutDelivery(request.auth!.userId);
   const notifications = await notificationService.getMyNotifications(
     request.auth!.userId,
   );
