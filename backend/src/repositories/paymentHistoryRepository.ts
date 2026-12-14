@@ -62,6 +62,8 @@ export function findPaymentForReceipt(paymentId: string) {
       depositAmount: true,
       depositStatus: true,
       createdAt: true,
+      // Bug #743: la fecha del cobro, como «Mis pagos». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      paidAt: true,
       reservation: {
         select: {
           id: true,

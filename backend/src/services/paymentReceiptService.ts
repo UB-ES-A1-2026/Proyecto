@@ -102,7 +102,9 @@ export function receiptLines(
   text('Recibo de pago', true, 14);
   y -= 4;
   text(`Referencia: ${receiptReference(payment.id)}`);
-  text(`Fecha del pago: ${formatMadridDate(payment.createdAt)}`);
+  // Bug #743: la fecha del cobro (paidAt, o la de la solicitud si faltara), la misma que «Mis pagos».
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  text(`Fecha del pago: ${formatMadridDate(entry.paidAt)}`);
   rule();
 
   text(`Arrendatario: ${reservation.renter.username}`);

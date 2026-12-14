@@ -20,6 +20,7 @@ function payment(
     delivery?: string;
     deposit?: { amount: string; status: 'held' | 'released' } | null;
     createdAt?: string;
+    paidAt?: string | null;
     deliveryMode?: 'rider' | 'home' | null;
     deliveryFee?: string | null;
     cancellation?: { penalty: string; refund: string } | null;
@@ -37,6 +38,10 @@ function payment(
     depositAmount: new Prisma.Decimal(deposit?.amount ?? '0.00'),
     depositStatus: deposit?.status ?? null,
     createdAt: new Date(overrides.createdAt ?? '2026-12-10T09:00:00.000Z'),
+    paidAt:
+      overrides.paidAt === undefined
+        ? new Date(overrides.createdAt ?? '2026-12-10T09:00:00.000Z')
+        : overrides.paidAt && new Date(overrides.paidAt),
     reservation: {
       id: 'reserva-1',
       renterId: 'bruno-id',
@@ -206,6 +211,33 @@ describe('receiptLines', () => {
     );
 
     expect(lines).toContain('Fecha del pago: 01/01/2027');
+  });
+
+  // Bug #743 en develop: la fecha del pago es la del cobro (paidAt), como en «Mis pagos»,
+  // no la de la solicitud. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('uses the charge date (paidAt) like «Mis pagos», not the request date', () => {
+    const lines = texts(
+      receiptLines(
+        payment({
+          createdAt: '2026-12-01T10:00:00.000Z',
+          paidAt: '2026-12-05T10:00:00.000Z',
+        }),
+        NOW,
+      ),
+    );
+
+    expect(lines).toContain('Fecha del pago: 05/12/2026');
+  });
+
+  it('falls back to the request date if a payment has no charge date', () => {
+    const lines = texts(
+      receiptLines(
+        payment({ createdAt: '2026-12-01T10:00:00.000Z', paidAt: null }),
+        NOW,
+      ),
+    );
+
+    expect(lines).toContain('Fecha del pago: 01/12/2026');
   });
 
   it('splits a long title into lines of 70 characters', () => {
