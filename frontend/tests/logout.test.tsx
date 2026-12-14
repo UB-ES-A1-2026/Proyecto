@@ -57,6 +57,9 @@ describe('cerrar sesión (US-01.3, #104)', () => {
     expect(logoutCall?.[1]?.headers).toMatchObject({ Authorization: 'Bearer token-de-prueba' });
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
+    // Bug #750: se sale de la página antes de borrar la sesión; el login no debe llevar al inicio.
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('borra el token del navegador aunque la API responda que la sesión ya no era válida', async () => {

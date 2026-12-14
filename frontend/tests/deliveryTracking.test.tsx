@@ -422,6 +422,25 @@ describe('Seguimiento de la entrega (US-05.02, #67)', () => {
     expect(screen.getByRole('link', { name: 'Volver a Mis solicitudes' })).toBeVisible();
   });
 
+  // Bug #735: sin pagar, la API responde 409 y no manda la entrega. Generado con asistencia de IA –
+  // revisado por Alex, 14/12/2026
+  it('con la reserva sin pagar enseña el motivo de la API', async () => {
+    mockApi({
+      get: () =>
+        Response.json(
+          { error: 'La entrega empieza cuando la reserva está pagada.' },
+          { status: 409 },
+        ),
+    });
+
+    renderRoute('/entregas/r1');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La entrega empieza cuando la reserva está pagada.',
+    );
+    expect(screen.getByRole('link', { name: 'Volver a Mis solicitudes' })).toBeVisible();
+  });
+
   it('si la API falla, lo dice', async () => {
     mockApi({ get: () => Response.json({ error: 'Error interno.' }, { status: 500 }) });
 

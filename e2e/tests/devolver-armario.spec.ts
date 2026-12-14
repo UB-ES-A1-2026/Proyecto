@@ -70,8 +70,10 @@ function lockerPanel(page: Page) {
   return page.getByRole('region', { name: 'Armario del punto de recogida' });
 }
 
-function currentStep(page: Page) {
-  return page.locator('.tracking-steps li[aria-current="step"]');
+// Bug #738: al dejarlo en el armario el alquiler ya está «Finalizada», así que «Devuelto en el
+// armario» queda como paso hecho, no como el actual. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+function step(page: Page, text: string) {
+  return page.locator('.tracking-steps li', { hasText: text });
 }
 
 function successNotice(page: Page) {
@@ -196,14 +198,17 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
       `¿Has dejado el objeto en la taquilla ${lockerNumber}? No se puede deshacer`,
     );
     await expect(dialog).toContainText(
-      `bruno recibirá un aviso para recogerlo en ${POINT}. El alquiler seguirá «En curso» hasta que lo recoja.`,
+      `bruno recibirá un aviso para recogerlo en ${POINT}. Al dejarlo, el alquiler pasa a «Finalizada».`,
     );
     await dialog.getByRole('button', { name: 'Sí, ya lo he dejado' }).click();
 
     await expect(successNotice(page)).toHaveText(
       'Listo. Hemos avisado a bruno para que lo recoja.',
     );
-    await expect(currentStep(page)).toContainText('Devuelto en el armario · esperando a bruno');
+    // Bug #738: dejarlo cuenta como devuelto, aunque bruno aún no lo haya sacado.
+    await expect(step(page, 'Devuelto en el armario · esperando a bruno')).toContainText('(hecho)');
+    await expect(page.locator('.tracking-steps li').last()).toContainText(/Finalizada \(hecho\)/);
+    expect((await hammock(request))?.status).toBe('finished');
     await expect(page.getByText(`Taquilla ${lockerNumber} de ${POINT},`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Devolver en el armario' })).toHaveCount(0);
     const notices = await brunoNotices(request);
@@ -215,8 +220,8 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
     );
   });
 
-  // Al terminar: el propietario lo recoge y el alquiler finaliza
-  test('[CP-DEV-06] el propietario ve en qué taquilla está, lo recoge y el alquiler pasa a «Finalizada»', async ({
+  // Al terminar: el propietario lo recoge y la taquilla queda libre (el alquiler ya acabó, bug #738)
+  test('[CP-DEV-06] el propietario ve en qué taquilla está y lo recoge; el alquiler ya está «Finalizada»', async ({
     page,
     request,
   }) => {
@@ -224,17 +229,15 @@ test.describe('US-05.08 Devolver el objeto en el armario', () => {
     await openTracking(page);
     const collect = page.getByRole('region', { name: 'Recoger del armario' });
     await expect(collect).toContainText(`${ITEM} está en la taquilla ${lockerNumber} de ${POINT}.`);
-    await expect(currentStep(page)).toContainText(
-      `Devuelto en el armario · taquilla ${lockerNumber}`,
-    );
+    await expect(step(page, `Devuelto en el armario · taquilla ${lockerNumber}`)).toBeVisible();
 
     await collect.getByRole('button', { name: 'Ya lo he recogido' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ya lo he recogido' });
-    await expect(dialog).toContainText(`El alquiler de «${ITEM}» pasará a «Finalizada»`);
+    await expect(dialog).toContainText(`El alquiler de «${ITEM}» ya está finalizado desde que ana lo dejó`);
     await dialog.getByRole('button', { name: 'Sí, ya lo he recogido' }).click();
 
     await expect(successNotice(page)).toHaveText(
-      `Listo. El alquiler ha finalizado y la taquilla ${lockerNumber} ya está libre.`,
+      `Listo. La taquilla ${lockerNumber} ya está libre.`,
     );
     await expect(page.locator('.tracking-steps li').last()).toContainText(/Finalizada \(hecho\)/);
     await expect(collect).toHaveCount(0);

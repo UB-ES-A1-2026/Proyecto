@@ -154,6 +154,34 @@ describe('POST /api/riders', () => {
     });
   });
 
+  // Bug #741: el nombre de usuario no distingue mayúsculas. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('returns 409 when the username is taken with different case', async () => {
+    await createTestUser({ username: 'carla', email: 'other@rentit.test' });
+
+    const response = await request(app)
+      .post('/api/riders')
+      .send({ ...validBody, username: 'CARLA' });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: 'Este nombre de usuario ya está en uso.',
+      field: 'username',
+    });
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  // Bug #741 (review de Max): «_» no es un comodín. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('accepts a username with "_" when only a wildcard match exists', async () => {
+    await createTestUser({ username: 'riderXabc', email: 'other@rentit.test' });
+
+    const response = await request(app)
+      .post('/api/riders')
+      .send({ ...validBody, username: 'rider_abc' });
+
+    expect(response.status).toBe(201);
+    expect(await prisma.user.count()).toBe(2);
+  });
+
   it('returns 409, not 500, when two requests race for the same email', async () => {
     const responses = await Promise.all([
       request(app).post('/api/riders').send(validBody),
@@ -175,6 +203,12 @@ describe('POST /api/riders', () => {
       'username',
       'Este nombre de usuario ya está en uso.',
       { email: 'otra@rentit.test' },
+    ],
+    // Bug #741: el índice único sobre lower(nombre_usuario) también desempata en el INSERT.
+    [
+      'username',
+      'Este nombre de usuario ya está en uso.',
+      { username: 'Carla', email: 'otra@rentit.test' },
     ],
   ])(
     'returns 409 on the field %s when the unique constraint fails on insert',

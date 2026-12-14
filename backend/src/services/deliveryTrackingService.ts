@@ -9,11 +9,11 @@ import type {
 } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
+  checkDeliveryCode,
   findReservationForTracking,
   markDelivered,
   markReturned,
   moveDelivery,
-  recordFailedCodeAttempt,
   renewDeliveryCode,
 } from '../repositories/deliveryTrackingRepository.js';
 import { findActiveLockerUse } from '../repositories/lockerRepository.js';
@@ -83,6 +83,22 @@ const RIDER_STEPS: readonly DeliveryStatus[] = [
 const DIRECT_STEPS: readonly DeliveryStatus[] = ['pending', 'delivered'];
 // Tarea #770: la vuelta con rider sí enseña «pending» («Buscando rider»), con la hora de la petición.
 const RETURN_STEPS: readonly DeliveryStatus[] = ['pending', ...RIDER_STEPS];
+
+// Bug #735: el seguimiento solo existe con la reserva pagada o después, y cancelada (para sacar el
+// objeto del armario). Son los estados que conoce el frontend (TrackingReservationStatus).
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+const TRACKABLE_STATUSES: readonly ReservationStatus[] = [
+  'paid',
+  'in_progress',
+  'finished',
+  'cancelled',
+];
+// La dirección de recogida, solo con la reserva pagada, como en «Mis solicitudes» (US-05.01).
+const ADDRESS_VISIBLE_STATUSES: readonly ReservationStatus[] = [
+  'paid',
+  'in_progress',
+  'finished',
+];
 
 export type Viewer = 'renter' | 'owner' | 'rider';
 
@@ -257,11 +273,14 @@ function toTracking(
   // El código solo lo ve el arrendatario, con rider y mientras no se haya usado.
   const showsCode =
     isRenter && mode === 'rider' && delivery.status !== 'delivered';
-  // La dirección del propietario o del punto solo la ve el arrendatario (como en US-05.01).
+  // La dirección del propietario o del punto solo la ve el arrendatario (como en US-05.01) y solo
+  // con la reserva pagada: cancelada ya no hay nada que recoger (#735).
+  const showsAddress =
+    isRenter && ADDRESS_VISIBLE_STATUSES.includes(reservation.status);
   let pickupAddress: string | null = null;
-  if (isRenter && mode === 'home') {
+  if (showsAddress && mode === 'home') {
     pickupAddress = reservation.item.address;
-  } else if (isRenter && mode === 'pickup_point' && delivery.pickupPoint) {
+  } else if (showsAddress && mode === 'pickup_point' && delivery.pickupPoint) {
     pickupAddress = `${delivery.pickupPoint.name}, ${delivery.pickupPoint.address}`;
   }
 
@@ -303,6 +322,10 @@ export async function getDeliveryTracking(
   reservationId: string,
 ): Promise<DeliveryTracking> {
   const loaded = await loadTracking(userId, reservationId);
+  // Antes de pagar (o rechazada o caducada) todavía no hay entrega que seguir (#735).
+  if (!TRACKABLE_STATUSES.includes(loaded.reservation.status)) {
+    throw new AppError(409, NOT_PAID_MESSAGE);
+  }
   const lockerUse = await findActiveLockerUse(loaded.delivery.id);
   return toTracking(
     loaded,
@@ -370,16 +393,17 @@ export async function advanceDelivery(
 
   let changed: boolean;
   if (status === 'delivered') {
-    if (delivery.codeAttempts >= MAX_CODE_ATTEMPTS) {
-      throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
-    }
-    if (input.code !== delivery.deliveryCode) {
-      const counted = await recordFailedCodeAttempt(
-        reservationId,
-        MAX_CODE_ATTEMPTS,
-      );
-      if (!counted) throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
-      const attemptsLeft = MAX_CODE_ATTEMPTS - delivery.codeAttempts - 1;
+    // Bug #740: el código se compara en la BD, con el contador al día, y nunca con lo leído antes:
+    // otras peticiones a la vez pueden haberlo bloqueado mientras tanto.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    const checked = await checkDeliveryCode(
+      reservationId,
+      input.code ?? '',
+      MAX_CODE_ATTEMPTS,
+    );
+    if (!checked) throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
+    if (!checked.matches) {
+      const attemptsLeft = MAX_CODE_ATTEMPTS - checked.attempts;
       throw new AppError(400, wrongCodeMessage(attemptsLeft), 'code');
     }
     changed = await markDelivered(reservationId, delivery.status, now);
