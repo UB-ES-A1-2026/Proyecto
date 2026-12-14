@@ -2,7 +2,7 @@
 import { prisma } from './prisma.js';
 
 // Historial de pagos del arrendatario (US-07.02, #666): solo lo cobrado (pagado o reembolsado) de
-// las reservas en que es arrendatario, del más reciente al más antiguo. Solo lee: nunca las
+// las reservas en que es arrendatario, del cobro más reciente al más antiguo. Solo lee: nunca las
 // referencias de Stripe.
 export function findPaymentsOfRenter(renterId: string) {
   return prisma.payment.findMany({
@@ -10,7 +10,13 @@ export function findPaymentsOfRenter(renterId: string) {
       status: { in: ['paid', 'refunded'] },
       reservation: { renterId },
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    // Bug #743: del cobro más reciente al más antiguo (antes, por la fecha de la solicitud).
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    orderBy: [
+      { paidAt: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+      { id: 'asc' },
+    ],
     select: {
       id: true,
       rentalAmount: true,
@@ -18,6 +24,7 @@ export function findPaymentsOfRenter(renterId: string) {
       depositAmount: true,
       depositStatus: true,
       createdAt: true,
+      paidAt: true,
       reservation: {
         select: {
           id: true,
