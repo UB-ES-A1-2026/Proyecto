@@ -3,15 +3,19 @@
  * de la tarea #769.
  * Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
  *
- * Datos: los tests que resuelven una petición crean su propio usuario (POST /auth/register) y su
- * propia petición, así que no tocan ninguna del seed (irene, lucia, marcos, sofia, pablo) y el spec
- * se puede repetir sin volver a cargarlo. Del seed solo se LEE: una pendiente para ver la lista, el
- * detalle y los errores de validación (que no resuelven nada), y ana, ya verificada.
+ * Datos (backend/prisma/demoSeed.ts): el seed deja pendientes a irene (la de la demo en directo,
+ * que ningún test resuelve) y a lucia, marcos y sofia, que consumen estos tests y ningún otro spec:
+ * lucia se aprueba (CP-AVE-04), marcos se rechaza (CP-AVE-05b) y sofia es la del 409 (CP-AVE-06b).
+ * Su clave de documento es fija y no tiene foto subida, así que aprobar y rechazar no necesitan S3
+ * y sin S3 el detalle dice «Foto no disponible». Esos tres tests cambian la BD y no se pueden repetir:
+ * en local, `npm run db:seed` antes de volver a ejecutarlos. El resto solo LEE del seed (la primera
+ * pendiente, que es irene, y ana, ya verificada) y no resuelve nada.
  *
- * S3: pedir la verificación sube la foto del documento al bucket, y en el CI no hay S3. Los tests
- * que necesitan una petición real (CP-AVE-04, 05b, 06b y 09b) se saltan sin S3 con el motivo escrito
- * y se ejecutan en local con S3 (adobe/s3mock, variables S3_* de backend/.env.example). Todo lo
- * demás va en el CI contra la API real o simula la foto, la lista vacía o el 409 con page.route.
+ * S3: solo hace falta para lo que sube o abre una foto real: volver a pedir la verificación tras el
+ * rechazo (CP-AVE-05b, solo esa parte) y la URL firmada del documento (CP-AVE-09b, que se salta sin
+ * S3 con el motivo escrito; usa una cuenta nueva). Se prueban en local con S3 (adobe/s3mock y las
+ * variables S3_* de backend/.env.example). La foto, la lista vacía y el 409 de la web se simulan
+ * con page.route.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -22,7 +26,7 @@ const ANA = { email: 'ana@rentit.test', password: PASSWORD }; // usuaria verific
 const BRUNO = { email: 'bruno@rentit.test', password: PASSWORD };
 const DANI = { email: 'dani@rentit.test', password: PASSWORD }; // rider
 const NO_S3 =
-  'Sin S3 no se puede pedir una verificación real: se ejecuta en local con S3 (adobe/s3mock).';
+  'Sin S3 no se puede subir la foto del documento: esta parte se comprueba en local con S3 (adobe/s3mock).';
 const ADMIN_ONLY = 'Solo un admin puede revisar las verificaciones de identidad.';
 const NOT_FOUND = 'No hemos encontrado esta petición.';
 const ALREADY_RESOLVED = 'Esta petición ya está resuelta.';
@@ -147,6 +151,23 @@ async function pendingUser(request: APIRequestContext, adminToken: string) {
   return { user, verificationId: found!.id };
 }
 
+// Una de las pendientes del seed (lucia, marcos o sofia), con su sesión, y el id de su petición
+async function seedPending(request: APIRequestContext, adminToken: string, username: string) {
+  const login = await apiLogin(request, { email: `${username}@rentit.test`, password: PASSWORD });
+  const user: Account = {
+    username,
+    email: `${username}@rentit.test`,
+    password: PASSWORD,
+    ...login,
+  };
+  const found = (await adminList(request, adminToken)).find((item) => item.user.id === user.id);
+  expect(
+    found,
+    `${username} tiene una petición pendiente en el seed (npm run db:seed)`,
+  ).toBeDefined();
+  return { user, verificationId: found!.id };
+}
+
 async function publishItem(request: APIRequestContext, token: string, title: string) {
   const categories: { id: string; name: string }[] = await (
     await request.get(`${API_URL}/categorias`)
@@ -187,6 +208,10 @@ async function menuCount(page: Page): Promise<number> {
 }
 
 test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el panel', () => {
+  // Aprobar, rechazar y el 409 resuelven las pendientes de lucia, marcos y sofia del seed: un
+  // reintento las encontraría ya resueltas. Sin reintentos; en local, `npm run db:seed` antes de repetirlo.
+  test.describe.configure({ retries: 0 });
+
   // CP-AVE-01: el menú cuenta las pendientes y solo el admin entra
   test('el admin ve «Verificaciones» con el número de pendientes; ana, dani y sin sesión, no', async ({
     page,
@@ -328,9 +353,8 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     browser,
     baseURL,
   }) => {
-    test.skip(!(await hasStorage(request)), NO_S3);
     const admin = await apiLogin(request, ADMIN);
-    const { user, verificationId } = await pendingUser(request, admin.token);
+    const { user, verificationId } = await seedPending(request, admin.token, 'lucia');
     const itemId = await publishItem(request, user.token, `Objeto verificado ${user.username}`);
     const before = (await adminList(request, admin.token)).length;
 
@@ -338,10 +362,8 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     await openVerifications(page);
     expect(await menuCount(page)).toBe(before);
     await reviewButton(page, user.username).click();
-    // Con S3 la foto real (el PNG de 1 px) se ve con su texto alternativo
-    await expect(
-      page.getByRole('img', { name: `Documento de identidad de ${user.username}` }),
-    ).toBeVisible();
+    // La del seed no tiene foto subida: sin foto firmada (o sin que cargue) sale «Foto no disponible»
+    await expect(page.getByText(NO_PHOTO)).toBeVisible();
     await page.getByRole('button', { name: 'Aprobar', exact: true }).click();
 
     await expect(page.getByRole('status')).toHaveText(`Has verificado a ${user.username}.`);
@@ -374,6 +396,13 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     const panel = mine.getByRole('region', { name: 'Notificaciones' });
     await expect(panel.getByText(APPROVED_NOTICE)).toBeVisible();
     await context.close();
+
+    // Se retira el objeto de prueba de lucia
+    const retired = await request.post(`${API_URL}/admin/objetos/${itemId}/retirar`, {
+      headers: auth(admin.token),
+      data: { reason: 'other', details: 'Limpieza del e2e de verificaciones.' },
+    });
+    expect(retired.ok()).toBe(true);
   });
 
   // CP-AVE-05a: rechazar sin motivo (no resuelve nada: sirve cualquier pendiente)
@@ -411,9 +440,8 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     browser,
     baseURL,
   }) => {
-    test.skip(!(await hasStorage(request)), NO_S3);
     const admin = await apiLogin(request, ADMIN);
-    const { user, verificationId } = await pendingUser(request, admin.token);
+    const { user, verificationId } = await seedPending(request, admin.token, 'marcos');
     const before = (await adminList(request, admin.token)).length;
 
     await login(page, ADMIN);
@@ -457,12 +485,16 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     ).toBeVisible();
     await context.close();
 
-    // Puede volver a pedirla: la nueva petición sale otra vez pendiente para el admin
+    // Puede volver a pedirla. Pedirla sube una foto: sin S3 solo se comprueba que la web se lo ofrece
+    if (!(await hasStorage(request))) {
+      test.info().annotations.push({ type: 'sin S3', description: NO_S3 });
+      return;
+    }
     await requestVerification(request, user);
     const again = (await adminList(request, admin.token)).find((item) => item.user.id === user.id);
     expect(again).toBeDefined();
     expect(again!.id).not.toBe(verificationId);
-    // Dejar la petición resuelta para no ensuciar la lista del panel
+    // Se deja resuelta para que no quede una pendiente de marcos
     const closed = await request.post(`${API_URL}/admin/verificaciones/${again!.id}/rechazar`, {
       headers: auth(admin.token),
       data: { reason: 'Cierre del test.' },
@@ -525,9 +557,8 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     page,
     request,
   }) => {
-    test.skip(!(await hasStorage(request)), NO_S3);
     const admin = await apiLogin(request, ADMIN);
-    const { user, verificationId } = await pendingUser(request, admin.token);
+    const { user, verificationId } = await seedPending(request, admin.token, 'sofia');
 
     // El admin tiene la petición abierta en la web mientras otro la resuelve por la API
     await login(page, ADMIN);
@@ -560,7 +591,7 @@ test.describe('US-11.06 Aprobar o rechazar verificaciones de identidad desde el 
     }
     // El usuario sigue verificado y solo recibió un aviso
     const received = (await notices(request, user.token)).filter((notice) =>
-      notice.type.startsWith('verification_'),
+      ['verification_approved', 'verification_rejected'].includes(notice.type),
     );
     expect(received.map((notice) => notice.type)).toEqual(['verification_approved']);
   });
