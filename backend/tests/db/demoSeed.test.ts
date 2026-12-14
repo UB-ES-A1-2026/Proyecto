@@ -274,6 +274,23 @@ describe('solicitudes de la demo', () => {
     }
   });
 
+  // Bug #743: «Mis pagos» enseña la fecha del cobro; en la demo también la tienen los cobrados.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('los pagos cobrados llevan la fecha del cobro y los bloqueados no', async () => {
+    await seedWithReservations();
+
+    const payments = await prisma.payment.findMany();
+    expect(payments.some(({ status }) => status === 'authorized')).toBe(true);
+    expect(payments.some(({ status }) => status === 'paid')).toBe(true);
+    for (const payment of payments) {
+      if (payment.status === 'authorized') {
+        expect(payment.paidAt).toBeNull();
+      } else {
+        expect(payment.paidAt).toBeInstanceOf(Date);
+      }
+    }
+  });
+
   it('nadie solicita su propio objeto y hay pendientes en las dos direcciones', async () => {
     const userIds = await seedWithReservations();
 

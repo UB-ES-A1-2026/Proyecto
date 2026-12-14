@@ -477,6 +477,9 @@ async function upsertDemoReservation(
     (reservation.status === 'finished' && reservation.returned === true) ||
     reservation.status === 'cancelled';
   if (hasPayment) {
+    const paymentStatus = reservation.incident
+      ? 'paid'
+      : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS];
     await prisma.payment.create({
       data: {
         reservationId: id,
@@ -484,9 +487,10 @@ async function upsertDemoReservation(
         // Con rider, la tarifa se bloquea y se cobra con el alquiler (US-05.01).
         deliveryAmount: delivery.fee ?? 0,
         depositAmount: item.deposit,
-        status: reservation.incident
-          ? 'paid'
-          : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS],
+        status: paymentStatus,
+        // Bug #743: los cobrados (pagados o reembolsados) llevan la fecha del cobro, la de «Mis
+        // pagos»; los bloqueados, no. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+        paidAt: paymentStatus === 'authorized' ? null : new Date(),
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
         // está en curso (US-09.01) o se devolvió ayer (US-09.05) ya se retuvo o se cobró.
