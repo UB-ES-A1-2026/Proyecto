@@ -13,7 +13,8 @@ export type LockerViewLeg = 'outbound' | 'return';
 export type LockerView = {
   leg: LockerViewLeg;
   number: number;
-  pickupPoint: { name: string; address: string };
+  // Con el id, para la URL del QR (US-05.07, #591).
+  pickupPoint: { id: string; name: string; address: string };
   assignedAt: Date;
   expiresAt: Date;
   depositedAt: Date | null;

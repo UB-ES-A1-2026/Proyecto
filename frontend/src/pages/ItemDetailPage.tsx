@@ -1,5 +1,6 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 // Bug #753 («A convenir…» en mayúscula): generado con asistencia de IA – revisado por Max, 14/12/2026
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FavoriteButton, FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -237,6 +238,8 @@ export function ItemDetailPage() {
   }, [id, requestKey, token]);
 
   const currentResult = result?.requestKey === requestKey ? result : null;
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle(currentResult?.status === 'success' ? currentResult.item.title : 'Objeto');
 
   if (!id || currentResult?.status === 'not-found') {
     return (

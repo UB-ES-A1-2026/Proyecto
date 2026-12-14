@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { LockerPanel } from '../components/LockerPanel';
@@ -27,6 +28,8 @@ import {
   formatStepTime,
   isDelivered,
   isReturnOpen,
+  isReturnedToLocker,
+  lockerView,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
   RETURN_IN_LOCKER_MESSAGE,
@@ -140,6 +143,8 @@ function TrackingSkeleton() {
 }
 
 export function DeliveryTrackingPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Seguimiento de la entrega');
   const { id = '' } = useParams();
   const { session, clearSession } = useAuth();
   const token = session?.token;
@@ -342,6 +347,9 @@ export function DeliveryTrackingPage() {
   // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
   const waitingPhotos = !current.deliveryPhotosConfirmed;
   const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
+  // Con el objeto en la taquilla, el arrendatario lo saca con el código (US-05.07, #591; tarea #660):
+  // «Ya tengo el objeto» no sale. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  const lockerCode = lockerView(current) === 'code';
   const facts = [
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
@@ -500,6 +508,21 @@ export function DeliveryTrackingPage() {
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
 
+        {/* Ya recogido en un punto de recogida (US-05.07, pantalla 9 del wireframe): hasta cuándo lo
+            tiene. Tarea #660: generado con asistencia de IA – revisado por Max, 14/12/2026 */}
+        {isRenter &&
+          current.reservationStatus === 'in_progress' &&
+          current.mode === 'pickup_point' &&
+          !isReturnedToLocker(current) && (
+            <p className="tracking-address">
+              <Icon name="task_alt" />
+              <span>
+                Ya tienes el objeto. Devuélvelo el{' '}
+                {formatDateRange(current.endDate, current.endDate)}.
+              </span>
+            </p>
+          )}
+
         {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
             quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
         {token && (
@@ -535,7 +558,7 @@ export function DeliveryTrackingPage() {
           </>
         )}
 
-        {isRenter && current.mode !== 'rider' && !delivered && (
+        {isRenter && current.mode !== 'rider' && !delivered && !lockerCode && (
           <>
             {current.pickupAddress && (
               <p className="tracking-address">

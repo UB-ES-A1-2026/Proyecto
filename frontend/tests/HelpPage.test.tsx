@@ -26,6 +26,7 @@ const SECTIONS = [
   { id: 'mensajes', title: 'Leer y responder tus mensajes' },
   { id: 'responder-solicitud', title: 'Aceptar o rechazar una solicitud' },
   { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
+  { id: 'recoger-armario-qr', title: 'Recoger el objeto del armario con el código' },
   { id: 'devolver-armario', title: 'Devolver el objeto en el armario' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
@@ -38,6 +39,7 @@ const SECTIONS = [
   { id: 'franjas-rider', title: 'Elegir a qué horas entregas por rider' },
   { id: 'pausar', title: 'Pausar o reanudar un objeto' },
   { id: 'retirar', title: 'Retirar un objeto' },
+  { id: 'teclado', title: 'Moverte por la web con el teclado' },
 ];
 
 const SESSION = {
@@ -215,6 +217,15 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByRole('link', { name: 'Mis pagos' })).toHaveAttribute('href', '/mis-pagos');
   });
 
+  // Tarea #762 (US-07.03, #594). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('«Ver tus pagos» explica «Descargar recibo» y que no lleva IVA', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
+    expect(section.getByText(/Pulsa «Descargar recibo» en un pago/)).toBeInTheDocument();
+    expect(section.getByText(/no lleva IVA ni datos fiscales/)).toBeInTheDocument();
+  });
+
   // US-05.03 (#641): el armario del punto de recogida. Generado con asistencia de IA (Claude) –
   // pendiente de revisar por Kai.
   it('«Dejar el objeto en el armario» explica los botones, las 2 horas y la cancelación', () => {
@@ -227,6 +238,26 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/pulsa «Ya lo he dejado»/)).toBeVisible();
     expect(section.getByText(/Si pasan las 2 horas sin confirmar/)).toBeVisible();
     expect(section.getByText(/pulsa «Ya lo he recogido»/)).toBeVisible();
+  });
+
+  // US-05.07 (#591, tarea #660): recoger del armario con el código. Generado con asistencia de IA –
+  // revisado por Max, 14/12/2026
+  it('«Recoger el objeto del armario con el código» explica el código, el armario y sus límites', () => {
+    renderRoute('/ayuda');
+
+    const section = within(
+      screen.getByRole('region', { name: 'Recoger el objeto del armario con el código' }),
+    );
+    expect(section.getByText(/Pulsa «Mostrar el código»: verás un código QR/)).toBeVisible();
+    expect(section.getByText(/pulsa «Abrir taquilla»/)).toBeVisible();
+    expect(section.getByText(/el alquiler, a «En curso»/)).toBeVisible();
+    expect(section.getByText(/El código vale 30 minutos/)).toBeVisible();
+    expect(section.getByText(/al pedir otro, el anterior deja de valer/)).toBeVisible();
+    expect(section.getByText(/Si sales de la página, tendrás que pedir otro/)).toBeVisible();
+    expect(section.getByText(/se bloquea durante 10 minutos/)).toBeVisible();
+
+    const leave = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
+    expect(leave.getByText(/para que lo recoja con su código/)).toBeVisible();
   });
 
   // US-05.08 (#647): devolver en el armario. Generado con asistencia de IA (Claude) – pendiente de

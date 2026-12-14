@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FavoriteError } from '../components/FavoriteButton';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
@@ -25,6 +26,8 @@ export function SearchPage() {
   const [, setSearchParams] = useSearchParams();
   const urlParams = new URLSearchParams(location.search);
   const q = urlParams.get('q') ?? '';
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle(q ? `«${q}»` : 'Buscar objetos');
   const pageParam = urlParams.get('page') ?? '';
   const filters = readFilters(urlParams);
   const categoryId = filters.categoryId ?? '';
