@@ -63,6 +63,7 @@ La pregunta del spike: **¿Supabase Storage, Cloudinary o S3? ¿Qué límites ti
 - **Dos dependencias nuevas** en `backend/package.json` cuando se implemente US-02.01 (las del SDK); este ADR es la propuesta para aprobarlas.
 - El bucket necesita **CORS** para que el navegador pueda hacer el `PUT` desde la URL de Vercel (y desde `localhost:5173` en desarrollo); se configura con el despliegue (#96).
 - Las URLs de lectura caducan: el frontend no las debe guardar, sino pedirlas cada vez que carga la ficha. Por eso en la BD se guarda la **clave** (`foto_objeto.clave`, `foto_estado.clave`; ver `docs/modelo-datos.md`).
+- Documentos de identidad (US-01.5, #49; Tarea #764, generado con asistencia de IA – revisado por Alex, 14/12/2026): van en la carpeta `verificaciones/<idUsuario>/` del mismo bucket privado. Su lectura solo se firma en los endpoints del admin (US-11.06), nunca para el usuario, y la foto se borra al resolver la petición (ver `verificacion_identidad` en `docs/modelo-datos.md`).
 - **Pendiente de comprobar con el proveedor real:** S3Mock **no valida las firmas** (Kai lo probó: acepta otro `Content-Type` y un cuerpo de 6 MB con un `ContentLength` firmado de 1000 bytes). El prototipo demuestra el flujo y la validación en servidor, pero no que el bucket rechace una subida que no coincide con lo firmado. Hay que repetir esa prueba contra el bucket de Supabase cuando se configure (#96 o al empezar US-02.01).
 
 ## Prototipo del spike

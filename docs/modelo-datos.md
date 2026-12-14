@@ -38,6 +38,8 @@ erDiagram
   CONVERSACION ||--o{ MENSAJE : "contiene"
   USUARIO ||--o{ MENSAJE : "envía"
   USUARIO ||--o{ NOTIFICACION : "recibe"
+  USUARIO ||--o{ VERIFICACION_IDENTIDAD : "pide"
+  USUARIO |o--o{ VERIFICACION_IDENTIDAD : "revisa (admin)"
 
   USUARIO {
     id id PK
@@ -263,7 +265,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | `bio` | texto (≤ 500) | no | | US-01.4 perfil público (S2) |
 | `rol` | enum `usuario`, `admin` | sí | por defecto `usuario` | US-11.01 panel admin (S3) |
 | `es_rider` | booleano | sí | por defecto `false` | US-10.01 riders (S2) |
-| `verificado` | booleano | sí | por defecto `false` | US-01.5 verificación (si da tiempo) |
+| `verificado` | booleano | sí | por defecto `false` | US-01.5 verificación: lo pone a `true` el admin al aprobar (US-11.06); ver la tabla `verificacion_identidad` |
 | `estado` | enum `activo`, `bloqueado` | sí | por defecto `activo` | Bloqueo desde el panel admin |
 | `creado_en` | fecha y hora | sí | por defecto «ahora» | Auditoría |
 | `actualizado_en` | fecha y hora | sí | se actualiza al modificar | Auditoría |
@@ -578,7 +580,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -602,6 +604,8 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / el punto de recogida {punto}} para {objeto}.» (`entrega_elegida`) |
 | Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega.» y, si había pago, « Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
 | «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
+| Pedir la verificación de identidad (US-01.5) | Todos los admins activos | «{usuario} ha pedido verificar su identidad» (`verificacion_pedida`, lleva a `/admin/verificaciones`) |
+| Un admin aprueba o rechaza la verificación (US-11.06) | Quien la pidió | `verificacion_aprobada` / `verificacion_rechazada`, con el motivo; llevan a `/perfil` |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
 
@@ -826,6 +830,40 @@ Al entrar, un usuario bloqueado recibe 403 «Tu cuenta está bloqueada. Contacta
 **Datos de demo:** nacho (`nacho@rentit.test` en local, `nacho@demo.rentit.test` en producción) ya está bloqueado por el admin con el motivo «Pedía pagos fuera de Rentit con anuncios falsos.». Para bloquear a alguien en directo, cualquiera de los vecinos (`vecino1`…`vecino6`). Repetir el seed lo deja igual.
 
 En Prisma, el modelo es `UserBlock` (relaciones `User.block` y `User.blocksMade`).
+
+## Tabla `verificacion_identidad` (Sprint 3 · US-01.5 · #49)
+
+<!-- Tarea #764 (S3-T96). Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+La crea la migración `verificacion_identidad` (tarea S3-T96, #764), la única de US-01.5 y US-11.06 (#586). Una fila por petición: un usuario puede tener varias (si se la rechazan, pide otra), pero **como mucho una `pendiente`**. La revisión ya va aquí para que US-11.06 no necesite otra migración. `usuario.verificado` ya existía (Sprint 0).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | UUID | sí | PK | |
+| `usuario_id` | UUID | sí | FK → `usuario.id`, borrado restringido; índice `(usuario_id, creada_en)` | Quién la pide |
+| `clave_documento` | `varchar(200)` | no | `CHECK ((estado = 'pendiente') = (clave_documento IS NOT NULL))` | Clave de la foto del documento en el bucket (`verificaciones/<usuarioId>/<uuid>.<ext>`). Se pone a `null` al resolverla, cuando se borra la foto |
+| `estado` | enum `estado_verificacion` (`pendiente`, `aprobada`, `rechazada`) | sí | por defecto `pendiente`; índice `(estado, creada_en)` | |
+| `creada_en` | `timestamp(3)` | sí | por defecto ahora | Orden de la lista del admin (la más antigua primero) y la última del usuario |
+| `revisada_por_id` | UUID | no | FK → `usuario.id`, borrado restringido; `CHECK (estado <> 'pendiente' OR revisada_por_id IS NULL)` | Admin que la resolvió (US-11.06) |
+| `revisada_en` | `timestamp(3)` | no | `CHECK ((estado = 'pendiente') = (revisada_en IS NULL))` | Cuándo (US-11.06) |
+| `motivo_rechazo` | `varchar(500)` | no | `CHECK ((estado = 'rechazada') = (motivo_rechazo IS NOT NULL))` y no en blanco | Lo que verá el usuario (US-11.06) |
+
+En la misma migración, `tipo_notificacion` gana `verificacion_pedida`, `verificacion_aprobada` y `verificacion_rechazada`. En Prisma: `IdentityVerification` (`IdentityVerificationStatus` `pending | approved | rejected`), con las relaciones `User.identityVerifications` y `User.reviewedVerifications`, y `NotificationType.verification_requested`, `verification_approved` y `verification_rejected`.
+
+| Decisión | Por qué |
+|---|---|
+| Una sola pendiente sin índice parcial | Prisma 6 no declara índices parciales y `migrate dev` los vería como deriva. `createPendingVerification` abre una transacción que bloquea la fila del usuario (`SELECT … FROM usuario … FOR UPDATE`), comprueba `verificado` y si ya tiene una pendiente, e inserta. Dos envíos a la vez se ejecutan uno detrás de otro: el segundo recibe 409. |
+| Solo cuentas de usuario | La insignia sirve para confiar en quien publica o alquila. Un rider no hace ninguna de las dos cosas y un admin podría aprobarse a sí mismo: 403. |
+| El usuario nunca vuelve a ver su foto | La API no devuelve la clave ni una URL del documento al usuario; solo los endpoints del admin (US-11.06) firman la lectura. |
+| La clave la decide el backend | `verificaciones/<idUsuario>/<uuid>.<ext>`. Al confirmar solo se acepta una clave que case con `^verificaciones/<idUsuario>/<uuid>\.(jpg\|png\|webp)$`: nunca la de otro usuario ni otra carpeta. |
+| Si da 409 después de subir, se borra el fichero | No se guardará nunca. Salvo si es la clave de la propia pendiente (la misma petición confirmada dos veces): ese documento es el que revisará el admin. |
+| Historial | Ni quien la pidió ni el admin que la revisó se pueden borrar (`ON DELETE RESTRICT`). |
+
+**API** (con sesión; sin token, 401; sobre `/me`, así que no se puede pedir por otro):
+- `POST /api/usuarios/me/verificacion/subida` con `{ contentType, size }` → **201** `{ key, uploadUrl, expiresIn }`, como la foto de perfil. Errores, en este orden: **403** «Esta cuenta no puede pedir la verificación de identidad.»; **409** «Tu identidad ya está verificada.» o «Ya has pedido la verificación: la estamos revisando.»; **400** de `contentType` o `size` (JPG, PNG o WebP de hasta 5 MB); **503** sin almacenamiento.
+- `POST /api/usuarios/me/verificacion` con `{ key }` → **201** con el perfil propio (el de `GET /api/usuarios/:id`) ya con `verification.status = "pending"`. Errores: **400** `field: "key"` «Sube una foto de tu documento.», «La clave de la foto no es válida.», «No se ha subido ninguna foto con esa clave.» o «La foto no es válida: …» (se comprueban existencia, tamaño, tipo y *magic bytes*, y se borra si no vale); **403** y **409** como arriba (se vuelven a comprobar dentro de la transacción); **503**. Después de guardar, aviso `verificacion_pedida` a todos los admins activos; si falla, la petición queda guardada.
+- `GET /api/usuarios/:id` (y `PATCH /api/usuarios/me`, `POST /api/usuarios/me/foto`) ganan `verification`: `{ status, rejectionReason, requestedAt }` de la última petición, solo en el perfil propio; `null` para cualquier otra persona, sin sesión o si nunca la ha pedido.
+
+**Datos de demo** (`upsertDemoVerifications`, idempotente; contraseña de siempre): irene pendiente (pedida ayer) y pablo rechazado hace 2 días con «La foto está borrosa y no se lee el nombre.» en los dos seeds; lucia, marcos y sofia pendientes (hace 3, 2 y 1 h) solo en `seed.ts`, para los e2e de US-11.06. Las pendientes usan la clave fija `verificaciones/demo/documento-ejemplo.jpg`, que no casa con el patrón por usuario y por eso no se borra al resolver; en staging y producción hay que subir una vez una imagen de un documento claramente falso («ESPÉCIMEN»), nunca uno real. El admin del seed tiene un aviso sin leer por cada pendiente y pablo, el de su rechazo, leído. `upsertDemoVerifiedOwner`: ana (local) / laura (producción) ya están verificadas, con una petición aprobada por el admin y sin clave. Repetir el seed deshace lo resuelto al probar.
 
 ## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
 
@@ -1109,4 +1147,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `verificacion_identidad` (US-01.5 y US-11.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-01.5, US-11.06 |
