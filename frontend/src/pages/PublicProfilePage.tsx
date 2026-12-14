@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EditProfileDialog } from '../components/EditProfileDialog';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { ItemCard } from '../components/ItemCard';
 import { LogoutButton } from '../components/LogoutButton';
 import { UserAvatar } from '../components/UserAvatar';
@@ -52,6 +53,10 @@ function PublicProfileView({ id }: { id: string }) {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir el perfil.
+  const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -87,7 +92,7 @@ function PublicProfileView({ id }: { id: string }) {
     return () => {
       ignore = true;
     };
-  }, [id, token, userId, clearSession, reloads]);
+  }, [id, token, userId, clearSession, attempt, reloads]);
 
   const handleSaved = useCallback((updated: PublicProfile, photoError: string | null) => {
     setProfile(updated);
@@ -126,10 +131,21 @@ function PublicProfileView({ id }: { id: string }) {
   }
 
   if (error) {
+    // Un rider aprobado vuelve a «Trabajos»; los demás, al inicio.
     return (
-      <p role="alert" className="form-error">
-        {error}
-      </p>
+      <LoadError
+        title="Perfil"
+        message={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((current) => current + 1);
+        }}
+        back={
+          isApprovedRider(session)
+            ? { to: RIDER_JOBS_PATH, label: 'Volver a Trabajos' }
+            : { to: '/', label: 'Volver al inicio' }
+        }
+      />
     );
   }
 
@@ -218,7 +234,8 @@ function PublicProfileView({ id }: { id: string }) {
                 Editar perfil
               </button>
               {/* «Mis favoritos» (US-02.07): en el perfil y no en la cabecera, porque la barra del
-                  móvil ya tiene cinco enlaces. Un rider no tiene favoritos.
+                  móvil ya tiene seis enlaces (el admin no ve «Mis favoritos» en esa barra por
+                  falta de sitio, #751). Un rider no tiene favoritos.
                   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */}
               {!isRiderSession(session) && (
                 <Link to="/favoritos" className="button-secondary public-profile-favorites">
