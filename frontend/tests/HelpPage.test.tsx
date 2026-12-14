@@ -209,7 +209,13 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/«Devuelto en el armario · esperando a …»/)).toBeVisible();
     expect(
       section.getByText(
-        /pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto\./,
+        // Bug #738: el alquiler acaba al dejarlo. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+        /pulsa «Ya lo he dejado»: el alquiler pasa a «Finalizada» y avisaremos al propietario\./,
+      ),
+    ).toBeVisible();
+    expect(
+      section.getByText(
+        /Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario\./,
       ),
     ).toBeVisible();
     expect(
