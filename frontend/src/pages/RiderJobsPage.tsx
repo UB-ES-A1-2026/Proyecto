@@ -3,12 +3,16 @@
 // su botón «Aceptar», y «Mis trabajos», con la dirección completa. Sustituye a la pantalla
 // provisional de US-10.03. «Hechas» (US-10.02, #602): las entregas ya terminadas, con lo ganado
 // arriba (US-10.04, #603).
+// Mejora #754: «Disponibles» y «Mis trabajos» se ponen al día solos. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useMatch } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
+import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import type { StreamEvent } from '../services/eventStreamService';
 import {
   acceptJob,
   ASAP_SLOT,
@@ -28,6 +32,15 @@ import { STEP_LABELS } from '../utils/deliveryTracking';
 const AVAILABLE_PATH = '/trabajos';
 const MINE_PATH = '/trabajos/mios';
 const DONE_PATH = '/trabajos/hechas';
+
+// El backend no avisa a los riders de un trabajo nuevo (el canal solo llega a las partes de la
+// entrega), así que «Disponibles» se consulta cada tanto, solo con la pestaña visible.
+const JOBS_POLLING_MS = 15_000;
+
+// Lo que sí llega por el canal y cambia «Mis trabajos»: el estado de una entrega y los avisos.
+function affectsJobs(event: StreamEvent): boolean {
+  return event.type === 'entrega.estado' || event.type === 'notificacion.nueva';
+}
 
 const LOAD_FAILED = 'No se han podido cargar los trabajos.';
 const DONE_LOAD_FAILED = 'No hemos podido cargar tus entregas. Inténtalo de nuevo más tarde.';
@@ -157,6 +170,9 @@ export function RiderJobsPage() {
   const [accepting, setAccepting] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeCount = useRef(0);
+  // Como en «Mis solicitudes»: solo vale la última recarga, y aceptar descarta las que van en vuelo.
+  const refreshSeq = useRef(0);
+  const connectedBefore = useRef(false);
 
   useEffect(() => {
     if (!token) return;
@@ -235,9 +251,11 @@ export function RiderJobsPage() {
   // trabajos» y la página se queda en «Disponibles» para seguir aceptando.
   async function accept(job: AvailableJob) {
     if (!token) return;
+    refreshSeq.current += 1;
     setAcceptingJob(job.id, true);
     try {
       const { job: accepted } = await acceptJob(token, job.id);
+      refreshSeq.current += 1;
       setAvailable((current) => current && current.filter((entry) => entry.id !== job.id));
       setMine(
         (current) =>
@@ -264,7 +282,39 @@ export function RiderJobsPage() {
     }
   }
 
+  // Pone al día «Disponibles» y «Mis trabajos» sin volver al esqueleto, así se conservan la
+  // selección y el scroll. Si falla, se queda lo que había y no sale un error nuevo.
+  function refreshJobs() {
+    if (!token) return;
+    refreshSeq.current += 1;
+    const seq = refreshSeq.current;
+    Promise.all([getAvailableJobs(token), getMyJobs(token)])
+      .then(([availableData, mineData]) => {
+        if (seq !== refreshSeq.current) return;
+        setAvailable(availableData.jobs);
+        setMine(mineData.jobs);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) clearSession();
+      });
+  }
+
   const loaded = available !== null && mine !== null;
+  const watching = loaded && !showingDone && !loadError;
+  const liveStatus = useLiveRefresh({
+    token,
+    refresh: refreshJobs,
+    isRelevant: affectsJobs,
+    onUnauthorized: clearSession,
+    // Solo al reconectar: la primera apertura ya tiene los datos de la carga inicial.
+    onConnect: () => {
+      if (connectedBefore.current) refreshJobs();
+      connectedBefore.current = true;
+    },
+    enabled: watching,
+  });
+  // Si el canal falla, useLiveRefresh ya consulta cada 5 s: no se suma otro temporizador.
+  useVisiblePolling(refreshJobs, JOBS_POLLING_MS, watching && liveStatus !== 'polling');
 
   return (
     <section className={wide ? 'rider-jobs rider-jobs-wide' : 'rider-jobs'}>
@@ -432,7 +482,8 @@ function JobsMasterDetail<T extends AvailableJob>({
   dayOf: (job: T) => string;
   renderDetail: (job: T) => ReactNode;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Se fija al montar la primera: si llega un trabajo nuevo antes, el detalle no salta a él (mejora #754).
+  const [selectedId, setSelectedId] = useState<string | null>(() => jobs[0]?.id ?? null);
   const selected = jobs.find((job) => job.id === selectedId) ?? jobs[0];
 
   return (
