@@ -413,7 +413,7 @@ Columnas nuevas de `entrega`, en la migración `seguimiento_entrega`. Es solo un
 | Rider | `en_camino` → `entregada` | El rider, con el código de 6 cifras que le enseña el arrendatario. |
 | Domicilio o punto de recogida | `pendiente` → `entregada` | El arrendatario, con «Ya tengo el objeto». |
 
-Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto», el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
+Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto» (o, en un punto de recogida, al dejarlo en la taquilla de la vuelta, bug #738), el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
 
 | Decisión | Por qué |
 |---|---|
@@ -993,7 +993,7 @@ Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, addre
 - El rider, nunca.
 - Una taquilla caducada o un objeto ya retirado dan `null`.
 
-Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` en una reserva en curso con el objeto ya devuelto en la taquilla de la vuelta, hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` con el objeto ya devuelto en la taquilla de la vuelta (la reserva ya `finished` desde el bug #738, o en curso si se dejó antes), hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
 
 Errores (`{ error }`, sin `field`):
 
@@ -1030,15 +1030,15 @@ Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. 
 
 No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mismos endpoints, con el cambio de Kai en #592.
 
-- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla. La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
-- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "in_locker"`.
-- **`recogida` en la vuelta:** con la reserva en curso y el objeto dentro, en una sola transacción pone `retirada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = ahora. Las 48 h de revisión y la fianza empiezan entonces. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409.
+- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
+- **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
+- **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
 - **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
   - 403 «Solo el arrendatario puede devolver el objeto en el armario.» (pedir, dejar o soltar con el alquiler en curso);
   - 403 «Solo el propietario puede recoger el objeto del armario.» (`recogida`, en la ida cancelada y en la vuelta).
-- **Riesgo, sin resolver (lo apuntó Kai):** mientras el objeto está en el armario la reserva sigue en curso y la fianza retenida. Si el propietario tarda días en sacarlo, la retención de la tarjeta podría caducar antes. No se hace nada automático.
+- **Riesgo resuelto con el bug #738:** antes, mientras el objeto estaba en el armario la reserva seguía en curso y la fianza retenida, y si el propietario no lo sacaba el alquiler no acababa nunca (la retención de la tarjeta caducaba). Ahora la cuenta de 48 h empieza al dejarlo, como con «He devuelto el objeto».
 
 **Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
 
