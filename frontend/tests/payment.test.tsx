@@ -454,7 +454,12 @@ describe('Ficha y «Mis solicitudes» con el pago al solicitar', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') {
         decided = true;
-        return Response.json(reservation({ status: 'paid' }));
+        // Solo el detalle, como el backend: sin valoraciones, incidencia ni fianza.
+        return Response.json({
+          ...reservation({ status: 'paid' }),
+          myRating: undefined,
+          receivedRating: undefined,
+        });
       }
       return Response.json({
         sent: [],

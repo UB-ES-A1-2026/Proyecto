@@ -29,6 +29,26 @@ function reservation(overrides: Partial<Reservation> = {}): Reservation {
   };
 }
 
+// Lo que devuelve el POST de aceptar/rechazar (`toReservationDetail`): la solicitud sin lo que solo
+// trae la lista «Mis solicitudes» (valoraciones, incidencia, fianza, «otra entrega»…). Bug #747.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function detailOf(full: Reservation) {
+  const { id, item, startDate, endDate, totalPrice, status, renter, owner, createdAt } = full;
+  return {
+    id,
+    item,
+    startDate,
+    endDate,
+    totalPrice,
+    status,
+    renter,
+    owner,
+    createdAt,
+    delivery: full.delivery,
+    expiresAt: full.expiresAt,
+  };
+}
+
 function mockReservations(data: { sent: Reservation[]; received: Reservation[] }) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(data));
 }
@@ -289,7 +309,7 @@ describe('Aceptar y rechazar desde Mis solicitudes (US-04.03 y US-04.04, #126)',
         ...current,
         received: current.received.map((entry) => (entry.id === 'r1' ? decided : entry)),
       };
-      return Response.json(decided);
+      return Response.json(detailOf(decided));
     });
   }
 
@@ -367,27 +387,24 @@ describe('tras aceptar o rechazar se actualiza toda la solicitud (bug #747)', ()
     renter: { id: 'u3', username: 'carla' },
   });
 
-  it('al aceptar enseña lo que devuelve la API y las solapadas pasan a «Rechazada»', async () => {
+  it('al aceptar se completa con la lista y las solapadas pasan a «Rechazada»', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     const pending = reservation({
       id: 'r1',
       delivery: RIDER_DELIVERY,
       expiresAt: '2099-01-01T00:00:00.000Z',
     });
-    // La API devuelve la solicitud entera: ya pagada y, sin rider a menos de 24 h, con «otra entrega».
-    const accepted = reservation({
-      id: 'r1',
-      status: 'paid',
-      delivery: RIDER_DELIVERY,
-      canOfferDelivery: true,
-    });
+    // El POST devuelve solo el detalle (`detailOf`); la segunda lista, sin rider a menos de 24 h, ya
+    // trae `canOfferDelivery`.
+    const accepted = reservation({ id: 'r1', status: 'paid', delivery: RIDER_DELIVERY });
+    const acceptedInList = { ...accepted, canOfferDelivery: true };
     const lists = [
       { sent: [], received: [pending, OVERLAPPING] },
-      { sent: [], received: [accepted, { ...OVERLAPPING, status: 'rejected' as const }] },
+      { sent: [], received: [acceptedInList, { ...OVERLAPPING, status: 'rejected' as const }] },
     ];
     let gets = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (init?.method === 'POST') return Response.json(accepted);
+      if (init?.method === 'POST') return Response.json(detailOf(accepted));
       if (String(input).endsWith('/usuarios/me/reservas')) {
         return Response.json(lists[Math.min(gets++, lists.length - 1)]);
       }

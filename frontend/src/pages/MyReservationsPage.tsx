@@ -234,9 +234,10 @@ export function MyReservationsPage() {
     };
   }, [token, clearSession, visit]);
 
-  // Al responder a una solicitud, su tarjeta pasa enseguida a la solicitud entera que devuelve la API
-  // (estado, fianza, «otra entrega», cancelar…). Después se vuelve a pedir la lista: al aceptar, la
-  // API rechaza sola las pendientes que se solapan (bug #747).
+  // Al responder a una solicitud, su tarjeta toma enseguida lo que devuelve la API (estado, fianza,
+  // entrega…), mezclado con lo que ya tenía: la respuesta no trae valoraciones, incidencia ni «otra
+  // entrega». Después se vuelve a pedir la lista, que sí trae todo: al aceptar, la API rechaza sola
+  // las pendientes que se solapan (bug #747).
   // Generado con asistencia de IA – revisado por Max, 14/12/2026.
   function handleDecided(updated: DecidedReservation) {
     setReservations(
@@ -244,7 +245,7 @@ export function MyReservationsPage() {
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
@@ -298,7 +299,7 @@ export function MyReservationsPage() {
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
@@ -320,7 +321,7 @@ export function MyReservationsPage() {
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
@@ -334,7 +335,7 @@ export function MyReservationsPage() {
         current && {
           ...current,
           sent: current.sent.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
