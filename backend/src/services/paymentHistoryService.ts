@@ -59,7 +59,9 @@ export function toPaymentHistoryEntry(
     item: reservation.item,
     startDate: toIsoDate(reservation.startDate),
     endDate: toIsoDate(reservation.endDate),
-    paidAt: payment.createdAt,
+    // Bug #743: la fecha del cobro. Todos los cobrados la tienen (la migración rellenó los
+    // anteriores); la de la solicitud solo por si faltara. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    paidAt: payment.paidAt ?? payment.createdAt,
     reservationStatus: reservation.status,
     rentalAmount: payment.rentalAmount.toFixed(2),
     deliveryAmount: payment.deliveryAmount.toFixed(2),
