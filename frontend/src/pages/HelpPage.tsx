@@ -98,6 +98,20 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. Si no has iniciado sesión, «Mi perfil» primero te pedirá que lo hagas.',
   },
+  // Tarea #765: pedir la verificación de identidad (US-01.5, #49). Generado con asistencia de IA –
+  // revisado por Max, 14/12/2026
+  {
+    id: 'verificar-identidad',
+    title: 'Verificar tu identidad',
+    steps: [
+      <>
+        Ve a «<Link to="/perfil">Mi perfil</Link>» y pulsa «Verificar mi identidad».
+      </>,
+      'Pulsa «Subir una foto» y elige una foto de tu DNI, NIE o pasaporte (JPG, PNG o WebP, hasta 5 MB). Verás cómo queda antes de enviarla; si no se lee bien, pulsa «Cambiar la foto».',
+      'Pulsa «Enviar»: tu perfil mostrará «Verificación pendiente» hasta que la revisemos.',
+    ],
+    note: 'Solo la ve el equipo de Rentit para comprobar tu nombre. Si la rechazan, verás el motivo en tu perfil y podrás volver a pedirla. Las cuentas de rider no necesitan verificarse.',
+  },
   {
     id: 'cerrar-sesion',
     title: 'Cerrar sesión',

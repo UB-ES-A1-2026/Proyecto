@@ -23,6 +23,9 @@ import {
   upsertDemoFavorites,
   blockedDemoUser,
   upsertDemoBlock,
+  demoVerifications,
+  upsertDemoVerifications,
+  upsertDemoVerifiedOwner,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -49,6 +52,25 @@ async function main(): Promise<void> {
     rounds,
   );
   await upsertDemoBlock(prisma, nachoId!, DEV_ADMIN_EMAIL);
+
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026 (Tarea #764)
+  // Verificación de identidad (US-01.5, #49): irene pendiente y pablo rechazado con motivo; lucia,
+  // marcos y sofia pendientes, que consumen los e2e de US-11.06. ana, la dueña de casi todos los
+  // objetos, ya está verificada.
+  const verifications = demoVerifications('rentit.test', true);
+  const verificationUserIds = await upsertUsers(
+    prisma,
+    verifications.map(({ user }) => user),
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoVerifications(
+    prisma,
+    verifications,
+    verificationUserIds,
+    DEV_ADMIN_EMAIL,
+  );
+  await upsertDemoVerifiedOwner(prisma, anaId!, DEV_ADMIN_EMAIL);
 
   // Las solicitudes son entre ana (0 y 2) y bruno (1), con los mismos dueños que los objetos: así
   // también se pueden usar los objetos del tercer dueño (US-05.02, #288).
