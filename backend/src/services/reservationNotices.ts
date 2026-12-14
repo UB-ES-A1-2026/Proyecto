@@ -433,3 +433,36 @@ export function extensionRequested(
     },
   ];
 }
+
+// Tarea #781: avisos de la respuesta a la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Al arrendatario: el propietario acepta que se quede el objeto más días (US-04.10, #590). Lleva a
+// «Enviadas», como el resto de avisos al arrendatario.
+export function extensionAccepted(
+  reservation: NoticeReservation,
+  newEndDate: Date,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'extension_accepted',
+      message: `${item.owner.username} ha aceptado que te quedes ${item.title} hasta ${formatDateRange(newEndDate, newEndDate)}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: el propietario rechaza la ampliación (US-04.10, #590). Al caducar no hay aviso.
+export function extensionRejected(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'extension_rejected',
+      message: `${item.owner.username} no puede ampliar el alquiler de ${item.title}`,
+      reservationId: id,
+    },
+  ];
+}

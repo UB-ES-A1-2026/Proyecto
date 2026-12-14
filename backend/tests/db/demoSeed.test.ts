@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DEMO_DEMAND_ITEM,
+  DEMO_EXTENSIONS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
   DEMO_OFFERED_DELIVERIES,
@@ -20,6 +21,7 @@ import {
   PRODUCTION_DEMO_RIDERS,
   demoPasswordError,
   upsertDemoDemand,
+  upsertDemoExtensions,
   upsertDemoItems,
   upsertDemoModerations,
   upsertDemoNotifications,
@@ -48,7 +50,10 @@ import {
   canRenterOpenIncident,
 } from '../../src/services/incidentService.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
-import { canRequestExtension } from '../../src/services/rentalExtension.js';
+import {
+  canRequestExtension,
+  isExtensionOverdue,
+} from '../../src/services/rentalExtension.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestAdmin } from '../helpers/users.js';
 
@@ -387,11 +392,11 @@ describe('solicitudes de la demo', () => {
   it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
     const userIds = await seedWithReservations();
 
-    // Hay cuatro en curso: la carpa (US-09.01), la hamaca (US-05.08), la cafetera (US-09.04) y el
-    // patinete (US-04.06, tarea #778).
+    // Hay siete en curso: la carpa (US-09.01), la hamaca (US-05.08), la cafetera (US-09.04), el
+    // patinete (US-04.06, tarea #778) y la cámara, las mesas y la consola (US-04.10, tarea #781).
     expect(
       await prisma.reservation.count({ where: { status: 'in_progress' } }),
-    ).toBe(4);
+    ).toBe(7);
     const rental = await prisma.reservation.findFirstOrThrow({
       where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, delivery: true, payment: true, incident: true },
@@ -1765,6 +1770,154 @@ describe('upsertDemoOfferedDeliveries (US-05.05, #480)', () => {
     await expect(
       upsertDemoOfferedDeliveries(prisma, ownerIds, []),
     ).rejects.toThrow('Faltan usuarios para la otra entrega');
+  });
+});
+
+// Tarea #781: seed de responder a la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('ampliaciones por responder en la demo (US-04.10, #590)', () => {
+  const NOW = new Date('2026-12-13T10:00:00.000Z');
+  const HOUR = 60 * 60 * 1000;
+  const day = (offset: number) =>
+    new Date(Date.UTC(2026, 11, 13 + offset)).getTime();
+  const CAMERA = 'Cámara réflex Canon EOS';
+  const TABLES = 'Juego de mesa y sillas plegables';
+  const CONSOLE = 'Consola Nintendo Switch con dos mandos';
+
+  async function seedExtensions() {
+    const ownerIds = await seedDemo();
+    await upsertDemoReservations(prisma, ownerIds, NOW);
+    await upsertDemoNotifications(prisma, ownerIds, NOW);
+    const created = await upsertDemoExtensions(prisma, ownerIds, NOW);
+    return { ownerIds, created };
+  }
+
+  function rentalOf(title: string) {
+    return prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title } },
+      include: { item: true, extensions: true },
+    });
+  }
+
+  it('deja tres alquileres en curso de bruno con su ampliación pendiente, el importe de la API y un bloqueo simulado', async () => {
+    const { ownerIds, created } = await seedExtensions();
+
+    expect(created).toBe(DEMO_EXTENSIONS.length);
+    const expected = [
+      { title: CAMERA, start: -1, end: 1, newEnd: 3, amount: '24.00' },
+      { title: TABLES, start: -1, end: 1, newEnd: 2, amount: '8.00' },
+      { title: CONSOLE, start: -4, end: -1, newEnd: 1, amount: '18.00' },
+    ];
+    for (const { title, start, end, newEnd, amount } of expected) {
+      const rental = await rentalOf(title);
+      expect(rental.item.ownerId).toBe(ownerIds[2]);
+      expect(rental.renterId).toBe(ownerIds[1]);
+      expect(rental.startDate.getTime()).toBe(day(start));
+      expect(rental.endDate.getTime()).toBe(day(end));
+      expect(rental.extensions).toHaveLength(1);
+      const [extension] = rental.extensions;
+      expect(extension).toMatchObject({ status: 'pending', respondedAt: null });
+      expect(extension!.previousEndDate.getTime()).toBe(day(end));
+      expect(extension!.newEndDate.getTime()).toBe(day(newEnd));
+      expect(extension!.amount.toFixed(2)).toBe(amount);
+      expect(extension!.paymentReference).toMatch(/^simulado_ampliacion_/);
+      expect(
+        extension!.expiresAt.getTime() - extension!.createdAt.getTime(),
+      ).toBe(48 * HOUR);
+    }
+  });
+
+  it('la cámara y las mesas siguen pendientes al leer; la consola caduca porque el alquiler ya acabó', async () => {
+    await seedExtensions();
+
+    for (const title of [CAMERA, TABLES]) {
+      const rental = await rentalOf(title);
+      expect(isExtensionOverdue(rental.extensions[0]!, rental, NOW)).toBe(
+        false,
+      );
+    }
+    const console = await rentalOf(CONSOLE);
+    // Aún dentro de las 48 h: caduca por la fecha de fin.
+    expect(console.extensions[0]!.expiresAt.getTime()).toBeGreaterThan(
+      NOW.getTime(),
+    );
+    expect(isExtensionOverdue(console.extensions[0]!, console, NOW)).toBe(true);
+  });
+
+  it('ana tiene sin leer el aviso de la cámara, con el texto de la API', async () => {
+    const { ownerIds } = await seedExtensions();
+
+    const notices = await prisma.notification.findMany({
+      where: { type: 'extension_requested' },
+    });
+    expect(notices).toEqual([
+      expect.objectContaining({
+        userId: ownerIds[2],
+        reservationId: (await rentalOf(CAMERA)).id,
+        read: false,
+        message: `${DEMO_USERS[1]!.username} quiere quedarse ${CAMERA} hasta el 16 de diciembre de 2026`,
+      }),
+    ]);
+  });
+
+  it('repetir el seed deshace lo respondido al probar: fecha de fin original, ampliación pendiente y sin avisos de respuesta', async () => {
+    const { ownerIds } = await seedExtensions();
+    const camera = await rentalOf(CAMERA);
+    await prisma.rentalExtension.updateMany({
+      where: { reservationId: camera.id },
+      data: { status: 'accepted', respondedAt: NOW },
+    });
+    await prisma.reservation.update({
+      where: { id: camera.id },
+      data: { endDate: new Date(day(3)), totalPrice: 60 },
+    });
+    await prisma.notification.create({
+      data: {
+        userId: ownerIds[1]!,
+        type: 'extension_accepted',
+        message: 'x',
+        reservationId: camera.id,
+      },
+    });
+
+    await upsertDemoReservations(prisma, ownerIds, NOW);
+    await upsertDemoNotifications(prisma, ownerIds, NOW);
+    await upsertDemoExtensions(prisma, ownerIds, NOW);
+
+    const again = await rentalOf(CAMERA);
+    expect(again.id).toBe(camera.id);
+    expect(again.endDate.getTime()).toBe(day(1));
+    expect(again.totalPrice.toFixed(2)).toBe(camera.totalPrice.toFixed(2));
+    expect(again.extensions).toHaveLength(1);
+    expect(again.extensions[0]!.status).toBe('pending');
+    expect(
+      await prisma.notification.count({
+        where: { reservationId: camera.id, type: 'extension_accepted' },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.notification.count({
+        where: { type: 'extension_requested' },
+      }),
+    ).toBe(1);
+    expect(await prisma.rentalExtension.count()).toBe(DEMO_EXTENSIONS.length);
+  });
+
+  it('los objetos solo tienen ese alquiler en la demo', async () => {
+    await seedExtensions();
+
+    for (const title of [CAMERA, TABLES, CONSOLE]) {
+      expect(
+        await prisma.reservation.count({ where: { item: { title } } }),
+      ).toBe(1);
+    }
+  });
+
+  it('falla con un mensaje claro si no se han creado antes los alquileres', async () => {
+    const ownerIds = await seedDemo();
+
+    await expect(upsertDemoExtensions(prisma, ownerIds, NOW)).rejects.toThrow(
+      'No existe el alquiler en curso de «Cámara réflex Canon EOS»',
+    );
   });
 });
 
