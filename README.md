@@ -279,6 +279,7 @@ Respuesta `201`: igual que la del login (el usuario queda con la sesión iniciad
 | `400` | Algún campo no cumple las reglas | `username`, `email` o `password` |
 | `409` | Ya existe una cuenta con ese correo | `email` |
 | `409` | El nombre de usuario ya está en uso | `username` |
+| `429` | Demasiadas altas desde la misma IP en 15 minutos (cuenta junto con `POST /riders`, bug #744) | — |
 
 ### `POST /auth/login`
 
@@ -311,6 +312,9 @@ Respuesta `200`:
 | `401` | No existe ninguna cuenta con ese correo | `email` |
 | `401` | La contraseña no es correcta | `password` |
 | `403` | La cuenta está bloqueada | — |
+| `429` | Demasiados intentos fallidos en 15 minutos desde la misma IP o con el mismo correo (bug #744) | — |
+
+El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. El límite es `AUTH_RATE_LIMIT_MAX` (10 por defecto; 0 = sin límite, solo en local y en el CI). Los inicios de sesión correctos no cuentan.
 
 ### `POST /auth/logout` (privado)
 

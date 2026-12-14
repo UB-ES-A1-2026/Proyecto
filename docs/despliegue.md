@@ -94,6 +94,7 @@ Es la misma guía de producción de más abajo, con otros nombres y en tus cuent
    | `DATABASE_URL` / `DIRECT_URL` | Los dos pooler de `rentit-staging` |
    | `CORS_ORIGINS` | La URL de Vercel de `rentit-staging`, sin barra final. **Es obligatoria: sin ella el backend no arranca** («Falta la variable de entorno CORS_ORIGINS»). Si aún no sabes la URL, pon `https://rentit-staging.vercel.app` (es una suposición: Vercel puede asignar otro dominio) y **corrígela con la URL real** en el paso P5.4 |
    | `BCRYPT_ROUNDS` | `10` |
+   | `AUTH_RATE_LIMIT_MAX` | No se pone (10 por defecto, como producción). Nunca `0` |
    | `S3_BUCKET` | `rentit-fotos-staging` |
    | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Los de `rentit-staging` (paso P1.3) |
    | `S3_FORCE_PATH_STYLE` | `true` |
@@ -180,8 +181,11 @@ Necesitas cuentas en Supabase, Render y Vercel (las tres gratis y sin tarjeta) y
    | `CORS_ORIGINS` | La URL de producción de Vercel (paso 4). Es obligatoria: sin ella el backend no arranca, así que pon una provisional si aún no la sabes |
    | `CORS_PREVIEW_PATTERN` | Se rellena en el paso 4 |
    | `BCRYPT_ROUNDS` | `10` |
+   | `AUTH_RATE_LIMIT_MAX` | No se pone: 10 por defecto (ver abajo). **Nunca `0`**, que quita el límite |
 
    `PORT` no se pone: lo da Render.
+
+   **Límite de intentos (bug #744).** El inicio de sesión, el registro y el alta de rider responden `429` («Demasiados intentos…») después de `AUTH_RATE_LIMIT_MAX` intentos cada 15 minutos: en el inicio de sesión, solo los fallidos, por IP y por correo; en el registro y el alta de rider, todas las altas por IP. El backend tiene `trust proxy` = 1 porque Render pone **un** proxy delante: así la IP es la del cliente que añade ese proxy y no la que alguien escriba en `X-Forwarded-For`. Si algún día se pone otro proxy delante (por ejemplo, Cloudflare), hay que subir ese número en `backend/src/app.ts`. Los contadores están en memoria: se reinician al desplegar y valen para una sola instancia. En local y en los e2e del CI, `backend/.env.example` lo deja en `0` (sin límite), porque los tests inician sesión muchas veces desde la misma IP.
 4. *Settings → Deploy Hook* → copia la URL y guárdala en GitHub como **secreto** `RENDER_DEPLOY_HOOK_URL`.
 5. En GitHub, *Variables* (no secretos) → `API_URL` = `https://<servicio>.onrender.com/api`. El workflow la usa para comprobar que la API responde después de desplegar.
 
