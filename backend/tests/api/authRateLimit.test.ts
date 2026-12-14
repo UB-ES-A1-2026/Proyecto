@@ -94,7 +94,31 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
     }
   });
 
-  it('limita por correo aunque cada intento venga de una IP distinta', async () => {
+  // Revisión de seguridad del PR: el límite no puede bloquear la cuenta de otra persona. Agotarlo
+  // con el correo de ana desde una IP no impide que ana entre desde la suya.
+  it('agotar el límite con el correo de otra persona no le impide entrar desde su IP', async () => {
+    await createTestUser();
+    const app = await appWithLimit('3');
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.66');
+    }
+    expect(
+      (await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.66')).status,
+    ).toBe(429);
+
+    const ana = await login(
+      app,
+      'ana@rentit.test',
+      TEST_PASSWORD,
+      '198.51.100.7',
+    );
+    expect(ana.status).toBe(200);
+  });
+
+  // trust proxy = 1: el proxy de Render añade la IP real al final de X-Forwarded-For. Lo que el
+  // cliente escriba delante no cambia la clave del límite.
+  it('un X-Forwarded-For inventado con varias IP no salta el límite', async () => {
     await createTestUser();
     const app = await appWithLimit('3');
 
@@ -103,20 +127,34 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
         app,
         'ana@rentit.test',
         'otra-cosa',
-        `198.51.100.${attempt}`,
+        `10.0.${attempt}.1, 192.0.2.${attempt}, 203.0.113.9`,
       );
       expect(response.status).toBe(401);
     }
 
-    // Mismo correo con otras mayúsculas y espacios: es la misma cuenta.
     const blocked = await login(
       app,
-      ' ANA@rentit.test ',
-      'otra-cosa',
-      '198.51.100.99',
+      'ana@rentit.test',
+      TEST_PASSWORD,
+      '10.9.9.9, 192.0.2.200, 203.0.113.9',
     );
     expect(blocked.status).toBe(429);
     expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+  });
+
+  // En local y en los tests no hay proxy ni X-Forwarded-For: cuenta la IP de la conexión.
+  it('sin proxy (sin X-Forwarded-For) también limita, por la IP de la conexión', async () => {
+    await createTestUser();
+    const app = await appWithLimit('3');
+    const attempt = () =>
+      request(app)
+        .post('/api/auth/login')
+        .send({ email: 'ana@rentit.test', password: 'otra-cosa' });
+
+    for (let n = 0; n < 3; n += 1) {
+      expect((await attempt()).status).toBe(401);
+    }
+    expect((await attempt()).status).toBe(429);
   });
 
   it('cada IP y cada correo llevan su cuenta: los demás pueden seguir entrando', async () => {
