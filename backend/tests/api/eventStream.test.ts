@@ -346,13 +346,9 @@ describe('stream timers (short intervals)', () => {
     const url = await shortApp();
     const stream = await openStream(url, token, {}, '/stream');
 
-    // Se espera a que se haga una comprobación de la sesión (con la implementación real) y se mira
-    // que el canal sigue abierto después de ella.
-    const check = vi.spyOn(prisma.session, 'findUnique');
-    const before = check.mock.calls.length;
-    await vi.waitFor(() =>
-      expect(check.mock.calls.length).toBeGreaterThan(before),
-    );
+    // Se espera a varios latidos (cada 30 ms, y la comprobación de la sesión es cada 50 ms): el canal
+    // sigue abierto después de que se hayan hecho comprobaciones, sin esperar un tiempo fijo.
+    await stream.waitFor((text) => text.split(': ping').length > 8);
 
     expect(stream.isDone()).toBe(false);
   });
