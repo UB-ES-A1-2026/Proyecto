@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { RentalCheckout } from '../components/RentalCheckout';
@@ -18,6 +19,8 @@ type LoadState =
 // «Confirmar y pagar» (`/objetos/:id/solicitar?inicio=…&fin=…`, US-07.01): el resumen y el pago,
 // en una página propia en lugar del panel de la ficha. Las fechas se eligen en la ficha.
 export function ConfirmRentalPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Confirmar y pagar');
   const { id = '' } = useParams();
   const [searchParams] = useSearchParams();
   const location = useLocation();

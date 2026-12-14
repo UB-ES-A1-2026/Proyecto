@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 
 type HelpSection = {
@@ -452,9 +453,21 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Un objeto con solicitudes pendientes o reservas activas no se puede retirar: antes hay que rechazar las pendientes. Retirar es definitivo: un objeto retirado ya no se puede editar. Si solo quieres dejarlo un tiempo, usa «Pausar». Con «Cancelar» no cambia nada.',
   },
+  // «Saltar al contenido» (mejora #755): generado con asistencia de IA – revisado por Max, 14/12/2026
+  {
+    id: 'teclado',
+    title: 'Moverte por la web con el teclado',
+    steps: [
+      'Pulsa Tab nada más entrar en una página: el primer elemento es «Saltar al contenido», que aparece arriba a la izquierda.',
+      'Pulsa Intro y irás directo al contenido de la página, sin pasar por el menú.',
+    ],
+    note: 'Cada página tiene su propio título en la pestaña, y al cambiar de página el foco pasa al contenido para que tu lector de pantalla la anuncie.',
+  },
 ];
 
 export function HelpPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Ayuda');
   return (
     <section className="help">
       <div className="page-header">

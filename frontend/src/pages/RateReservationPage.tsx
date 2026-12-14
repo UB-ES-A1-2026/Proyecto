@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon, type IconName } from '../components/Icon';
 import { StarRating, StarsDisplay } from '../components/StarRating';
 import { useAuth } from '../context/useAuth';
@@ -88,6 +89,8 @@ function BlockedState({ icon, message, reservation }: Blocked) {
 // un comentario si se quiere y se publica. Desde «Enviadas», el arrendatario valora el alquiler
 // (US-08.01, #296); desde «Recibidas», el propietario valora al inquilino (US-08.02, #299).
 export function RateReservationPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Valorar');
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { session, clearSession } = useAuth();
