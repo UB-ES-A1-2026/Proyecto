@@ -14,6 +14,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 
 export interface AuthRateLimits {
   perIp: number;
+  signup: number;
   perIpAndEmail: number;
   perEmail: number;
 }
@@ -101,14 +102,15 @@ export function failedLoginsByEmail(
 
 // Inicio de sesión, en tres capas. En todas solo cuentan los intentos FALLIDOS: quien acierta la
 // contraseña nunca suma.
-// 1. Por IP, con todas las cuentas (20 cada 15 min): frena a quien prueba muchas cuentas desde una IP.
+// 1. Por IP, con todas las cuentas (100 cada 15 min): frena a quien prueba muchas cuentas desde una IP.
 // 2. Por IP y correo (5 cada 15 min): frena pronto a quien ataca una cuenta desde su IP, sin afectar
 //    a la dueña, que entra desde otra IP.
 // 3. Por correo, desde todas las IP (50 cada hora, failedLoginsByEmail): el freno contra la fuerza
 //    bruta repartida entre muchas IP. Pasado el umbral solo bloquea a las IP que ya han fallado con
 //    ese correo, así que la dueña entra desde su conexión.
-// Registro y alta de rider: todas las altas por IP (capa 1), con un contador compartido.
-// Un 0 quita esa capa; perIp = 0 las quita todas (tests y e2e, ver AUTH_RATE_LIMIT_MAX).
+// Registro y alta de rider: todas las peticiones por IP (100 cada 15 min, AUTH_SIGNUP_RATE_LIMIT_MAX), con
+// un contador compartido y aparte del de login. Un 0 quita esa capa; perIp = 0 las quita todas (tests y e2e,
+// ver AUTH_RATE_LIMIT_MAX).
 export function createAuthRateLimiters(limits: AuthRateLimits): {
   login: RequestHandler[];
   signup: RequestHandler;
@@ -143,8 +145,8 @@ export function createAuthRateLimiters(limits: AuthRateLimits): {
     signup: rateLimit({
       ...common,
       windowMs: FIFTEEN_MINUTES_MS,
-      limit: limits.perIp,
-      skip: () => disabled,
+      limit: limits.signup,
+      skip: () => disabled || limits.signup === 0,
     }),
   };
 }

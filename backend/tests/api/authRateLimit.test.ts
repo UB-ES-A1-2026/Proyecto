@@ -13,16 +13,18 @@ const TOO_MANY_ATTEMPTS = {
   error: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.',
 };
 
-// Por IP, por IP y correo, y por correo. Las capas que no prueba un test van altas (50).
+// Por IP, por IP y correo, por correo y altas por IP. Las capas que no prueba un test van altas (50).
 async function appWithLimit(
   perIp: string,
   perIpAndEmail = '50',
   perEmail = '50',
+  signup = '50',
 ): Promise<Express> {
   vi.resetModules();
   vi.stubEnv('AUTH_RATE_LIMIT_MAX', perIp);
   vi.stubEnv('AUTH_RATE_LIMIT_IP_EMAIL_MAX', perIpAndEmail);
   vi.stubEnv('AUTH_RATE_LIMIT_EMAIL_MAX', perEmail);
+  vi.stubEnv('AUTH_SIGNUP_RATE_LIMIT_MAX', signup);
   return (await import('../../src/app.js')).app;
 }
 
@@ -261,7 +263,7 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
 
 describe('límite de altas (bug #744)', () => {
   it('después de 3 registros desde la misma IP responde 429 y no crea la cuenta', async () => {
-    const app = await appWithLimit('3');
+    const app = await appWithLimit('50', '50', '50', '3');
 
     for (let n = 0; n < 3; n += 1) {
       expect((await register(app, n)).status).toBe(201);
@@ -274,7 +276,7 @@ describe('límite de altas (bug #744)', () => {
   });
 
   it('el alta de rider cuenta con los registros de la misma IP', async () => {
-    const app = await appWithLimit('3');
+    const app = await appWithLimit('50', '50', '50', '3');
 
     expect((await register(app, 0)).status).toBe(201);
     expect((await registerRider(app, 0)).status).toBe(201);

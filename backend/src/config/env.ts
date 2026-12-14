@@ -258,7 +258,11 @@ export function parseAppUrl(value: string | undefined): string {
 // middlewares/authRateLimit.ts). Números enteros; 0 quita esa capa, y AUTH_RATE_LIMIT_MAX = 0 las
 // quita todas: solo para los tests y los e2e, que inician sesión muchas veces desde la misma IP.
 // Generado con asistencia de IA – revisado por Alex, 14/12/2026
-export const DEFAULT_AUTH_RATE_LIMIT_MAX = 20; // por IP, cada 15 min
+// Muchas personas comparten IP (la clase entera sale por la misma en la universidad): los de por IP son
+// altos y solo frenan a quien prueba muchas cuentas o hace muchas altas; las cuentas las protegen las
+// otras capas.
+export const DEFAULT_AUTH_RATE_LIMIT_MAX = 100; // por IP, cada 15 min
+export const DEFAULT_AUTH_SIGNUP_RATE_LIMIT_MAX = 100; // altas por IP, cada 15 min
 export const DEFAULT_AUTH_RATE_LIMIT_IP_EMAIL_MAX = 5; // por IP y correo, cada 15 min
 export const DEFAULT_AUTH_RATE_LIMIT_EMAIL_MAX = 50; // por correo, cada hora
 
@@ -299,6 +303,11 @@ export const env = Object.freeze({
       'AUTH_RATE_LIMIT_MAX',
       process.env.AUTH_RATE_LIMIT_MAX,
       DEFAULT_AUTH_RATE_LIMIT_MAX,
+    ),
+    signup: parseRateLimit(
+      'AUTH_SIGNUP_RATE_LIMIT_MAX',
+      process.env.AUTH_SIGNUP_RATE_LIMIT_MAX,
+      DEFAULT_AUTH_SIGNUP_RATE_LIMIT_MAX,
     ),
     perIpAndEmail: parseRateLimit(
       'AUTH_RATE_LIMIT_IP_EMAIL_MAX',
