@@ -254,6 +254,29 @@ export function parseAppUrl(value: string | undefined): string {
   return url.origin;
 }
 
+export const DEFAULT_AUTH_RATE_LIMIT_MAX = 10;
+
+// Intentos por IP (y por correo, al iniciar sesión) cada 15 minutos en el inicio de sesión, el
+// registro y el alta de rider (bug #744). Por defecto 10. 0 = sin límite: solo para los tests y los
+// e2e, que inician sesión y se registran muchas veces desde la misma IP; nunca en producción.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function parseAuthRateLimitMax(value: string | undefined): number {
+  const raw = value?.trim();
+
+  if (!raw) {
+    return DEFAULT_AUTH_RATE_LIMIT_MAX;
+  }
+
+  const max = Number(raw);
+  if (!Number.isInteger(max) || max < 0) {
+    throw new Error(
+      'La variable AUTH_RATE_LIMIT_MAX debe ser un número entero, 0 o más',
+    );
+  }
+
+  return max;
+}
+
 export const env = Object.freeze({
   port: parsePort(),
   databaseUrl: parseDatabaseUrl('DATABASE_URL'),
@@ -267,4 +290,5 @@ export const env = Object.freeze({
   resendApiKey: parseResendApiKey(process.env.RESEND_API_KEY),
   mailFrom: parseMailFrom(process.env.MAIL_FROM),
   appUrl: parseAppUrl(process.env.APP_URL),
+  authRateLimitMax: parseAuthRateLimitMax(process.env.AUTH_RATE_LIMIT_MAX),
 });

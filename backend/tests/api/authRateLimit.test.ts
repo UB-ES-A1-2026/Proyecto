@@ -1,0 +1,182 @@
+// Bug #744 (US-01.2): límite de intentos en el inicio de sesión, el registro y el alta de rider.
+// Cada test carga la app de nuevo con AUTH_RATE_LIMIT_MAX = 3 (en el resto de tests vale 0, sin
+// límite). Las peticiones de supertest llevan X-Forwarded-For para simular IPs distintas detrás del
+// proxy de Render (trust proxy = 1).
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+import type { Express } from 'express';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetDb } from '../helpers/db.js';
+import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
+
+const TOO_MANY_ATTEMPTS = {
+  error: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.',
+};
+
+async function appWithLimit(max: string): Promise<Express> {
+  vi.resetModules();
+  vi.stubEnv('AUTH_RATE_LIMIT_MAX', max);
+  return (await import('../../src/app.js')).app;
+}
+
+function login(
+  app: Express,
+  email: string,
+  password: string,
+  ip = '203.0.113.1',
+) {
+  return request(app)
+    .post('/api/auth/login')
+    .set('X-Forwarded-For', ip)
+    .send({ email, password });
+}
+
+function register(app: Express, n: number, ip = '203.0.113.1') {
+  return request(app)
+    .post('/api/auth/register')
+    .set('X-Forwarded-For', ip)
+    .send({
+      username: `vecino${n}`,
+      email: `vecino${n}@rentit.test`,
+      password: TEST_PASSWORD,
+    });
+}
+
+function registerRider(app: Express, n: number, ip = '203.0.113.1') {
+  return request(app)
+    .post('/api/riders')
+    .set('X-Forwarded-For', ip)
+    .send({
+      username: `rider${n}`,
+      email: `rider${n}@rentit.test`,
+      password: TEST_PASSWORD,
+      phone: '+34 612 345 678',
+      zone: 'Gràcia',
+      vehicle: 'bike',
+      days: ['monday'],
+      slots: ['morning'],
+      acceptedTerms: true,
+    });
+}
+
+beforeEach(async () => {
+  await resetDb();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('límite de intentos de inicio de sesión (bug #744)', () => {
+  it('después de 3 intentos fallidos desde la misma IP responde 429 en español, también con la contraseña buena', async () => {
+    await createTestUser();
+    const app = await appWithLimit('3');
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      expect((await login(app, 'ana@rentit.test', 'otra-cosa')).status).toBe(
+        401,
+      );
+    }
+
+    const blocked = await login(app, 'ana@rentit.test', TEST_PASSWORD);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+  });
+
+  it('los inicios de sesión correctos no cuentan', async () => {
+    await createTestUser();
+    const app = await appWithLimit('3');
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      expect((await login(app, 'ana@rentit.test', TEST_PASSWORD)).status).toBe(
+        200,
+      );
+    }
+  });
+
+  it('limita por correo aunque cada intento venga de una IP distinta', async () => {
+    await createTestUser();
+    const app = await appWithLimit('3');
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const response = await login(
+        app,
+        'ana@rentit.test',
+        'otra-cosa',
+        `198.51.100.${attempt}`,
+      );
+      expect(response.status).toBe(401);
+    }
+
+    // Mismo correo con otras mayúsculas y espacios: es la misma cuenta.
+    const blocked = await login(
+      app,
+      ' ANA@rentit.test ',
+      'otra-cosa',
+      '198.51.100.99',
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+  });
+
+  it('cada IP y cada correo llevan su cuenta: los demás pueden seguir entrando', async () => {
+    await createTestUser();
+    await createTestUser({ username: 'bruno', email: 'bruno@rentit.test' });
+    const app = await appWithLimit('3');
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.1');
+    }
+
+    const otherIp = await login(
+      app,
+      'bruno@rentit.test',
+      TEST_PASSWORD,
+      '203.0.113.2',
+    );
+    expect(otherIp.status).toBe(200);
+  });
+});
+
+describe('límite de altas (bug #744)', () => {
+  it('después de 3 registros desde la misma IP responde 429 y no crea la cuenta', async () => {
+    const app = await appWithLimit('3');
+
+    for (let n = 0; n < 3; n += 1) {
+      expect((await register(app, n)).status).toBe(201);
+    }
+
+    const blocked = await register(app, 3);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+    expect((await register(app, 4, '203.0.113.2')).status).toBe(201);
+  });
+
+  it('el alta de rider cuenta con los registros de la misma IP', async () => {
+    const app = await appWithLimit('3');
+
+    expect((await register(app, 0)).status).toBe(201);
+    expect((await registerRider(app, 0)).status).toBe(201);
+    expect((await registerRider(app, 1)).status).toBe(201);
+
+    const blocked = await registerRider(app, 2);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+  });
+});
+
+describe('AUTH_RATE_LIMIT_MAX = 0 (tests y e2e)', () => {
+  it('no limita nada', async () => {
+    await createTestUser();
+    const app = await appWithLimit('0');
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      expect((await login(app, 'ana@rentit.test', 'otra-cosa')).status).toBe(
+        401,
+      );
+    }
+    for (let n = 0; n < 8; n += 1) {
+      expect((await register(app, n)).status).toBe(201);
+    }
+  });
+});
