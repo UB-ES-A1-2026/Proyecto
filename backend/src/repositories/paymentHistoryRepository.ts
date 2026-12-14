@@ -30,6 +30,14 @@ export function findPaymentsOfRenter(renterId: string) {
           cancellation: {
             select: { penaltyAmount: true, refundAmount: true },
           },
+          // Tarea #781: la fecha de fin original del alquiler es la anterior a su primera ampliación
+          // aceptada (US-04.10, #590).
+          extensions: {
+            where: { status: 'accepted' },
+            orderBy: { previousEndDate: 'asc' },
+            take: 1,
+            select: { previousEndDate: true },
+          },
         },
       },
     },
@@ -38,4 +46,32 @@ export function findPaymentsOfRenter(renterId: string) {
 
 export type RenterPayment = Awaited<
   ReturnType<typeof findPaymentsOfRenter>
+>[number];
+
+// Tarea #781: ampliaciones cobradas en «Mis pagos». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Las ampliaciones aceptadas (cobradas) de las reservas en que es arrendatario (US-04.10, #590). Nunca
+// la referencia del cobro.
+export function findAcceptedExtensionsOfRenter(renterId: string) {
+  return prisma.rentalExtension.findMany({
+    where: { status: 'accepted', reservation: { renterId } },
+    select: {
+      id: true,
+      previousEndDate: true,
+      newEndDate: true,
+      amount: true,
+      respondedAt: true,
+      createdAt: true,
+      reservation: {
+        select: {
+          id: true,
+          status: true,
+          item: { select: { id: true, title: true } },
+        },
+      },
+    },
+  });
+}
+
+export type RenterExtensionPayment = Awaited<
+  ReturnType<typeof findAcceptedExtensionsOfRenter>
 >[number];
