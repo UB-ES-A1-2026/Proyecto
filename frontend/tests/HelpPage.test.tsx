@@ -193,6 +193,19 @@ describe('página de ayuda (#89)', () => {
     ).toBeInTheDocument();
   });
 
+  // Bug #737: el objeto se entrega desde la fecha de inicio y con la fianza retenida.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Seguir la entrega» dice que no se entrega antes del inicio y que se retiene la fianza', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Seguir la entrega' }));
+    expect(
+      section.getByText(
+        /El objeto se entrega a partir del día en que empieza el alquiler, no antes\. En ese momento se retiene la fianza/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
   it('«Ver tus pagos» enlaza a «Mis pagos»', () => {

@@ -67,3 +67,20 @@ export async function findReturnedDepositsToRelease(
   });
   return reservations.map(({ id }) => id);
 }
+
+// El pago de una reserva con lo necesario para retener su fianza antes de entregar el objeto (bug
+// #737). null si la reserva no tiene pago.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function findDepositForHandover(reservationId: string) {
+  return prisma.payment.findUnique({
+    where: { reservationId },
+    select: {
+      id: true,
+      depositStatus: true,
+      depositReference: true,
+      depositAmount: true,
+      rentalReference: true,
+      reservation: { select: { startDate: true, endDate: true } },
+    },
+  });
+}

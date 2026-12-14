@@ -4,7 +4,7 @@ import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
 import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import {
   createTestRider,
@@ -17,8 +17,9 @@ import {
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 
 // Fechas lejanas: las acciones comparan con la fecha real de hoy.
-const START = '2027-03-10';
-const END = '2027-03-12';
+// Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
+const START = dayInSpain(0);
+const END = dayInSpain(2);
 
 beforeEach(async () => {
   await resetDb();

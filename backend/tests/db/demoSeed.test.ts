@@ -1498,6 +1498,16 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
   });
 
   // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 02/12/2026
+  // Solo el aviso de la máquina de coser. La hidrolimpiadora empieza hoy (bug #737) y aquí no lleva
+  // a dani, que solo lo asigna el seed completo (assignDemoRider): también saldría su aviso.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  function coserNotice(title: string) {
+    return {
+      type: 'delivery_no_rider' as const,
+      message: { contains: title },
+    };
+  }
+
   it('empiezan mañana sin rider: el propietario recibe el aviso de «sin rider» (US-05.04, #479)', async () => {
     const { ownerIds } = await seedJobs();
     const coser = DEMO_RIDER_JOBS[0]!;
@@ -1508,7 +1518,7 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     await notifyOwnersWithoutRider(owner, TODAY);
 
     const notices = await prisma.notification.findMany({
-      where: { userId: owner, type: 'delivery_no_rider' },
+      where: { userId: owner, ...coserNotice(coser.item.title) },
     });
     expect(notices.map(({ message }) => message)).toEqual([
       `Ningún rider ha aceptado la entrega de ${coser.item.title}`,
@@ -1537,13 +1547,13 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     });
     expect(
       await prisma.notification.count({
-        where: { userId: owner, type: 'delivery_no_rider' },
+        where: { userId: owner, ...coserNotice(coser.item.title) },
       }),
     ).toBe(0);
     await notifyOwnersWithoutRider(owner, TODAY);
     expect(
       await prisma.notification.count({
-        where: { userId: owner, type: 'delivery_no_rider' },
+        where: { userId: owner, ...coserNotice(coser.item.title) },
       }),
     ).toBe(1);
   });

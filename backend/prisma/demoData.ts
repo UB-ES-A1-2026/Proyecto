@@ -497,7 +497,9 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     renter: 0,
     // La bici solo se ofrece en punto de recogida (US-05.01).
     delivery: { mode: 'pickup_point', pickupPoint: 'Biblioteca Jaume Fuster' },
-    startInDays: 4,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737). Generado con
+    // asistencia de IA – revisado por Alex, 14/12/2026
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -525,7 +527,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     item: { owner: 2, title: 'Cortacésped eléctrico' },
     renter: 1,
     delivery: { mode: 'home' },
-    startInDays: 3,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -541,7 +544,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
       address: 'Carrer de Pallars, 120, 3º 1ª',
       neighborhood: 'Poblenou',
     },
-    startInDays: 2,
+    // Empieza hoy: el rider solo recoge el objeto desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
