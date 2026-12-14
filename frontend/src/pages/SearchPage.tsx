@@ -9,6 +9,7 @@ import {
 } from '../components/filterParams';
 import type { FilterFieldError } from '../components/FiltersPanel';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { NoResultsWithFilters, SearchFilters } from '../components/SearchFilters';
 import { SearchBar } from '../components/SearchBar';
@@ -46,6 +47,10 @@ export function SearchPage() {
   const criteriaKey = criteriaParams.toString();
 
   const [result, setResult] = useState<{ search: string; data: SearchResponse } | null>(null);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir los resultados.
+  const [attempt, setAttempt] = useState(0);
   const [errorState, setErrorState] = useState<{
     search: string;
     message: string;
@@ -99,6 +104,7 @@ export function SearchPage() {
     maxPrice,
     neighborhood,
     maxDistanceKm,
+    attempt,
   ]);
 
   const response = result?.search === location.search ? result.data : null;
@@ -167,7 +173,14 @@ export function SearchPage() {
       <SearchBar initialQuery={q} onQueryChange={changeQuery} />
 
       <div className="search-layout">
-        <SearchFilters serverError={fieldError} />
+        {/* Bug #809: si la búsqueda no carga, un solo aviso y un solo «Reintentar» (el de la
+            vista de error), que vuelve a pedir también las listas del panel. Generado con
+            asistencia de IA – revisado por Max, 14/12/2026. */}
+        <SearchFilters
+          serverError={fieldError}
+          hideListErrors={error !== null}
+          retryKey={attempt}
+        />
 
         <div className="search-content">
           {!hasCriteria ? (
@@ -221,9 +234,13 @@ export function SearchPage() {
                   <ItemGridSkeleton count={6} />
                 </>
               ) : error ? (
-                <p role="alert" className="form-error">
-                  {error}
-                </p>
+                <LoadError
+                  message={error}
+                  onRetry={() => {
+                    setErrorState(null);
+                    setAttempt((current) => current + 1);
+                  }}
+                />
               ) : response && response.items.length === 0 ? (
                 emptyNotice
               ) : response ? (

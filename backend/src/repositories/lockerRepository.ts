@@ -141,7 +141,8 @@ export async function withdrawLockerUse(
 
 // Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
 // tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida; en
-// US-05.08 (#650), las en curso con el objeto ya devuelto en la taquilla de la vuelta.
+// US-05.08 (#650), las que tienen el objeto ya devuelto en la taquilla de la vuelta: finalizadas
+// desde el bug #738 (en curso, las que se dejaron antes del arreglo).
 export async function findReservationsWithLockerToCollect(
   reservationIds: string[],
 ): Promise<Set<string>> {
@@ -155,7 +156,9 @@ export async function findReservationsWithLockerToCollect(
         { leg: 'outbound', delivery: { reservation: { status: 'cancelled' } } },
         {
           leg: 'inbound',
-          delivery: { reservation: { status: 'in_progress' } },
+          delivery: {
+            reservation: { status: { in: ['in_progress', 'finished'] } },
+          },
         },
       ],
     },
@@ -166,7 +169,50 @@ export async function findReservationsWithLockerToCollect(
 
 class LockerConflict extends Error {}
 
-// La vuelta (US-05.08, #650): el propietario saca el objeto que dejó el arrendatario y el alquiler
+// Bug #738: el arrendatario deja el objeto en la taquilla de la vuelta («Ya lo he dejado») y eso
+// cuenta como devuelto, como «He devuelto el objeto»: la reserva pasa a «Finalizada» y la entrega
+// guarda la hora de la devolución, que es la del depósito; desde ahí cuentan las 48 h de la fianza.
+// El propietario lo saca después (withdrawLockerUse) sin cambiar ningún estado. Todo en la misma
+// transacción; false, sin cambiar nada, si otra petición se ha adelantado o la taquilla ha caducado.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function depositReturnAndFinish(
+  useId: string,
+  reservationId: string,
+  at: Date,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          leg: 'inbound',
+          active: true,
+          depositedAt: null,
+          expiresAt: { gt: at },
+        },
+        data: { depositedAt: at },
+      });
+      const reservation = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'in_progress' },
+        data: { status: 'finished' },
+      });
+      const delivery = await transaction.delivery.updateMany({
+        where: { reservationId, status: 'delivered', returnedAt: null },
+        data: { returnedAt: at },
+      });
+      if (use.count !== 1 || reservation.count !== 1 || delivery.count !== 1) {
+        throw new LockerConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerConflict) return false;
+    throw error;
+  }
+}
+
+// La vuelta (US-05.08, #650) de los objetos que se dejaron antes del bug #738, con el alquiler aún
+// en curso: el propietario saca el objeto que dejó el arrendatario y el alquiler
 // acaba como con «He devuelto el objeto» (reserva «Finalizada» y la hora de la devolución), todo en
 // la misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
 export async function withdrawReturnAndFinish(

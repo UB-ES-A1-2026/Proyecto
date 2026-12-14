@@ -110,7 +110,12 @@ export function toDeliveryTracking(api: ApiDeliveryTracking): DeliveryTracking {
   const locker: DeliveryLocker | null = api.locker
     ? {
         ...api.locker,
-        leg: api.locker.leg ?? (api.reservationStatus === 'in_progress' ? 'return' : 'outbound'),
+        // Finalizada con taquilla: la de la vuelta, que el propietario aún no ha sacado (bug #738).
+        leg:
+          api.locker.leg ??
+          (api.reservationStatus === 'in_progress' || api.reservationStatus === 'finished'
+            ? 'return'
+            : 'outbound'),
       }
     : null;
   if (locker?.depositedAt) {

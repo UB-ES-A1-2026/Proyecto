@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude)
+// Bug #752 (volver a la página anterior al retirar el último objeto): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminWithdrawItemDialog } from '../components/AdminWithdrawItemDialog';
@@ -67,8 +68,10 @@ export function AdminItemsPage() {
   function handleWithdrawn(item: SearchItem) {
     setWithdrawing(null);
     setNotice(`«${item.title}» se ha retirado de Rentit.`);
-    // Vuelve a pedir la página: el objeto retirado ya no sale en la búsqueda.
-    setQuery((current) => ({ ...current }));
+    // Vuelve a pedir la página: el objeto retirado ya no sale en la búsqueda. Si era el único de una
+    // página que no es la primera, esa página queda vacía y se vuelve a la anterior (#752).
+    const wasLastOnPage = result?.items.length === 1 && query.page > 1;
+    setQuery((current) => ({ ...current, page: wasLastOnPage ? current.page - 1 : current.page }));
   }
 
   const pages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
