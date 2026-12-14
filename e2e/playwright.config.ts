@@ -18,15 +18,6 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Este spec finaliza la raclette del seed, que usa también devolver-con-rider.spec.ts (y el
-      // orden alfabético lo ejecutaría antes): va en el proyecto de después, que con un solo worker
-      // se ejecuta cuando todo lo demás ha acabado.
-      testIgnore: /devolucion-rider\.spec\.ts/,
-    },
-    {
-      name: 'chromium-devolucion-rider',
-      use: { ...devices['Desktop Chrome'] },
-      testMatch: /devolucion-rider\.spec\.ts/,
     },
   ],
 });
