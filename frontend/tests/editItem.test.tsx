@@ -149,6 +149,11 @@ describe('ventana de edición de un objeto (US-02.02, #109)', () => {
     ['Precio por día (€)', 'cinco', 'precio por día'],
     ['Precio por día (€)', '5,555', 'precio por día'],
     ['Fianza (€)', '-3', 'fianza'],
+    // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €).
+    ['Precio por día (€)', '0,49', 'precio por día'],
+    ['Precio por día (€)', '1000000', 'precio por día'],
+    ['Fianza (€)', '0,30', 'fianza'],
+    ['Fianza (€)', '1000000', 'fianza'],
   ])('si «%s» vale «%s» muestra el error y no llama a la API', async (label, value, field) => {
     const fetchMock = mockItemApi();
     const { user, dialog, save } = await openForm();
@@ -162,6 +167,19 @@ describe('ventana de edición de un objeto (US-02.02, #109)', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveFocus();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+  });
+
+  // Bug #742: Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('explica los límites del precio y de la fianza bajo cada campo', async () => {
+    mockItemApi();
+    const { dialog } = await openForm();
+
+    expect(within(dialog).getByLabelText('Precio por día (€)')).toHaveAccessibleDescription(
+      'De 0,50 € a 999.999,99 €, con hasta 2 decimales. Por ejemplo, 5,50.',
+    );
+    expect(within(dialog).getByLabelText('Fianza (€)')).toHaveAccessibleDescription(
+      '0 si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €.',
+    );
   });
 
   it('el error desaparece al corregir el campo', async () => {
@@ -490,6 +508,30 @@ describe('apartado «Entrega» al editar (US-05.01, #307)', () => {
       'No se han podido cargar los barrios.',
     );
   });
+});
+
+// Bug #749: si fallan los barrios, la ventana ofrece «Reintentar» en vez de quedarse sin salida.
+it('«Reintentar» vuelve a pedir los barrios y abre el formulario', async () => {
+  let neighborhoodsCalls = 0;
+  mockFetch((url) => {
+    if (url.endsWith('/usuarios/me/objetos')) return Response.json(LIST);
+    if (url.endsWith('/barrios')) {
+      neighborhoodsCalls += 1;
+      return neighborhoodsCalls === 1
+        ? Response.json({ error: 'caído' }, { status: 503 })
+        : Response.json(NEIGHBORHOODS);
+    }
+    return Response.json(ITEM);
+  });
+  const { user, dialog } = await openEditor();
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'No se han podido cargar los barrios.',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+
+  expect(await within(dialog).findByDisplayValue('Taladro percutor')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Barrio')).toHaveDisplayValue('Gràcia');
 });
 
 describe('franjas de «Entrega por rider» al editar (US-02.05, #613)', () => {

@@ -369,8 +369,8 @@ Cuerpo:
 |---|---|
 | `title` | De 1 a 100 caracteres |
 | `description` | De 1 a 2000 caracteres |
-| `dailyPrice` | Mayor que 0, con hasta 2 decimales |
-| `deposit` | 0 o más, con hasta 2 decimales |
+| `dailyPrice` | De 0,50 a 999.999,99, con hasta 2 decimales (lo que Stripe cobra de una vez, bug #742) |
+| `deposit` | 0, o de 0,50 a 999.999,99, con hasta 2 decimales |
 
 Respuesta `200`: el objeto con los importes como texto (`"7.50"`), su categoría, sus fotos y el `id` y el `username` del propietario.
 
@@ -479,7 +479,7 @@ Respuesta `201`:
 
 | Código | Cuándo | `field` |
 |---|---|---|
-| `400` | Falta un campo o tiene un formato incorrecto, la fecha de inicio es anterior a hoy, la de fin es anterior a la de inicio o el importe es demasiado alto | `itemId`, `startDate` o `endDate` |
+| `400` | Falta un campo o tiene un formato incorrecto, la fecha de inicio es anterior a hoy, la de fin es anterior a la de inicio, o el importe que se bloquea (alquiler + entrega) pasa de 999.999,99 € o no llega a 0,50 € (límites de Stripe, bug #742) | `itemId`, `startDate` o `endDate` |
 | `401` | No hay sesión | — |
 | `403` | El objeto es tuyo | — |
 | `404` | El objeto no existe o no está publicado | — |
