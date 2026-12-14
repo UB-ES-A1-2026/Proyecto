@@ -1,5 +1,6 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { CancelReservation } from '../components/CancelReservation';
 import { DeliveryChoice } from '../components/DeliveryChoice';
 import { DeliveryOffer } from '../components/DeliveryOffer';
@@ -172,6 +173,8 @@ function ReservationsMasterDetail({
 }
 
 export function MyReservationsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis solicitudes');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [reservations, setReservations] = useState<MyReservations | null>(null);

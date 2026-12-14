@@ -2,6 +2,7 @@
 // Bug #750 (con sesión, ir al inicio): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -49,6 +50,8 @@ function validate(username: string, email: string, password: string): FieldError
 }
 
 export function RegisterPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Crear cuenta');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

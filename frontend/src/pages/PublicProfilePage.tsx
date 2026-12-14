@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude)
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FavoriteError } from '../components/FavoriteButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -44,6 +45,8 @@ function PublicProfileView({ id }: { id: string }) {
   const token = session?.token;
   const userId = session?.user.id;
   const [profile, setProfile] = useState<PublicProfile | null>(null);
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle(profile ? profile.username : 'Perfil');
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Bug #748: «Reintentar» y encabezado si no carga.

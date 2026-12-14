@@ -3,6 +3,7 @@
 // Wireframe: docs/wireframes/US-10.03-hazte-rider (pantallas 2, 3 y 4).
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { PasswordInput } from '../components/PasswordInput';
 import { ApiError } from '../services/apiClient';
 import {
@@ -120,6 +121,8 @@ function toggle<T>(list: T[], value: T): T[] {
 }
 
 export function BecomeRiderPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Hazte rider');
   const [values, setValues] = useState<Values>(EMPTY_VALUES);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
