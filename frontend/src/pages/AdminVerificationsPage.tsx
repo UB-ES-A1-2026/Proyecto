@@ -48,6 +48,12 @@ function VerificationDetailView({ verification, onDone }: DetailProps) {
   const [submitting, setSubmitting] = useState<'approve' | 'reject' | null>(null);
   const username = verification.user.username;
 
+  // Tarea #768: al pulsar «Rechazar» el foco pasa al motivo (si no, se queda en un botón que ya no
+  // existe). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  useEffect(() => {
+    if (rejecting) reasonRef.current?.focus();
+  }, [rejecting]);
+
   async function resolve(action: 'approve' | 'reject') {
     if (!session) return;
     setError(null);
@@ -108,6 +114,8 @@ function VerificationDetailView({ verification, onDone }: DetailProps) {
           <img
             src={verification.photo}
             alt={`Documento de identidad de ${username}`}
+            // Tarea #768: es un DNI; que la petición al bucket no lleve el Referer de la app.
+            referrerPolicy="no-referrer"
             onError={() => setPhotoFailed(true)}
           />
         ) : (
