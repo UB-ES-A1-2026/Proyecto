@@ -17,6 +17,7 @@ import {
   upsertDemoDemand,
   assignDemoRider,
   upsertDemoOfferedDeliveries,
+  upsertDemoNeighbourReservations,
   upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
@@ -83,6 +84,13 @@ async function main(): Promise<void> {
     [anaId, brunoId, anaId],
     neighbourIds,
   );
+  // Tarea #778: reserva de vecino3. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // vecino3 tiene pagado el patinete de ana los días +4 y +5 (US-04.06, #65).
+  const neighbourReservations = await upsertDemoNeighbourReservations(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+  );
 
   // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
   // Cuatro cuentas de rider (US-10.03, US-11.03 y US-10.01): carla pendiente, dani y oscar
@@ -99,7 +107,7 @@ async function main(): Promise<void> {
   );
 
   console.info(
-    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
+    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations} solicitudes`,
   );
 }
 

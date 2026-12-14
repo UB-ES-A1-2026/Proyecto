@@ -287,6 +287,14 @@ img {
     }
   }
 
+  /* Hasta unos 900 px, con siete enlaces (el admin) no cabe todo con iconos: se quedan los textos,
+     para que «Mi perfil» siga siendo un círculo (#751). */
+  @media (max-width: 900px) {
+    .app-nav .nav-link:not(.nav-profile) .nav-icon {
+      display: none;
+    }
+  }
+
   .app-nav {
     display: contents;
   }
@@ -303,6 +311,7 @@ img {
   /* «Mi perfil», un icono redondo; el texto queda para el lector de pantalla y la barra del móvil. */
   .app-nav .nav-profile {
     order: 4;
+    flex: none;
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
@@ -363,6 +372,21 @@ img {
     border-radius: 0;
     transition: color var(--duration-fast) var(--ease-out);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Etiquetas cortas para que quepan en una línea (#751): el nombre completo va en el aria-label. */
+  .app-nav .nav-text[data-short] {
+    font-size: 0;
+  }
+
+  .app-nav .nav-text[data-short]::after {
+    font-size: 0.6875rem;
+    content: attr(data-short);
+  }
+
+  /* El admin tiene un enlace más («Panel»): «Mis favoritos» queda en su perfil (#751). */
+  .app-nav .nav-admin-hidden {
+    display: none;
   }
 
   .app-nav .nav-link .nav-icon {
@@ -744,6 +768,36 @@ img {
 
 .empty-state .icon {
   color: var(--color-border);
+}
+
+/* Vista de error al cargar una página (bug #748): motivo, «Reintentar» y enlace de vuelta. */
+.load-error {
+  display: grid;
+  gap: var(--space-md);
+  justify-items: start;
+}
+
+.load-error .page-title {
+  margin: 0;
+}
+
+.load-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.load-error-actions .button-secondary {
+  width: auto;
+}
+
+.load-error-back {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
 }
 
 .skeleton {

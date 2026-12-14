@@ -121,3 +121,18 @@ export function authorizeDeposit(
   }
   return gateway.authorizeDeposit(rentalReference, amountCents, options);
 }
+
+// Tarea #778: bloqueo de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Ampliación de un alquiler en curso (US-04.06, #65): bloquea el importe, sin cobrarlo, con la tarjeta
+// guardada del alquiler y fuera de sesión, como la fianza (ADR 0003). Una clave por ampliación.
+export function authorizeExtension(
+  rentalReference: string,
+  amountCents: number,
+  extensionId: string,
+): Promise<{ reference: string }> {
+  return authorizeDeposit(rentalReference, amountCents, {
+    capture: false,
+    purpose: 'extension',
+    extensionId,
+  });
+}
