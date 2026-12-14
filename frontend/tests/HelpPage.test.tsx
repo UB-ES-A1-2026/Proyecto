@@ -181,6 +181,15 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByRole('link', { name: 'Mis pagos' })).toHaveAttribute('href', '/mis-pagos');
   });
 
+  // Tarea #762 (US-07.03, #594). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('«Ver tus pagos» explica «Descargar recibo» y que no lleva IVA', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Ver tus pagos' }));
+    expect(section.getByText(/Pulsa «Descargar recibo» en un pago/)).toBeInTheDocument();
+    expect(section.getByText(/no lleva IVA ni datos fiscales/)).toBeInTheDocument();
+  });
+
   // US-05.03 (#641): el armario del punto de recogida. Generado con asistencia de IA (Claude) –
   // pendiente de revisar por Kai.
   it('«Dejar el objeto en el armario» explica los botones, las 2 horas y la cancelación', () => {

@@ -390,8 +390,9 @@ const SECTIONS: HelpSection[] = [
       </>,
       'Verás lo que has pagado por cada alquiler, del más reciente al más antiguo: el objeto, las fechas, el alquiler, la entrega, el total y la fianza con su estado. En las reservas canceladas, también la penalización y lo que se te devolvió.',
       'Pulsa un pago para abrir su solicitud en «Mis solicitudes».',
+      'Pulsa «Descargar recibo» en un pago para guardar su recibo en PDF, con el desglose, la fianza y, si se canceló, la penalización y el reembolso.',
     ],
-    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada.',
+    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada. El recibo es de la demo: no lleva IVA ni datos fiscales.',
   },
   {
     id: 'publicar',
