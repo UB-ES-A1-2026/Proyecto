@@ -42,6 +42,25 @@ export type DeliveryLocker = {
   depositedAt: string | null;
 };
 
+// Devolución con rider (US-05.10, #733; contrato en #733). Tarea #771: tipos de la vuelta. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
+// Lo que se puede pedir: solo al arrendatario, con la reserva en curso, modo rider y sin vuelta. `fee`
+// es la de la ida («5.00») y `pickupAddress`, la dirección de la ida (la casa del arrendatario).
+export type ReturnRequest = { fee: string; pickupAddress: string };
+
+// La vuelta pedida: pending → assigned → picked_up → on_the_way → delivered. `steps`: los pasos con su
+// hora (null si aún no han llegado). `mine`: quien mira es el rider de la vuelta; `code`: solo al
+// propietario, hasta entregarse. Los dos últimos los usa #734 (US-10.05).
+export type ReturnTrip = {
+  status: DeliveryStatus;
+  steps: { status: DeliveryStatus; at: string | null }[];
+  fee: string;
+  requestedAt: string;
+  rider: { id: string; username: string } | null;
+  mine: boolean;
+  code: string | null;
+};
+
 export type DeliveryTracking = {
   reservationId: string;
   role: TrackingRole;
@@ -67,6 +86,9 @@ export type DeliveryTracking = {
   // Ida: el propietario, desde que pide la taquilla hasta que se saca el objeto; el arrendatario, solo
   // con el objeto dentro y la reserva sin cancelar. Vuelta (reserva en curso): al revés. El rider, nunca.
   locker: DeliveryLocker | null;
+  // Devolución con rider (US-05.10, #733): nunca vienen las dos a la vez.
+  returnRequest: ReturnRequest | null;
+  returnTrip: ReturnTrip | null;
 };
 
 // Respuesta de la API de T13 (GET /api/entregas/:id y las acciones): `steps` son todos los pasos del
@@ -93,6 +115,9 @@ export type ApiDeliveryTracking = {
   // Opcional hasta que el backend de US-05.03 lo envíe: sin él, no hay taquilla. `leg` es de US-05.08:
   // si aún no llega, se deduce del estado (en curso = vuelta).
   locker?: (Omit<DeliveryLocker, 'leg'> & { leg?: LockerLeg }) | null;
+  // Opcionales hasta que el backend de US-05.10 (#770) los envíe: sin ellos, no hay vuelta con rider.
+  returnRequest?: ReturnRequest | null;
+  returnTrip?: ReturnTrip | null;
 };
 
 // De la respuesta de la API a lo que pinta la vista: los pasos alcanzados con su hora y, después
@@ -144,6 +169,8 @@ export function toDeliveryTracking(api: ApiDeliveryTracking): DeliveryTracking {
     deliveryCode: api.deliveryCode,
     deliveryPhotosConfirmed: api.deliveryPhotosConfirmed,
     locker,
+    returnRequest: api.returnRequest ?? null,
+    returnTrip: api.returnTrip ?? null,
   };
 }
 
@@ -204,6 +231,23 @@ export function requestNewDeliveryCode(
 // «He devuelto el objeto»: el alquiler pasa de «En curso» a «Finalizada».
 export function returnItem(token: string, reservationId: string): Promise<DeliveryTracking> {
   return trackingRequest(`${trackingPath(reservationId)}/devuelta`, { method: 'POST', token });
+}
+
+// Devolución con rider (US-05.10, #733). Tarea #771. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026. Ninguna lleva cuerpo y las dos devuelven el seguimiento completo.
+
+// «Sí, pedir un rider»: crea la petición «Buscando rider» (201). 409 si ya hay una, o si el alquiler no
+// está en curso o no es por rider.
+export function requestReturnRider(
+  token: string,
+  reservationId: string,
+): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/vuelta`, { method: 'POST', token });
+}
+
+// «Sí, cancelar el rider»: la borra si ningún rider la ha aceptado (200); si ya tiene rider, 409.
+export function cancelReturnRider(token: string, reservationId: string): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/vuelta`, { method: 'DELETE', token });
 }
 
 // Armario del punto de recogida (US-05.03, #641; contrato en #68). Ninguna lleva cuerpo y todas

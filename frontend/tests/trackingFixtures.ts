@@ -4,6 +4,8 @@ import type {
   DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
+  ReturnRequest,
+  ReturnTrip,
 } from '../src/services/deliveryTrackingService';
 
 // Un seguimiento de ejemplo, tal como lo pinta la vista: entrega con rider, en camino.
@@ -29,6 +31,8 @@ export function tracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTra
     deliveryCode: '482193',
     deliveryPhotosConfirmed: true,
     locker: null,
+    returnRequest: null,
+    returnTrip: null,
     ...overrides,
   };
 }
@@ -76,6 +80,8 @@ export function apiTracking(view: DeliveryTracking): ApiDeliveryTracking {
     deliveryCode: view.deliveryCode,
     deliveryPhotosConfirmed: view.deliveryPhotosConfirmed,
     locker: view.locker,
+    returnRequest: view.returnRequest,
+    returnTrip: view.returnTrip,
   };
 }
 
@@ -161,6 +167,66 @@ export function returnTracking(overrides: Partial<DeliveryTracking> = {}): Deliv
       { status: 'delivered', at: '2026-12-15T09:30:00.000Z' },
       { status: 'in_progress', at: '2026-12-15T09:30:00.000Z' },
     ],
+    ...overrides,
+  });
+}
+
+// Devolución con rider (US-05.10, #733). Tarea #771. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026. La raclette del seed: ana la alquila a bruno, con rider, entregada y en curso.
+export const RETURN_REQUEST: ReturnRequest = {
+  fee: '5.00',
+  pickupAddress: 'Carrer de Verdi, 32, 1.º 2.ª',
+};
+
+export function returnTrip(overrides: Partial<ReturnTrip> = {}): ReturnTrip {
+  return {
+    status: 'pending',
+    // Como la API (#770): todos los pasos, «pending» con la hora de la petición.
+    steps: [
+      { status: 'pending', at: '2026-12-13T16:45:00.000Z' },
+      { status: 'assigned', at: null },
+      { status: 'picked_up', at: null },
+      { status: 'on_the_way', at: null },
+      { status: 'delivered', at: null },
+    ],
+    fee: '5.00',
+    requestedAt: '2026-12-13T16:45:00.000Z',
+    rider: null,
+    mine: false,
+    code: null,
+    ...overrides,
+  };
+}
+
+export const ASSIGNED_RETURN_TRIP = returnTrip({
+  status: 'assigned',
+  steps: [
+    { status: 'pending', at: '2026-12-13T16:45:00.000Z' },
+    { status: 'assigned', at: '2026-12-13T17:02:00.000Z' },
+    { status: 'picked_up', at: null },
+    { status: 'on_the_way', at: null },
+    { status: 'delivered', at: null },
+  ],
+  rider: { id: 'u5', username: 'oscar' },
+});
+
+// Quien alquila, con el alquiler en curso y entrega por rider: puede pedir un rider para devolverlo.
+export function riderReturnTracking(overrides: Partial<DeliveryTracking> = {}): DeliveryTracking {
+  return tracking({
+    item: { id: 'item-9', title: 'Máquina de raclette para 6' },
+    startDate: '2026-12-12',
+    endDate: '2026-12-15',
+    reservationStatus: 'in_progress',
+    deliveryStatus: 'delivered',
+    deliveryCode: null,
+    history: [
+      { status: 'assigned', at: '2026-12-12T08:58:00.000Z' },
+      { status: 'picked_up', at: '2026-12-12T09:15:00.000Z' },
+      { status: 'on_the_way', at: '2026-12-12T09:24:00.000Z' },
+      { status: 'delivered', at: '2026-12-12T09:40:00.000Z' },
+      { status: 'in_progress', at: '2026-12-12T09:40:00.000Z' },
+    ],
+    returnRequest: RETURN_REQUEST,
     ...overrides,
   });
 }

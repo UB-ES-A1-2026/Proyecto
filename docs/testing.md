@@ -890,6 +890,19 @@ Antes de los tests, vecino1 y vecino3 publican cuatro objetos (dos en Sants, uno
 | CP-MAP-07 | (Error) El mapa no carga | La API del mapa responde `500` (simulado); después, no carga ninguna tesela | 1. Abrir el mapa 2. «Ver la lista» 3. «Mapa» sin teselas 4. «Lista» | En los dos casos sale «No se ha podido cargar el mapa.» y se puede seguir con la lista, con sus cuatro objetos | `buscar-mapa.spec.ts` · CP-MAP-07 |
 | CP-MAP-08 | (Móvil) | Pantalla de 390 × 844 | 1. Abrir el mapa 2. Pulsar el pin de Sants | Sin scroll horizontal; la página baja hasta «Sants · 2 objetos», que recibe el foco, con sus dos tarjetas | `buscar-mapa.spec.ts` · CP-MAP-08 |
 
+### US-05.10 Pedir un rider para devolver el objeto (#733) · S3-T92 (#774)
+
+<!-- Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. -->
+
+Del seed se usa la «Máquina de raclette para 6» de ana, en curso con bruno y con entrega por rider. Solo la usan este spec y el de US-10.05 (#734); dani, que hizo la ida, no se toca. Los casos van en orden y el spec deja la petición cancelada, así que la raclette queda «En curso» sin vuelta y se puede repetir sin volver a sembrar. El rider que acepta y avanza la vuelta es US-10.05 (#734) y lo prueban sus casos; aquí no hacen falta fotos ni S3.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-DVR-01 | Bloque «Devolver con un rider» | Sesión de bruno, raclette «En curso» sin vuelta | 1. Abrir «Entrega de Máquina de raclette para 6» | El bloque dice que un rider recoge el objeto en `Carrer de Pallars, 120, 3º 1ª`, «Tarifa: 3, 5 o 7 €» y «Pedir un rider» activo. La API da `returnRequest` con la dirección y la tarifa de la ida, y `returnTrip` a `null` | `devolver-con-rider.spec.ts` · CP-DVR-01 |
+| CP-DVR-02 | (Error) Solo el arrendatario | Sesión de ana (propietaria); oscar (rider ajeno a la reserva); sin sesión | 1. Abrir la entrega 2. `POST /api/entregas/:id/vuelta` como ana, como oscar y sin token 3. `DELETE` como ana | Ana no ve «Devolver con un rider» ni «Pedir un rider». La API responde `403` «Solo el arrendatario puede marcar este paso.» a ana, `403` «Solo las personas de esta reserva y su rider pueden ver la entrega.» a oscar y `401` sin token; el `DELETE` de ana da `403`. No se crea ninguna vuelta | `devolver-con-rider.spec.ts` · CP-DVR-02 |
+| CP-DVR-03 | Pedir y «Ya no necesito rider» | Sesión de bruno | 1. «Pedir un rider» 2. «Sí, pedir un rider» 3. «Ya no necesito rider» 4. «Sí, cancelar el rider» | La ventana pregunta «¿Pedimos un rider?». Después sale «Devolución con rider» con «Buscando rider» y «He devuelto el objeto»; el bloque de pedir desaparece, la API da `returnTrip.status` `pending` y sin `returnRequest`, y el arrendatario no ve el código. Al cancelar, vuelve «Devolver con un rider» con «Pedir un rider» y la API sin `returnTrip` | `devolver-con-rider.spec.ts` · CP-DVR-03 |
+| CP-DVR-04 | Lo que ve la propietaria. (Error) Segunda petición | Sesión de bruno; ana en otro navegador | 1. bruno pide el rider 2. ana abre la entrega y consulta sus avisos 3. `POST /api/entregas/:id/vuelta` otra vez como bruno 4. bruno cancela 5. `DELETE` sin petición | Ana recibe «bruno ha pedido un rider para devolverte Máquina de raclette para 6» y ve «Devolución con rider» «Buscando rider», sin botones de pedir ni cancelar; su `returnTrip.code` es de 6 cifras. La segunda petición da `409` «Ya has pedido un rider para devolver el objeto.». Al cancelar, ana recibe «bruno ya no necesita rider para devolver Máquina de raclette para 6» y el `DELETE` sin petición da `409` «No has pedido ningún rider para devolver el objeto.» | `devolver-con-rider.spec.ts` · CP-DVR-04 |
+
 ## 5. Métricas de tests
 
 Petición del profesor en la demo del Sprint 1 (#272). Las dos métricas salen solas del CI y de GitHub; solo hace falta seguir las reglas de `AGENTS.md`.
