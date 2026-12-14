@@ -106,10 +106,15 @@ export function cancelIfAllowed<Plan extends CancellationRecord>(
       await transaction.$queryRaw`SELECT id FROM objeto WHERE id = ${itemId}::uuid FOR UPDATE`;
       // También la entrega (bug #739): si el rider la marca «Recogida» a la vez, una de las dos
       // peticiones espera a la otra y la cancelación decide con el estado de la entrega al día.
-      // Antes que la reserva, en el mismo orden que markDelivered (entrega y luego reserva), para
-      // que las dos no se bloqueen mutuamente.
+      // Antes que la reserva, en el mismo orden que markDelivered (entrega y luego reserva). El
+      // orden no basta: `FOR NO KEY UPDATE` y no `FOR UPDATE`, porque crear un uso de taquilla de la
+      // entrega pide `FOR KEY SHARE` sobre ella (la FK `uso_taquilla.entrega_id`). Con `FOR UPDATE`,
+      // un assignLocker a la vez que ha soltado el uso caducado de esta entrega espera por la entrega
+      // al crear el nuevo, y la cancelación espera por ese uso en settleLockerUses: interbloqueo y
+      // 500 (revisión de Max en #797). `FOR NO KEY UPDATE` sigue chocando con el UPDATE de `estado`
+      // de moveDelivery y markDelivered, que es lo que necesita el bug #739.
       // Generado con asistencia de IA – revisado por Alex, 14/12/2026
-      await transaction.$queryRaw`SELECT id FROM entrega WHERE reserva_id = ${id}::uuid FOR UPDATE`;
+      await transaction.$queryRaw`SELECT id FROM entrega WHERE reserva_id = ${id}::uuid FOR NO KEY UPDATE`;
       await transaction.$queryRaw`SELECT id FROM reserva WHERE id = ${id}::uuid FOR UPDATE`;
 
       const current = await transaction.reservation.findUnique({
