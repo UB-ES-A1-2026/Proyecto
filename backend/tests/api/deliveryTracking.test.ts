@@ -134,6 +134,9 @@ describe('GET /api/entregas/:id', () => {
       deliveryPhotosConfirmed: true,
       // Sin armario: solo en punto de recogida (US-05.03, #646).
       locker: null,
+      // Tarea #770: sin devolución con rider, que solo se pide con el alquiler en curso (US-05.10).
+      returnRequest: null,
+      returnTrip: null,
     });
   });
 
