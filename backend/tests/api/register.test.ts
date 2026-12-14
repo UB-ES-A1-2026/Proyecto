@@ -212,6 +212,28 @@ describe('POST /api/auth/register', () => {
     expect(await prisma.user.count()).toBe(1);
   });
 
+  // Bug #741 (review de Max): «_» no es un comodín; «ana_1» está libre aunque exista «anax1».
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('accepts a username with "_" when only a wildcard match exists', async () => {
+    await prisma.user.create({
+      data: {
+        username: 'anax1',
+        email: 'existing@rentit.test',
+        passwordHash: 'not-used',
+      },
+    });
+
+    const response = await request(app).post('/api/auth/register').send({
+      username: 'ana_1',
+      email: 'another@rentit.test',
+      password: '12345678',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.username).toBe('ana_1');
+    expect(await prisma.user.count()).toBe(2);
+  });
+
   it('returns 400 when the body is not valid JSON', async () => {
     const response = await request(app)
       .post('/api/auth/register')

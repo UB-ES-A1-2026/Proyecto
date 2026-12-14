@@ -170,6 +170,18 @@ describe('POST /api/riders', () => {
     expect(await prisma.user.count()).toBe(1);
   });
 
+  // Bug #741 (review de Max): «_» no es un comodín. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('accepts a username with "_" when only a wildcard match exists', async () => {
+    await createTestUser({ username: 'riderXabc', email: 'other@rentit.test' });
+
+    const response = await request(app)
+      .post('/api/riders')
+      .send({ ...validBody, username: 'rider_abc' });
+
+    expect(response.status).toBe(201);
+    expect(await prisma.user.count()).toBe(2);
+  });
+
   it('returns 409, not 500, when two requests race for the same email', async () => {
     const responses = await Promise.all([
       request(app).post('/api/riders').send(validBody),

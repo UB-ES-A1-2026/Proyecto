@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/repositories/prisma.js';
+import { findUserByUsername } from '../../src/repositories/userRepository.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestUser } from '../helpers/users.js';
 
@@ -32,5 +33,32 @@ describe('usuario.nombre_usuario', () => {
     });
 
     expect(user.username).toBe('Ana.Garcia');
+  });
+});
+
+// Bug #741 (review de Max): la búsqueda compara como el índice, lower(a) = lower(b), sin comodines
+// de LIKE. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('findUserByUsername', () => {
+  it('finds the user whatever the case', async () => {
+    const user = await createTestUser({
+      username: 'Ana.Garcia',
+      email: 'ana@rentit.test',
+    });
+
+    expect((await findUserByUsername('ana.garcia'))?.id).toBe(user.id);
+    expect((await findUserByUsername('ANA.GARCIA'))?.id).toBe(user.id);
+  });
+
+  it.each([
+    ['_', 'rider_abc'],
+    ['%', 'rider%'],
+  ])('treats "%s" as a literal character', async (_wildcard, username) => {
+    await createTestUser({ username: 'riderXabc', email: 'rider@rentit.test' });
+
+    expect(await findUserByUsername(username)).toBeNull();
+  });
+
+  it('returns null when nobody has the username', async () => {
+    expect(await findUserByUsername('nadie')).toBeNull();
   });
 });
