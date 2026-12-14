@@ -155,7 +155,12 @@ export function DeliveryTrackingPage() {
         ) {
           // No existe o no es tuya: el mismo mensaje en los dos casos.
           setState({ status: 'not-found' });
-        } else if (requestError instanceof ApiError && requestError.status === 0) {
+        } else if (
+          requestError instanceof ApiError &&
+          (requestError.status === 0 || requestError.status === 409)
+        ) {
+          // 409: la reserva aún no está pagada y no hay entrega que seguir (bug #735). Generado con
+          // asistencia de IA – revisado por Alex, 14/12/2026
           setState({ status: 'error', message: requestError.message });
         } else {
           setState({
