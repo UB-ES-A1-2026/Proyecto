@@ -406,7 +406,8 @@ const SECTIONS: HelpSection[] = [
       'Elige si estará disponible ya o pausado, y las formas de entrega.',
       'Pulsa «Publicar». Irás a la ficha de tu objeto.',
     ],
-    note: 'Si un dato no es válido, verás el error debajo del campo.',
+    // Bug #742: límites de Stripe. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    note: 'El precio por día va de 0,50 € a 999.999,99 €. La fianza es 0 (sin fianza) o también de 0,50 € a 999.999,99 €: es lo que se puede pagar con tarjeta. Si un dato no es válido, verás el error debajo del campo.',
   },
   {
     id: 'editar',
@@ -419,7 +420,7 @@ const SECTIONS: HelpSection[] = [
       'Cambia el nombre, la descripción, el precio, la fianza, el barrio, las formas de entrega o la dirección, o añade fotos.',
       'Pulsa «Guardar». Verás «Los cambios se han guardado.».',
     ],
-    note: 'Por ahora las fotos se pueden añadir, hasta 5 en total, pero no borrar. La categoría no se puede cambiar.',
+    note: 'El precio por día va de 0,50 € a 999.999,99 €. La fianza es 0 (sin fianza) o también de 0,50 € a 999.999,99 €. Por ahora las fotos se pueden añadir, hasta 5 en total, pero no borrar. La categoría no se puede cambiar.',
   },
   {
     id: 'franjas-rider',

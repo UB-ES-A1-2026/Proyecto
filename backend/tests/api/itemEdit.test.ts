@@ -603,6 +603,11 @@ describe('PATCH /api/objetos/:id', () => {
     ['dailyPrice', 'precio', { dailyPrice: 'mucho' }],
     ['deposit', 'fianza', { deposit: -1 }],
     ['deposit', 'fianza', { deposit: undefined }],
+    // Bug #742: Stripe no cobra menos de 0,50 € ni más de 999.999,99 € de una vez.
+    ['dailyPrice', 'precio', { dailyPrice: 0.3 }],
+    ['dailyPrice', 'precio', { dailyPrice: 1_000_000 }],
+    ['deposit', 'fianza', { deposit: 0.49 }],
+    ['deposit', 'fianza', { deposit: 1_000_000 }],
   ])(
     'returns 400 for an invalid %s (%s, %j) and changes nothing',
     async (field, label, overrides) => {

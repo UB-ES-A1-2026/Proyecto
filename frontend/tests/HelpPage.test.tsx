@@ -95,6 +95,18 @@ describe('página de ayuda (#89)', () => {
     expect(section).not.toHaveTextContent('no se pueden cambiar');
   });
 
+  // Bug #742: Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Publicar un objeto» y «Editar un objeto» explican los límites del precio y la fianza', () => {
+    renderRoute('/ayuda');
+
+    for (const name of ['Publicar un objeto', 'Editar un objeto']) {
+      const section = screen.getByRole('region', { name });
+      expect(section).toHaveTextContent(
+        'El precio por día va de 0,50 € a 999.999,99 €. La fianza es 0 (sin fianza) o también de 0,50 € a 999.999,99 €',
+      );
+    }
+  });
+
   // US-03.08 (#629): la ayuda cuenta las opciones de distancia y el error de la historia.
   it('«Buscar cerca de un barrio» explica las distancias y el error sin barrio', () => {
     renderRoute('/ayuda');
