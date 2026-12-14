@@ -205,12 +205,15 @@ function startedDepositStatus(days: number): 'held' | 'collected' {
 }
 
 // Fecha (sin hora) a N días de `today`, a medianoche UTC, como guarda Prisma las columnas DATE.
+// «Hoy» es el día de España, como en la API (todayInSpain de reservationService, que no se importa
+// para no cargar la pasarela de pago): entre las 00:00 y las 02:00 en Madrid en UTC aún es ayer y
+// las reservas que empiezan «hoy» quedarían como empezadas ayer.
+// Bug #737: «hoy» del seed = «hoy» de la API. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function daysFrom(today: Date, days: number): Date {
-  const midnight = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate(),
-  );
+  const spainToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+  }).format(today);
+  const midnight = Date.parse(`${spainToday}T00:00:00.000Z`);
   return new Date(midnight + days * DAY_MS);
 }
 
