@@ -299,7 +299,7 @@ export function AdminVerificationsPage() {
             <thead>
               <tr>
                 <th scope="col">Usuario</th>
-                <th scope="col">Pedida</th>
+                <th scope="col">Fecha</th>
                 <th scope="col">
                   <span className="manage-visually-hidden">Acciones</span>
                 </th>
@@ -326,7 +326,7 @@ export function AdminVerificationsPage() {
                     <td data-label="Usuario">
                       <strong>{verification.user.username}</strong>
                     </td>
-                    <td data-label="Pedida">
+                    <td data-label="Fecha">
                       Pedida el {dateFormatter.format(new Date(verification.createdAt))}
                     </td>
                     <td className="admin-table-action">
