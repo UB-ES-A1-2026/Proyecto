@@ -4,10 +4,13 @@
 // arrendatario con «Ya tengo el objeto») y en curso, la vuelta (deja el arrendatario y recoge el
 // propietario, que finaliza el alquiler). Dejarlo no cambia estados (ADR 0006).
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Bug #738: en la vuelta, dejarlo sí finaliza el alquiler; el propietario lo saca después.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { LockerLeg } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
   assignLocker,
+  depositReturnAndFinish,
   findActiveLockerUse,
   markLockerDeposited,
   releaseLockerUse,
@@ -73,6 +76,14 @@ async function loadForDepositor(
     if (loaded.viewer !== 'renter') {
       throw new AppError(403, NOT_RENTER_MESSAGE);
     }
+    leg = 'inbound';
+  } else if (
+    status === 'finished' &&
+    loaded.viewer === 'renter' &&
+    (await findActiveLockerUse(loaded.delivery.id, 'inbound'))?.depositedAt
+  ) {
+    // Bug #738: ya lo ha dejado y el alquiler ha acabado, pero el objeto sigue en la taquilla: se
+    // contesta como en la vuelta («ya está en el armario»).
     leg = 'inbound';
   } else if (status === 'pending' || status === 'accepted') {
     throw new AppError(409, NOT_PAID_MESSAGE);
@@ -168,7 +179,12 @@ export async function confirmDeposited(
   const use = await findLiveUse(delivery.id, leg, now);
   if (use?.depositedAt) throw new AppError(409, ALREADY_DEPOSITED_MESSAGE);
   if (!use) throw new AppError(409, NO_LOCKER_MESSAGE);
-  if (!(await markLockerDeposited(use.id, now))) {
+  // En la vuelta, dejarlo finaliza el alquiler (bug #738).
+  const deposited =
+    leg === 'inbound'
+      ? await depositReturnAndFinish(use.id, reservation.id, now)
+      : await markLockerDeposited(use.id, now);
+  if (!deposited) {
     // Otra petición se ha adelantado o acaba de caducar: se explica según cómo ha quedado.
     const current = await findLiveUse(delivery.id, leg, now);
     throw new AppError(
@@ -177,9 +193,10 @@ export async function confirmDeposited(
     );
   }
 
-  // «in_locker», como en el contrato de #68: el objeto ya está en la taquilla, en la ida o en la
-  // vuelta. La entrega sigue en su estado; el front solo mira reservationId para recargar.
-  publishChange(loaded, 'in_locker', now);
+  // «in_locker», como en el contrato de #68: el objeto ya está en la taquilla de la ida y la entrega
+  // sigue en su estado. En la vuelta, «finished»: el alquiler acaba al dejarlo (bug #738). El front
+  // solo mira reservationId para recargar.
+  publishChange(loaded, leg === 'inbound' ? 'finished' : 'in_locker', now);
   const pointName = use.locker.pickupPoint.name;
   if (leg === 'outbound') {
     await notify(lockerDeposited(reservation, pointName));
@@ -238,6 +255,18 @@ export async function withdrawFromLocker(
     return getDeliveryTracking(userId, reservationId);
   }
 
+  // Bug #738: el alquiler ya acabó al dejarlo; sacarlo solo deja la taquilla libre.
+  if (reservation.status === 'finished') {
+    const use = await findActiveLockerUse(delivery.id, 'inbound');
+    if (!use?.depositedAt || !(await withdrawLockerUse(use.id, now))) {
+      throw new AppError(409, NOT_NEXT_STEP_MESSAGE);
+    }
+    publishChange(loaded, 'finished', now);
+    await notify(lockerCollected(reservation));
+    return getDeliveryTracking(userId, reservationId);
+  }
+
+  // Objetos que se dejaron antes del bug #738, con el alquiler aún en curso.
   if (reservation.status === 'in_progress') {
     const use = await findActiveLockerUse(delivery.id, 'inbound');
     if (

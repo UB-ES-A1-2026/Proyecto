@@ -291,8 +291,9 @@ const SECTIONS: HelpSection[] = [
     steps: [
       'Si alquilaste un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Enviadas» el alquiler «En curso» y pulsa «Ver entrega».',
       'Pulsa «Devolver en el armario»: te guardamos una taquilla libre del mismo punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
-      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «Devuelto en el armario · esperando a …» y avisaremos al propietario.',
-      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido»: el alquiler pasa a «Finalizada» y desde entonces tienes 48 horas para revisar cómo ha vuelto.',
+      // Bug #738: Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado»: el alquiler pasa a «Finalizada» y avisaremos al propietario. La entrega mostrará «Devuelto en el armario · esperando a …» hasta que lo saque.',
+      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido» y la taquilla quedará libre. Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario.',
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
