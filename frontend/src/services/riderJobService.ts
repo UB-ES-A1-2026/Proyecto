@@ -5,8 +5,14 @@ import type { DeliveryStatus } from './deliveryTrackingService';
 
 // Un trabajo es una reserva pagada con entrega por rider. `id` es el de la reserva, el mismo que
 // usa el seguimiento (/entregas/:id, US-05.02).
+// Tarea #776 (US-10.05, #734): `leg` distingue la entrega (ida) de la devolución con rider (vuelta).
+// El mismo `id` de reserva puede salir dos veces (ida y vuelta, p. ej. en «Hechas»): la clave única
+// de un trabajo es `jobKey`. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+export type JobLeg = 'outbound' | 'return';
+
 export type AvailableJob = {
   id: string;
+  leg: JobLeg;
   item: { id: string; title: string };
   startDate: string;
   // «asap» o «HH:MM-HH:MM», como en US-05.01.
@@ -46,6 +52,11 @@ export type Earnings = {
 
 export const ASAP_SLOT = 'asap';
 
+// `${leg}-${id}`: clave de React, de la selección y de «Aceptando…».
+export function jobKey(job: Pick<AvailableJob, 'id' | 'leg'>): string {
+  return `${job.leg}-${job.id}`;
+}
+
 export function getAvailableJobs(token: string): Promise<{ jobs: AvailableJob[] }> {
   return apiRequest<{ jobs: AvailableJob[] }>('/trabajos', { token });
 }
@@ -66,6 +77,16 @@ export function getEarnings(token: string): Promise<Earnings> {
 // Acepta un solo trabajo (decisión de Kai, 20/11). 409 si otro rider lo aceptó antes (criterio 4).
 export function acceptJob(token: string, id: string): Promise<{ job: MyJob }> {
   return apiRequest<{ job: MyJob }>(`/trabajos/${encodeURIComponent(id)}/aceptar`, {
+    method: 'POST',
+    token,
+  });
+}
+
+// Acepta la devolución con rider de una reserva (US-10.05, #734). 409 si otro rider se adelantó
+// («Ya asignado a otro rider.») o si el arrendatario canceló («El arrendatario ya no necesita esta
+// devolución.»).
+export function acceptReturnJob(token: string, id: string): Promise<{ job: MyJob }> {
+  return apiRequest<{ job: MyJob }>(`/trabajos/${encodeURIComponent(id)}/vuelta/aceptar`, {
     method: 'POST',
     token,
   });
