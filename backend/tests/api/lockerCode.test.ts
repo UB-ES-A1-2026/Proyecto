@@ -8,10 +8,7 @@ import {
   NOT_PARTICIPANT_MESSAGE,
 } from '../../src/services/deliveryTrackingService.js';
 import { withdrawOutboundWithCode } from '../../src/repositories/lockerRepository.js';
-import {
-  MAX_LOCKER_FAILURES,
-  MAX_LOCKER_POINT_FAILURES,
-} from '../../src/services/lockerAttempts.js';
+import { MAX_LOCKER_FAILURES } from '../../src/services/lockerAttempts.js';
 import {
   INVALID_CODE_MESSAGE,
   LOCKER_NOT_FOUND_MESSAGE,
@@ -459,30 +456,29 @@ describe('límite de intentos del armario', () => {
       ),
     );
 
-    // Nunca más de 5 llegan a mirar el código (alguna de más puede salir bloqueada si coincide con las
-    // demás en el mismo instante: es lo seguro).
     const statuses = responses.map(({ status }) => status);
-    const checked = statuses.filter((status) => status === 400).length;
-    expect(checked).toBeGreaterThanOrEqual(1);
-    expect(checked).toBeLessThanOrEqual(MAX_LOCKER_FAILURES);
-    expect(checked + statuses.filter((status) => status === 429).length).toBe(
-      12,
+    expect(statuses.filter((status) => status === 400)).toHaveLength(
+      MAX_LOCKER_FAILURES,
+    );
+    expect(statuses.filter((status) => status === 429)).toHaveLength(
+      12 - MAX_LOCKER_FAILURES,
     );
     // Solo se guardan los fallos: las bloqueadas no cuentan.
-    expect(await prisma.lockerAttempt.count()).toBe(checked);
+    expect(await prisma.lockerAttempt.count()).toBe(MAX_LOCKER_FAILURES);
   });
 
-  it('cambiar de IP no da intentos nuevos: el armario entero se bloquea tras 30 fallos', async () => {
+  // Revisión de seguridad de #668 (denegación de servicio): el freno es por IP y no por armario. Una
+  // IP que gasta sus intentos no impide abrir a las demás con el código correcto.
+  it('una IP bloqueada no impide abrir a otra IP con el código correcto', async () => {
     const { id, point, renterToken } = await setUp();
     const { code } = (await askCode(id, renterToken)).body;
 
-    for (let attempt = 1; attempt <= MAX_LOCKER_POINT_FAILURES; attempt += 1) {
-      expect(
-        (await open(point.id, 'AAAA-AAAA', `198.51.100.${attempt}`)).status,
-      ).toBe(400);
+    for (let attempt = 1; attempt <= 40; attempt += 1) {
+      await open(point.id, 'AAAA-AAAA', '203.0.113.66');
     }
 
-    expect((await open(point.id, code, '192.0.2.200')).status).toBe(429);
+    expect((await open(point.id, code, '203.0.113.66')).status).toBe(429);
+    expect((await open(point.id, code, '198.51.100.20')).status).toBe(200);
   });
 
   it('los fallos están en la BD, no en memoria: siguen ahí sin que el proceso los recuerde', async () => {
