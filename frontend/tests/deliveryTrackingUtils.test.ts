@@ -2,14 +2,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildSteps,
+  compactLockerCode,
   describeMode,
   formatDateRange,
   formatDeliveryCode,
+  formatLockerCode,
   formatLockerTime,
   isLockerExpired,
   isReturnedToLocker,
   isReturnLeg,
   formatStepTime,
+  lockerKioskPath,
   lockerStepLabel,
   lockerView,
   nextRiderStep,
@@ -225,7 +228,7 @@ describe('lockerView: qué bloque del armario ve el propietario (US-05.03)', () 
       null,
     ],
     ['ya entregada', { deliveryStatus: 'delivered', reservationStatus: 'in_progress' }, null],
-    ['quien alquila', { role: 'renter' }, null],
+    ['quien alquila, sin el objeto dentro', { role: 'renter' }, null],
     ['el rider', { role: 'rider' }, null],
     ['recoger en casa', { mode: 'home' }, null],
     ['con rider', { mode: 'rider' }, null],
@@ -308,5 +311,42 @@ describe('el armario de la vuelta (US-05.08)', () => {
     ['finalizada', { reservationStatus: 'finished' }, null],
   ] as const)('lockerView en la vuelta: %s', (_, overrides, expected) => {
     expect(lockerView(returnTracking(overrides))).toBe(expected);
+  });
+});
+
+// Recoger con el código QR (US-05.07, #591; tarea #660). Generado con asistencia de IA – revisado por
+// Max, 14/12/2026
+describe('lockerView: el código del armario para quien alquila (US-05.07)', () => {
+  it.each([
+    ['pagada y con el objeto dentro', {}, 'code'],
+    ['con la taquilla solo guardada (no debería llegar)', { locker: LOCKER }, null],
+    ['sin taquilla (sigue «Ya tengo el objeto»)', { locker: null }, null],
+    ['cancelada con el objeto dentro', { reservationStatus: 'cancelled' }, null],
+    ['el propietario, con el objeto dentro', { role: 'owner' }, null],
+    ['el rider', { role: 'rider' }, null],
+  ] as const)('%s', (_, overrides, expected) => {
+    expect(
+      lockerView(lockerTracking({ role: 'renter', locker: DEPOSITED_LOCKER, ...overrides })),
+    ).toBe(expected);
+  });
+
+  it('en la vuelta, con el objeto devuelto, no hay código (lo saca el propietario)', () => {
+    expect(lockerView(returnTracking({ locker: RETURNED_LOCKER }))).toBe('returned');
+  });
+});
+
+describe('código del armario (US-05.07)', () => {
+  it('quita espacios y guiones y lo pasa a mayúsculas', () => {
+    expect(compactLockerCode(' k7pm - q2xd ')).toBe('K7PMQ2XD');
+  });
+
+  it('se enseña en dos grupos de 4; si no son 8 caracteres, tal cual', () => {
+    expect(formatLockerCode('k7pmq2xd')).toBe('K7PM-Q2XD');
+    expect(formatLockerCode('K7PM-Q2XD')).toBe('K7PM-Q2XD');
+    expect(formatLockerCode('abc')).toBe('abc');
+  });
+
+  it('la URL de la pantalla del armario lleva el código sin guion', () => {
+    expect(lockerKioskPath('pp-fuster', 'K7PM-Q2XD')).toBe('/armario/pp-fuster?codigo=K7PMQ2XD');
   });
 });

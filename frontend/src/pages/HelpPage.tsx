@@ -261,7 +261,9 @@ const SECTIONS: HelpSection[] = [
       'Con rider, si eres quien alquila, verás «Tu código de entrega». Enséñaselo al rider cuando te dé el objeto: lo necesita para marcar «Entregada».',
       // Fotos del estado (US-09.02, #464): generado con asistencia de IA (Claude) – pendiente de revisión
       'Si eres el propietario, antes de entregar el objeto sube de 1 a 5 fotos de cómo está en «Fotos de la entrega» y pulsa «Confirmar fotos». Después ya no se pueden cambiar, y quien alquila también las ve. Sin ellas no se puede recoger el objeto.',
-      'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto».',
+      // Con el objeto en el armario, se recoge con el código (US-05.07, tarea #660): generado con
+      // asistencia de IA – revisado por Max, 14/12/2026
+      'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto». Si el propietario lo ha dejado en el armario, se recoge con el código (mira «Recoger el objeto del armario con el código»).',
       // Bug #737: generado con asistencia de IA – revisado por Alex, 14/12/2026
       'El objeto se entrega a partir del día en que empieza el alquiler, no antes. En ese momento se retiene la fianza (o se cobra, si el alquiler dura más de un día) con la tarjeta con la que pagaste; si no se puede, el objeto no se entrega hasta que se pueda cobrar.',
       // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
@@ -281,9 +283,22 @@ const SECTIONS: HelpSection[] = [
       'Si alquilas un objeto con entrega en un punto de recogida, abre en «Mis solicitudes» → «Recibidas» la reserva pagada y pulsa «Ver entrega».',
       'Sube y confirma las fotos del estado del objeto. Sin ellas, «Dejar en el armario» está desactivado.',
       'Pulsa «Dejar en el armario»: te guardamos una taquilla libre del punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
-      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «En el armario · taquilla …» y avisaremos a quien lo alquila para que lo recoja cuando quiera.',
+      'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado». La entrega mostrará «En el armario · taquilla …» y avisaremos a quien lo alquila para que lo recoja con su código.',
     ],
     note: 'Si no quedan taquillas libres en el punto, inténtalo más tarde. Si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra. Si la reserva se cancela con el objeto dentro, en «Ver entrega» verás «Recoger del armario»: cuando lo saques, pulsa «Ya lo he recogido».',
+  },
+  // Recoger del armario con el código QR (US-05.07, #591; tarea #660): generado con asistencia de IA –
+  // revisado por Max, 14/12/2026
+  {
+    id: 'recoger-armario-qr',
+    title: 'Recoger el objeto del armario con el código',
+    steps: [
+      'Cuando el propietario deje el objeto en el armario, te avisaremos. Pulsa el aviso, o abre en «Mis solicitudes» → «Enviadas» la reserva y pulsa «Ver entrega».',
+      'En «Recoger del armario» verás la taquilla y dónde está el armario. Pulsa «Mostrar el código»: verás un código QR y, debajo, el mismo código de 8 caracteres.',
+      'En el armario, escanea el QR o escribe el código en su pantalla y pulsa «Abrir taquilla». Da igual si lo escribes en mayúsculas o minúsculas, con guion o sin él.',
+      'Saldrá «Taquilla … abierta»: recoge el objeto y cierra la puerta. La entrega pasa a «Entregada» y el alquiler, a «En curso», sin que tengas que pulsar nada más.',
+    ],
+    note: 'El código vale 30 minutos. Si caduca, pulsa «Pedir otro código»; al pedir otro, el anterior deja de valer. Si sales de la página, tendrás que pedir otro. Con 5 códigos equivocados en el mismo armario, se bloquea durante 10 minutos. Mientras el objeto está en el armario no hay «Ya tengo el objeto»: solo se saca con el código.',
   },
   // Devolver en el armario (US-05.08, #647): generado con asistencia de IA (Claude) – pendiente de
   // revisar por Kai
