@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { LockerPanel } from '../components/LockerPanel';
@@ -27,6 +28,8 @@ import {
   formatStepTime,
   isDelivered,
   isReturnOpen,
+  isReturnedToLocker,
+  lockerView,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
   RETURN_IN_LOCKER_MESSAGE,
@@ -116,7 +119,32 @@ function LiveIndicator({ status }: { status: LiveStatus }) {
 // Seguimiento de una entrega y del alquiler (US-05.02, #67): solo una lista de estados con su
 // fecha y hora, sin mapa. Lo ven el arrendatario, el propietario y el rider de la reserva; cada uno
 // con sus botones. Los cambios llegan solos por el canal de tiempo real (#289).
+// Mejora #756: esqueleto con la forma de la página (volver, título, datos y los pasos) en lugar de
+// «Cargando la entrega…». Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function TrackingSkeleton() {
+  return (
+    <section className="tracking" aria-busy="true">
+      <span role="status" className="manage-visually-hidden">
+        Cargando la entrega…
+      </span>
+      <div aria-hidden="true">
+        <span className="skeleton tracking-skeleton-back" />
+        <span className="skeleton tracking-skeleton-title" />
+        <span className="skeleton tracking-skeleton-facts" />
+        <div className="card tracking-card">
+          {[0, 1, 2, 3].map((index) => (
+            <span key={index} className="skeleton tracking-skeleton-step" />
+          ))}
+          <span className="skeleton tracking-skeleton-action" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function DeliveryTrackingPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Seguimiento de la entrega');
   const { id = '' } = useParams();
   const { session, clearSession } = useAuth();
   const token = session?.token;
@@ -281,15 +309,7 @@ export function DeliveryTrackingPage() {
     load();
   }
 
-  if (state.status === 'loading') {
-    return (
-      <section className="tracking" aria-busy="true">
-        <p role="status" className="field-hint">
-          Cargando la entrega…
-        </p>
-      </section>
-    );
-  }
+  if (state.status === 'loading') return <TrackingSkeleton />;
 
   if (state.status === 'not-found' || state.status === 'error') {
     // Bug #748: «Reintentar» y encabezado si no carga.
@@ -327,6 +347,9 @@ export function DeliveryTrackingPage() {
   // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
   const waitingPhotos = !current.deliveryPhotosConfirmed;
   const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
+  // Con el objeto en la taquilla, el arrendatario lo saca con el código (US-05.07, #591; tarea #660):
+  // «Ya tengo el objeto» no sale. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  const lockerCode = lockerView(current) === 'code';
   const facts = [
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
@@ -485,6 +508,21 @@ export function DeliveryTrackingPage() {
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
 
+        {/* Ya recogido en un punto de recogida (US-05.07, pantalla 9 del wireframe): hasta cuándo lo
+            tiene. Tarea #660: generado con asistencia de IA – revisado por Max, 14/12/2026 */}
+        {isRenter &&
+          current.reservationStatus === 'in_progress' &&
+          current.mode === 'pickup_point' &&
+          !isReturnedToLocker(current) && (
+            <p className="tracking-address">
+              <Icon name="task_alt" />
+              <span>
+                Ya tienes el objeto. Devuélvelo el{' '}
+                {formatDateRange(current.endDate, current.endDate)}.
+              </span>
+            </p>
+          )}
+
         {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
             quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
         {token && (
@@ -520,7 +558,7 @@ export function DeliveryTrackingPage() {
           </>
         )}
 
-        {isRenter && current.mode !== 'rider' && !delivered && (
+        {isRenter && current.mode !== 'rider' && !delivered && !lockerCode && (
           <>
             {current.pickupAddress && (
               <p className="tracking-address">

@@ -35,7 +35,9 @@ export async function requestProfilePhotoUpload(
 
 // Borra un fichero que ya no se usa. Si falla no se interrumpe nada: solo queda un huérfano
 // en el bucket. No se registra nada, para no volcar claves ni errores del proveedor en el log.
-async function deleteQuietly(key: string | null): Promise<void> {
+// Tarea #764: exportada para la foto del documento (US-01.5). Generado con asistencia de IA –
+// revisado por Alex, 14/12/2026
+export async function deleteQuietly(key: string | null): Promise<void> {
   if (!key) {
     return;
   }

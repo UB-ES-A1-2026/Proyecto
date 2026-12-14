@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAdminData } from '../components/adminData';
 import { Icon, type IconName } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
@@ -68,6 +69,8 @@ function Metric({
 
 // Resumen del panel de administración: cifras y lo último que necesita atención.
 export function AdminDashboardPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Resumen');
   // Bug #746: si las solicitudes de rider no cargan, sus cifras y su panel lo dicen en lugar de
   // quedarse cargando. Generado con asistencia de IA – revisado por Max, 14/12/2026.
   const { applications, applicationsError } = useAdminData();

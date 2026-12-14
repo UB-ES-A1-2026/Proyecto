@@ -6,6 +6,11 @@ import { errorMiddleware } from './middlewares/errorMiddleware.js';
 import { notFoundMiddleware } from './middlewares/notFoundMiddleware.js';
 
 export const app = express();
+// Render pone un solo proxy delante: con 1, `req.ip` es la IP real del cliente (la que añade Render
+// al final de X-Forwarded-For) y el límite de intentos del armario (US-05.07, #668) no bloquea a
+// todos a la vez. Con 1, y no `true`, un cliente no puede falsear su IP enviando la cabecera.
+// Aprobado por Marc el 13/12. Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+app.set('trust proxy', 1);
 
 // Bug #744: Render pone exactamente UN proxy delante de la API, que añade la IP real del cliente al
 // final de X-Forwarded-For. Con 1, req.ip es esa última entrada; lo que el cliente escriba delante se

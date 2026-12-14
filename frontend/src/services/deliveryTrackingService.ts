@@ -32,7 +32,9 @@ export type LockerLeg = 'outbound' | 'return';
 export type DeliveryLocker = {
   leg: LockerLeg;
   number: number;
-  pickupPoint: { name: string; address: string };
+  // `id`: para la URL de la pantalla del armario en el QR (US-05.07, #591). Tarea #660: añadido el id.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026
+  pickupPoint: { id: string; name: string; address: string };
   assignedAt: string;
   // Hasta cuándo se le guarda a quien la pidió si no la usa (2 h desde que la pide).
   expiresAt: string;
@@ -234,6 +236,26 @@ export function releaseLocker(token: string, reservationId: string): Promise<Del
 // o devuelto en el armario (US-05.08: el alquiler pasa a «Finalizada»).
 export function collectFromLocker(token: string, reservationId: string): Promise<DeliveryTracking> {
   return trackingRequest(`${trackingPath(reservationId)}/taquilla/recogida`, {
+    method: 'POST',
+    token,
+  });
+}
+
+// Código del armario (US-05.07, #591; contrato en #591). Tarea #660: generado con asistencia de IA –
+// revisado por Max, 14/12/2026.
+export type LockerCode = {
+  // «K7PM-Q2XD»: 8 caracteres sin 0, O, 1 ni I, en dos grupos de 4.
+  code: string;
+  // Vale 30 minutos desde que se pide.
+  expiresAt: string;
+  locker: { number: number; pickupPoint: { id: string; name: string; address: string } };
+};
+
+// «Mostrar el código» / «Pedir otro código»: genera un código nuevo para abrir la taquilla en la
+// pantalla del armario y el anterior deja de valer. Solo el arrendatario, en la ida y con el objeto
+// dentro: 403 a los demás y 409 «El objeto todavía no está en el armario.».
+export function requestLockerCode(token: string, reservationId: string): Promise<LockerCode> {
+  return apiRequest<LockerCode>(`${trackingPath(reservationId)}/taquilla/codigo`, {
     method: 'POST',
     token,
   });

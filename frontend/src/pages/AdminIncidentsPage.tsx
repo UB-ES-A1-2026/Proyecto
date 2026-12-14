@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { useEffect, useState } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAdminData } from '../components/adminData';
 import { AdminIncidentDetail } from '../components/AdminIncidentDetail';
 import { Icon } from '../components/Icon';
@@ -24,6 +25,8 @@ function plural(count: number, one: string, many: string): string {
 // Incidencias que abren los propietarios (US-09.01): el admin las revisa y decide qué pasa con la
 // fianza (US-11.04). La lista vive en el panel; el detalle se pide al abrir una.
 export function AdminIncidentsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Incidencias');
   const { incidents, incidentsError, replaceIncident } = useAdminData();
   const { session, clearSession } = useAuth();
   const token = session?.token;
