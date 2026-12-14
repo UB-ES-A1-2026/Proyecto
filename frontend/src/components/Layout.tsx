@@ -21,6 +21,21 @@ import { NotificationBell } from './NotificationBell';
 // revisar por Kai, 13/12/2026.
 // Cabecera de rider (US-10.03, T35 #315): generado con asistencia de IA (Claude) – revisado por
 // Marc Sanz, 13/11/2026. «Hazte rider» está en Crear cuenta, no en la cabecera (#355).
+// Bug #745: «Mensajes» (/mensajes, /mensajes/:id) y «Trabajos» (/trabajos, /trabajos/mios,
+// /trabajos/hechas) son una sola página con lista y detalle o con pestañas. Cambiar de conversación
+// o de pestaña no debe volver a montarla (se volvía a pedir todo y se perdían el scroll y los avisos):
+// la animación de entrada solo se repite al cambiar de sección. Las demás páginas se siguen montando
+// de nuevo en cada dirección, porque algunas guardan estado del id anterior (seguimiento, valorar).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+const SINGLE_PAGE_SECTIONS = ['/mensajes', '/trabajos'];
+
+function pageKey(pathname: string): string {
+  const section = SINGLE_PAGE_SECTIONS.find(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+  return section ?? pathname;
+}
+
 export function Layout() {
   const { session } = useAuth();
   const rider = isRiderSession(session);
@@ -130,8 +145,9 @@ export function Layout() {
         </div>
       </header>
       <main className="app-main">
-        {/* Cambiar de página reinicia la animación de entrada. */}
-        <div key={pathname} className="page-enter">
+        {/* Cambiar de página reinicia la animación de entrada (en «Mensajes» y «Trabajos», solo al
+            entrar en la sección, bug #745). */}
+        <div key={pageKey(pathname)} className="page-enter">
           <Outlet />
         </div>
       </main>
