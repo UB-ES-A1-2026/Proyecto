@@ -162,6 +162,27 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
       }
     },
 
+    // Tarea #781: soltar o reembolsar la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    // Ya cancelado cuenta como éxito, como en release; ya cobrado (cobró y falló el commit al
+    // aceptar) se reembolsa entero, con la clave determinista de refund.
+    async releaseOrRefund(reference) {
+      try {
+        await client.paymentIntents.cancel(reference);
+      } catch (error) {
+        const intent = await client.paymentIntents
+          .retrieve(reference)
+          .catch(() => null);
+        if (intent?.status === 'canceled') {
+          return;
+        }
+        if (intent?.status === 'succeeded') {
+          await this.refund(reference);
+          return;
+        }
+        throw translateError(error);
+      }
+    },
+
     // Idempotente: el reembolso se hace dentro de una transacción de BD y, si Stripe devuelve el
     // dinero pero falla el commit, el reintento no debe devolverlo otra vez. Dos defensas: una
     // clave de idempotencia determinista y, antes de crear, buscar un reembolso igual ya hecho.

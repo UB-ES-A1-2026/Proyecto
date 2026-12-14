@@ -10,6 +10,7 @@ import {
   capture,
   PaymentGatewayError,
   release,
+  releaseOrRefund,
 } from '../../src/services/paymentGateway.js';
 import { todayInSpain } from '../../src/services/reservationService.js';
 import { resetDb } from '../helpers/db.js';
@@ -26,6 +27,8 @@ vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
     ...actual,
     capture: vi.fn(actual.capture),
     release: vi.fn(actual.release),
+    // Tarea #781: el bloqueo de la ampliación se suelta o se reembolsa. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    releaseOrRefund: vi.fn(actual.releaseOrRefund),
   };
 });
 
@@ -199,6 +202,7 @@ beforeEach(async () => {
   await resetDb();
   vi.mocked(capture).mockClear();
   vi.mocked(release).mockClear();
+  vi.mocked(releaseOrRefund).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -366,7 +370,7 @@ describe('POST /api/reservas/:id/ampliacion/aceptar', () => {
       const stored = await findExtension(extension.id);
       expect(stored.status).toBe('expired');
       expect(stored.respondedAt).not.toBeNull();
-      expect(release).toHaveBeenCalledWith(extensionReference);
+      expect(releaseOrRefund).toHaveBeenCalledWith(extensionReference);
       expect(capture).not.toHaveBeenCalled();
       const after = await findReservation(reservation.id);
       expect(after.endDate).toEqual(before.endDate);
@@ -493,11 +497,11 @@ describe('POST /api/reservas/:id/ampliacion/aceptar', () => {
     const updated = await findReservation(reservation.id);
     if (stored.status === 'accepted') {
       expect(capture).toHaveBeenCalledTimes(1);
-      expect(release).not.toHaveBeenCalled();
+      expect(releaseOrRefund).not.toHaveBeenCalled();
       expect(isoDate(updated.endDate)).toBe(day(3));
     } else {
       expect(stored.status).toBe('rejected');
-      expect(release).toHaveBeenCalledTimes(1);
+      expect(releaseOrRefund).toHaveBeenCalledTimes(1);
       expect(capture).not.toHaveBeenCalled();
       expect(isoDate(updated.endDate)).toBe(day(1));
     }
@@ -561,7 +565,7 @@ describe('POST /api/reservas/:id/ampliacion/rechazar', () => {
     const stored = await findExtension(extension.id);
     expect(stored.status).toBe('rejected');
     expect(stored.respondedAt).not.toBeNull();
-    expect(release).toHaveBeenCalledWith(extensionReference);
+    expect(releaseOrRefund).toHaveBeenCalledWith(extensionReference);
     expect(capture).not.toHaveBeenCalled();
     const unchanged = await findReservation(reservation.id);
     expect(isoDate(unchanged.endDate)).toBe(day(1));
@@ -591,12 +595,12 @@ describe('POST /api/reservas/:id/ampliacion/rechazar', () => {
 
     expect(response.status).toBe(200);
     expect((await findExtension(extension.id)).status).toBe('rejected');
-    expect(release).toHaveBeenCalledWith(extensionReference);
+    expect(releaseOrRefund).toHaveBeenCalledWith(extensionReference);
   });
 
   it('502 si la pasarela no suelta el bloqueo: sigue pendiente y sin aviso', async () => {
     const { bruno, reservation, extension, anaToken } = await setUp();
-    vi.mocked(release).mockRejectedValueOnce(
+    vi.mocked(releaseOrRefund).mockRejectedValueOnce(
       new PaymentGatewayError('Stripe no responde'),
     );
 
@@ -621,7 +625,7 @@ describe('POST /api/reservas/:id/ampliacion/rechazar', () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(409);
     expect(second.body).toEqual({ error: NO_PENDING });
-    expect(release).toHaveBeenCalledTimes(1);
+    expect(releaseOrRefund).toHaveBeenCalledTimes(1);
   });
 
   it('sin referencia de pasarela (demo): rechaza sin llamar a la pasarela', async () => {
@@ -632,7 +636,7 @@ describe('POST /api/reservas/:id/ampliacion/rechazar', () => {
     const response = await respond('rechazar', anaToken, reservation.id);
 
     expect(response.status).toBe(200);
-    expect(release).not.toHaveBeenCalled();
+    expect(releaseOrRefund).not.toHaveBeenCalled();
   });
 });
 
@@ -653,7 +657,7 @@ describe.each(['aceptar', 'rechazar'] as const)(
       }
       expect((await findExtension(extension.id)).status).toBe('pending');
       expect(capture).not.toHaveBeenCalled();
-      expect(release).not.toHaveBeenCalled();
+      expect(releaseOrRefund).not.toHaveBeenCalled();
     });
 
     it('404 con un id que no es un UUID o una reserva que no existe', async () => {

@@ -18,12 +18,14 @@ export function expiryLimits(now: Date = new Date()): ExpiryLimits {
 
 // Suelta los bloqueos sin hacer fallar la petición: si Stripe no responde, el bloqueo caduca solo.
 // Solo se registra el mensaje del error, nunca la referencia ni cabeceras.
+// Tarea #781: `free` deja usar releaseOrRefund con las ampliaciones. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export async function releaseHoldsBestEffort(
   references: readonly string[],
+  free: (reference: string) => Promise<void> = release,
 ): Promise<void> {
   for (const reference of references) {
     try {
-      await release(reference);
+      await free(reference);
     } catch (error) {
       console.error(
         'No se ha podido soltar un bloqueo de pago:',

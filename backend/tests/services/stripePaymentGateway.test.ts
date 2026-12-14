@@ -207,6 +207,52 @@ describe('capture, release y refund', () => {
     await expect(gateway.release('pi_1')).rejects.toThrow();
   });
 
+  // Tarea #781: el bloqueo de la ampliación (US-04.10). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('releaseOrRefund cancela el PaymentIntent si sigue bloqueado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockResolvedValue({});
+
+    await gateway.releaseOrRefund('pi_1');
+
+    expect(client.paymentIntents.cancel).toHaveBeenCalledWith('pi_1');
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('releaseOrRefund sobre un PaymentIntent ya canceled cuenta como éxito', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cancelado'));
+    client.paymentIntents.retrieve.mockResolvedValue({ status: 'canceled' });
+
+    await expect(gateway.releaseOrRefund('pi_1')).resolves.toBeUndefined();
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('releaseOrRefund reembolsa entero un PaymentIntent ya cobrado (cobró y falló el commit)', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      amount: 2000,
+      amount_received: 2000,
+    });
+
+    await gateway.releaseOrRefund('pi_1');
+
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      { payment_intent: 'pi_1' },
+      { idempotencyKey: 'refund_pi_1_full' },
+    );
+  });
+
+  it('releaseOrRefund falla si el PaymentIntent no está ni cancelado ni cobrado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('procesando'));
+    client.paymentIntents.retrieve.mockResolvedValue({ status: 'processing' });
+
+    await expect(gateway.releaseOrRefund('pi_1')).rejects.toThrow();
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
   it('refund devuelve todo o solo la parte indicada, en céntimos, con clave de idempotencia determinista', async () => {
     const { client, gateway } = fakeClient();
     client.paymentIntents.retrieve.mockResolvedValue({
