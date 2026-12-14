@@ -13,6 +13,7 @@ import {
   RETURN_LOCKER,
   RETURNED_LOCKER,
   returnTracking,
+  returnedTracking,
   sseResponse,
 } from './trackingFixtures';
 
@@ -875,10 +876,11 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     expect(section.queryByText(PHOTOS)).not.toBeInTheDocument();
   });
 
-  it('«Ya lo he dejado» pide confirmación y deja «Devuelto en el armario · esperando a ana»', async () => {
+  // Bug #738: dejarlo finaliza el alquiler. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('«Ya lo he dejado» pide confirmación, finaliza el alquiler y deja «Devuelto en el armario · esperando a ana»', async () => {
     const user = userEvent.setup();
     const fetchMock = mockApi(returnTracking({ locker: RETURN_LOCKER }), {
-      deposit: json(returnTracking({ locker: RETURNED_LOCKER })),
+      deposit: json(returnedTracking()),
     });
 
     renderRoute('/entregas/r1');
@@ -891,7 +893,7 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     ).toBeVisible();
     expect(
       dialog.getByText(
-        'ana recibirá un aviso para recogerlo en Biblioteca Jaume Fuster. El alquiler seguirá «En curso» hasta que lo recoja.',
+        'ana recibirá un aviso para recogerlo en Biblioteca Jaume Fuster. Al dejarlo, el alquiler pasa a «Finalizada».',
       ),
     ).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Sí, ya lo he dejado' }));
@@ -902,10 +904,11 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
       expect.stringMatching(/^✔Entregada \(hecho\)/),
       expect.stringMatching(/^✔En curso \(hecho\)/),
       expect.stringMatching(
-        /^●Devuelto en el armario · esperando a ana \(estado actual\) · 17\/12\/2026, \d{2}:05$/,
+        /^✔Devuelto en el armario · esperando a ana \(hecho\) · 17\/12\/2026, \d{2}:05$/,
       ),
-      '○Finalizada (pendiente)',
+      expect.stringMatching(/^✔Finalizada \(hecho\) · 17\/12\/2026, \d{2}:05$/),
     ]);
+    expect(screen.getByText('Alquiler finalizado.')).toBeVisible();
     expect(
       screen.getByText('Taquilla 2 de Biblioteca Jaume Fuster, Plaça de Lesseps, 20-22'),
     ).toBeVisible();
@@ -965,9 +968,10 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     expect(screen.queryByRole('button', { name: 'He devuelto el objeto' })).not.toBeInTheDocument();
   });
 
-  it('el propietario lo saca con «Ya lo he recogido» y el alquiler pasa a «Finalizada»', async () => {
+  // Bug #738: el alquiler ya acabó al dejarlo; recogerlo solo deja la taquilla libre.
+  it('el propietario, con el alquiler ya finalizado, lo saca con «Ya lo he recogido» y la taquilla queda libre', async () => {
     const user = userEvent.setup();
-    const owner = returnTracking({ role: 'owner', pickupAddress: null, locker: RETURNED_LOCKER });
+    const owner = returnedTracking({ role: 'owner', pickupAddress: null });
     const fetchMock = mockApi(owner, {
       collect: json(
         returnTracking({ role: 'owner', pickupAddress: null, reservationStatus: 'finished' }),
@@ -976,7 +980,8 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
 
     renderRoute('/entregas/r1');
     const section = await lockerSection('Recoger del armario');
-    expect(stepTexts()[2]).toMatch(/^●Devuelto en el armario · taquilla 2 \(estado actual\)/);
+    expect(stepTexts()[2]).toMatch(/^✔Devuelto en el armario · taquilla 2 \(hecho\)/);
+    expect(screen.getByText(/Alquiler: Finalizada/)).toBeVisible();
     expect(
       section.getByText(
         'Bicicleta de montaña talla M está en la taquilla 2 de Biblioteca Jaume Fuster.',
@@ -990,14 +995,12 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     ).toBeVisible();
     expect(
       dialog.getByText(
-        'El alquiler de «Bicicleta de montaña talla M» pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.',
+        'El alquiler de «Bicicleta de montaña talla M» ya está finalizado desde que bruno lo dejó, y las 48 h para revisar cómo ha vuelto cuentan desde entonces. La taquilla quedará libre.',
       ),
     ).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Sí, ya lo he recogido' }));
 
-    expect(
-      await screen.findByText('Listo. El alquiler ha finalizado y la taquilla 2 ya está libre.'),
-    ).toBeVisible();
+    expect(await screen.findByText('Listo. La taquilla 2 ya está libre.')).toBeVisible();
     expect(calls(fetchMock, 'POST', '/entregas/r1/taquilla/recogida')).toHaveLength(1);
     expect(screen.getByText('Alquiler finalizado.')).toBeVisible();
     expect(screen.getByText(/Alquiler: Finalizada/)).toBeVisible();
@@ -1095,8 +1098,7 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
     return { promise, resolve };
   }
 
-  const ownerReturned = () =>
-    returnTracking({ role: 'owner', pickupAddress: null, locker: RETURNED_LOCKER });
+  const ownerReturned = () => returnedTracking({ role: 'owner', pickupAddress: null });
 
   it('al pedir la taquilla, el foco va al título del bloque', async () => {
     const user = userEvent.setup();
@@ -1119,7 +1121,7 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
       initial: () => returnTracking({ locker: RETURN_LOCKER }),
       clicks: ['Ya lo he dejado', 'Sí, ya lo he dejado'],
       action: 'deposit' as const,
-      after: () => returnTracking({ locker: RETURNED_LOCKER }),
+      after: () => returnedTracking(),
       message: 'Listo. Hemos avisado a ana para que lo recoja.',
     },
     {
@@ -1137,7 +1139,7 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
       action: 'collect' as const,
       after: () =>
         returnTracking({ role: 'owner', pickupAddress: null, reservationStatus: 'finished' }),
-      message: 'Listo. El alquiler ha finalizado y la taquilla 2 ya está libre.',
+      message: 'Listo. La taquilla 2 ya está libre.',
     },
   ])(
     'tras $name, el foco va al aviso de éxito (role=status)',
@@ -1259,9 +1261,7 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
         ),
       ),
     );
-    expect(
-      await screen.findByText('Listo. El alquiler ha finalizado y la taquilla 2 ya está libre.'),
-    ).toBeVisible();
+    expect(await screen.findByText('Listo. La taquilla 2 ya está libre.')).toBeVisible();
     expect(calls(fetchMock, 'POST', '/taquilla/recogida')).toHaveLength(1);
   });
 

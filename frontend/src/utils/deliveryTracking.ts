@@ -59,11 +59,13 @@ function stepLabel(tracking: DeliveryTracking, step: TrackingStep): string {
 }
 
 // El objeto ya está devuelto en el armario y el propietario aún no lo ha sacado (US-05.08, #647).
+// Desde el bug #738 dejarlo finaliza el alquiler: la reserva ya está «Finalizada» (o «En curso» si
+// se dejó antes del arreglo). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export function isReturnedToLocker(tracking: DeliveryTracking): boolean {
   const { mode, reservationStatus, locker } = tracking;
   return (
     mode === 'pickup_point' &&
-    reservationStatus === 'in_progress' &&
+    (reservationStatus === 'in_progress' || reservationStatus === 'finished') &&
     locker?.leg === 'return' &&
     !!locker.depositedAt
   );
@@ -100,8 +102,8 @@ export function buildSteps(tracking: DeliveryTracking): StepView[] {
     // Una vez entregado, «Pendiente de entrega» ya no aporta nada (pantalla 6 del wireframe).
     steps = delivered ? ['delivered'] : [...NO_RIDER_STEPS];
   }
-  // Devuelto en el armario (US-05.08, #647), entre «En curso» y «Finalizada»; al sacarlo, la reserva
-  // pasa a «Finalizada» y la API devuelve `locker: null`.
+  // Devuelto en el armario (US-05.08, #647), entre «En curso» y «Finalizada». Desde el bug #738 la
+  // reserva ya está «Finalizada» al dejarlo; al sacarlo, la API devuelve `locker: null`.
   const returnedToLocker = isReturnedToLocker(tracking);
   if (delivered) {
     steps.push(
@@ -116,7 +118,11 @@ export function buildSteps(tracking: DeliveryTracking): StepView[] {
       ? tracking.deliveryStatus
       : tracking.reservationStatus;
   if (inLocker) current = 'in_locker';
-  if (returnedToLocker) current = 'returned_to_locker';
+  // Con el alquiler ya finalizado (bug #738), «Devuelto en el armario» queda hecho y el actual es
+  // «Finalizada»; solo un objeto dejado antes del arreglo sigue «En curso» esperando al propietario.
+  if (returnedToLocker && tracking.reservationStatus === 'in_progress') {
+    current = 'returned_to_locker';
+  }
   const currentIndex = steps.indexOf(current);
 
   return steps.map((step, index) => {
@@ -237,8 +243,15 @@ export const NO_LOCKERS_PATTERN = /^No quedan taquillas libres en .+\. Inténtal
 export type LockerView = 'request' | 'assigned' | 'collect' | 'returned' | 'code';
 
 // En curso, el armario es el de la vuelta (US-05.08, #647): lo usa quien alquila y lo saca el propietario.
-export function isReturnLeg(tracking: Pick<DeliveryTracking, 'reservationStatus'>): boolean {
-  return tracking.reservationStatus === 'in_progress';
+// Finalizada con la taquilla de la vuelta aún activa, también: el alquiler acaba al dejarlo y el
+// propietario lo saca después (bug #738). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function isReturnLeg(
+  tracking: Pick<DeliveryTracking, 'reservationStatus' | 'locker'>,
+): boolean {
+  return (
+    tracking.reservationStatus === 'in_progress' ||
+    (tracking.reservationStatus === 'finished' && tracking.locker?.leg === 'return')
+  );
 }
 
 // En un punto de recogida solo se devuelve en el armario (decisión de Kai, 13/12): la API responde

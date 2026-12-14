@@ -21,6 +21,7 @@ import { canOpenIncident, canRenterOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
 import { choiceRefusal } from './deliveryChoice.js';
+import { cancelPaidWithoutDelivery } from './noDeliveryService.js';
 import { isNoRider } from './noRider.js';
 import { notifyOwnersWithoutRider } from './noRiderService.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
@@ -179,6 +180,9 @@ export async function getMyReservations(
   // Cancelación de lo que nadie ha elegido a tiempo (US-05.05), antes de retener fianzas: así no se retiene ni se cobra la de una reserva que
   // se cancela enseguida: de mejor esfuerzo, nunca lanza.
   await cancelUnchosenOffers(userId, now);
+  // Bug #736: y las pagadas cuyo inicio pasó sin entrega, también antes de retener fianzas. De mejor
+  // esfuerzo, nunca lanza. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  await cancelPaidWithoutDelivery(userId, now);
   // Fianza el día antes de empezar (T10, #285): de mejor esfuerzo, no hace fallar la lectura.
   await settleDueDeposits(userId);
   // Y se libera la de las devueltas hace más de 48 h sin incidencia (US-09.01, #456).
