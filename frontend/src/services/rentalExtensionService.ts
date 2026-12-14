@@ -21,3 +21,23 @@ export function requestExtension(
     body: { endDate },
   });
 }
+
+// Tarea #782: responder a la ampliación (US-04.10, #590). Generado con asistencia de IA – revisado por Max, 14/12/2026
+// POST /api/reservas/:id/ampliacion/aceptar y /rechazar, sin cuerpo y solo el propietario. Las dos
+// responden 200 con la reserva como sale en «Recibidas» (con `extension.status` «accepted» o
+// «rejected»; al aceptar, ya con la fecha de fin nueva). Errores: 403, 404, 409 (sin ampliación
+// pendiente o caducada; al aceptar, con field «endDate», otra reserva ocupa los días: sigue
+// pendiente y solo se puede rechazar) y 502 (falla el cobro o la liberación: sigue pendiente).
+export function acceptExtension(token: string, reservationId: string): Promise<Reservation> {
+  return apiRequest<Reservation>(
+    `/reservas/${encodeURIComponent(reservationId)}/ampliacion/aceptar`,
+    { method: 'POST', token },
+  );
+}
+
+export function rejectExtension(token: string, reservationId: string): Promise<Reservation> {
+  return apiRequest<Reservation>(
+    `/reservas/${encodeURIComponent(reservationId)}/ampliacion/rechazar`,
+    { method: 'POST', token },
+  );
+}
