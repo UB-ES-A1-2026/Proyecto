@@ -26,6 +26,7 @@ enum UserStatus {
 
 model User {
   id                        String             @id @default(uuid()) @db.Uuid
+  // Bug #741: además hay un índice único sobre lower(nombre_usuario) (migración 20261214100000), que Prisma no representa.
   username                  String             @unique @map("nombre_usuario") @db.VarChar(30)
   email                     String             @unique @db.VarChar(255)
   passwordHash              String             @map("password_hash")

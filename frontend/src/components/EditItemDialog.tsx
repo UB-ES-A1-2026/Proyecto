@@ -30,6 +30,7 @@ import {
   validateDelivery,
   type DeliveryModes,
 } from '../utils/delivery';
+import { isChargeable, isValidDeposit } from '../utils/paymentLimits';
 import { Icon } from './Icon';
 import { RiderSlotsField } from './RiderSlotsField';
 import { Modal } from './Modal';
@@ -74,8 +75,8 @@ function errorMessage(field: Field): string {
   return `El campo "${FIELD_NAMES[field]}" no es correcto, revísalo.`;
 }
 
-// Límites de la tabla objeto (#86): titulo ≤ 100, descripcion ≤ 2000, precio_dia > 0,
-// fianza ≥ 0, y los dos importes son Decimal(10, 2).
+// Límites de la tabla objeto (#86): titulo ≤ 100, descripcion ≤ 2000, y los dos importes son
+// Decimal(10, 2). El precio y la fianza, además, dentro de lo que Stripe cobra (bug #742).
 const TITLE_MAX = 100;
 const DESCRIPTION_MAX = 2000;
 const AMOUNT_PATTERN = /^\d{1,8}([.,]\d{1,2})?$/;
@@ -108,8 +109,11 @@ function validate(values: FormValues): FieldErrors {
   if (description.length === 0 || description.length > DESCRIPTION_MAX) {
     errors.description = errorMessage('description');
   }
-  if (dailyPrice === null || dailyPrice <= 0) errors.dailyPrice = errorMessage('dailyPrice');
-  if (deposit === null) errors.deposit = errorMessage('deposit');
+  // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €), como la API.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (dailyPrice === null || !isChargeable(dailyPrice))
+    errors.dailyPrice = errorMessage('dailyPrice');
+  if (deposit === null || !isValidDeposit(deposit)) errors.deposit = errorMessage('deposit');
   return errors;
 }
 
@@ -445,7 +449,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
               aria-describedby={describedBy('dailyPrice', 'item-dailyPrice-hint')}
             />
             <p id="item-dailyPrice-hint" className="field-hint">
-              Mayor que 0, con hasta 2 decimales. Por ejemplo, 5,50.
+              De 0,50 € a 999.999,99 €, con hasta 2 decimales. Por ejemplo, 5,50.
             </p>
             {fieldError('dailyPrice')}
           </div>
@@ -464,7 +468,7 @@ function EditItemForm({ item, neighborhoods, token, onCancel, onSaved }: EditIte
               aria-describedby={describedBy('deposit', 'item-deposit-hint')}
             />
             <p id="item-deposit-hint" className="field-hint">
-              0 si no pides fianza.
+              0 si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €.
             </p>
             {fieldError('deposit')}
           </div>

@@ -51,8 +51,14 @@ export function uniqueConstraintField(
   const fields = Array.isArray(target) ? target : [target];
 
   if (fields.some((field) => field === 'email')) return 'email';
+  // Bug #741: el índice único sin mayúsculas llega como «lower(nombre_usuario::text)».
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
   if (
-    fields.some((field) => field === 'username' || field === 'nombre_usuario')
+    fields.some(
+      (field) =>
+        field === 'username' ||
+        (typeof field === 'string' && field.includes('nombre_usuario')),
+    )
   ) {
     return 'username';
   }

@@ -889,12 +889,26 @@ describe('cancelación automática si no se elige antes del inicio', () => {
 
     const response = await get('/usuarios/me/reservas', renterToken);
 
+    // Bug #736: las dos pagadas sin oferta que empezaron ayer sí se cancelan, pero por no haberse
+    // entregado, no por no elegir (sin motivo ni aviso de US-05.05). Generado con asistencia de IA –
+    // revisado por Alex, 14/12/2026
     expect(
       response.body.sent.filter(
-        ({ status }: { status: string }) => status === 'cancelled',
+        ({ cancellationReason }: { cancellationReason: string | null }) =>
+          cancellationReason === 'delivery_not_chosen',
       ),
     ).toHaveLength(0);
-    expect(refund).not.toHaveBeenCalled();
+    expect(
+      response.body.sent.filter(
+        ({ startDate, status }: { startDate: string; status: string }) =>
+          startDate >= day(0) && status === 'cancelled',
+      ),
+    ).toHaveLength(0);
+    expect(
+      await prisma.notification.count({
+        where: { type: 'delivery_not_chosen' },
+      }),
+    ).toBe(0);
   });
 
   it('si la pasarela falla, la reserva sigue como estaba y la siguiente lectura lo reintenta', async () => {
