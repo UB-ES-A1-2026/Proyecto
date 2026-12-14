@@ -184,6 +184,36 @@ describe('capture, release y refund', () => {
     await expect(gateway.capture('pi_1')).rejects.toThrow();
   });
 
+  // Tarea #781: un PaymentIntent reembolsado sigue en succeeded; no cuenta como cobrado. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('capture NO cuenta como éxito un PaymentIntent succeeded ya reembolsado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.capture.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      latest_charge: { amount_refunded: 2000 },
+    });
+
+    await expect(gateway.capture('pi_1')).rejects.toThrow();
+    expect(client.paymentIntents.retrieve).toHaveBeenCalledWith('pi_1', {
+      expand: ['latest_charge'],
+    });
+  });
+
+  it('releaseOrRefund funciona aunque se llame sin el objeto como this', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      amount: 2000,
+      amount_received: 2000,
+    });
+    const { releaseOrRefund } = gateway;
+
+    await releaseOrRefund('pi_1');
+
+    expect(client.refunds.create).toHaveBeenCalled();
+  });
+
   it('release cancela el PaymentIntent', async () => {
     const { client, gateway } = fakeClient();
     client.paymentIntents.cancel.mockResolvedValue({});
