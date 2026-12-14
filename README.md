@@ -312,9 +312,9 @@ Respuesta `200`:
 | `401` | No existe ninguna cuenta con ese correo | `email` |
 | `401` | La contraseña no es correcta | `password` |
 | `403` | La cuenta está bloqueada | — |
-| `429` | Demasiados intentos fallidos en 15 minutos desde la misma IP o con el mismo correo (bug #744) | — |
+| `429` | Demasiados intentos fallidos en 15 minutos desde la misma IP (bug #744) | — |
 
-El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. El límite es `AUTH_RATE_LIMIT_MAX` (10 por defecto; 0 = sin límite, solo en local y en el CI). Los inicios de sesión correctos no cuentan.
+El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. El límite es `AUTH_RATE_LIMIT_MAX` (10 por defecto; 0 = sin límite, solo en local y en el CI). Los inicios de sesión correctos no cuentan. Se cuenta por IP y no por correo, para que nadie pueda dejar sin entrar a otra persona escribiendo contraseñas malas con su correo.
 
 ### `POST /auth/logout` (privado)
 
