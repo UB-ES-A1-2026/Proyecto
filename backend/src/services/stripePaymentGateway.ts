@@ -49,10 +49,14 @@ function toAuthorizationStatus(
     : 'other';
 }
 
+// Tarea #778: clave de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function depositIdempotencyKey(
   rentalReference: string,
   options: DepositOptions,
 ): string {
+  if (options.purpose === 'extension') {
+    return `extension_${options.extensionId}`;
+  }
   return options.purpose === 'incident'
     ? `deposit_incident_${rentalReference}`
     : `deposit_${rentalReference}`;
@@ -215,7 +219,8 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // saveDeposit (BD caída), la fianza queda «pendiente» en la BD y la siguiente lectura repite
     // la llamada: dentro de las 24 h la clave devuelve el mismo PaymentIntent y no se duplica;
     // pasado ese plazo habría una fianza duplicada (en modo de prueba, sin dinero real).
-    // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro.
+    // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro. También
+    // el bloqueo de una ampliación (US-04.06), que es como una fianza retenida.
     // El cobro por incidencia usa otra clave: si el cobro automático ya se intentó con la misma
     // y falló, Stripe rechazaría la clave repetida con otros parámetros durante 24 h.
     async authorizeDeposit(rentalReference, amountCents, options) {
@@ -237,7 +242,11 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
             off_session: true,
             confirm: true,
             capture_method: options.capture ? 'automatic' : 'manual',
-            metadata: { ...rental.metadata, type: 'deposit' },
+            // La ampliación (US-04.06) se distingue de la fianza en el panel de Stripe.
+            metadata: {
+              ...rental.metadata,
+              type: options.purpose === 'extension' ? 'extension' : 'deposit',
+            },
           },
           { idempotencyKey: depositIdempotencyKey(rentalReference, options) },
         );
