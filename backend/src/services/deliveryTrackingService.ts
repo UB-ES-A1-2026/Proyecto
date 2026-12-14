@@ -103,6 +103,22 @@ const RIDER_STEPS: readonly DeliveryStatus[] = [
 ];
 const DIRECT_STEPS: readonly DeliveryStatus[] = ['pending', 'delivered'];
 
+// Bug #735: el seguimiento solo existe con la reserva pagada o después, y cancelada (para sacar el
+// objeto del armario). Son los estados que conoce el frontend (TrackingReservationStatus).
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+const TRACKABLE_STATUSES: readonly ReservationStatus[] = [
+  'paid',
+  'in_progress',
+  'finished',
+  'cancelled',
+];
+// La dirección de recogida, solo con la reserva pagada, como en «Mis solicitudes» (US-05.01).
+const ADDRESS_VISIBLE_STATUSES: readonly ReservationStatus[] = [
+  'paid',
+  'in_progress',
+  'finished',
+];
+
 export type Viewer = 'renter' | 'owner' | 'rider';
 
 export type DeliveryTracking = {
@@ -191,11 +207,14 @@ function toTracking(
   // El código solo lo ve el arrendatario, con rider y mientras no se haya usado.
   const showsCode =
     isRenter && mode === 'rider' && delivery.status !== 'delivered';
-  // La dirección del propietario o del punto solo la ve el arrendatario (como en US-05.01).
+  // La dirección del propietario o del punto solo la ve el arrendatario (como en US-05.01) y solo
+  // con la reserva pagada: cancelada ya no hay nada que recoger (#735).
+  const showsAddress =
+    isRenter && ADDRESS_VISIBLE_STATUSES.includes(reservation.status);
   let pickupAddress: string | null = null;
-  if (isRenter && mode === 'home') {
+  if (showsAddress && mode === 'home') {
     pickupAddress = reservation.item.address;
-  } else if (isRenter && mode === 'pickup_point' && delivery.pickupPoint) {
+  } else if (showsAddress && mode === 'pickup_point' && delivery.pickupPoint) {
     pickupAddress = `${delivery.pickupPoint.name}, ${delivery.pickupPoint.address}`;
   }
 
@@ -227,6 +246,10 @@ export async function getDeliveryTracking(
   reservationId: string,
 ): Promise<DeliveryTracking> {
   const loaded = await loadTracking(userId, reservationId);
+  // Antes de pagar (o rechazada o caducada) todavía no hay entrega que seguir (#735).
+  if (!TRACKABLE_STATUSES.includes(loaded.reservation.status)) {
+    throw new AppError(409, NOT_PAID_MESSAGE);
+  }
   const lockerUse = await findActiveLockerUse(loaded.delivery.id);
   return toTracking(
     loaded,
