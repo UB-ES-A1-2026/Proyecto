@@ -837,7 +837,9 @@ Antes de los tests, vecino1 y vecino3 publican cuatro objetos (dos en Sants, uno
 
 <!-- Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. -->
 
-Datos del seed: bruno tiene en curso el patinete de ana (10 €/día), desde ayer hasta mañana, y vecino3 tiene pagado el mismo patinete los días +4 y +5 contando desde hoy (el día de fin + 3 y + 4). Ningún otro e2e usa ese alquiler. No tiene referencia de pasarela, así que la ampliación se guarda sin bloqueo de tarjeta y el fallo del pago (CP-AMP-05) se simula. Los tests van en orden y el último cambia la BD (deja una ampliación pendiente): en local, `npm run db:seed` antes de repetir el spec. Responder a la ampliación es US-04.10 (#590) y no se prueba aquí.
+Datos del seed: bruno tiene en curso el patinete de ana (10 €/día), desde ayer hasta mañana, y vecino3 tiene pagado el mismo patinete los días +4 y +5 contando desde hoy (el día de fin + 3 y + 4). Ningún otro e2e usa ese alquiler. No tiene referencia de pasarela, así que la ampliación se guarda sin bloqueo de tarjeta y el fallo del pago (CP-AMP-05) se simula. Los tests van en orden y el último cambia la BD (deja una ampliación pendiente): en local, `npm run db:seed` antes de repetir el spec. Responder a la ampliación es US-04.10 (#590) y no se prueba aquí. El bloque va sin reintentos (`retries: 0`) porque CP-AMP-07 cambia la BD.
+
+**Hueco conocido:** no se prueba el bloqueo real del importe en la pasarela (ni su `402`), porque el alquiler en curso del seed no tiene referencia de pasarela y crear uno propio en curso necesita subir las fotos de la entrega, y el CI no tiene S3. CP-AMP-05 simula el `402` en la interfaz.
 
 | ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
 |---|---|---|---|---|---|

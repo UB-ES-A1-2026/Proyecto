@@ -163,7 +163,10 @@ function postExtension(
   });
 }
 
-test.describe.configure({ mode: 'serial' });
+// Los tests van en orden y CP-AMP-07 deja una ampliación pendiente en el alquiler del seed. Sin
+// reintentos: un reintento volvería a pedirla y daría 409. El CI siembra la BD en cada ejecución,
+// así que si falla por otra causa basta con relanzar el job.
+test.describe.configure({ mode: 'serial', retries: 0 });
 
 test.describe('US-04.06 Pedir más días de un alquiler en curso', () => {
   // Criterio 1: el botón solo sale en el alquiler en curso del arrendatario
