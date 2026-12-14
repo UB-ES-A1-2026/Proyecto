@@ -58,7 +58,12 @@ export interface PaymentGateway {
 
 // purpose 'incident': el cobro que ordena el admin al resolver una incidencia (US-11.04). Lleva su
 // propia clave de idempotencia para no chocar con la del cobro automático de la fianza.
-export type DepositOptions = { capture: boolean; purpose?: 'incident' };
+// Tarea #775: 'return_fee', la tarifa de la devolución con rider que paga el arrendatario al
+// entregarse (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type DepositOptions = {
+  capture: boolean;
+  purpose?: 'incident' | 'return_fee';
+};
 
 // Importe de la BD (DECIMAL(10,2)) a céntimos enteros, sin pasar por coma flotante.
 export function toCents(amount: Prisma.Decimal): number {

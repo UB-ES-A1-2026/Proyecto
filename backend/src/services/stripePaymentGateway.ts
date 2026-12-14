@@ -53,9 +53,12 @@ function depositIdempotencyKey(
   rentalReference: string,
   options: DepositOptions,
 ): string {
-  return options.purpose === 'incident'
-    ? `deposit_incident_${rentalReference}`
-    : `deposit_${rentalReference}`;
+  if (options.purpose === 'incident')
+    return `deposit_incident_${rentalReference}`;
+  // Tarea #775 (US-10.05): la vuelta se entrega una sola vez por reserva, así que la clave no se
+  // repite con otros parámetros. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (options.purpose === 'return_fee') return `return_fee_${rentalReference}`;
+  return `deposit_${rentalReference}`;
 }
 
 function stringOrNull(
@@ -237,7 +240,10 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
             off_session: true,
             confirm: true,
             capture_method: options.capture ? 'automatic' : 'manual',
-            metadata: { ...rental.metadata, type: 'deposit' },
+            metadata: {
+              ...rental.metadata,
+              type: options.purpose === 'return_fee' ? 'return_fee' : 'deposit',
+            },
           },
           { idempotencyKey: depositIdempotencyKey(rentalReference, options) },
         );

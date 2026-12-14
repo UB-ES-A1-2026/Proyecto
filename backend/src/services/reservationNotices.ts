@@ -135,27 +135,53 @@ export function deliveryChanged(
 }
 
 // Tarea #770: cambios de la devolución con rider (US-05.10, #733). Pedirla y cancelarla las hace el
-// arrendatario, así que solo avisan al propietario. US-10.05 (#734) añade aquí los pasos del rider.
-// Generado con asistencia de IA – revisado por Alex, 14/12/2026
-export type ReturnTripNotice = 'requested' | 'cancelled';
+// arrendatario, así que solo avisan al propietario. Los pasos del rider (US-10.05, #734, tarea
+// #775) avisan a los dos, como los de la ida. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type ReturnTripNotice =
+  | 'requested'
+  | 'cancelled'
+  | 'assigned'
+  | 'picked_up'
+  | 'on_the_way'
+  | 'delivered';
 
 export function returnTripChanged(
   reservation: NoticeReservation,
   change: ReturnTripNotice,
 ): NewNotification[] {
   const { id, item, renter } = reservation;
-  const message =
-    change === 'requested'
-      ? `${renter.username} ha pedido un rider para devolverte ${item.title}`
-      : `${renter.username} ya no necesita rider para devolver ${item.title}`;
-  return [
-    {
-      userId: item.owner.id,
+  const to = (userIds: string[], message: string): NewNotification[] =>
+    userIds.map((userId) => ({
+      userId,
       type: 'delivery_status',
       message,
       reservationId: id,
-    },
-  ];
+    }));
+  const both = [renter.id, item.owner.id];
+
+  switch (change) {
+    case 'requested':
+      return to(
+        [item.owner.id],
+        `${renter.username} ha pedido un rider para devolverte ${item.title}`,
+      );
+    case 'cancelled':
+      return to(
+        [item.owner.id],
+        `${renter.username} ya no necesita rider para devolver ${item.title}`,
+      );
+    case 'assigned':
+      return to(both, `Un rider ha aceptado la devolución de ${item.title}`);
+    case 'picked_up':
+      return to(both, `El rider ha recogido ${item.title} para devolverlo`);
+    case 'on_the_way':
+      return to(both, `${item.title} vuelve de camino`);
+    case 'delivered':
+      return to(
+        both,
+        `Se ha devuelto ${item.title}. El alquiler ha finalizado.`,
+      );
+  }
 }
 
 // Al arrendatario: el propietario ha dejado el objeto en el armario del punto de recogida
