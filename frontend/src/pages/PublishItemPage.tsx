@@ -1,4 +1,5 @@
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
+// Bug #749 (desplegables con «Reintentar»): generado con asistencia de IA – revisado por Max, 14/12/2026
 // Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import {
   useEffect,
@@ -10,10 +11,12 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { ListLoadError } from '../components/ListLoadError';
 import { RiderSlotsField } from '../components/RiderSlotsField';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import { getCategories, type Category } from '../services/categoryService';
+import { useReferenceList } from '../hooks/useReferenceList';
+import { getCategories } from '../services/categoryService';
 import { ACCEPTED_PHOTO_TYPES, uploadItemPhoto } from '../services/photoService';
 import { getNeighborhoods } from '../services/neighborhoodService';
 import { createItem, type NewItem } from '../services/publishItemService';
@@ -88,6 +91,8 @@ const API_FIELDS: Record<string, Field> = {
 const PRICE_PATTERN = /^\d{1,8}([.,]\d{1,2})?$/;
 const ACCEPTED_TYPES = ACCEPTED_PHOTO_TYPES.split(',');
 const MAX_PHOTOS = 5;
+const CATEGORIES_ERROR = 'No se han podido cargar las categorías.';
+const NEIGHBORHOODS_ERROR = 'No se han podido cargar los barrios.';
 const GENERIC_ERROR = 'No hemos podido publicar el objeto. Inténtalo de nuevo más tarde.';
 const PHOTO_UPLOAD_ERROR = 'El anuncio se ha publicado, pero alguna foto no se ha podido subir.';
 
@@ -188,8 +193,11 @@ export function PublishItemPage() {
   const [riderSlots, setRiderSlots] = useState<string[]>([...DELIVERY_SLOTS]);
   const [pickupPointDelivery, setPickupPointDelivery] = useState(false);
   const [address, setAddress] = useState('');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
+  // Bug #749: las dos listas se pueden volver a pedir sin recargar la página.
+  const categoriesList = useReferenceList(getCategories, CATEGORIES_ERROR);
+  const neighborhoodsList = useReferenceList(getNeighborhoods, NEIGHBORHOODS_ERROR);
+  const categories = categoriesList.items ?? [];
+  const neighborhoods = neighborhoodsList.items ?? [];
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [partialSuccessId, setPartialSuccessId] = useState<string | null>(null);
@@ -209,29 +217,6 @@ export function PublishItemPage() {
   const submittingRef = useRef(false);
   const nextPhotoId = useRef(0);
   const activePreviewUrls = useRef(new Set<string>());
-
-  useEffect(() => {
-    let ignore = false;
-    getCategories()
-      .then((result) => {
-        if (!ignore) setCategories(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar las categorías.');
-      });
-    // El barrio se elige de la lista de la API (US-05.01, #307).
-    getNeighborhoods()
-      .then((result) => {
-        if (!ignore) setNeighborhoods(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar los barrios.');
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   useEffect(
     () => () => {
@@ -481,6 +466,9 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {categoriesList.error && (
+                  <ListLoadError message={categoriesList.error} onRetry={categoriesList.retry} />
+                )}
                 {errors.categoryId && (
                   <p id="publish-item-categoryId-error" className="field-error">
                     {errors.categoryId}
@@ -508,6 +496,12 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {neighborhoodsList.error && (
+                  <ListLoadError
+                    message={neighborhoodsList.error}
+                    onRetry={neighborhoodsList.retry}
+                  />
+                )}
                 {errors.neighborhood && (
                   <p id="publish-item-neighborhood-error" className="field-error">
                     {errors.neighborhood}
