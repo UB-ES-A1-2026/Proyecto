@@ -195,3 +195,230 @@ export function findExtensionNotice(reservationId: string) {
     },
   });
 }
+
+// Tarea #781: aceptar y rechazar la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// US-04.10 Aceptar o rechazar una ampliación del alquiler (#590). Copia acceptIfAvailable y
+// rejectIfPending de las solicitudes (reservationDecisionRepository).
+
+// Cobrar o soltar en la pasarela ocurre dentro de la transacción y puede tardar más que los 5 s de
+// Prisma por defecto (igual que al aceptar una solicitud).
+const DECISION_TIMEOUT_MS = 20_000;
+
+// Lo mínimo para comprobar quién responde: de quién es el objeto.
+export function findReservationForExtensionDecision(id: string) {
+  return prisma.reservation.findUnique({
+    where: { id },
+    select: { id: true, itemId: true, item: { select: { ownerId: true } } },
+  });
+}
+
+export type AcceptExtensionOutcome =
+  | {
+      outcome: 'accepted';
+      newEndDate: Date;
+      releaseReferences: string[];
+      // Solicitudes cerradas por solaparse con los días nuevos: su arrendatario recibe un aviso.
+      rejected: { id: string; renterId: string }[];
+    }
+  | { outcome: 'expired'; releaseReferences: string[] }
+  | { outcome: 'not_pending' | 'overlapping' };
+
+// Para deshacer la transacción sin que sea un error: la reserva ha cambiado mientras tanto.
+class ReservationChanged extends Error {}
+
+// Acepta la pendiente de la reserva si se puede. Bloquea la fila del objeto, como al aceptar una
+// solicitud: dos aceptaciones a la vez van una detrás de otra (la segunda ya no ve pendiente, así que
+// solo hay un cobro). Si está vencida, se caduca y se confirma esa caducidad. `capture` cobra lo
+// bloqueado y va lo último: si lanza, se deshace todo y la ampliación sigue pendiente.
+export async function acceptExtensionIfAvailable(
+  reservation: { id: string; itemId: string },
+  occupyingStatuses: readonly ReservationStatus[],
+  isOverdue: (
+    extension: { status: 'pending'; expiresAt: Date },
+    reservation: { status: ReservationStatus; endDate: Date },
+  ) => boolean,
+  now: Date,
+  capture: (reference: string) => Promise<void>,
+): Promise<AcceptExtensionOutcome> {
+  const { id, itemId } = reservation;
+  try {
+    return await prisma.$transaction(
+      async (transaction): Promise<AcceptExtensionOutcome> => {
+        await transaction.$queryRaw`SELECT id FROM objeto WHERE id = ${itemId}::uuid FOR UPDATE`;
+
+        const extension = await transaction.rentalExtension.findFirst({
+          where: { reservationId: id, status: 'pending' },
+          select: {
+            id: true,
+            previousEndDate: true,
+            newEndDate: true,
+            amount: true,
+            paymentReference: true,
+            expiresAt: true,
+            reservation: { select: { status: true, endDate: true } },
+          },
+        });
+        if (!extension) {
+          return { outcome: 'not_pending' };
+        }
+
+        if (
+          isOverdue(
+            { status: 'pending', expiresAt: extension.expiresAt },
+            extension.reservation,
+          )
+        ) {
+          const { count } = await transaction.rentalExtension.updateMany({
+            where: { id: extension.id, status: 'pending' },
+            data: { status: 'expired', respondedAt: now },
+          });
+          if (count !== 1) {
+            return { outcome: 'not_pending' };
+          }
+          return {
+            outcome: 'expired',
+            releaseReferences: extension.paymentReference
+              ? [extension.paymentReference]
+              : [],
+          };
+        }
+
+        const firstExtraDay = new Date(
+          extension.previousEndDate.getTime() + 24 * 60 * 60 * 1000,
+        );
+        const overlapping = await transaction.reservation.findFirst({
+          where: overlapWhere(
+            {
+              itemId,
+              reservationId: id,
+              from: firstExtraDay,
+              to: extension.newEndDate,
+            },
+            occupyingStatuses,
+          ),
+          select: { id: true },
+        });
+        if (overlapping) {
+          return { outcome: 'overlapping' };
+        }
+
+        // Condicional: rechazar no bloquea el objeto y puede haber llegado justo antes.
+        const accepted = await transaction.rentalExtension.updateMany({
+          where: { id: extension.id, status: 'pending' },
+          data: { status: 'accepted', respondedAt: now },
+        });
+        if (accepted.count !== 1) {
+          return { outcome: 'not_pending' };
+        }
+        // La reserva tiene que seguir en curso y con la fecha de fin de cuando se pidió; si no, se
+        // deshace también la ampliación aceptada.
+        const updated = await transaction.reservation.updateMany({
+          where: {
+            id,
+            status: 'in_progress',
+            endDate: extension.previousEndDate,
+          },
+          data: {
+            endDate: extension.newEndDate,
+            totalPrice: { increment: extension.amount },
+          },
+        });
+        if (updated.count !== 1) {
+          throw new ReservationChanged();
+        }
+
+        // Las solicitudes pendientes de otras personas que tocan los días nuevos ya no pueden
+        // aceptarse: se rechazan y se suelta su bloqueo, como al aceptar una solicitud.
+        const competitors = await transaction.reservation.findMany({
+          where: {
+            itemId,
+            id: { not: id },
+            status: 'pending',
+            startDate: { lte: extension.newEndDate },
+            endDate: { gte: firstExtraDay },
+          },
+          select: {
+            id: true,
+            renterId: true,
+            payment: { select: { rentalReference: true } },
+          },
+          // Mismo orden que al aceptar una solicitud: así dos transacciones no se bloquean en cruz.
+          orderBy: { id: 'asc' },
+        });
+        const releaseReferences: string[] = [];
+        const rejected: { id: string; renterId: string }[] = [];
+        for (const competitor of competitors) {
+          const closed = await transaction.reservation.updateMany({
+            where: { id: competitor.id, status: 'pending' },
+            data: { status: 'rejected' },
+          });
+          if (closed.count === 1) {
+            await transaction.payment.updateMany({
+              where: { reservationId: competitor.id, status: 'authorized' },
+              data: { status: 'released' },
+            });
+            if (competitor.payment?.rentalReference) {
+              releaseReferences.push(competitor.payment.rentalReference);
+            }
+            rejected.push({ id: competitor.id, renterId: competitor.renterId });
+          }
+        }
+
+        // Lo último antes de confirmar: si el cobro falla, no queda nada a medias. Si cobra y falla
+        // el commit, sigue pendiente con el importe cobrado; el reintento vuelve a cobrar y Stripe lo
+        // trata como éxito (ya cobrado), así que nunca se cobra dos veces.
+        if (extension.paymentReference) {
+          await capture(extension.paymentReference);
+        }
+
+        return {
+          outcome: 'accepted',
+          newEndDate: extension.newEndDate,
+          releaseReferences,
+          rejected,
+        };
+      },
+      { timeout: DECISION_TIMEOUT_MS },
+    );
+  } catch (error) {
+    if (error instanceof ReservationChanged) {
+      return { outcome: 'not_pending' };
+    }
+    throw error;
+  }
+}
+
+// Transición única: solo cambia si sigue pendiente, aunque lleguen dos peticiones a la vez. `release`
+// suelta el bloqueo antes de confirmar: si lanza, se deshace todo y sigue pendiente. Una vencida se
+// rechaza igual (el dinero acaba igual: liberado). Devuelve false si no había ninguna pendiente.
+export function rejectExtensionIfPending(
+  reservationId: string,
+  now: Date,
+  release: (reference: string) => Promise<void>,
+): Promise<boolean> {
+  return prisma.$transaction(
+    async (transaction) => {
+      const extension = await transaction.rentalExtension.findFirst({
+        where: { reservationId, status: 'pending' },
+        select: { id: true, paymentReference: true },
+      });
+      if (!extension) {
+        return false;
+      }
+      const { count } = await transaction.rentalExtension.updateMany({
+        where: { id: extension.id, status: 'pending' },
+        data: { status: 'rejected', respondedAt: now },
+      });
+      if (count !== 1) {
+        return false;
+      }
+      if (extension.paymentReference) {
+        // Si se libera y luego falla el commit, el reintento vuelve a liberar: Stripe lo trata como
+        // éxito (ya cancelado).
+        await release(extension.paymentReference);
+      }
+      return true;
+    },
+    { timeout: DECISION_TIMEOUT_MS },
+  );
+}

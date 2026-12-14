@@ -394,6 +394,55 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Tarea #781: objetos de las ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Solo para los alquileres «En curso» de bruno con una ampliación pendiente (US-04.10, #590:
+  // DEMO_EXTENSIONS): ningún otro e2e los usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a
+  // 4 €/día o menos.
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Cámara réflex Canon EOS',
+    description:
+      'Cámara réflex de 24 MP con objetivo 18-55 mm, dos baterías, cargador y tarjeta de 64 GB.',
+    dailyPrice: 12,
+    deposit: 80,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 112, 1º 2ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Fiestas y eventos',
+    title: 'Juego de mesa y sillas plegables',
+    description:
+      'Mesa plegable de 180 cm y seis sillas a juego. Caben en el maletero de un coche pequeño.',
+    dailyPrice: 8,
+    deposit: 30,
+    neighborhood: 'Les Corts',
+    address: 'Carrer de Numància, 140, 4º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Consola Nintendo Switch con dos mandos',
+    description:
+      'Consola con base para la tele, dos mandos y tres juegos para jugar en familia.',
+    dailyPrice: 9,
+    deposit: 70,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sant Antoni, 25, 2º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -683,6 +732,34 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: -1,
     days: 3,
     status: 'in_progress',
+  }, // Tarea #781: alquileres con una ampliación por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // En curso (US-04.10, #590), de ana (marta en la demo) a bruno (jordi): cada uno con la ampliación
+  // pendiente de DEMO_EXTENSIONS. La cámara y las mesas empezaron ayer y acaban mañana; la consola
+  // acabó ayer y bruno aún no la ha devuelto. Para el e2e de la historia (S3-T107): ningún otro e2e
+  // debe usarlos. Repetir el seed los deja otra vez en curso con la fecha de fin original.
+  {
+    item: { owner: 2, title: 'Cámara réflex Canon EOS' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
+  {
+    item: { owner: 2, title: 'Juego de mesa y sillas plegables' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
+  {
+    item: { owner: 2, title: 'Consola Nintendo Switch con dos mandos' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -4,
+    days: 4,
+    status: 'in_progress',
   },
 ];
 
@@ -734,6 +811,44 @@ export const DEMO_NEIGHBOUR_RESERVATIONS: readonly DemoNeighbourReservation[] =
       status: 'paid',
     },
   ];
+
+// Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Ampliaciones pendientes de los alquileres en curso de DEMO_RESERVATIONS (US-04.10, #590), que
+// bruno (jordi) ha pedido a ana (marta). `newEndInDays` es la nueva fecha de fin contando desde hoy;
+// el importe sale de los días de más por el precio por día. `hoursAgo` es cuándo la pidió (plazo de
+// 48 h desde entonces) y `notice`, si ana tiene el aviso sin leer para entrar desde la campana.
+// - Cámara: para aceptar. Mesas: para rechazar. Consola: el alquiler ya acabó, así que caduca al
+//   leer «Mis solicitudes» (por la fecha de fin, aunque el plazo de 48 h acaba mañana).
+export interface DemoExtension {
+  item: { owner: number; title: string };
+  renter: number;
+  newEndInDays: number;
+  hoursAgo: number;
+  notice?: true;
+}
+
+export const DEMO_EXTENSIONS: readonly DemoExtension[] = [
+  {
+    item: { owner: 2, title: 'Cámara réflex Canon EOS' },
+    renter: 1,
+    newEndInDays: 3,
+    hoursAgo: 1,
+    notice: true,
+  },
+  {
+    item: { owner: 2, title: 'Juego de mesa y sillas plegables' },
+    renter: 1,
+    newEndInDays: 2,
+    hoursAgo: 1,
+  },
+  {
+    item: { owner: 2, title: 'Consola Nintendo Switch con dos mandos' },
+    renter: 1,
+    newEndInDays: 1,
+    // La pidió ayer, el último día del alquiler: el plazo de 48 h acaba mañana.
+    hoursAgo: 24,
+  },
+];
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
 // Objetos de DEMO_ITEMS retirados por el admin (US-11.03), con el motivo que ve su propietario.
