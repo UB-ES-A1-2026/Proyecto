@@ -76,8 +76,8 @@ export const OCCUPYING_STATUSES: readonly ReservationStatus[] = [
   'in_progress',
 ];
 
-// Máximo que cabe en precio_total, DECIMAL(10,2).
-const MAX_TOTAL_PRICE = 99_999_999.99;
+// Máximo que cabe en precio_total, DECIMAL(10,2). Tarea #778: exportado para la ampliación (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export const MAX_TOTAL_PRICE = 99_999_999.99;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // Cuentan el primer y el último día: del 4 al 6 son 3 días.
