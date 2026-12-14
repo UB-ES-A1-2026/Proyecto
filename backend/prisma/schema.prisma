@@ -234,10 +234,48 @@ model Reservation {
   notifications      Notification[]
   statePhotos        StatePhoto[]
   incident           Incident?
+  // Ampliaciones pedidas (US-04.06, #65): como mucho una pendiente a la vez.
+  extensions         RentalExtension[]
 
   @@index([itemId, status])
   @@index([renterId])
   @@map("reserva")
+}
+
+// Tarea #778: ampliación de un alquiler en curso. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// El dinero se deduce del estado: pendiente = bloqueado, aceptada = cobrado, rechazada o caducada =
+// liberado. Diseño en docs/modelo-datos.md (tabla `ampliacion`).
+enum ExtensionStatus {
+  pending  @map("pendiente")
+  accepted @map("aceptada")
+  rejected @map("rechazada")
+  expired  @map("caducada")
+
+  @@map("estado_ampliacion")
+}
+
+// Más días de un alquiler en curso (US-04.06, #65) y la respuesta del propietario (US-04.10, #590).
+// `pago` no cambia: la ampliación guarda su propio importe y su bloqueo.
+model RentalExtension {
+  id               String          @id @default(uuid()) @db.Uuid
+  reservationId    String          @map("reserva_id") @db.Uuid
+  // fecha_fin de la reserva al pedirla; fecha_fin_nueva > fecha_fin_anterior (CHECK).
+  previousEndDate  DateTime        @map("fecha_fin_anterior") @db.Date
+  newEndDate       DateTime        @map("fecha_fin_nueva") @db.Date
+  // Días de más × precio_dia al pedirla; > 0 (CHECK). Solo alquiler: sin entrega ni fianza.
+  amount           Decimal         @map("importe") @db.Decimal(10, 2)
+  status           ExtensionStatus @default(pending) @map("estado")
+  // PaymentIntent del bloqueo (tarjeta guardada del alquiler). null = alquiler sin pasarela (demo).
+  paymentReference String?         @unique @map("referencia_pago")
+  // 48 h para responder; además caduca si termina el alquiler.
+  expiresAt        DateTime        @map("caduca_en")
+  respondedAt      DateTime?       @map("respondida_en")
+  createdAt        DateTime        @default(now()) @map("creada_en")
+  // Restrict: es historial del alquiler, como la reserva.
+  reservation      Reservation     @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+
+  @@index([reservationId, createdAt])
+  @@map("ampliacion")
 }
 
 // Solicitudes para ser rider del Sprint 2 (#314, US-10.03). Diseño en docs/modelo-datos.md.
@@ -561,19 +599,22 @@ model Cancellation {
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 // Qué ha pasado: decide el texto y la pantalla a la que lleva la notificación (US-06.03, #71).
 enum NotificationType {
-  request_received  @map("solicitud_recibida") // al propietario
-  request_accepted  @map("solicitud_aceptada") // al arrendatario
-  request_rejected  @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
-  request_cancelled @map("solicitud_cancelada") // a la otra parte
-  delivery_status   @map("estado_entrega") // la entrega cambia de estado
-  rating_received   @map("valoracion_recibida") // a quien valoran
-  incident_opened   @map("incidencia_abierta") // al arrendatario (US-09.01)
-  delivery_no_rider @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
-  delivery_offered  @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
+  request_received    @map("solicitud_recibida") // al propietario
+  request_accepted    @map("solicitud_aceptada") // al arrendatario
+  request_rejected    @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
+  request_cancelled   @map("solicitud_cancelada") // a la otra parte
+  delivery_status     @map("estado_entrega") // la entrega cambia de estado
+  rating_received     @map("valoracion_recibida") // a quien valoran
+  incident_opened     @map("incidencia_abierta") // al arrendatario (US-09.01)
+  delivery_no_rider   @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
+  delivery_offered    @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
   delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
   delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
-  incident_resolved @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
-  deposit_released  @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
+  incident_resolved   @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
+  deposit_released    @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
+  extension_requested @map("ampliacion_solicitada") // al propietario: piden más días (US-04.06)
+  extension_accepted  @map("ampliacion_aceptada") // al arrendatario: aceptan la ampliación (US-04.10)
+  extension_rejected  @map("ampliacion_rechazada") // al arrendatario: rechazan la ampliación (US-04.10)
 
   @@map("tipo_notificacion")
 }
