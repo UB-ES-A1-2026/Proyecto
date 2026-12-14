@@ -28,6 +28,8 @@ erDiagram
   RESERVA ||--o| ENTREGA : "se entrega con"
   USUARIO |o--o{ ENTREGA : "reparte (rider)"
   PUNTO_RECOGIDA |o--o{ ENTREGA : "se usa en"
+  RESERVA ||--o| DEVOLUCION_RIDER : "se devuelve con (US-05.10)"
+  USUARIO |o--o{ DEVOLUCION_RIDER : "la lleva (rider)"
   RESERVA ||--o{ FOTO_ESTADO : "check-in / check-out"
   RESERVA ||--o{ VALORACION : "se valora en"
   USUARIO ||--o{ VALORACION : "escribe"
@@ -186,6 +188,23 @@ erDiagram
     fecha_hora oferta_en "cuando se ofrecio; null = sin oferta"
     fecha_hora aviso_sin_rider_en "cuando se aviso al propietario"
     fecha_hora creada_en
+  }
+  DEVOLUCION_RIDER {
+    id id PK
+    id reserva_id FK,UK
+    texto direccion_recogida "la direccion_destino de la ida"
+    texto barrio_recogida "el barrio_destino de la ida"
+    decimal tarifa "la de la ida, > 0"
+    enum estado "pendiente | asignada | recogida | en_camino | entregada"
+    id rider_id FK "null justo mientras es pendiente"
+    texto codigo "6 cifras, solo lo ve el propietario"
+    entero intentos_codigo "0 a 5"
+    fecha_hora solicitada_en
+    fecha_hora asignada_en
+    fecha_hora recogida_en
+    fecha_hora en_camino_en
+    fecha_hora entregada_en
+    texto referencia_cobro UK "PaymentIntent de la tarifa (US-10.05)"
   }
   FOTO_ESTADO {
     id id PK
@@ -601,6 +620,8 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
 | El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / el punto de recogida {punto}} para {objeto}.» (`entrega_elegida`) |
 | Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega.» y, si había pago, « Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
+| Pedir un rider para devolver el objeto (US-05.10) | Propietario | «{arrendatario} ha pedido un rider para devolverte {objeto}» (`estado_entrega`) |
+| «Ya no necesito rider» (US-05.10) | Propietario | «{arrendatario} ya no necesita rider para devolver {objeto}» (`estado_entrega`) |
 | «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
 
 Las historias del Sprint 3 que avisan (US-05.04, US-05.05, US-09.01, US-09.05 y US-11.04) añaden su tipo al enum y llaman a `notify()` de `notificationService` con sus textos.
@@ -1102,6 +1123,57 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 
 **Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
 
+## Devolución con rider (Sprint 3 · US-05.10 · #733 · tarea #770)
+
+<!-- Tarea #770. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+
+La migración `crea_devolucion_rider` añade la tabla `devolucion_rider` (`RiderReturn`): el viaje de vuelta cuando el arrendatario pide un rider para devolver el objeto. 0..1 por reserva. Esta historia la pide y la cancela; aceptarla, avanzar sus pasos, el código y el cobro son de US-10.05 (#734), que usa la misma tabla sin migración propia. Por qué una tabla nueva y no una segunda fila de `entrega`: [ADR 0009](adr/0009-devolucion-con-rider.md).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | |
+| `reserva_id` | `uuid` | sí | FK → `reserva` (Restrict), único | Una sola vuelta por reserva |
+| `direccion_recogida`, `barrio_recogida` | `varchar(200)`, `varchar(100)` | sí | | Dónde la recoge el rider: se copian de `entrega.direccion_destino` y `barrio_destino` (la casa del arrendatario) |
+| `tarifa` | `decimal(10,2)` | sí | CHECK `> 0` | La de la ida (`entrega.tarifa`, o `quoteRiderFee` si no se guardó). Se cobra al entregar (US-10.05) |
+| `estado` | enum `estado_entrega` | sí | por defecto `pendiente` | El mismo enum que la ida: `pendiente` es «Buscando rider» |
+| `rider_id` | `uuid` | no | FK → `usuario` (Restrict), índice; CHECK `(rider_id IS NULL) = (estado = 'pendiente')` | Quién la ha aceptado |
+| `codigo` | `char(6)` | sí | CHECK 6 cifras | Lo ve solo el propietario y se lo da al rider al recibir el objeto (US-10.05) |
+| `intentos_codigo` | `smallint` | sí | 0 a 5 | Como en `entrega` |
+| `solicitada_en` | `timestamp` | sí | por defecto ahora | Hora de «Buscando rider» |
+| `asignada_en` | `timestamp` | no | CHECK `(rider_id IS NULL) = (asignada_en IS NULL)` | Se guarda con el rider |
+| `recogida_en`, `en_camino_en` | `timestamp` | no | | Hora de cada paso |
+| `entregada_en` | `timestamp` | no | CHECK `(estado = 'entregada') = (entregada_en IS NOT NULL)` | Al entregarla, la reserva se finaliza y se escribe `entrega.devuelta_en` (US-10.05) |
+| `referencia_cobro` | `varchar(255)` | no | único | PaymentIntent de la tarifa (US-10.05); null si es de demo o el cobro falló |
+
+| Decisión | Por qué |
+|---|---|
+| Tabla nueva y no una segunda fila de `entrega` | `Reservation.delivery` dejaría de ser uno: ~130 referencias en 25 ficheros, las escrituras por `reservationId` y los CHECK de `entrega` cambiarían. Sigue el precedente de US-05.08 (la vuelta aparte). ADR 0009. |
+| Cancelar = borrar | `DELETE … WHERE rider_id IS NULL AND estado = 'pendiente'`. No queda historial útil y el `UNIQUE` deja volver a pedirlo. Si un rider la acepta a la vez, el bloqueo de la fila ordena las dos y la que llega tarde recibe 409. |
+| `entrega.devuelta_en` sigue siendo la fuente de verdad | La fianza a 48 h, las incidencias y las fotos de la devolución no cambian: la vuelta con rider escribe ese mismo campo al terminar. |
+| Pedirla lee la reserva con `FOR SHARE` | Si a la vez el arrendatario pulsa «He devuelto el objeto», uno espera al otro y nunca queda una petición en un alquiler finalizado. |
+| No se cobra nada al pedirla | Se cobra al entregar (US-10.05), así que cancelar no obliga a reembolsar. |
+| El enum `tipo_notificacion` no cambia | Los avisos son `estado_entrega`, que ya lleva a `/entregas/:id`. |
+
+**API** (`:id` es el de la reserva; contrato completo en #733):
+
+- `GET /api/entregas/:id` añade:
+  - `returnRequest: { fee, pickupAddress } | null`: solo al arrendatario, con la reserva en curso, entrega por rider y sin vuelta pedida.
+  - `returnTrip: { status, steps: [{ status, at }], fee, requestedAt, rider: { id, username } | null, mine, code } | null`: a los tres. `steps` va de `pending` a `delivered`; `mine` es `true` si quien mira es el rider de la vuelta; `code`, solo al propietario y hasta entregarse. Nunca vienen los dos a la vez.
+- `POST /api/entregas/:id/vuelta` (arrendatario): crea la petición con un código nuevo. **201** con el seguimiento.
+- `DELETE /api/entregas/:id/vuelta` (arrendatario): la cancela si ningún rider la ha aceptado. **200** con el seguimiento.
+- `POST /api/entregas/:id/devuelta` («He devuelto el objeto») cambia: con la vuelta pendiente la borra en la misma transacción que finaliza el alquiler; con un rider ya asignado, 409 y no cambia nada.
+- Tiempo real: `entrega.estado` con `{ reservationId, status: "pending" | "cancelled", at, leg: "return" }` al pedir y al cancelar, al arrendatario, al propietario y al rider de la ida.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | El de los permisos de `/entregas/:id` | Pedir o cancelar sin ser el arrendatario |
+| 409 | Solo puedes pedir un rider para devolverlo con el alquiler en curso y entrega por rider. | Reserva que no está en curso o entrega que no es por rider |
+| 409 | Ya has pedido un rider para devolver el objeto. | Segunda petición (también con doble clic) |
+| 409 | Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto. | Cancelar o «He devuelto el objeto» con rider asignado |
+| 409 | No has pedido ningún rider para devolver el objeto. | Cancelar sin petición |
+
+**Datos de demo:** la «Máquina de raclette para 6» de ana (laura en la demo), alquilada por bruno (jordi) con rider: en curso desde ayer, con la ida que dani (pau en la demo) entregó a las 10:00 UTC y las fotos de la entrega confirmadas (`deliverDemoRiderRentals`). **No se siembra ninguna vuelta**: una pendiente saldría en «Disponibles» de todos los riders. Repetir el seed borra la que se haya pedido al probar y deja la raclette otra vez en curso.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -1109,4 +1181,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `devolucion_rider` (US-05.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |

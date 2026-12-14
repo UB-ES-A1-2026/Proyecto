@@ -82,6 +82,7 @@ La pregunta del spike: **¿cómo simulamos de forma creíble en la demo una taqu
    - **US-05.02:** en punto de recogida/taquilla solo hay «Pendiente de entrega → Entregada», y «Ya tengo el objeto» lleva la reserva a «En curso». **Consumir el código `recogida` del arrendatario es ese «Ya tengo el objeto»**: marca la entrega `entregada` y la reserva `en_curso`, con el mismo servicio de transición y sus reglas. (El paso a `recogida` del enum es del flujo con rider, no de este.) **El código `deposito` del propietario no cambia la máquina de estados**: la entrega sigue «Pendiente de entrega» y «lista para recoger» se deduce de `usado_en` del código `deposito`, sin tocar el enum.
    - **Tiempo real** (ADR 0004): al abrir, el propietario ve el cambio por SSE sin recargar.
    - **Devolución:** una `entrega` con `sentido = vuelta` y el flujo al revés (el arrendatario deposita, el propietario recoge) con otro par de códigos.
+     > **Corregido por la [ADR 0009](0009-devolucion-con-rider.md)** (tarea #770, 14/12/2026): no hay `sentido` en `entrega`. La vuelta en armario es un tramo `vuelta` de `uso_taquilla` (US-05.08) y la vuelta con rider, una fila de `devolucion_rider` (US-05.10). Generado con asistencia de IA – revisado por Alex, 14/12/2026.
 
 ## Consecuencias
 
