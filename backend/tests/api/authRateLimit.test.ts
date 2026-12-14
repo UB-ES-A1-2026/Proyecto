@@ -1,6 +1,6 @@
 // Bug #744 (US-01.2): límite de intentos en el inicio de sesión, el registro y el alta de rider.
-// Cada test carga la app de nuevo con AUTH_RATE_LIMIT_MAX = 3 (en el resto de tests vale 0, sin
-// límite). Las peticiones de supertest llevan X-Forwarded-For para simular IPs distintas detrás del
+// Cada test carga la app de nuevo con límites pequeños para cada capa (en el resto de tests,
+// AUTH_RATE_LIMIT_MAX vale 0, sin límite). Las peticiones de supertest llevan X-Forwarded-For para simular IPs distintas detrás del
 // proxy de Render (trust proxy = 1).
 // Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { Express } from 'express';
@@ -13,9 +13,16 @@ const TOO_MANY_ATTEMPTS = {
   error: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.',
 };
 
-async function appWithLimit(max: string): Promise<Express> {
+// Por IP, por IP y correo, y por correo. Las capas que no prueba un test van altas (50).
+async function appWithLimit(
+  perIp: string,
+  perIpAndEmail = '50',
+  perEmail = '50',
+): Promise<Express> {
   vi.resetModules();
-  vi.stubEnv('AUTH_RATE_LIMIT_MAX', max);
+  vi.stubEnv('AUTH_RATE_LIMIT_MAX', perIp);
+  vi.stubEnv('AUTH_RATE_LIMIT_IP_EMAIL_MAX', perIpAndEmail);
+  vi.stubEnv('AUTH_RATE_LIMIT_EMAIL_MAX', perEmail);
   return (await import('../../src/app.js')).app;
 }
 
@@ -68,6 +75,7 @@ afterEach(() => {
 });
 
 describe('límite de intentos de inicio de sesión (bug #744)', () => {
+  // Capa 1: por IP, con todas las cuentas.
   it('después de 3 intentos fallidos desde la misma IP responde 429 en español, también con la contraseña buena', async () => {
     await createTestUser();
     const app = await appWithLimit('3');
@@ -94,26 +102,83 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
     }
   });
 
-  // Revisión de seguridad del PR: el límite no puede bloquear la cuenta de otra persona. Agotarlo
-  // con el correo de ana desde una IP no impide que ana entre desde la suya.
-  it('agotar el límite con el correo de otra persona no le impide entrar desde su IP', async () => {
+  // Capa 2 (revisión de seguridad del PR): frena al atacante de una cuenta desde su IP, pero la
+  // dueña entra desde la suya y la IP del atacante puede seguir con otras cuentas.
+  it('por IP y correo: bloquea esa cuenta desde esa IP, no a la víctima desde otra IP ni otras cuentas', async () => {
     await createTestUser();
-    const app = await appWithLimit('3');
+    await createTestUser({ username: 'bruno', email: 'bruno@rentit.test' });
+    const app = await appWithLimit('20', '3');
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      expect(
+        (await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.66'))
+          .status,
+      ).toBe(401);
+    }
+    const blocked = await login(
+      app,
+      ' ANA@rentit.test ',
+      TEST_PASSWORD,
+      '203.0.113.66',
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+
+    expect(
+      (await login(app, 'ana@rentit.test', TEST_PASSWORD, '198.51.100.7'))
+        .status,
+    ).toBe(200);
+    expect(
+      (await login(app, 'bruno@rentit.test', TEST_PASSWORD, '203.0.113.66'))
+        .status,
+    ).toBe(200);
+  });
+
+  // Capa 3: la fuerza bruta repartida entre muchas IP contra una cuenta acaba en 429 para ese correo
+  // (compromiso aceptado: con muchas IP se puede bloquear la cuenta durante la ventana de 1 h).
+  it('por correo: muchos fallos desde IP distintas bloquean ese correo, pero no a los demás', async () => {
+    await createTestUser();
+    await createTestUser({ username: 'bruno', email: 'bruno@rentit.test' });
+    const app = await appWithLimit('20', '5', '4');
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.66');
+      expect(
+        (
+          await login(
+            app,
+            'ana@rentit.test',
+            'otra-cosa',
+            `198.51.100.${attempt}`,
+          )
+        ).status,
+      ).toBe(401);
     }
-    expect(
-      (await login(app, 'ana@rentit.test', 'otra-cosa', '203.0.113.66')).status,
-    ).toBe(429);
 
-    const ana = await login(
+    const blocked = await login(
       app,
       'ana@rentit.test',
       TEST_PASSWORD,
-      '198.51.100.7',
+      '198.51.100.99',
     );
-    expect(ana.status).toBe(200);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+    expect(
+      (await login(app, 'bruno@rentit.test', TEST_PASSWORD, '198.51.100.99'))
+        .status,
+    ).toBe(200);
+  });
+
+  it('los fallos que no llegan a ninguna capa no impiden entrar', async () => {
+    await createTestUser();
+    const app = await appWithLimit('20', '5', '50');
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await login(app, 'ana@rentit.test', 'otra-cosa');
+    }
+
+    expect((await login(app, 'ana@rentit.test', TEST_PASSWORD)).status).toBe(
+      200,
+    );
   });
 
   // trust proxy = 1: el proxy de Render añade la IP real al final de X-Forwarded-For. Lo que el

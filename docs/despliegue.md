@@ -94,7 +94,7 @@ Es la misma guía de producción de más abajo, con otros nombres y en tus cuent
    | `DATABASE_URL` / `DIRECT_URL` | Los dos pooler de `rentit-staging` |
    | `CORS_ORIGINS` | La URL de Vercel de `rentit-staging`, sin barra final. **Es obligatoria: sin ella el backend no arranca** («Falta la variable de entorno CORS_ORIGINS»). Si aún no sabes la URL, pon `https://rentit-staging.vercel.app` (es una suposición: Vercel puede asignar otro dominio) y **corrígela con la URL real** en el paso P5.4 |
    | `BCRYPT_ROUNDS` | `10` |
-   | `AUTH_RATE_LIMIT_MAX` | No se pone (10 por defecto, como producción). Nunca `0` |
+   | `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | No se ponen (los de por defecto, como producción). Nunca `0` |
    | `S3_BUCKET` | `rentit-fotos-staging` |
    | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Los de `rentit-staging` (paso P1.3) |
    | `S3_FORCE_PATH_STYLE` | `true` |
@@ -181,11 +181,19 @@ Necesitas cuentas en Supabase, Render y Vercel (las tres gratis y sin tarjeta) y
    | `CORS_ORIGINS` | La URL de producción de Vercel (paso 4). Es obligatoria: sin ella el backend no arranca, así que pon una provisional si aún no la sabes |
    | `CORS_PREVIEW_PATTERN` | Se rellena en el paso 4 |
    | `BCRYPT_ROUNDS` | `10` |
-   | `AUTH_RATE_LIMIT_MAX` | No se pone: 10 por defecto (ver abajo). **Nunca `0`**, que quita el límite |
+   | `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | No se ponen: 20, 5 y 50 por defecto (ver abajo). **Nunca `0`**, que quita el límite |
 
    `PORT` no se pone: lo da Render.
 
-   **Límite de intentos (bug #744).** El inicio de sesión, el registro y el alta de rider responden `429` («Demasiados intentos…») después de `AUTH_RATE_LIMIT_MAX` intentos cada 15 minutos: en el inicio de sesión, solo los fallidos, por IP; en el registro y el alta de rider, todas las altas por IP. No se cuenta por correo: cualquiera podría bloquear la cuenta de otra persona escribiendo contraseñas malas con su correo. El backend tiene `trust proxy` = 1 porque Render pone **exactamente un** proxy delante, que añade la IP real del cliente al final de `X-Forwarded-For`: con 1, la IP es esa última entrada y lo que el cliente escriba delante se ignora, así que no puede inventarse una IP distinta en cada intento para saltarse el límite (lo comprueba `backend/tests/api/authRateLimit.test.ts`). Nunca `true`, que se fiaría de todas las entradas. Sin proxy (en local y en los tests) no hay cabecera y se usa la IP de la conexión. Si algún día se pone otro proxy delante (por ejemplo, Cloudflare), hay que subir ese número en `backend/src/app.ts`. Los contadores están en memoria: se reinician al desplegar y valen para una sola instancia. En local y en los e2e del CI, `backend/.env.example` lo deja en `0` (sin límite), porque los tests inician sesión muchas veces desde la misma IP.
+   **Límite de intentos (bug #744).** El inicio de sesión, el registro y el alta de rider responden `429` («Demasiados intentos…»). En el inicio de sesión solo cuentan los intentos **fallidos**, en tres capas:
+
+   | Capa | Por defecto | Variable | Para qué |
+   |---|---|---|---|
+   | Por IP, con todas las cuentas | 20 cada 15 min | `AUTH_RATE_LIMIT_MAX` | Frena a quien prueba muchas cuentas desde una IP. También cuenta las altas (registro y rider) por IP |
+   | Por IP y correo | 5 cada 15 min | `AUTH_RATE_LIMIT_IP_EMAIL_MAX` | Frena pronto a quien ataca una cuenta desde su IP, sin afectar a la dueña, que entra desde otra IP |
+   | Por correo, desde todas las IP | 50 cada hora | `AUTH_RATE_LIMIT_EMAIL_MAX` | El freno contra la fuerza bruta repartida entre muchas IP contra una cuenta |
+
+   **Compromiso aceptado:** con la tercera capa, alguien con muchas IP puede dejar una cuenta sin entrar durante lo que quede de esa hora. Sin ella, la contraseña se podría adivinar sin freno cambiando de IP. Por eso el umbral es alto (nadie falla 50 veces) y la ventana está acotada a una hora. Las otras dos capas nunca bloquean a la dueña desde su IP. Un 0 quita una capa; `AUTH_RATE_LIMIT_MAX=0` las quita todas. El backend tiene `trust proxy` = 1 porque Render pone **exactamente un** proxy delante, que añade la IP real del cliente al final de `X-Forwarded-For`: con 1, la IP es esa última entrada y lo que el cliente escriba delante se ignora, así que no puede inventarse una IP distinta en cada intento para saltarse el límite (lo comprueba `backend/tests/api/authRateLimit.test.ts`). Nunca `true`, que se fiaría de todas las entradas. Sin proxy (en local y en los tests) no hay cabecera y se usa la IP de la conexión. Si algún día se pone otro proxy delante (por ejemplo, Cloudflare), hay que subir ese número en `backend/src/app.ts`. Los contadores están en memoria: se reinician al desplegar y valen para una sola instancia. En local y en los e2e del CI, `backend/.env.example` lo deja en `0` (sin límite), porque los tests inician sesión muchas veces desde la misma IP.
 4. *Settings → Deploy Hook* → copia la URL y guárdala en GitHub como **secreto** `RENDER_DEPLOY_HOOK_URL`.
 5. En GitHub, *Variables* (no secretos) → `API_URL` = `https://<servicio>.onrender.com/api`. El workflow la usa para comprobar que la API responde después de desplegar.
 
