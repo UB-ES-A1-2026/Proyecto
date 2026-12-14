@@ -266,7 +266,10 @@
 
 /* Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente
    de revisar por Kai. */
-.tracking-locker {
+/* La devolución con rider (US-05.10, tarea #771) usa el mismo bloque. Generado con asistencia de IA –
+   revisado por Max, 14/12/2026. */
+.tracking-locker,
+.tracking-return {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -274,12 +277,14 @@
   border-top: var(--border-width) solid var(--color-divider);
 }
 
-.tracking-locker h2 {
+.tracking-locker h2,
+.tracking-return h2 {
   margin: 0;
   font-size: 1.125rem;
 }
 
-.tracking-locker p {
+.tracking-locker p,
+.tracking-return p {
   margin: 0;
 }
 
@@ -290,21 +295,25 @@
   color: var(--color-text-muted);
 }
 
-.tracking-locker-actions {
+.tracking-locker-actions,
+.tracking-return-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
 
 /* Más específico que el ancho completo de los botones (styles.css), que si no gana según el orden. */
-.tracking-locker .tracking-action {
+.tracking-locker .tracking-action,
+.tracking-return .tracking-action {
   align-self: flex-start;
   width: auto;
 }
 
 @media (max-width: 480px) {
   .tracking-locker .tracking-action,
-  .tracking-locker-actions {
+  .tracking-locker-actions,
+  .tracking-return .tracking-action,
+  .tracking-return-actions {
     align-self: stretch;
     width: 100%;
   }
