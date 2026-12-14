@@ -97,6 +97,29 @@ function LiveIndicator({ status }: { status: LiveStatus }) {
 // Seguimiento de una entrega y del alquiler (US-05.02, #67): solo una lista de estados con su
 // fecha y hora, sin mapa. Lo ven el arrendatario, el propietario y el rider de la reserva; cada uno
 // con sus botones. Los cambios llegan solos por el canal de tiempo real (#289).
+// Mejora #756: esqueleto con la forma de la página (volver, título, datos y los pasos) en lugar de
+// «Cargando la entrega…». Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function TrackingSkeleton() {
+  return (
+    <section className="tracking" aria-busy="true">
+      <span role="status" className="manage-visually-hidden">
+        Cargando la entrega…
+      </span>
+      <div aria-hidden="true">
+        <span className="skeleton tracking-skeleton-back" />
+        <span className="skeleton tracking-skeleton-title" />
+        <span className="skeleton tracking-skeleton-facts" />
+        <div className="card tracking-card">
+          {[0, 1, 2, 3].map((index) => (
+            <span key={index} className="skeleton tracking-skeleton-step" />
+          ))}
+          <span className="skeleton tracking-skeleton-action" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function DeliveryTrackingPage() {
   // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
   useDocumentTitle('Seguimiento de la entrega');
@@ -267,15 +290,7 @@ export function DeliveryTrackingPage() {
     load();
   }
 
-  if (state.status === 'loading') {
-    return (
-      <section className="tracking" aria-busy="true">
-        <p role="status" className="field-hint">
-          Cargando la entrega…
-        </p>
-      </section>
-    );
-  }
+  if (state.status === 'loading') return <TrackingSkeleton />;
 
   if (state.status === 'not-found' || state.status === 'error') {
     // Bug #748: «Reintentar» y encabezado si no carga.

@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-01.5 Pedir la verificación de identidad · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Vista previa del documento dentro de la ventana: más baja que una foto de objeto. */
+      .wf-documento { min-height: 90px; max-width: 220px; }
+      .wf-movil .wf-documento { max-width: none; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-01.5 Pedir la verificación de identidad</h1>
+      <p class="wf-historia">
+        Como <strong>usuario</strong>, quiero <strong>pedir que verifiquen mi identidad con una foto de mi documento</strong>, para
+        <strong>conseguir la insignia «Verificado» y que los demás confíen más en mí</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #49 · Tarea #765 (S3-T97) · Dónde ocurre: en su propio perfil (<code>/usuarios/:id</code>, desde «Mi perfil»), junto a
+        «Editar perfil» · Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Aprobar o rechazar la petición y la insignia «Verificado» son de US-11.06 (#586). El resto del perfil es el de US-01.4
+        (<a href="../US-01.4-perfil-publico/">wireframe</a>) y no cambia. Tarea #765: wireframe de la historia. Generado con asistencia
+        de IA – revisado por Max, 14/12/2026
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada-mi-perfil">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Mi perfil» de un usuario sin verificar <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas wf-panel-izquierda">
+                <div class="wf-imagen"></div>
+                <div>
+                  <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+                  <h3 class="wf-h1">irene</h3>
+                  <p class="wf-ayuda">Miembro desde 2 de diciembre de 2026</p>
+                  <p class="wf-texto">✉ irene@ejemplo.com · solo lo ves tú</p>
+                  <p class="wf-texto">★ Todavía sin valoraciones</p>
+                  <p class="wf-texto">Vecina del Poblenou. Alquilo bicis y material de cocina.</p>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+                    <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+                    <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+                    <span class="wf-boton wf-secundario">🪪 Verificar mi identidad</span><span class="wf-marca">1</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Objetos publicados y «Cerrar sesión» (sin cambios)</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+              <h3 class="wf-h1">irene</h3>
+              <p class="wf-ayuda">Miembro desde 2 de diciembre de 2026</p>
+              <p class="wf-texto">★ Todavía sin valoraciones</p>
+              <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+              <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+              <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+              <span class="wf-boton wf-secundario">🪪 Verificar mi identidad</span><span class="wf-marca">2</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Criterio 1: botón secundario nuevo «Verificar mi identidad» (icono de documento) al final de las acciones del perfil propio. Solo
+          sale si el perfil es el tuyo (<code>isOwnProfile</code>), la sesión no es de rider ni de admin (la API les responde 403 «Esta
+          cuenta no puede pedir la verificación de identidad.») y <code>verification</code> es <code>null</code> (nunca la ha pedido). En
+          el perfil de otra persona no sale nunca: para ella <code>verification</code> también es <code>null</code>.
+        </li>
+        <li>
+          En el móvil la fila de acciones se parte: los botones bajan a otra línea sin desplazar la página en horizontal (comprobado a
+          390 px).
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Verificar mi identidad»</p>
+
+    <section class="wf-pantalla" data-captura="2-ventana">
+      <h2><span class="wf-paso">2</span>Ventana «Verificar mi identidad» sobre el perfil <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Verificar mi identidad <span class="wf-marca">1</span></h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto">Sube una foto de tu DNI, NIE o pasaporte. Solo la verá el equipo de Rentit para comprobar tu nombre.</p>
+                <div class="wf-campo">
+                  <label>Foto del documento</label>
+                  <span class="wf-boton wf-secundario">⇪ Subir una foto</span><span class="wf-marca">2</span>
+                  <p class="wf-ayuda">JPG, PNG o WebP, hasta 5 MB.</p>
+                </div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario">Cancelar</span>
+                <span class="wf-boton">Enviar</span><span class="wf-marca">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Verificar mi identidad</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto">Sube una foto de tu DNI, NIE o pasaporte. Solo la verá el equipo de Rentit para comprobar tu nombre.</p>
+                <div class="wf-campo">
+                  <label>Foto del documento</label>
+                  <span class="wf-boton wf-secundario wf-ancho">⇪ Subir una foto</span>
+                  <p class="wf-ayuda">JPG, PNG o WebP, hasta 5 MB.</p>
+                </div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+                <span class="wf-boton wf-ancho">Enviar</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Ventana como la de «Editar perfil» (<code>Modal</code>): se cierra con ×, Esc, «Cancelar» o al pulsar fuera, sin enviar nada. Título y texto, los de la historia.</li>
+        <li>
+          Selector de fichero con el nombre accesible «Subir una foto» (<code>accept="image/jpeg,image/png,image/webp"</code>). Una sola
+          foto. Antes de subirla se reduce a 1600 px como máximo y se le quita el EXIF (la ubicación de la cámara), como la foto de perfil.
+        </li>
+        <li>«Enviar» es el botón principal. Sin foto no llama a la API (pantalla 4).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Subir una foto» y elige la foto del DNI</p>
+
+    <section class="wf-pantalla" data-captura="3-foto-elegida">
+      <h2><span class="wf-paso">3</span>Foto elegida: vista previa y «Enviar» <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Verificar mi identidad</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto">Sube una foto de tu DNI, NIE o pasaporte. Solo la verá el equipo de Rentit para comprobar tu nombre.</p>
+                <div class="wf-campo">
+                  <label>Foto del documento</label>
+                  <div class="wf-imagen wf-documento"></div><span class="wf-marca">1</span>
+                  <p class="wf-ayuda">dni-irene.jpg</p>
+                  <span class="wf-boton wf-secundario">⇪ Cambiar la foto</span><span class="wf-marca">2</span>
+                </div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario wf-desactivado">Cancelar</span>
+                <span class="wf-boton wf-desactivado">Enviando…</span><span class="wf-marca">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Verificar mi identidad</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <div class="wf-campo">
+                  <label>Foto del documento</label>
+                  <div class="wf-imagen wf-documento"></div>
+                  <span class="wf-boton wf-secundario wf-ancho">⇪ Cambiar la foto</span>
+                </div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+                <span class="wf-boton wf-ancho">Enviar</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Vista previa local de la foto elegida (<code>URL.createObjectURL</code>, <code>alt="Foto de tu documento"</code>): todavía no se ha subido nada. Después de enviarla, la persona no vuelve a ver su documento; solo lo ve el admin en «Verificaciones» (US-11.06).</li>
+        <li>El selector pasa a llamarse «Cambiar la foto» y deja elegir otra.</li>
+        <li>
+          Escritorio: estado mientras se envía. «Enviando…» y los botones desactivados mientras se pide la URL, se sube la foto al bucket
+          privado y se confirma (los tres pasos de la foto de perfil). En el móvil, el estado de antes de pulsar «Enviar».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Los errores de la ventana (no se envía nada)</p>
+
+    <section class="wf-pantalla" data-captura="4-errores">
+      <h2><span class="wf-paso">4</span>Errores: sin foto y formato no permitido <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas wf-iguales">
+              <div class="wf-ventana">
+                <div class="wf-nav">
+                  <h3 class="wf-h1">Verificar mi identidad</h3>
+                  <span class="wf-boton wf-secundario">×</span>
+                </div>
+                <div class="wf-ventana-cuerpo">
+                  <p class="wf-texto">Sube una foto de tu DNI, NIE o pasaporte. Solo la verá el equipo de Rentit para comprobar tu nombre.</p>
+                  <div class="wf-campo">
+                    <label>Foto del documento</label>
+                    <span class="wf-boton wf-secundario">⇪ Subir una foto</span>
+                    <p class="wf-error">Sube una foto de tu documento. <span class="wf-marca">1</span></p>
+                  </div>
+                </div>
+                <div class="wf-ventana-botones">
+                  <span class="wf-boton wf-secundario">Cancelar</span>
+                  <span class="wf-boton">Enviar</span>
+                </div>
+              </div>
+              <div class="wf-ventana">
+                <div class="wf-nav">
+                  <h3 class="wf-h1">Verificar mi identidad</h3>
+                  <span class="wf-boton wf-secundario">×</span>
+                </div>
+                <div class="wf-ventana-cuerpo">
+                  <p class="wf-texto">Sube una foto de tu DNI, NIE o pasaporte. Solo la verá el equipo de Rentit para comprobar tu nombre.</p>
+                  <div class="wf-campo">
+                    <label>Foto del documento</label>
+                    <span class="wf-boton wf-secundario">⇪ Subir una foto</span>
+                    <p class="wf-error">Solo se pueden subir fotos JPG, PNG o WebP. <span class="wf-marca">2</span></p>
+                  </div>
+                </div>
+                <div class="wf-ventana-botones">
+                  <span class="wf-boton wf-secundario">Cancelar</span>
+                  <span class="wf-boton">Enviar</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Verificar mi identidad</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <div class="wf-campo">
+                  <label>Foto del documento</label>
+                  <div class="wf-imagen wf-documento"></div>
+                  <span class="wf-boton wf-secundario wf-ancho">⇪ Cambiar la foto</span>
+                  <p class="wf-error">No se ha podido subir la foto. Inténtalo de nuevo. <span class="wf-marca">3</span></p>
+                </div>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+                <span class="wf-boton wf-ancho">Enviar</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 2: «Enviar» sin haber elegido foto. El error sale bajo el campo (<code>role="alert"</code>, <code>aria-invalid</code>) y no se llama a la API.</li>
+        <li>Criterio 2: al elegir un fichero que no es JPG, PNG ni WebP (un GIF, un PDF…). El mismo texto que la foto de perfil; no se llama a la API. Si pesa más de 5 MB tras reducirla: «La foto no puede ocupar más de 5 MB.».</li>
+        <li>
+          En el móvil, si falla la subida al bucket: «No se ha podido subir la foto. Inténtalo de nuevo.» y se puede reintentar. Otro error
+          de la API sale tal cual (p. ej. 503 «La subida de fotos no está disponible en este momento.»). Con 409 («Ya has pedido la
+          verificación: la estamos revisando.» o «Tu identidad ya está verificada.»), la ventana se cierra, se recarga el perfil y el
+          mensaje sale como aviso encima.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Enviar» con una foto válida (pantalla 3)</p>
+
+    <section class="wf-pantalla" data-captura="5-destino-pendiente">
+      <h2><span class="wf-paso">5</span>Destino: petición enviada, «Verificación pendiente» <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-aviso">✓ Hemos enviado tu petición de verificación. <span class="wf-marca">1</span></p>
+            <div class="wf-tarjeta">
+              <div class="wf-columnas wf-panel-izquierda">
+                <div class="wf-imagen"></div>
+                <div>
+                  <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+                  <h3 class="wf-h1">irene</h3>
+                  <p class="wf-ayuda">Miembro desde 2 de diciembre de 2026</p>
+                  <p class="wf-texto">✉ irene@ejemplo.com · solo lo ves tú</p>
+                  <p class="wf-texto">★ Todavía sin valoraciones</p>
+                  <p class="wf-texto">Vecina del Poblenou. Alquilo bicis y material de cocina.</p>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+                    <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+                    <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+                    <span class="wf-chip">⏳ Verificación pendiente</span><span class="wf-marca">2</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Objetos publicados y «Cerrar sesión» (sin cambios)</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-aviso">✓ Hemos enviado tu petición de verificación.</p>
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <h3 class="wf-h1">irene</h3>
+              <p class="wf-ayuda">Miembro desde 2 de diciembre de 2026</p>
+              <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+              <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+              <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+              <span class="wf-chip">⏳ Verificación pendiente</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 3: la ventana se cierra y sale el aviso de éxito encima del perfil. El perfil se actualiza con la respuesta del envío (<code>verification.status = "pending"</code>), sin otra petición.</li>
+        <li>
+          En lugar del botón, la insignia «Verificación pendiente» (no se puede pulsar). Sale igual al volver a entrar mientras el admin no
+          la resuelva. A la vez, los admins reciben en la campana «irene ha pedido verificar su identidad», que lleva a «Verificaciones»
+          del panel (US-11.06). Cuando la aprueban, aquí no sale nada de esta historia: la insignia «Verificado» es de US-11.06.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si el admin la rechaza (US-11.06) y vuelve a «Mi perfil»</p>
+
+    <section class="wf-pantalla" data-captura="6-rechazada">
+      <h2><span class="wf-paso">6</span>Petición rechazada: motivo y otra vez el botón <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/9d2e…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace"><u>Mi perfil</u></span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas wf-panel-izquierda">
+                <div class="wf-imagen"></div>
+                <div>
+                  <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+                  <h3 class="wf-h1">pablo</h3>
+                  <p class="wf-ayuda">Miembro desde 28 de noviembre de 2026</p>
+                  <p class="wf-texto">✉ pablo@ejemplo.com · solo lo ves tú</p>
+                  <p class="wf-texto">★ Todavía sin valoraciones</p>
+                  <p class="wf-texto">Añade una bio para que los demás te conozcan.</p>
+                  <p class="wf-error">No hemos podido verificar tu identidad: La foto está borrosa y no se lee el nombre. <span class="wf-marca">1</span></p>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+                    <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+                    <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+                    <span class="wf-boton wf-secundario">🪪 Verificar mi identidad</span><span class="wf-marca">2</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Objetos publicados y «Cerrar sesión» (sin cambios)</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-imagen"></div>
+              <h3 class="wf-h1">pablo</h3>
+              <p class="wf-ayuda">Miembro desde 28 de noviembre de 2026</p>
+              <p class="wf-error">No hemos podido verificar tu identidad: La foto está borrosa y no se lee el nombre.</p>
+              <span class="wf-boton wf-secundario">✎ Editar perfil</span>
+              <span class="wf-boton wf-secundario">♡ Mis favoritos</span>
+              <span class="wf-boton wf-secundario">▤ Mis pagos</span>
+              <span class="wf-boton wf-secundario">🪪 Verificar mi identidad</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span><u>Mi perfil</u></span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 4: si la última petición está rechazada, encima de las acciones sale el aviso con el motivo que escribió el admin (<code>verification.rejectionReason</code>). Solo lo ve él: para los demás <code>verification</code> es <code>null</code>.</li>
+        <li>Vuelve a salir «Verificar mi identidad»: abre la misma ventana (pantalla 2) y crea una petición nueva. Al enviarla, el aviso del motivo desaparece y sale «Verificación pendiente» (pantalla 5).</li>
+      </ol>
+    </section>
+  </body>
+</html>
