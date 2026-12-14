@@ -1080,4 +1080,68 @@ describe('Actualización en vivo (mejora #754)', () => {
     );
     vi.unstubAllGlobals();
   });
+  // La tarjeta desplegada, el formulario abierto y lo escrito no se pierden al llegar un evento:
+  // las tarjetas no se vuelven a montar. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  const ACTIVE = reservation({
+    id: 'curso',
+    status: 'in_progress',
+    canOpenIncident: true,
+    item: { id: 'i5', title: 'Escalera plegable' },
+  });
+
+  async function openIncidentForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Escalera plegable/ }));
+    await user.click(screen.getByRole('button', { name: 'Abrir incidencia' }));
+    await user.type(screen.getByLabelText('Descripción'), 'El rider no ha venido');
+  }
+
+  it('con la tarjeta desplegada y el formulario abierto, un evento no los cierra ni borra lo escrito', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([
+      { sent: [ACTIVE], received: [VIEJA] },
+      { sent: [ACTIVE], received: [NUEVA, VIEJA] },
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+    await openIncidentForm(user);
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+    await waitFor(() => expect(reservationGets(fetchMock)).toBe(2));
+    expect((await screen.findAllByText('Proyector Full HD'))[0]).toBeVisible();
+
+    expect(screen.getByLabelText('Descripción')).toHaveValue('El rider no ha venido');
+    expect(screen.getByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('en la vista ancha, el formulario del detalle abierto sobrevive a un evento', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([
+      { sent: [ACTIVE], received: [VIEJA] },
+      { sent: [ACTIVE], received: [NUEVA, VIEJA] },
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+    const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+    await user.click(within(detail).getByRole('button', { name: 'Abrir incidencia' }));
+    await user.type(within(detail).getByLabelText('Descripción'), 'Llegó roto');
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+    await waitFor(() => expect(reservationGets(fetchMock)).toBe(2));
+    await screen.findByRole('button', { name: /Proyector Full HD/ });
+
+    expect(within(detail).getByLabelText('Descripción')).toHaveValue('Llegó roto');
+    vi.unstubAllGlobals();
+  });
 });
