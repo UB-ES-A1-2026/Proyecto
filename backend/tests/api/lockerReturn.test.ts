@@ -486,6 +486,23 @@ describe('el propietario no saca el objeto del armario (bug #738)', () => {
     expect(payment.depositStatus).toBe('released');
   });
 
+  it('un objeto dejado antes del arreglo (alquiler aún en curso) finaliza al recogerlo, como antes', async () => {
+    const { id, delivery, ownerToken, renterToken } = await withDeposit();
+    await askLocker(id, renterToken);
+    // Como quedaban antes del bug #738: el objeto dentro y la reserva en curso, sin devolución.
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { depositedAt: new Date() },
+    });
+
+    const collected = await withdraw(id, ownerToken);
+
+    expect(collected.status).toBe(200);
+    expect(collected.body.reservationStatus).toBe('finished');
+    expect(collected.body.returnedAt).toEqual(expect.any(String));
+    expect(collected.body.locker).toBeNull();
+  });
+
   it('con el alquiler ya finalizado, no se puede soltar ni dejar otra vez', async () => {
     const { id, renterToken } = await withDeposit();
     await askLocker(id, renterToken);
