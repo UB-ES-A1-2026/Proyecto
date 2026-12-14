@@ -153,6 +153,37 @@ describe('publicar un objeto (US-02.01, #13)', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
   });
 
+  // Bug #742: Stripe no cobra menos de 0,50 € ni más de 999.999,99 €. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each([
+    [{ dailyPrice: '0,20' }, 'precio', 'Precio por día (€)'],
+    [{ dailyPrice: '1000000' }, 'precio', 'Precio por día (€)'],
+    [{ deposit: '0,30' }, 'fianza', 'Fianza (€)'],
+    [{ deposit: '1000000' }, 'fianza', 'Fianza (€)'],
+  ])('rechaza %j, fuera de los límites de Stripe, y no hace POST', async (values, name, label) => {
+    const user = userEvent.setup();
+    const { fetchMock } = mockApi();
+    renderPublishPage();
+    await fillValidForm(user, values);
+
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(screen.getByText(`El campo "${name}" no es correcto, revísalo.`)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  });
+
+  it('explica los límites del precio y de la fianza bajo cada campo', () => {
+    mockApi();
+    renderPublishPage();
+
+    expect(screen.getByLabelText('Precio por día (€)')).toHaveAccessibleDescription(
+      'De 0,50 € a 999.999,99 €, con hasta 2 decimales',
+    );
+    expect(screen.getByLabelText('Fianza (€)')).toHaveAccessibleDescription(
+      'Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €',
+    );
+  });
+
   it('rechaza el nombre vacío y no hace POST', async () => {
     const user = userEvent.setup();
     const { fetchMock } = mockApi();

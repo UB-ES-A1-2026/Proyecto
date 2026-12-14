@@ -30,6 +30,7 @@ import {
   validateDelivery,
   type DeliveryModes,
 } from '../utils/delivery';
+import { isChargeable, isValidDeposit } from '../utils/paymentLimits';
 
 type Field =
   | 'title'
@@ -122,10 +123,15 @@ function validate(values: {
     errors.description = fieldError('description');
   }
   if (!values.categoryId) errors.categoryId = fieldError('categoryId');
-  if (!PRICE_PATTERN.test(dailyPrice) || Number(dailyPrice.replace(',', '.')) <= 0) {
+  // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €), como la API.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (!PRICE_PATTERN.test(dailyPrice) || !isChargeable(Number(dailyPrice.replace(',', '.')))) {
     errors.dailyPrice = fieldError('dailyPrice');
   }
-  if (deposit !== '' && (!PRICE_PATTERN.test(deposit) || Number(deposit.replace(',', '.')) < 0)) {
+  if (
+    deposit !== '' &&
+    (!PRICE_PATTERN.test(deposit) || !isValidDeposit(Number(deposit.replace(',', '.'))))
+  ) {
     errors.deposit = fieldError('deposit');
   }
   if (!neighborhood || neighborhood.length > 100) {
@@ -534,8 +540,11 @@ export function PublishItemPage() {
                     clearError('dailyPrice');
                   }}
                   aria-invalid={errors.dailyPrice ? true : undefined}
-                  aria-describedby={describedBy('dailyPrice')}
+                  aria-describedby={describedBy('dailyPrice', 'publish-item-dailyPrice-hint')}
                 />
+                <p id="publish-item-dailyPrice-hint" className="field-hint">
+                  De 0,50 € a 999.999,99 €, con hasta 2 decimales
+                </p>
                 {errors.dailyPrice && (
                   <p id="publish-item-dailyPrice-error" className="field-error">
                     {errors.dailyPrice}
@@ -559,7 +568,7 @@ export function PublishItemPage() {
                   aria-describedby={describedBy('deposit', 'publish-item-deposit-hint')}
                 />
                 <p id="publish-item-deposit-hint" className="field-hint">
-                  Déjalo vacío si no pides fianza
+                  Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €
                 </p>
                 {errors.deposit && (
                   <p id="publish-item-deposit-error" className="field-error">
