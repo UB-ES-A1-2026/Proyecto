@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Reservation } from '../src/services/reservationService';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 // US-09.04 Abrir una incidencia como arrendatario, frontend (#XXX): criterios de la historia (#449).
 // Mismo componente que la del propietario (tests/openIncident.test.tsx), pero en «Enviadas».
@@ -52,20 +53,22 @@ type Reply = Response | (() => Response | Promise<Response>);
 // Responde según el método y el final de la URL; una ruta puede tener varias respuestas seguidas.
 function mockApi(routes: Record<string, Reply | Reply[]>) {
   const calls = new Map<string, number>();
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = String(input);
-    const method = init?.method ?? 'GET';
-    const key = Object.keys(routes).find((candidate) => {
-      const [routeMethod, path] = candidate.split(' ');
-      return routeMethod === method && url.endsWith(path);
-    });
-    if (!key) throw new Error(`Petición inesperada: ${method} ${url}`);
-    const replies = ([] as Reply[]).concat(routes[key]);
-    const index = calls.get(key) ?? 0;
-    calls.set(key, index + 1);
-    const reply = replies[Math.min(index, replies.length - 1)];
-    return typeof reply === 'function' ? reply() : reply.clone();
-  });
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(
+    withIdleStream((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      const key = Object.keys(routes).find((candidate) => {
+        const [routeMethod, path] = candidate.split(' ');
+        return routeMethod === method && url.endsWith(path);
+      });
+      if (!key) throw new Error(`Petición inesperada: ${method} ${url}`);
+      const replies = ([] as Reply[]).concat(routes[key]);
+      const index = calls.get(key) ?? 0;
+      calls.set(key, index + 1);
+      const reply = replies[Math.min(index, replies.length - 1)];
+      return typeof reply === 'function' ? reply() : reply.clone();
+    }),
+  );
 }
 
 // Solo «Enviadas»: el usuario de la sesión es el arrendatario.
@@ -290,7 +293,11 @@ describe('Confirmar y abrir (criterio 3)', () => {
     // Después vuelve a pedir la lista.
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET'),
+        // Sin contar el canal de tiempo real (mejora #754).
+        fetchMock.mock.calls.filter(
+          ([url, init]) =>
+            (init?.method ?? 'GET') === 'GET' && !String(url).endsWith('/eventos/stream'),
+        ),
       ).toHaveLength(2),
     );
   });

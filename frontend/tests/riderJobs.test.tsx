@@ -1,9 +1,10 @@
 // Generado con asistencia de IA (Claude)
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AvailableJob, DoneJob, Earnings, MyJob } from '../src/services/riderJobService';
 import { renderRoute } from './renderRoute';
+import { sseResponse } from './trackingFixtures';
 
 // US-10.01 Rider acepta entregas disponibles, frontend (#293): criterios de la historia (#78).
 // US-10.02 Ver las entregas que ya he hecho, frontend (#602): criterios de la historia (#79).
@@ -88,11 +89,16 @@ const EARNINGS: Earnings = {
 type Reply = Response | (() => Response | Promise<Response>);
 
 // Responde según el método y el final de la URL; cada ruta puede tener varias respuestas seguidas.
-function mockApi(routes: Record<string, Reply | Reply[]>) {
+function mockApi(
+  routes: Record<string, Reply | Reply[]>,
+  // El canal de tiempo real (mejora #754): por defecto, abierto y callado.
+  stream: () => Response = () => sseResponse().response,
+) {
   const calls: Record<string, number> = {};
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
+    if (url.endsWith('/eventos/stream')) return stream();
     const key = Object.keys(routes).find((candidate) => {
       const [routeMethod, path] = candidate.split(' ');
       return routeMethod === method && url.endsWith(path);
@@ -806,5 +812,125 @@ describe('Trabajos con datos incompletos', () => {
     expect(taladro).toHaveTextContent('Recogida Gràcia Entrega Eixample');
     expect(taladro).toHaveTextContent('Pendiente de entrega');
     expect(taladro).not.toHaveTextContent('null');
+  });
+});
+
+// Mejora #754: «Disponibles» y «Mis trabajos» se ponen al día solos. Generado con asistencia de IA –
+// revisado por Max, 14/12/2026.
+describe('Actualización en vivo (mejora #754)', () => {
+  // Cada cuánto consulta «Disponibles» con la pestaña visible.
+  const JOBS_POLLING_MS = 15_000;
+  const listCalls = (fetchMock: ReturnType<typeof mockApi>, path: string) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path)).length;
+
+  async function tick(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(2026, 10, 16, 12, 0));
+  });
+
+  it('un trabajo nuevo aparece en «Disponibles» sin recargar ni volver al esqueleto', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': [
+        Response.json({ jobs: [TALADRO] }),
+        Response.json({ jobs: [PROYECTOR, TALADRO] }),
+      ],
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos');
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+
+    await tick(JOBS_POLLING_MS);
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: PROYECTOR.item.title }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Disponibles (2)' })).toBeInTheDocument();
+    // La lista que había no se ha quitado en ningún momento.
+    expect(screen.getByRole('heading', { level: 3, name: TALADRO.item.title })).toBeVisible();
+    expect(screen.queryByText('Cargando los trabajos…')).not.toBeInTheDocument();
+  });
+
+  it('con la pestaña oculta no consulta, y al volver a verla lo hace', async () => {
+    logIn();
+    const fetchMock = mockApi({
+      'GET /trabajos': Response.json({ jobs: [TALADRO] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos');
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+    const initial = listCalls(fetchMock, '/trabajos');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    await tick(JOBS_POLLING_MS * 3);
+    expect(listCalls(fetchMock, '/trabajos')).toBe(initial);
+
+    visibility.mockReturnValue('visible');
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(listCalls(fetchMock, '/trabajos')).toBe(initial + 1));
+  });
+
+  it('un aviso del canal pone al día «Mis trabajos»', async () => {
+    logIn();
+    const stream = sseResponse();
+    mockApi(
+      {
+        'GET /trabajos': Response.json({ jobs: [] }),
+        'GET /trabajos/mios': [
+          Response.json({ jobs: [TALADRO_MIO] }),
+          Response.json({ jobs: [TALADRO_MIO, TIENDA_MIA] }),
+        ],
+      },
+      () => stream.response,
+    );
+    renderRoute('/trabajos/mios');
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+
+    stream.send('id: 1\nevent: entrega.estado\ndata: {"reservationId":"j1"}\n\n');
+
+    expect(await screen.findByRole('heading', { level: 3, name: TIENDA.item.title })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Mis trabajos (2)' })).toBeInTheDocument();
+  });
+
+  it('si la actualización falla se queda lo que había y no sale ningún error', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': [
+        Response.json({ jobs: [TALADRO] }),
+        Response.json({ error: 'Error interno.' }, { status: 500 }),
+      ],
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos');
+    await screen.findByRole('heading', { level: 3, name: TALADRO.item.title });
+
+    await tick(JOBS_POLLING_MS);
+
+    expect(screen.getByRole('heading', { level: 3, name: TALADRO.item.title })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('en «Hechas» no consulta «Disponibles»', async () => {
+    logIn();
+    const fetchMock = mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos/hechas');
+    await screen.findByText('Todavía no has hecho ninguna entrega.');
+    const initial = listCalls(fetchMock, '/trabajos');
+
+    await tick(JOBS_POLLING_MS * 2);
+
+    expect(listCalls(fetchMock, '/trabajos')).toBe(initial);
   });
 });
