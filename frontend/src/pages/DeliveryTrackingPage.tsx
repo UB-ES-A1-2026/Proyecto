@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { LockerPanel } from '../components/LockerPanel';
 import { Modal } from '../components/Modal';
 import { StatePhotos } from '../components/StatePhotos';
@@ -34,6 +35,7 @@ import {
   STEP_LABELS,
   type StepView,
 } from '../utils/deliveryTracking';
+import { isRiderSession } from '../utils/rider';
 import '../styles/tracking.css';
 
 // Textos validados por Marc en el wireframe de US-05.02 (13/11).
@@ -155,7 +157,12 @@ export function DeliveryTrackingPage() {
         ) {
           // No existe o no es tuya: el mismo mensaje en los dos casos.
           setState({ status: 'not-found' });
-        } else if (requestError instanceof ApiError && requestError.status === 0) {
+        } else if (
+          requestError instanceof ApiError &&
+          (requestError.status === 0 || requestError.status === 409)
+        ) {
+          // 409: la reserva aún no está pagada y no hay entrega que seguir (bug #735). Generado con
+          // asistencia de IA – revisado por Alex, 14/12/2026
           setState({ status: 'error', message: requestError.message });
         } else {
           setState({
@@ -284,19 +291,29 @@ export function DeliveryTrackingPage() {
   }
 
   if (state.status === 'not-found' || state.status === 'error') {
+    // Bug #748: «Reintentar» y encabezado si no carga.
+    // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+    // Un rider no tiene «Mis solicitudes» (RenterOnlyRoute lo mandaría al inicio): vuelve a sus
+    // trabajos. Lo que no existe no se arregla volviendo a pedirlo: sin «Reintentar».
     return (
-      <section className="tracking" aria-labelledby="tracking-title">
-        <h1 id="tracking-title" className="page-title">
-          Entrega
-        </h1>
-        <p role="alert" className="form-error manage-notice">
-          <Icon name="error" />
-          {state.status === 'not-found' ? NOT_FOUND_MESSAGE : state.message}
-        </p>
-        <Link to="/mis-solicitudes" className="tracking-back" aria-label="Volver a Mis solicitudes">
-          <Icon name="chevron_left" size="1.25rem" />
-          Mis solicitudes
-        </Link>
+      <section className="tracking">
+        <LoadError
+          title="Entrega"
+          message={state.status === 'not-found' ? NOT_FOUND_MESSAGE : state.message}
+          onRetry={
+            state.status === 'error'
+              ? () => {
+                  setState({ status: 'loading' });
+                  load();
+                }
+              : undefined
+          }
+          back={
+            isRiderSession(session)
+              ? { to: '/trabajos/mios', label: 'Volver a Mis trabajos' }
+              : { to: '/mis-solicitudes', label: 'Volver a Mis solicitudes' }
+          }
+        />
       </section>
     );
   }

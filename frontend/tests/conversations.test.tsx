@@ -344,6 +344,27 @@ describe('«Mensajes» en pantallas anchas: lista y conversación juntas (mejora
     expect(row(/Bicicleta/)).not.toHaveAttribute('aria-current');
   });
 
+  // Bug #745: cambiar de conversación no vuelve a montar la página. Generado con asistencia de IA –
+  // revisado por Max, 14/12/2026.
+  it('al cambiar de conversación la lista no se vuelve a pedir ni a montar (bug #745)', async () => {
+    const fetchMock = mockWideApi();
+    const user = userEvent.setup();
+    renderRoute('/mensajes/c2');
+    await screen.findByRole('log', { name: 'Mensajes con carla' });
+    const list = screen.getByRole('list', { name: 'Tus conversaciones' });
+    const listCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/conversaciones')).length;
+    const before = listCalls();
+
+    await user.click(row(/Taladro/));
+    await screen.findByRole('log', { name: 'Mensajes con ana' });
+
+    // La misma lista (conserva el scroll), sin otra petición ni esqueleto de carga.
+    expect(screen.getByRole('list', { name: 'Tus conversaciones' })).toBe(list);
+    expect(listCalls()).toBe(before);
+    expect(screen.queryByText('Cargando')).not.toBeInTheDocument();
+  });
+
   it('con la dirección de una conversación, abre esa al lado de la lista', async () => {
     mockWideApi();
     renderRoute('/mensajes/c1');

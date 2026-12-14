@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 03/11/2026
+// Bug #749 («Reintentar» si fallan los barrios): generado con asistencia de IA – revisado por Max, 14/12/2026
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
 // Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -10,6 +11,7 @@ import {
   type ItemChanges,
   type ItemDetail,
 } from '../services/itemService';
+import { useReferenceList } from '../hooks/useReferenceList';
 import { getNeighborhoods } from '../services/neighborhoodService';
 import { ACCEPTED_PHOTO_TYPES, uploadItemPhoto } from '../services/photoService';
 import {
@@ -33,6 +35,7 @@ import { RiderSlotsField } from './RiderSlotsField';
 import { Modal } from './Modal';
 
 // Fotos que se pueden añadir al editar (US-02.02, #51). Borrarlas queda para el Sprint 2.
+const NEIGHBORHOODS_ERROR = 'No se han podido cargar los barrios.';
 const PHOTOS_MAX = 5;
 const PHOTOS_ERROR = 'El campo "fotografías" no es correcto, revísalo.';
 
@@ -121,7 +124,6 @@ export function EditItemDialog({ id, onClose, onSaved }: EditItemDialogProps) {
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [item, setItem] = useState<ItemDetail | null>(null);
-  const [neighborhoods, setNeighborhoods] = useState<string[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -144,28 +146,31 @@ export function EditItemDialog({ id, onClose, onSaved }: EditItemDialogProps) {
         }
       });
 
-    // El barrio se elige de la lista de la API (US-05.01, #307): sin ella no se puede editar.
-    getNeighborhoods()
-      .then((data) => {
-        if (!ignore) setNeighborhoods(data);
-      })
-      .catch(() => {
-        if (!ignore) setLoadError('No se han podido cargar los barrios.');
-      });
-
     return () => {
       ignore = true;
     };
   }, [token, id, clearSession]);
 
+  // Después del efecto del objeto: primero se pide el objeto y luego los barrios.
+  // Bug #749: los barrios se pueden volver a pedir desde la propia ventana.
+  const neighborhoodsList = useReferenceList(getNeighborhoods, NEIGHBORHOODS_ERROR);
+  const neighborhoods = neighborhoodsList.items;
+  const shownError = loadError ?? neighborhoodsList.error;
+
   return (
     <Modal title="Editar objeto" onClose={onClose}>
-      {loadError ? (
+      {shownError ? (
         <>
           <p role="alert" className="form-error manage-notice">
             <Icon name="error" />
-            {loadError}
+            {shownError}
           </p>
+          {/* El barrio se elige de la lista de la API (US-05.01, #307): sin ella no se puede editar. */}
+          {!loadError && (
+            <button type="button" className="button-primary" onClick={neighborhoodsList.retry}>
+              Reintentar
+            </button>
+          )}
           <button type="button" className="button-secondary" onClick={onClose}>
             Cerrar
           </button>
