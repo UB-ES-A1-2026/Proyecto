@@ -399,6 +399,31 @@ describe('authorizeDeposit', () => {
     );
   });
 
+  // Tarea #775: la tarifa de la devolución con rider (US-10.05). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('el cobro de la tarifa de la devolución usa su propia clave y su tipo (US-10.05)', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_fee',
+      status: 'succeeded',
+    });
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 500, {
+        capture: true,
+        purpose: 'return_fee',
+      }),
+    ).resolves.toEqual({ reference: 'pi_fee' });
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 500,
+        capture_method: 'automatic',
+        metadata: expect.objectContaining({ type: 'return_fee' }),
+      }),
+      { idempotencyKey: 'return_fee_pi_rent' },
+    );
+  });
+
   it('si el banco pide autenticación fuera de sesión, es un rechazo', async () => {
     const { client, gateway } = fakeClient();
     withRental(client);
