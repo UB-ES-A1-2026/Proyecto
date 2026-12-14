@@ -31,6 +31,13 @@ const noDeliverySelect = {
     },
   },
   renter: { select: { id: true, username: true } },
+  // Review de Max (#795): con rider «asignada», si hay fotos de la entrega confirmadas el objeto pudo
+  // salir (isNoDeliveryDue). Se vuelve a leer con la reserva bloqueada, como el resto.
+  statePhotos: {
+    where: { phase: 'delivery', confirmedAt: { not: null } },
+    select: { id: true },
+    take: 1,
+  },
   delivery: {
     select: {
       status: true,
@@ -58,7 +65,8 @@ export type ReservationWithoutDelivery = Prisma.ReservationGetPayload<{
 
 // Las reservas pagadas del usuario (como arrendatario o propietario) cuyo inicio ya pasó con el
 // objeto sin entregar, por rider o punto de recogida. `today` es medianoche UTC del día de España.
-// El filtro fino (oferta sin elegir, objeto ya en el armario) lo hace isNoDeliveryDue.
+// El filtro fino (oferta sin elegir, objeto ya en el armario, rider asignado con las fotos de la
+// entrega confirmadas) lo hace isNoDeliveryDue.
 export async function findPaidWithoutDelivery(
   userId: string,
   today: Date,

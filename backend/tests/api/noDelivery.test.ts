@@ -163,6 +163,24 @@ async function createPaid(
   return reservation;
 }
 
+// Una foto del estado de la entrega (US-09.02); `confirmedAt` null es subida sin «Confirmar fotos».
+async function addDeliveryPhoto(
+  reservationId: string,
+  ownerId: string,
+  confirmedAt: Date | null,
+) {
+  await prisma.statePhoto.create({
+    data: {
+      reservationId,
+      uploadedById: ownerId,
+      phase: 'delivery',
+      key: `fotos-estado/${reservationId}/entrega-1.jpg`,
+      order: 1,
+      confirmedAt,
+    },
+  });
+}
+
 function get(path: string, token: string) {
   return request(app)
     .get(`/api${path}`)
@@ -272,12 +290,16 @@ describe('bug #736: reserva pagada cuyo inicio pasó sin entrega', () => {
     ).toBe(2);
   });
 
-  it('con un rider que aceptó y no recogió el objeto también se cancela, y se avisa al rider en tiempo real', async () => {
+  // Review de Max (#795): con rider, «Recogido» lo marca el rider, y solo puede hacerlo con las fotos
+  // de la entrega confirmadas (US-09.02). Sin ellas, el objeto no ha podido salir dentro del flujo.
+  it('con un rider que aceptó, sin fotos de entrega confirmadas: se cancela y se avisa al rider en tiempo real', async () => {
     const { item, renter, owner, rider, renterToken } = await setUp();
     const reservation = await createPaid(item.id, renter.id, {
       deliveryStatus: 'assigned',
       riderId: rider.id,
     });
+    // Subida pero sin «Confirmar fotos»: no cuenta.
+    await addDeliveryPhoto(reservation.id, owner.id, null);
 
     await get('/usuarios/me/reservas', renterToken);
 
@@ -287,6 +309,42 @@ describe('bug #736: reserva pagada cuyo inicio pasó sin entrega', () => {
       'entrega.estado',
       expect.objectContaining({ status: 'cancelled' }),
     );
+  });
+
+  it('con un rider que aceptó y las fotos de entrega confirmadas: NO se cancela sola (no se sabe si el objeto cambió de manos)', async () => {
+    const { item, renter, owner, rider, renterToken, ownerToken } =
+      await setUp();
+    const reservation = await createPaid(item.id, renter.id, {
+      startDate: day(-3),
+      deliveryStatus: 'assigned',
+      riderId: rider.id,
+    });
+    await addDeliveryPhoto(reservation.id, owner.id, new Date());
+
+    await get('/usuarios/me/reservas', renterToken);
+    await get('/notificaciones', ownerToken);
+
+    // Si se cancelara, un rider (o una segunda cuenta de rider del arrendatario) que recibe el objeto
+    // y no marca «Recogido» dejaría que se devolviera todo con el objeto fuera de casa.
+    expect(await stored(reservation.id)).toMatchObject({
+      status: 'paid',
+      payment: { status: 'paid', depositStatus: 'held' },
+    });
+    expect(refund).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+    expect(await noticesOf(renter.id)).toEqual([]);
+    expect(await noticesOf(owner.id)).toEqual([]);
+  });
+
+  it('sin rider que aceptara (pendiente), aunque las fotos de entrega estén confirmadas: se cancela', async () => {
+    const { item, renter, owner, renterToken } = await setUp();
+    const reservation = await createPaid(item.id, renter.id);
+    await addDeliveryPhoto(reservation.id, owner.id, new Date());
+
+    await get('/usuarios/me/reservas', renterToken);
+
+    expect((await stored(reservation.id)).status).toBe('cancelled');
+    expect(vi.mocked(refund).mock.calls).toEqual([['alquiler_ref', 2000]]);
   });
 
   it('recogida en casa del propietario sin «Ya tengo el objeto»: NO se cancela sola (solo depende del arrendatario)', async () => {
