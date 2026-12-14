@@ -22,6 +22,7 @@ const DELIVERED_FLOWS = [
   "Aceptar trabajos de entrega",
   "Iniciar sesión",
   "Ver y editar tu perfil",
+  "Verificar tu identidad",
   "Cerrar sesión",
   "Buscar un objeto",
   "Filtrar los resultados",

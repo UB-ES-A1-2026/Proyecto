@@ -25,48 +25,52 @@ enum UserStatus {
 }
 
 model User {
-  id                        String             @id @default(uuid()) @db.Uuid
+  id                        String                 @id @default(uuid()) @db.Uuid
   // Bug #741: además hay un índice único sobre lower(nombre_usuario) (migración 20261214100000), que Prisma no representa.
-  username                  String             @unique @map("nombre_usuario") @db.VarChar(30)
-  email                     String             @unique @db.VarChar(255)
-  passwordHash              String             @map("password_hash")
-  photoUrl                  String?            @map("foto_url")
-  bio                       String?            @db.VarChar(500)
-  role                      UserRole           @default(user) @map("rol")
-  isRider                   Boolean            @default(false) @map("es_rider")
-  verified                  Boolean            @default(false) @map("verificado")
-  status                    UserStatus         @default(active) @map("estado")
-  createdAt                 DateTime           @default(now()) @map("creado_en")
-  updatedAt                 DateTime           @updatedAt @map("actualizado_en")
+  username                  String                 @unique @map("nombre_usuario") @db.VarChar(30)
+  email                     String                 @unique @db.VarChar(255)
+  passwordHash              String                 @map("password_hash")
+  photoUrl                  String?                @map("foto_url")
+  bio                       String?                @db.VarChar(500)
+  role                      UserRole               @default(user) @map("rol")
+  isRider                   Boolean                @default(false) @map("es_rider")
+  verified                  Boolean                @default(false) @map("verificado")
+  status                    UserStatus             @default(active) @map("estado")
+  createdAt                 DateTime               @default(now()) @map("creado_en")
+  updatedAt                 DateTime               @updatedAt @map("actualizado_en")
   sessions                  Session[]
   items                     Item[]
   reservations              Reservation[]
-  ratingsWritten            Rating[]           @relation("RatingAuthor")
-  ratingsReceived           Rating[]           @relation("RatingRated")
-  deliveries                Delivery[]         @relation("DeliveryRider")
+  ratingsWritten            Rating[]               @relation("RatingAuthor")
+  ratingsReceived           Rating[]               @relation("RatingRated")
+  deliveries                Delivery[]             @relation("DeliveryRider")
   cancellations             Cancellation[]
   // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 11/11/2026
-  riderApplication          RiderApplication?  @relation("RiderApplicant")
+  riderApplication          RiderApplication?      @relation("RiderApplicant")
   // Solicitudes de rider que ha resuelto este usuario (si es admin, US-11.03).
-  reviewedRiderApplications RiderApplication[] @relation("RiderReviewer")
+  reviewedRiderApplications RiderApplication[]     @relation("RiderReviewer")
   // Objetos que ha retirado este usuario (si es admin, US-11.03).
-  moderatedItems            ItemModeration[]   @relation("ItemModerator")
+  moderatedItems            ItemModeration[]       @relation("ItemModerator")
   notifications             Notification[]
   // Fotos del estado de un objeto que ha subido este usuario (US-09.02).
   statePhotos               StatePhoto[]
   // Incidencias que ha abierto este usuario (US-09.01).
-  openedIncidents           Incident[]         @relation("IncidentOpener")
+  openedIncidents           Incident[]             @relation("IncidentOpener")
   // Incidencias que ha resuelto este usuario (si es admin, US-11.04).
-  resolvedIncidents         Incident[]         @relation("IncidentResolver")
+  resolvedIncidents         Incident[]             @relation("IncidentResolver")
   // Conversaciones que ha empezado preguntando por un objeto (US-06.01).
-  conversations             Conversation[]     @relation("ConversationRequester")
+  conversations             Conversation[]         @relation("ConversationRequester")
   messagesSent              Message[]
   // Su bloqueo, si un admin lo ha bloqueado (US-11.01).
-  block                     UserBlock?         @relation("BlockedUser")
+  block                     UserBlock?             @relation("BlockedUser")
   // Usuarios que ha bloqueado este usuario (si es admin, US-11.01).
-  blocksMade                UserBlock[]        @relation("BlockingAdmin")
+  blocksMade                UserBlock[]            @relation("BlockingAdmin")
   // Objetos que ha guardado en favoritos (US-02.06).
   favorites                 Favorite[]
+  // Tarea #764: peticiones de verificación de identidad que ha hecho (US-01.5) y las que ha
+  // revisado si es admin (US-11.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  identityVerifications     IdentityVerification[] @relation("VerificationRequester")
+  reviewedVerifications     IdentityVerification[] @relation("VerificationReviewer")
 
   @@map("usuario")
 }
@@ -586,19 +590,23 @@ model Cancellation {
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 // Qué ha pasado: decide el texto y la pantalla a la que lleva la notificación (US-06.03, #71).
 enum NotificationType {
-  request_received    @map("solicitud_recibida") // al propietario
-  request_accepted    @map("solicitud_aceptada") // al arrendatario
-  request_rejected    @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
-  request_cancelled   @map("solicitud_cancelada") // a la otra parte
-  delivery_status     @map("estado_entrega") // la entrega cambia de estado
-  rating_received     @map("valoracion_recibida") // a quien valoran
-  incident_opened     @map("incidencia_abierta") // al arrendatario (US-09.01)
-  delivery_no_rider   @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
-  delivery_offered    @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
-  delivery_chosen     @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
-  delivery_not_chosen @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
-  incident_resolved   @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
-  deposit_released    @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
+  request_received       @map("solicitud_recibida") // al propietario
+  request_accepted       @map("solicitud_aceptada") // al arrendatario
+  request_rejected       @map("solicitud_rechazada") // al arrendatario, también al aceptar otra
+  request_cancelled      @map("solicitud_cancelada") // a la otra parte
+  delivery_status        @map("estado_entrega") // la entrega cambia de estado
+  rating_received        @map("valoracion_recibida") // a quien valoran
+  incident_opened        @map("incidencia_abierta") // al arrendatario (US-09.01)
+  delivery_no_rider      @map("entrega_sin_rider") // al propietario: ningún rider ha aceptado la entrega
+  delivery_offered       @map("otra_entrega_ofrecida") // al arrendatario: el propietario ofrece otra entrega
+  delivery_chosen        @map("entrega_elegida") // al propietario: el arrendatario ha elegido la otra entrega
+  delivery_not_chosen    @map("entrega_sin_elegir") // a los dos: cancelada por no elegir la otra entrega
+  incident_resolved      @map("incidencia_resuelta") // a las dos personas, al resolverla el admin (US-11.04)
+  deposit_released       @map("fianza_liberada") // al arrendatario: «Ha vuelto en buen estado» (US-09.05)
+  // Tarea #764: verificación de identidad (US-01.5 y US-11.06).
+  verification_requested @map("verificacion_pedida") // a cada admin activo (US-01.5)
+  verification_approved  @map("verificacion_aprobada") // al usuario (US-11.06)
+  verification_rejected  @map("verificacion_rechazada") // al usuario (US-11.06)
 
   @@map("tipo_notificacion")
 }
@@ -755,4 +763,37 @@ model Favorite {
   @@id([userId, itemId])
   @@index([userId, createdAt])
   @@map("favorito")
+}
+
+// Petición de verificación de identidad (US-01.5, #49; Tarea #764). Una fila por intento: si la
+// rechazan, el usuario pide otra. Como mucho una pendiente por usuario, garantizado al crearla
+// bloqueando la fila del usuario (Prisma no declara índices parciales). La revisión (US-11.06, #586)
+// va ya aquí. Los CHECK (pendiente ⇔ con clave y sin revisión; solo la rechazada tiene motivo, no en
+// blanco) están en la migración. Diseño en docs/modelo-datos.md.
+// Tarea #764: modelo nuevo. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+enum IdentityVerificationStatus {
+  pending  @map("pendiente")
+  approved @map("aprobada")
+  rejected @map("rechazada")
+
+  @@map("estado_verificacion")
+}
+
+model IdentityVerification {
+  id              String                     @id @default(uuid()) @db.Uuid
+  userId          String                     @map("usuario_id") @db.Uuid
+  // Clave de la foto del documento en el bucket privado; null al resolverla (se borra la foto).
+  documentKey     String?                    @map("clave_documento") @db.VarChar(200)
+  status          IdentityVerificationStatus @default(pending) @map("estado")
+  createdAt       DateTime                   @default(now()) @map("creada_en")
+  reviewedById    String?                    @map("revisada_por_id") @db.Uuid
+  reviewedAt      DateTime?                  @map("revisada_en")
+  rejectionReason String?                    @map("motivo_rechazo") @db.VarChar(500)
+  // Restrict: es el historial de la verificación, como bloqueo_usuario.
+  user            User                       @relation("VerificationRequester", fields: [userId], references: [id], onDelete: Restrict)
+  reviewedBy      User?                      @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("verificacion_identidad")
 }
