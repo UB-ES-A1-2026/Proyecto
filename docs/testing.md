@@ -155,6 +155,8 @@ Objetos del seed (`backend/prisma/demoData.ts`): «Taladro percutor Bosch» (pub
 
 ### US-03.03 Ver un objeto (#58) · S1-T37 (#175)
 
+Mejora #757: si una foto de la galería no carga (URL caducada o rota), la ficha enseña el hueco de «sin foto» con el icono de la categoría y «No se ha podido cargar la foto.», también en la miniatura, y las fotos llevan `width` y `height`. Lo comprueba el unitario `frontend/tests/itemGalleryBrokenPhoto.test.tsx` (el CI no tiene fotos rotas en el seed).
+
 Se llega a la ficha desde la búsqueda de `taladro` (US-03.01): «Taladro percutor Bosch» es de ana, cuesta 6 €/día y está publicado.
 
 | ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
