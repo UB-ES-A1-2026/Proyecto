@@ -145,6 +145,7 @@ erDiagram
     enum estado_fianza "pendiente | retenida | liberada | ejecutada | cobrada | devuelta, null sin fianza"
     texto referencia_alquiler UK
     texto referencia_fianza UK
+    fecha_hora pagado_en "null hasta cobrarlo (bug #743)"
     fecha_hora creado_en
     fecha_hora actualizado_en
   }
@@ -357,7 +358,7 @@ Se crea en la migración `crea_pago` como parte de US-07.01 (#72, tarea T9), con
 | Momento | `reserva.estado` | `pago.estado` | Quién |
 |---|---|---|---|
 | Solicitar (`POST /api/reservas`) | `pendiente`, con `caduca_en` = ahora + 48 h | `autorizado` (importe bloqueado) | T9 (#284) |
-| Aceptar | `pagada` | `pagado` (se cobra) | Alex |
+| Aceptar | `pagada` | `pagado` (se cobra y se guarda `pagado_en`, bug #743) | Alex |
 | Rechazar o cancelar antes de aceptar | `rechazada` o `cancelada` | `liberado` | Alex (#343 y #308) |
 | Pasan 48 h sin respuesta (se comprueba al consultar) | `caducada` | `liberado` | T10 (#285) |
 | Cancelar después de pagar | `cancelada` | `reembolsado` (todo o en parte; ver `cancelacion`) | T28 (#308) |
@@ -372,6 +373,7 @@ Lo que no se ve en el diagrama:
 | `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de 1 día) o se cobra (más largo) el día antes de empezar (T10; el límite era de 6 días hasta US-09.01, ver el ADR 0003). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. 48 h después de «He devuelto el objeto» y sin incidencia abierta (US-09.01), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
 | Dos referencias, `referencia_alquiler` y `referencia_fianza`, **únicas** | En Stripe el alquiler y la fianza son dos PaymentIntent distintos, y hacen falta los dos para liberar o reembolsar. Que sean únicas permite encontrar el pago desde un webhook. En los datos de demo valen `null`: son pagos **sin pasarela**, y la T10 no debe llamar a Stripe con ellos: al aceptar o rechazar una solicitud de demo, el pago pasa a «pagado» o «liberado» sin llamar a la pasarela (#343). |
 | `CHECK` en la BD: `importe_alquiler > 0` y los demás `>= 0` | El backend también lo valida, pero así la BD nunca guarda datos imposibles. |
+| `pagado_en`: cuándo se cobró (bug #743, migración `pago_pagado_en`) | `creado_en` es cuándo se solicitó y se bloqueó el importe; el cobro llega al aceptar, hasta 48 h después. Se guarda en la misma transacción que pasa el pago a `pagado` y se deshace si el cobro falla. Es `null` mientras está `autorizado` o si se `libera` sin cobrar; un `reembolsado` conserva la de su cobro. Los cobrados antes de la columna se rellenaron con la fecha del aviso «solicitud aceptada» al arrendatario (se crea justo después de cobrar) o, si no lo hay, con `creado_en`, y nunca antes de `creado_en`. |
 | Una reserva con pago **no se puede borrar** | El pago es el historial de lo que se bloqueó y se cobró. |
 | Las reservas `aceptada` del flujo antiguo **no se tocan** | No tienen pago; cualquiera de las dos partes puede cancelarlas. |
 
@@ -921,15 +923,15 @@ No añade tablas ni columnas: usa `objeto.barrio` y los centros de los barrios d
 
 ## Historial de pagos (Sprint 3 · US-07.02 · #73 · tarea #666)
 
-No toca el esquema: lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73.
+Lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73. El bug #743 añadió `pago.pagado_en` (ver la tabla `pago`).
 
-`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del pago más reciente al más antiguo (`pago.creado_en` desc y `id` para desempatar), o `[]`:
+`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del cobro más reciente al más antiguo (`pago.pagado_en` desc; después `creado_en` desc e `id` para desempatar), o `[]`:
 
 | Campo | De dónde sale |
 |---|---|
 | `id`, `reservationId`, `item { id, title }` | El pago, su reserva y el objeto |
 | `startDate`, `endDate` | `reserva.fecha_inicio` y `fecha_fin`, `YYYY-MM-DD` |
-| `paidAt` | `pago.creado_en`: no hay columna de cuándo se cobró y no hace falta |
+| `paidAt` | `pago.pagado_en`, cuándo se cobró al aceptar (bug #743: antes era `creado_en`, la fecha de la solicitud) |
 | `reservationStatus` | `reserva.estado`, con los valores de «Mis solicitudes» |
 | `rentalAmount`, `deliveryAmount`, `totalAmount` | `importe_alquiler`, `importe_entrega` y su suma con `Decimal`, como texto con 2 decimales |
 | `deposit` | `{ amount: importe_fianza, status: estado_fianza }`, o `null` sin fianza |
