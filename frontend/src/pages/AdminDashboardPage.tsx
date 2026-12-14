@@ -68,7 +68,10 @@ function Metric({
 
 // Resumen del panel de administración: cifras y lo último que necesita atención.
 export function AdminDashboardPage() {
-  const { applications } = useAdminData();
+  // Bug #746: si las solicitudes de rider no cargan, sus cifras y su panel lo dicen en lugar de
+  // quedarse cargando. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  const { applications, applicationsError } = useAdminData();
+  const ridersFailed = applications === null && applicationsError !== null;
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [items, setItems] = useState<SearchResponse | null>(null);
@@ -142,15 +145,21 @@ export function AdminDashboardPage() {
           to="/admin/riders"
           icon="group"
           label="Riders activos"
-          value={activeRiders}
-          hint="Pueden aceptar entregas"
+          value={ridersFailed ? '—' : activeRiders}
+          hint={ridersFailed ? 'No se han podido contar' : 'Pueden aceptar entregas'}
         />
         <Metric
           to="/admin/solicitudes"
           icon="receipt_long"
           label="Solicitudes pendientes"
-          value={pending ? pending.length : null}
-          hint={pending && pending.length > 0 ? 'Esperan tu revisión' : 'Todo revisado'}
+          value={ridersFailed ? '—' : pending ? pending.length : null}
+          hint={
+            ridersFailed
+              ? 'No se han podido contar'
+              : pending && pending.length > 0
+                ? 'Esperan tu revisión'
+                : 'Todo revisado'
+          }
           highlight={Boolean(pending && pending.length > 0)}
         />
         <Metric
@@ -191,7 +200,9 @@ export function AdminDashboardPage() {
               <Icon name="arrow_forward" size="1rem" />
             </Link>
           </header>
-          {pending === null ? (
+          {ridersFailed ? (
+            <p className="admin-panel-empty">{applicationsError}</p>
+          ) : pending === null ? (
             <div className="skeleton admin-panel-skeleton" />
           ) : pending.length === 0 ? (
             <p className="admin-panel-empty">No hay solicitudes pendientes.</p>

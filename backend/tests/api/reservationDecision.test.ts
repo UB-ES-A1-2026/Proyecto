@@ -72,7 +72,12 @@ describe.each(ACTIONS)('POST /api/reservas/:id/%s', (action, finalStatus) => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       id: reservation.id,
-      item: { id: item.id, title: item.title },
+      // Tarea #778: precio por día (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      item: {
+        id: item.id,
+        title: item.title,
+        dailyPrice: item.dailyPrice.toFixed(2),
+      },
       startDate: '2036-12-01',
       endDate: '2036-12-03',
       totalPrice: '15.00',

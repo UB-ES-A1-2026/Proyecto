@@ -33,6 +33,7 @@ erDiagram
   USUARIO ||--o{ VALORACION : "escribe"
   USUARIO ||--o{ VALORACION : "recibe"
   RESERVA ||--o| INCIDENCIA : "puede tener"
+  RESERVA ||--o{ AMPLIACION : "se amplía con"
   OBJETO ||--o{ CONVERSACION : "se habla de"
   USUARIO ||--o{ CONVERSACION : "pregunta (interesado)"
   CONVERSACION ||--o{ MENSAJE : "contiene"
@@ -247,6 +248,18 @@ erDiagram
     id objeto_id PK "FK"
     fecha_hora creado_en
   }
+  AMPLIACION {
+    id id PK
+    id reserva_id FK
+    fecha fecha_fin_anterior
+    fecha fecha_fin_nueva "mayor que la anterior (CHECK)"
+    decimal importe "mayor que 0 (CHECK)"
+    enum estado "pendiente | aceptada | rechazada | caducada"
+    texto referencia_pago UK "opcional"
+    fecha_hora caduca_en
+    fecha_hora respondida_en "opcional"
+    fecha_hora creada_en
+  }
 ```
 
 ## Tabla `usuario` (Sprint 0 · #18)
@@ -256,7 +269,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | Campo | Tipo | Obligatorio | Restricciones | Para qué |
 |---|---|---|---|---|
 | `id` | id (entero autoincremental o UUID) | sí | PK | Identificador |
-| `nombre_usuario` | texto (3-30) | sí | único | US-01.1: campo «nombre de usuario» |
+| `nombre_usuario` | texto (3-30) | sí | único, sin distinguir mayúsculas (índice único sobre `lower(nombre_usuario)`, bug #741) | US-01.1: campo «nombre de usuario» |
 | `email` | texto (≤ 255) | sí | único, guardado en minúsculas | US-01.1 / US-01.2: login por correo |
 | `password_hash` | texto | sí | nunca la contraseña en claro (bcrypt o argon2) | Seguridad |
 | `foto_url` | texto | no | | US-01.4 perfil público (S2) |
@@ -269,7 +282,7 @@ Es la única tabla que necesita el Sprint 0 (registro, inicio y cierre de sesió
 | `actualizado_en` | fecha y hora | sí | se actualiza al modificar | Auditoría |
 
 Reglas que deben cumplir los endpoints:
-- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1).
+- El registro rechaza un `email` o `nombre_usuario` ya existente (criterio de US-01.1). El nombre se compara sin distinguir mayúsculas: si existe «Ana», «ana» ya está en uso (bug #741). Se compara con `lower(nombre_usuario) = lower(…)`, igual que el índice, y no con `ILIKE`, para que «_» y «%» no hagan de comodín («ana_1» no choca con «anax1»).
 - La contraseña tiene como mínimo 8 caracteres (criterio de Jira para US-01) y se guarda solo como hash.
 - Los campos de S2/S3 se pueden añadir más adelante con una migración nueva; están aquí para que el diseño no cambie de forma.
 
@@ -413,7 +426,7 @@ Columnas nuevas de `entrega`, en la migración `seguimiento_entrega`. Es solo un
 | Rider | `en_camino` → `entregada` | El rider, con el código de 6 cifras que le enseña el arrendatario. |
 | Domicilio o punto de recogida | `pendiente` → `entregada` | El arrendatario, con «Ya tengo el objeto». |
 
-Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto», el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
+Al llegar a `entregada`, la reserva pasa de `pagada` a `en_curso` en la misma transacción. Con «He devuelto el objeto» (o, en un punto de recogida, al dejarlo en la taquilla de la vuelta, bug #738), el arrendatario la pasa de `en_curso` a `finalizada` y se guarda `devuelta_en`: a partir de ahí, las dos personas pueden valorarla (US-08.01 y US-08.02).
 
 | Decisión | Por qué |
 |---|---|
@@ -548,6 +561,8 @@ Al cancelar se avisa en tiempo real (`entrega.estado` con `status: "cancelled"`,
 
 Antes de cancelar se caducan las solicitudes pendientes vencidas del usuario (#343), así que una pendiente que ya venció da `409`. Las llamadas a la pasarela se hacen dentro de la transacción, antes de confirmar: primero la fianza (soltar un bloqueo se puede repetir sin riesgo) y, lo último, el reembolso del alquiler.
 
+**Pagada cuyo inicio pasó sin entrega (bug #736):** con el inicio ya pasado no se puede cancelar (`409`), así que una reserva `pagada` en la que nadie entregó el objeto (ningún rider aceptó o no lo recogió, o el propietario no lo dejó en el armario) se quedaba pagada para siempre. Ahora se cancela sola, como la cancelación automática de US-05.05: si va **por rider o a un punto de recogida**, está `pagada`, su `fecha_inicio` es anterior a hoy en España (el propio día de inicio aún se puede entregar) y la entrega sigue `pendiente` (ningún rider la aceptó) o, por rider, `asignada` **sin fotos de la entrega confirmadas** por el propietario (`foto_estado` de la fase `entrega` con `confirmada_en`; sin ellas el rider no puede marcar «Recogido», así que el objeto no pudo salir), pasa a `cancelada` **sin motivo** (`motivo_cancelacion` `NULL`), sin fila en `cancelacion` y con todo devuelto: alquiler y tarifa en un solo reembolso y la fianza según su estado (igual que `entrega_sin_elegir`). No se cancelan las que tienen una otra entrega sin elegir (eso es US-05.05, con su aviso) ni las de punto de recogida en las que el propietario dejó el objeto en la taquilla de la ida (sí entregó); si solo había una taquilla guardada y vacía, se suelta. **Límite conocido:** con **recogida en casa del propietario** no se cancela nunca sola, porque la entrega solo cambia cuando el arrendatario pulsa «Ya tengo el objeto»: quien recibe el objeto en mano y no lo marca se quedaría el objeto y el reembolso. Ahí el arrendatario tiene la incidencia y el admin. Lo mismo con **rider `asignada` y las fotos de la entrega confirmadas**: «Recogido» lo marca el rider, no el propietario, y un rider (o una segunda cuenta de rider del propio arrendatario) podría llevarse el objeto sin marcarlo; como no se sabe si cambió de manos, no se cancela sola (review de #795). Lo hacen `GET /api/notificaciones` y `GET /api/usuarios/me/reservas` de cualquiera de las dos partes, con la misma transacción bloqueada y vuelta a comprobar: el reembolso y los avisos salen una sola vez y, si la pasarela falla, no cambia nada y la siguiente lectura lo reintenta. Avisa a los dos en la campana con el tipo `solicitud_cancelada` («Se ha cancelado tu solicitud de {objeto} porque no se entregó antes del inicio. Te hemos devuelto todo.» y, al propietario, «Se ha cancelado la solicitud de {objeto} de {arrendatario} porque no se entregó antes del inicio.») y en tiempo real a los dos y al rider, si había aceptado. <!-- Bug #736: cancelación automática sin entrega. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+
 **Datos de demo:** `DEMO_RESERVATIONS` incluye, dos pagadas que jordi alquila a marta (bruno a ana en local) y que solo usa cancelar: la «Tabla de paddle surf hinchable» a 12 días (cancelar es gratis) y la «Silla de coche para bebé» a 4 días (penalización del 35 %), y una ya **cancelada** por bruno con su fila de `cancelacion` («Tienda de campaña»: 35 % de 16 € = 5,60 € para ana, 10,40 € devueltos a bruno). Repetir el seed rehace las cancelaciones.
 
 ## Trabajos del rider (Sprint 2 · US-10.01 · #292)
@@ -578,7 +593,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `ampliacion_solicitada` (US-04.06), `ampliacion_aceptada`, `ampliacion_rechazada` (US-04.10) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -742,7 +757,7 @@ En Prisma: `offeredModes`, `offeredAt` y `noRiderNoticeAt`; y `delivery_no_rider
 La migración `elegir_otra_entrega` solo añade valores a tres enums; no hay tabla ni columna nueva: `motivo_cancelacion.entrega_sin_elegir` y `tipo_notificacion.entrega_elegida` y `entrega_sin_elegir`. En Prisma: `CancellationReason.delivery_not_chosen` y `NotificationType.delivery_chosen` y `delivery_not_chosen`.
 
 **Elegir** (`POST /api/reservas/:id/otra-entrega/elegir`, solo el arrendatario; contrato en el [README](../README.md#post-reservasidotra-entregaelegir-privado-solo-el-arrendatario)). Solo con una oferta pendiente: reserva `aceptada` o `pagada`, `modo_entrega = rider`, sin rider y con `modos_ofrecidos`, y mientras no haya empezado (se puede elegir hasta el propio día de inicio). En una sola transacción, con el objeto y la reserva bloqueados (como al cancelar):
-- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino` y `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida; `tarifa` a `NULL` salvo que se devuelva: entonces se conserva, y sale como `deliveryOffer.refundedDeliveryAmount`, nunca como tarifa de la entrega) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
+- `reserva.modo_entrega` pasa al modo elegido y la entrega se limpia (`franja`, `direccion_destino`, `barrio_destino` y `codigo_entrega` a `NULL`; `punto_recogida_id` solo con punto de recogida; `tarifa` a `NULL` salvo que se devuelva: entonces se conserva, y sale como `deliveryOffer.refundedDeliveryAmount`, nunca como tarifa de la entrega) y **se conserva la oferta** (`modos_ofrecidos` y `oferta_en`): «oferta y modo ≠ rider» significa «ya elegida», y el propietario ve qué ha elegido el arrendatario. Como el modo ya no es `rider`, no hay oferta pendiente: no se puede volver a elegir ni ofrecer, no es «sin rider», no se cancela sola por no elegir (con punto de recogida, sí si el inicio pasa sin dejar el objeto en el armario: bug #736) y el trabajo no vuelve a salir a los riders (`claimJob` exige modo rider).
 - Se devuelve **toda la tarifa del rider** (`pago.importe_entrega`) como reembolso parcial del cobro del alquiler (`refund(referencia_alquiler, tarifa)`), `pago.importe_entrega` pasa a 0 y el pago sigue `pagado`; la fianza no se toca. Si la pasarela falla, se deshace todo (502) y se puede reintentar.
 - Se avisa al propietario en la campana (con el nombre del punto si es de recogida).
 - `GET /api/reservas/:id/otra-entrega/puntos` lista los puntos de recogida entre los que elegir (misma forma y orden que US-05.01), porque el propietario puede ofrecer ese modo aunque el objeto no lo tenga activado.
@@ -993,7 +1008,7 @@ Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, addre
 - El rider, nunca.
 - Una taquilla caducada o un objeto ya retirado dan `null`.
 
-Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` en una reserva en curso con el objeto ya devuelto en la taquilla de la vuelta, hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
+Campo nuevo en «Recibidas» (`GET /api/usuarios/me/reservas`, y la tarjeta de «Ha vuelto en buen estado»): `lockerToCollect`, `true` si la reserva está cancelada y el objeto sigue en la taquilla, hasta que el propietario lo saca. Lo pidió Kai para que «Ver entrega» de las canceladas salga solo cuando hace falta. Con US-05.08 (#650) también es `true` con el objeto ya devuelto en la taquilla de la vuelta (la reserva ya `finished` desde el bug #738, o en curso si se dejó antes), hasta que el propietario lo recoge: el nombre dice «hay algo en el armario por recoger». El front de #651 solo lo mira en las canceladas, así que no le cambia nada.
 
 Errores (`{ error }`, sin `field`):
 
@@ -1030,15 +1045,15 @@ Demo: el «Altavoz Bluetooth JBL» de bruno solo acepta rider de 17:00 a 21:00. 
 
 No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mismos endpoints, con el cambio de Kai en #592.
 
-- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla. La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
-- **«Ya lo he dejado» en la vuelta** no cambia ningún estado. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "in_locker"`.
-- **`recogida` en la vuelta:** con la reserva en curso y el objeto dentro, en una sola transacción pone `retirada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = ahora. Las 48 h de revisión y la fianza empiezan entonces. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409.
+- **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
+- **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
+- **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
 - **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
   - 403 «Solo el arrendatario puede devolver el objeto en el armario.» (pedir, dejar o soltar con el alquiler en curso);
   - 403 «Solo el propietario puede recoger el objeto del armario.» (`recogida`, en la ida cancelada y en la vuelta).
-- **Riesgo, sin resolver (lo apuntó Kai):** mientras el objeto está en el armario la reserva sigue en curso y la fianza retenida. Si el propietario tarda días en sacarlo, la retención de la tarjeta podría caducar antes. No se hace nada automático.
+- **Riesgo resuelto con el bug #738:** antes, mientras el objeto estaba en el armario la reserva seguía en curso y la fianza retenida, y si el propietario no lo sacaba el alquiler no acababa nunca (la retención de la tarjeta caducaba). Ahora la cuenta de 48 h empieza al dejarlo, como con «He devuelto el objeto».
 
 **Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
 
@@ -1102,6 +1117,41 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 
 **Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
 
+## Tabla `ampliacion` (Sprint 3 · US-04.06 · #65 · tarea #778)
+
+> Tarea #778: tabla `ampliacion`. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+
+Se crea en la migración `crea_ampliacion`, la **única** de US-04.06 Pedir más días (#65) y US-04.10 Aceptar o rechazar una ampliación (#590). Una fila por cada vez que el arrendatario pide más días de un alquiler en curso; puede haber varias por alquiler, pero **como mucho una pendiente**.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | También es la clave de idempotencia del bloqueo en Stripe (`extension_<id>`) |
+| `reserva_id` | `uuid` | sí | FK → `reserva`, `ON DELETE RESTRICT`; índice con `creada_en` | El alquiler que se amplía |
+| `fecha_fin_anterior` | `date` | sí | | `reserva.fecha_fin` al pedirla |
+| `fecha_fin_nueva` | `date` | sí | `CHECK` mayor que `fecha_fin_anterior` | La fecha de fin que pide el arrendatario |
+| `importe` | `numeric(10,2)` | sí | `CHECK` mayor que 0 | Días de más × `objeto.precio_dia` al pedirla. Solo alquiler: sin entrega ni fianza nueva |
+| `estado` | enum `estado_ampliacion` | sí | `pendiente` (por defecto), `aceptada`, `rechazada`, `caducada` | Dónde está. **El dinero se deduce de aquí**: pendiente = bloqueado, aceptada = cobrado, rechazada o caducada = liberado |
+| `referencia_pago` | `text` | no | única | PaymentIntent del bloqueo, con la tarjeta guardada del alquiler. `null` si el alquiler no tiene pasarela (datos de demo o antiguos). Nunca sale en la API |
+| `caduca_en` | `timestamp` | sí | | `creada_en` + 48 h: hasta cuándo puede responder el propietario |
+| `respondida_en` | `timestamp` | no | | Cuándo se aceptó, se rechazó o caducó |
+| `creada_en` | `timestamp` | sí | por defecto ahora | Orden: la última es la que se enseña |
+
+| Decisión | Por qué |
+|---|---|
+| `pago` no cambia | `pago.reserva_id` es único y muchas consultas usan `reservation.payment` (1:1). La ampliación guarda su importe y su bloqueo en su propia fila. Al aceptarla (US-04.10) cambian `reserva.fecha_fin` y `reserva.precio_total`; mientras está pendiente, la reserva no cambia |
+| Una sola pendiente por alquiler | Se garantiza al insertar con `SELECT … FROM objeto … FOR UPDATE`, como al solicitar y al aceptar, sin índice parcial (no hay precedente en las migraciones y Prisma no lo modela). Probado con dos peticiones a la vez |
+| 48 h para responder | Como las solicitudes (#72). Un bloqueo fuera de sesión en Visa caduca a los ~4 días y 18 h (ADR 0003): sin plazo, el propietario podría aceptar sin bloqueo |
+| Caducidad «perezosa» | Sin tarea programada, como las solicitudes (#343). Una pendiente está vencida si `caduca_en` ha pasado, si `reserva.fecha_fin` es anterior a hoy (España) o si la reserva ya no está `en_curso`. Pasa a `caducada` al leer «Mis solicitudes» (cualquiera de las dos partes) o al pedir otra, y el bloqueo se suelta de mejor esfuerzo. Sin aviso |
+| Las pendientes no ocupan fechas | Como las solicitudes pendientes: no bloquean otras solicitudes ni salen en la demanda (US-04.07). Al pedirla, los días `(fecha_fin, fecha_fin_nueva]` no pueden solaparse con otra reserva `aceptada`, `pagada` o `en_curso` del objeto |
+| Límite razonable | La nueva fecha de fin, como mucho a un año de hoy (lo que deja consultar la demanda), y el nuevo `precio_total` tiene que caber en `numeric(10,2)`. Si no, 400 «El periodo es demasiado largo: revisa la fecha de fin.» |
+| Importe calculado en el servidor | El cuerpo solo lleva `endDate`. Días de más × `precio_dia` con `Decimal`, sin coma flotante |
+
+**Avisos** (`tipo_notificacion`, en la misma migración): `ampliacion_solicitada` al propietario al pedirla: «{arrendatario} quiere quedarse {objeto} hasta el {fecha}» (US-04.06); `ampliacion_aceptada` y `ampliacion_rechazada` al arrendatario (los usa US-04.10). Sin correo.
+
+**API** (`POST /api/reservas/:id/ampliacion` con `{ "endDate": "AAAA-MM-DD" }`; contrato completo en #65): solo el arrendatario de ese alquiler en curso. En `GET /api/usuarios/me/reservas` cada reserva lleva `item.dailyPrice`, `extension` (la última, sin la referencia del bloqueo) y `canRequestExtension`.
+
+**Datos de demo:** el «Patinete eléctrico plegable» de ana (marta en la demo), en curso de bruno (jordi) de ayer a mañana, y una reserva pagada de vecino3 del día +4 al +5. Repetir el seed borra las ampliaciones del patinete y sus avisos.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -1109,4 +1159,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `ampliacion` (US-04.06 y US-04.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-04.06, US-04.10 |

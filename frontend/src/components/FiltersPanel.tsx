@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
+// Bug #749 («Reintentar» si fallan las listas): generado con asistencia de IA – revisado por Max, 14/12/2026
 // «Barrio» como lista y «Distancia» (US-03.08, #629; wireframe US-03.08-distancia): generado con
 // asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -13,6 +14,7 @@ import {
   type SearchFilters,
 } from './filterParams';
 import { Icon } from './Icon';
+import { ListLoadError } from './ListLoadError';
 
 // Error 400 de GET /api/objetos con el campo que lo causa: se enseña debajo de ese campo.
 export type FilterFieldError = { field: FilterKey; message: string };
@@ -22,8 +24,10 @@ type FiltersPanelProps = {
   open: boolean;
   categories: Category[];
   categoriesError?: string | null;
+  onRetryCategories?: () => void;
   neighborhoods: string[];
   neighborhoodsError?: string | null;
+  onRetryNeighborhoods?: () => void;
   initialFilters: SearchFilters;
   serverError?: FilterFieldError | null;
   onApply: (filters: SearchFilters) => void;
@@ -42,8 +46,10 @@ export function FiltersPanel({
   open,
   categories,
   categoriesError,
+  onRetryCategories,
   neighborhoods,
   neighborhoodsError,
+  onRetryNeighborhoods,
   initialFilters,
   serverError,
   onApply,
@@ -195,7 +201,9 @@ export function FiltersPanel({
               </option>
             ))}
           </select>
-          {categoriesError && <p className="field-hint">{categoriesError}</p>}
+          {categoriesError && onRetryCategories && (
+            <ListLoadError message={categoriesError} onRetry={onRetryCategories} />
+          )}
           {categoryMessage && (
             // Los errores de la API ya se anuncian en el aviso de la página: aquí, sin role="alert".
             <p id={`${fieldId}-categoria-error`} className="field-error">
@@ -252,7 +260,9 @@ export function FiltersPanel({
               </option>
             ))}
           </select>
-          {neighborhoodsError && <p className="field-hint">{neighborhoodsError}</p>}
+          {neighborhoodsError && onRetryNeighborhoods && (
+            <ListLoadError message={neighborhoodsError} onRetry={onRetryNeighborhoods} />
+          )}
           {neighborhoodMessage && (
             <p
               id={`${fieldId}-barrio-error`}
