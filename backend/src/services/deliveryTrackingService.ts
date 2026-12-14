@@ -9,11 +9,11 @@ import type {
 } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
+  checkDeliveryCode,
   findReservationForTracking,
   markDelivered,
   markReturned,
   moveDelivery,
-  recordFailedCodeAttempt,
   renewDeliveryCode,
 } from '../repositories/deliveryTrackingRepository.js';
 import { findActiveLockerUse } from '../repositories/lockerRepository.js';
@@ -291,16 +291,17 @@ export async function advanceDelivery(
 
   let changed: boolean;
   if (status === 'delivered') {
-    if (delivery.codeAttempts >= MAX_CODE_ATTEMPTS) {
-      throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
-    }
-    if (input.code !== delivery.deliveryCode) {
-      const counted = await recordFailedCodeAttempt(
-        reservationId,
-        MAX_CODE_ATTEMPTS,
-      );
-      if (!counted) throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
-      const attemptsLeft = MAX_CODE_ATTEMPTS - delivery.codeAttempts - 1;
+    // Bug #740: el código se compara en la BD, con el contador al día, y nunca con lo leído antes:
+    // otras peticiones a la vez pueden haberlo bloqueado mientras tanto.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    const checked = await checkDeliveryCode(
+      reservationId,
+      input.code ?? '',
+      MAX_CODE_ATTEMPTS,
+    );
+    if (!checked) throw new AppError(409, CODE_LOCKED_MESSAGE, 'code');
+    if (!checked.matches) {
+      const attemptsLeft = MAX_CODE_ATTEMPTS - checked.attempts;
       throw new AppError(400, wrongCodeMessage(attemptsLeft), 'code');
     }
     changed = await markDelivered(reservationId, delivery.status, now);
