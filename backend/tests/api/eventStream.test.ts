@@ -60,16 +60,19 @@ async function openStream(
     done = true;
   })();
 
+  // Tarea #759: espera por condición con vi.waitFor, sin bucles con setTimeout propios.
+  // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
   async function waitFor(predicate: (text: string) => boolean, ms = 2000) {
-    const deadline = Date.now() + ms;
-    while (!predicate(text)) {
-      if (Date.now() > deadline) {
-        throw new Error(
-          `Tiempo agotado esperando al stream. Recibido: ${text}`,
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await vi.waitFor(
+      () => {
+        if (!predicate(text)) {
+          throw new Error(
+            `Tiempo agotado esperando al stream. Recibido: ${text}`,
+          );
+        }
+      },
+      { timeout: ms, interval: 10 },
+    );
   }
 
   return {
@@ -253,12 +256,10 @@ describe('GET /api/eventos/stream', () => {
 
     stream.close();
     await stream.pump;
-    const deadline = Date.now() + 2000;
-    while (subscriberCount() > 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-
-    expect(subscriberCount()).toBe(0);
+    await vi.waitFor(() => expect(subscriberCount()).toBe(0), {
+      timeout: 2000,
+      interval: 10,
+    });
   });
 });
 
@@ -327,8 +328,8 @@ describe('stream timers (short intervals)', () => {
     const failing = vi
       .spyOn(prisma.session, 'findUnique')
       .mockRejectedValue(new Error('BD caída'));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(failing).toHaveBeenCalled();
+    // Se espera a que la comprobación falle de verdad, no un tiempo fijo.
+    await vi.waitFor(() => expect(failing).toHaveBeenCalled());
     expect(stream.isDone()).toBe(false);
 
     // Se devuelve la implementación real (mockRestore deja el delegado de Prisma sin método).
@@ -345,7 +346,13 @@ describe('stream timers (short intervals)', () => {
     const url = await shortApp();
     const stream = await openStream(url, token, {}, '/stream');
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Se espera a que se haga una comprobación de la sesión (con la implementación real) y se mira
+    // que el canal sigue abierto después de ella.
+    const check = vi.spyOn(prisma.session, 'findUnique');
+    const before = check.mock.calls.length;
+    await vi.waitFor(() =>
+      expect(check.mock.calls.length).toBeGreaterThan(before),
+    );
 
     expect(stream.isDone()).toBe(false);
   });
