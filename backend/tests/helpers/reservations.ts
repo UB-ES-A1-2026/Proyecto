@@ -1,4 +1,5 @@
 import { prisma } from '../../src/repositories/prisma.js';
+import { todayInSpain } from '../../src/services/reservationService.js';
 
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
 
@@ -30,4 +31,13 @@ export async function createTestReservation(
       status: overrides.status ?? 'pending',
     },
   });
+}
+
+// «AAAA-MM-DD» de dentro de `days` días en España. El objeto solo se entrega desde la fecha de
+// inicio (bug #737): los tests que lo entregan empiezan hoy.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function dayInSpain(days = 0): string {
+  const date = new Date(`${todayInSpain()}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
