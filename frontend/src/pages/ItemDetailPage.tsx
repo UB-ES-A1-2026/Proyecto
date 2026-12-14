@@ -360,6 +360,17 @@ export function ItemDetailPage() {
             <Link to={`/usuarios/${encodeURIComponent(item.owner.id)}`} className="item-owner-link">
               {item.owner.username}
             </Link>
+            {/* Tarea #768: la insignia va DESPUÉS del enlace, para que el texto siga empezando por
+                «Publicado por {usuario}» (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026 */}
+            {item.owner.verified && (
+              <>
+                {' · '}
+                <span className="badge badge-success">
+                  <Icon name="verified" />
+                  Verificado
+                </span>
+              </>
+            )}
           </p>
           {/* «Enviar mensaje» (US-06.01, #525): no para su propietario, ni para una cuenta de rider,
               ni si el objeto ya no está publicado. Sin sesión lleva al login y vuelve aquí. */}

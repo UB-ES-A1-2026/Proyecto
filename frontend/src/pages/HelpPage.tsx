@@ -109,6 +109,8 @@ const SECTIONS: HelpSection[] = [
       </>,
       'Pulsa «Subir una foto» y elige una foto de tu DNI, NIE o pasaporte (JPG, PNG o WebP, hasta 5 MB). Verás cómo queda antes de enviarla; si no se lee bien, pulsa «Cambiar la foto».',
       'Pulsa «Enviar»: tu perfil mostrará «Verificación pendiente» hasta que la revisemos.',
+      // Tarea #768: la revisión del equipo (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+      'Cuando el equipo la revise, te avisaremos en la campana. Si la aprueba, tu perfil y tus objetos mostrarán «Verificado».',
     ],
     note: 'Solo la ve el equipo de Rentit para comprobar tu nombre. Si la rechazan, verás el motivo en tu perfil y podrás volver a pedirla. Las cuentas de rider no necesitan verificarse.',
   },

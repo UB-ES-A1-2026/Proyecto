@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-11.06 Aprobar o rechazar verificaciones de identidad · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Foto del documento en el detalle: apaisada, como un carnet. */
+      .wf-documento { min-height: 170px; max-width: 300px; }
+      .wf-movil .wf-documento { min-height: 120px; max-width: none; }
+      /* Lista de la campana (mismas piezas que US-06.03). */
+      .wf-aviso-n { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 8px 10px; margin-bottom: 8px; border: 1.5px solid var(--gris-claro); border-radius: 8px; font-size: 12px; line-height: 1.35; }
+      .wf-aviso-n.wf-nueva { border-left: 5px solid var(--tinta); background: var(--relleno); }
+      .wf-tipo { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--gris); border-radius: 50%; background: var(--pantalla); font-size: 13px; }
+      .wf-aviso-n b { display: block; font-size: 12.5px; }
+      .wf-aviso-n small { color: var(--gris); font-size: 11px; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-11.06 Aprobar o rechazar verificaciones de identidad desde el panel</h1>
+      <p class="wf-historia">
+        Como <strong>admin</strong>, quiero <strong>aprobar o rechazar las peticiones de verificación de identidad</strong>, para
+        <strong>que la insignia «Verificado» solo la tenga quien ha demostrado quién es</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #586 · Tarea #768 (S3-T100) · Dónde ocurre: en el panel de administración, sección nueva «Verificaciones» del menú
+        lateral, con el contador de pendientes como «Solicitudes» (US-11.03) · Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Sigue el patrón del panel (<a href="../US-11.01-panel-admin/">US-11.01</a>, <a href="../US-11.03-admin-riders/">US-11.03</a>,
+        <a href="../US-11.04-resolver-incidencia/">US-11.04</a>): lista y detalle en la misma página, como «Incidencias». Pedir la
+        verificación es de US-01.5 (#49, <a href="../US-01.5-pedir-verificacion/">wireframe</a>). Tarea #768: wireframe de la historia.
+        Generado con asistencia de IA – revisado por Max, 14/12/2026
+      </p>
+    </header>
+
+<section class="wf-pantalla" data-captura="1-entrada">
+  <h2><span class="wf-paso">1</span>Punto de entrada: la web con sesión de admin <code>/</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-enlace">Panel</span><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+</nav>
+<div class="wf-contenido">
+<div class="wf-columnas wf-iguales">
+<div><h3 class="wf-h1">Hola, admin</h3><div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div></div>
+<div class="wf-ventana">
+  <div class="wf-ventana-cuerpo">
+    <h4>Notificaciones</h4>
+    <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">🪪</span><div><b>Verificación pedida</b>irene ha pedido verificar su identidad</div><small>hace 5 min</small></div>
+    <div class="wf-aviso-n"><span class="wf-tipo">⚠</span><div><b>Incidencia abierta</b>bruno ha abierto una incidencia de Taladro percutor Bosch</div><small>ayer</small></div>
+  </div>
+</div>
+</div>
+<p class="wf-ayuda">«Panel» <span class="wf-marca">1</span> · campana abierta <span class="wf-marca">2</span></p>
+</div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Cabecera → «Panel» (solo con rol de admin) → «Verificaciones» del menú del panel (pantalla 2).</li>
+<li>También desde la campana: el aviso «irene ha pedido verificar su identidad» (tipo «Verificación pedida», lo crea US-01.5 al enviarla) lleva directamente a <code>/admin/verificaciones</code>. Dentro del panel no hay campana, como ahora.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Clic en «Panel» → «Verificaciones», o en el aviso de la campana</p>
+
+
+<section class="wf-pantalla" data-captura="2-menu-lista">
+  <h2><span class="wf-paso">2</span>«Verificaciones» en el menú y lista de pendientes <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">4</span><span class="wf-marca">1</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<p class="wf-texto">Comprueba que el nombre del perfil coincide con el del documento.</p>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>irene</strong><br /><span class="wf-ayuda">Pedida el 13/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span><span class="wf-marca">2</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>lucia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>marcos</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>sofia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<p class="wf-ayuda">De la más antigua a la más reciente <span class="wf-marca">3</span></p>
+    </div>
+  </div>
+</div>
+<div class="wf-movil">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <div class="wf-admin-pie"><span class="wf-enlace">Ver la web</span><span class="wf-enlace">Cerrar sesión</span></div>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">4</span></span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>irene</strong><br /><span class="wf-ayuda">Pedida el 13/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>lucia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio 1: sección nueva «Verificaciones» (icono de documento) después de «Solicitudes», con el número de pendientes (<code>admin-nav-count</code>; el lector de pantalla lee «4 pendientes»). La lista se pide una vez en el panel y la comparten el menú y la página.</li>
+<li>Cada fila: el nombre de usuario, «Pedida el {fecha}» y el botón «Revisar», que abre el detalle en la misma página (pantalla 4). Mientras carga, filas de esqueleto. Si falla: «No hemos podido cargar las verificaciones. Inténtalo de nuevo más tarde.».</li>
+<li>Solo las pendientes, de la más antigua a la más reciente, tal como llegan de la API. Las resueltas no salen (fuera de alcance).</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Si no queda ninguna pendiente</p>
+
+
+<section class="wf-pantalla" data-captura="3-sin-pendientes">
+  <h2><span class="wf-paso">3</span>Sin peticiones pendientes <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<p class="wf-texto">Comprueba que el nombre del perfil coincide con el del documento.</p>
+<div class="wf-tarjeta"><p class="wf-texto">No hay verificaciones pendientes. <span class="wf-marca">1</span></p></div>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Texto de la historia. El menú enseña «Verificaciones» sin contador.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Clic en «Revisar» de irene (pantalla 2)</p>
+
+
+<section class="wf-pantalla" data-captura="4-detalle">
+  <h2><span class="wf-paso">4</span>Detalle: nombre, foto del documento, «Aprobar» y «Rechazar» <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">4</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-enlace">← Volver a Verificaciones</p>
+<h3 class="wf-h1">Verificación de irene</h3>
+<p class="wf-texto">Pedida el 13/12/2026, 18:42 · <span class="wf-enlace">Ver perfil</span> <span class="wf-marca">1</span></p>
+<div class="wf-tarjeta">
+<p class="wf-texto"><strong>Documento</strong> <span class="wf-marca">2</span></p>
+<div class="wf-imagen wf-documento"></div>
+<p class="wf-ayuda">Documento de identidad de irene <span class="wf-marca">3</span></p>
+</div>
+<p class="wf-texto"></p>
+<div class="wf-fila"><span class="wf-boton">Aprobar</span><span class="wf-boton wf-secundario">Rechazar</span> <span class="wf-marca">4</span></div>
+    </div>
+  </div>
+</div>
+<div class="wf-movil">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <div class="wf-admin-pie"><span class="wf-enlace">Ver la web</span><span class="wf-enlace">Cerrar sesión</span></div>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">4</span></span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-enlace">← Volver a Verificaciones</p>
+<h3 class="wf-h1">Verificación de lucia</h3>
+<p class="wf-texto">Pedida el 14/12/2026, 09:10 · <span class="wf-enlace">Ver perfil</span></p>
+<div class="wf-tarjeta"><div class="wf-caja">Foto no disponible</div></div>
+<p class="wf-texto"></p>
+<span class="wf-boton wf-ancho">Aprobar</span>
+<span class="wf-boton wf-secundario wf-ancho">Rechazar</span>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio 2: título «Verificación de {usuario}», fecha y hora de la petición y «Ver perfil», que abre <code>/usuarios/:id</code> para comparar el nombre. «Volver a Verificaciones» vuelve a la lista sin cambiar nada.</li>
+<li>La foto del documento con una URL firmada solo para el admin (<code>GET /api/admin/verificaciones/:id</code>); no sale en ninguna otra respuesta y caduca como mucho a las 2 h.</li>
+<li><code>alt="Documento de identidad de irene"</code>. Sin URL (sin S3, como en local y en el CI) o si la imagen no carga: «Foto no disponible» (en el móvil, lucia), y se puede resolver igual.</li>
+<li>«Aprobar» (primario) resuelve directamente (pantalla 7). «Rechazar» (secundario) despliega el motivo (pantalla 5). Mientras se envía: «Aprobando…» / «Rechazando…» y los botones desactivados. Otros errores de la API salen aquí, en la vista de detalle.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Clic en «Rechazar» y luego en «Rechazar verificación» sin escribir motivo</p>
+
+
+<section class="wf-pantalla" data-captura="5-rechazar">
+  <h2><span class="wf-paso">5</span>Rechazar: motivo obligatorio <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">4</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-enlace">← Volver a Verificaciones</p>
+<h3 class="wf-h1">Verificación de irene</h3>
+<p class="wf-texto">Pedida el 13/12/2026, 18:42 · <span class="wf-enlace">Ver perfil</span></p>
+<div class="wf-tarjeta">
+<p class="wf-texto"><strong>Documento</strong></p>
+<div class="wf-imagen wf-documento"></div>
+<p class="wf-ayuda">Documento de identidad de irene</p>
+</div>
+<p class="wf-texto"></p>
+<div class="wf-tarjeta">
+<div class="wf-campo">
+<label>Motivo del rechazo <span class="wf-marca">1</span></label>
+<div class="wf-input wf-con-error"></div>
+<p class="wf-error">Explica el motivo del rechazo. <span class="wf-marca">2</span></p>
+<p class="wf-ayuda">Lo verá irene. Hasta 500 caracteres.</p>
+</div>
+<div class="wf-fila"><span class="wf-boton">Rechazar verificación</span><span class="wf-boton wf-secundario">Volver</span><span class="wf-marca">3</span></div>
+</div>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Campo «Motivo del rechazo», obligatorio, de 1 a 500 caracteres (<code>maxLength</code> 500). Se recorta antes de enviarlo.</li>
+<li>Criterio 4: sin motivo (o solo con espacios), el error bajo el campo con <code>aria-invalid</code> y no se llama a la API. La petición sigue pendiente.</li>
+<li>«Rechazar verificación» es el botón de peligro (en rojo en la web). «Volver» esconde el campo y deja otra vez «Aprobar» y «Rechazar». Con motivo: vuelve a la lista con «Has rechazado la verificación de irene.» y el usuario recibe «No hemos podido verificar tu identidad: {motivo}» (pantalla 9).</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Si otro admin la ha resuelto mientras tanto y se pulsa «Aprobar» o «Rechazar verificación»</p>
+
+
+<section class="wf-pantalla" data-captura="6-ya-resuelta">
+  <h2><span class="wf-paso">6</span>Ya resuelta por otra persona: aviso y lista recargada <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">3</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-error">Esta petición ya está resuelta. <span class="wf-marca">1</span></p>
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<p class="wf-texto">Comprueba que el nombre del perfil coincide con el del documento.</p>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>lucia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>marcos</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>sofia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio 5: la API responde 409. Vuelve a la lista con el aviso de error encima, la recarga (irene ya no sale) y el contador pasa a 3. No cambia nada más ni se avisa a nadie.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Clic en «Aprobar» (pantalla 4)</p>
+
+
+<section class="wf-pantalla" data-captura="7-destino-aprobada">
+  <h2><span class="wf-paso">7</span>Destino del admin: aprobada <code>/admin/verificaciones</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/admin/verificaciones">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <span class="wf-ayuda">Administración</span>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">3</span><span class="wf-marca">2</span></span>
+      </div>
+      <div class="wf-admin-pie">
+        <span class="wf-enlace">Ver la web</span>
+        <span><strong>admin</strong><br />Administrador</span>
+        <span class="wf-enlace">Cerrar sesión</span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-aviso">✓ Has verificado a irene. <span class="wf-marca">1</span></p>
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<p class="wf-texto">Comprueba que el nombre del perfil coincide con el del documento.</p>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>lucia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>marcos</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>sofia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+    </div>
+  </div>
+</div>
+<div class="wf-movil">
+  <div class="wf-admin">
+    <div class="wf-admin-menu">
+      <span class="wf-logo">Rentit</span>
+      <div class="wf-admin-pie"><span class="wf-enlace">Ver la web</span><span class="wf-enlace">Cerrar sesión</span></div>
+      <div class="wf-admin-secciones">
+<span class="wf-admin-opcion"><span>Resumen</span></span>
+<span class="wf-admin-opcion"><span>Usuarios</span></span>
+<span class="wf-admin-opcion"><span>Objetos</span></span>
+<span class="wf-admin-opcion"><span>Incidencias</span> <span class="wf-contador">1</span></span>
+<span class="wf-admin-opcion"><span>Riders activos</span></span>
+<span class="wf-admin-opcion"><span>Solicitudes</span> <span class="wf-contador">2</span></span>
+<span class="wf-admin-opcion wf-activo"><span>Verificaciones</span> <span class="wf-contador">3</span></span>
+      </div>
+    </div>
+    <div class="wf-admin-contenido">
+<p class="wf-aviso">✓ Has verificado a irene.</p>
+<h3 class="wf-h1">Verificaciones de identidad</h3>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>lucia</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+<div class="wf-tarjeta"><div class="wf-fila"><p class="wf-texto"><strong>marcos</strong><br /><span class="wf-ayuda">Pedida el 14/12/2026</span></p><span class="wf-boton wf-secundario">Revisar</span></div></div>
+    </div>
+  </div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio 3: vuelve a la lista con el aviso de éxito. Al rechazar, «Has rechazado la verificación de irene.». En los dos casos la foto del documento se borra del bucket y la petición sale de la lista.</li>
+<li>El contador baja una (de 4 a 3). En el móvil, el menú del panel pasa a 7 secciones en la rejilla de 2 columnas: «Verificaciones» queda sola en la última fila, sin desbordar a 360 ni a 390 px.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Lo que ven los demás cuando irene ya está verificada</p>
+
+
+<section class="wf-pantalla" data-captura="8-usuario-verificado">
+  <h2><span class="wf-paso">8</span>Insignia «Verificado» en el perfil y en «Publicado por» <code>/usuarios/:id · /objetos/:id</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/usuarios/3f7a…">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+</nav>
+<div class="wf-contenido">
+<div class="wf-tarjeta">
+<div class="wf-columnas wf-panel-izquierda">
+<div class="wf-imagen"></div>
+<div>
+<div class="wf-fila"><h3 class="wf-h1">irene</h3><span class="wf-chip">✓ Verificado</span><span class="wf-marca">1</span></div>
+<p class="wf-ayuda">Miembro desde 2 de diciembre de 2026</p>
+<p class="wf-texto">★ Todavía sin valoraciones</p>
+<p class="wf-texto">Vecina del Poblenou. Alquilo bicis y material de cocina.</p>
+<span class="wf-boton wf-secundario">Enviar mensaje</span>
+</div></div></div>
+<p class="wf-texto"></p>
+<p class="wf-ayuda">Ficha de un objeto · <code>/objetos/:id</code></p>
+<div class="wf-tarjeta"><div class="wf-columnas wf-panel-izquierda">
+<div class="wf-imagen"></div>
+<div>
+<h3 class="wf-h1">Taladro percutor Bosch</h3>
+<p class="wf-texto">6,00 € / día · Fianza 30,00 €</p>
+<p class="wf-texto">Publicado por <u>ana</u> <span class="wf-chip">✓ Verificado</span><span class="wf-marca">2</span></p>
+<div class="wf-lineas"><span></span><span></span></div>
+</div></div></div>
+</div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Insignia «Verificado» (verde en la web, icono <code>verified</code>) junto al nombre del perfil, para cualquiera que lo vea (<code>verified</code> en <code>GET /api/usuarios/:id</code>). Una vez aprobada no se quita.</li>
+<li>En la ficha de sus objetos, en «Publicado por», <strong>después</strong> del enlace con el nombre (<code>owner.verified</code>), para que el texto siga empezando por «Publicado por ana». No sale en las tarjetas ni en la búsqueda. En el seed, ana ya está verificada.</li>
+  </ol>
+</section>
+
+<p class="wf-flecha">Lo que recibe el usuario en la campana</p>
+
+
+<section class="wf-pantalla" data-captura="9-aviso-usuario">
+  <h2><span class="wf-paso">9</span>Campana del usuario: aprobada o rechazada <code>/</code></h2>
+  <div class="wf-dispositivos">
+<div class="wf-escritorio" data-url="rentit.app/">
+<nav class="wf-nav">
+  <span class="wf-logo">Rentit</span>
+  <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mis favoritos</span><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span><span class="wf-enlace">Mi perfil</span></span>
+</nav>
+<div class="wf-contenido">
+<div class="wf-columnas wf-iguales">
+<div><h3 class="wf-h1">Hola, irene</h3><div class="wf-caja">Buscador, categorías, novedades y cómo funciona</div></div>
+<div><div class="wf-ventana">
+<div class="wf-ventana-cuerpo">
+<h4>Notificaciones</h4>
+<div class="wf-aviso-n wf-nueva"><span class="wf-tipo">✓</span><div><b>Identidad verificada</b>Tu identidad está verificada</div><small>ahora</small></div>
+<div class="wf-aviso-n wf-nueva"><span class="wf-tipo">✕</span><div><b>Verificación rechazada</b>No hemos podido verificar tu identidad: La foto está borrosa y no se lee el nombre.</div><small>hace 2 días</small></div>
+</div>
+</div><p class="wf-ayuda">Los dos llevan a «Mi perfil» <span class="wf-marca">1</span></p></div>
+</div>
+</div>
+</div>
+  </div>
+  <ol class="wf-notas">
+<li>Criterio añadido: «Tu identidad está verificada» (aprobada) y «No hemos podido verificar tu identidad: {motivo}» (rechazada; si no cabe en 300 caracteres, el motivo se recorta con «…») llevan a <code>/perfil</code> → «Mi perfil». Allí ve la insignia o, si se rechazó, el motivo completo y otra vez «Verificar mi identidad» (US-01.5, pantalla 6). Sin correo. En la imagen salen los dos tipos juntos solo para enseñarlos.</li>
+  </ol>
+</section>
+
+  </body>
+</html>

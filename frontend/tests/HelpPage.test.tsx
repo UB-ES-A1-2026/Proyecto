@@ -198,6 +198,9 @@ describe('página de ayuda (#89)', () => {
     ).toBeInTheDocument();
     expect(section.getByText(/«Verificación pendiente»/)).toBeInTheDocument();
     expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
+    // Tarea #768: la revisión (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+    expect(section.getByText(/te avisaremos en la campana/)).toBeInTheDocument();
+    expect(section.getByText(/mostrarán «Verificado»/)).toBeInTheDocument();
   });
 
   // «Ver tus pagos» (US-07.02, #657). Generado con asistencia de IA (Claude) – pendiente de revisar

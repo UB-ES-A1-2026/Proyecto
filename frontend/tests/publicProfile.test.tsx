@@ -51,6 +51,7 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
     ],
     isOwnProfile: false,
     verification: null,
+    verified: false,
     ...overrides,
   };
 }
@@ -108,6 +109,19 @@ describe('perfil público (US-01.4, #301)', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://localhost:3000/api/usuarios/u1');
     expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+  });
+
+  // Tarea #768: insignia «Verificado» (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('la insignia «Verificado» solo sale si el perfil está verificado', async () => {
+    mockApi(() => Response.json(profile({ verified: true })));
+    const first = renderRoute('/usuarios/u1');
+    expect(await screen.findByText('Verificado')).toBeInTheDocument();
+    first.unmount();
+
+    mockApi(() => Response.json(profile({ verified: false })));
+    renderRoute('/usuarios/u1');
+    await screen.findByRole('heading', { level: 1, name: 'ana' });
+    expect(screen.queryByText('Verificado')).not.toBeInTheDocument();
   });
 
   it('muestra la valoración media con su número de valoraciones', async () => {

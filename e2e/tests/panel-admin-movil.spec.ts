@@ -8,7 +8,8 @@ import { test, expect, type Page } from "@playwright/test";
  * «Solicitudes» sale de las solicitudes de rider pendientes del seed (carla, que ningún e2e decide).
  */
 const ADMIN = { email: "admin@rentit.test", password: "Rentit2026" };
-const SECTIONS = ["Resumen", "Objetos", "Riders activos", "Solicitudes"];
+// Tarea #768: «Verificaciones» (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+const SECTIONS = ["Resumen", "Objetos", "Riders activos", "Solicitudes", "Verificaciones"];
 
 async function loginAsAdmin(page: Page) {
   await page.goto("/login");
