@@ -32,15 +32,81 @@ function clientIp(request: Request): string {
   return ipKeyGenerator(request.ip ?? '');
 }
 
-// Inicio de sesión, en tres capas. En todas solo cuentan los intentos FALLIDOS
-// (skipSuccessfulRequests): quien acierta la contraseña nunca suma.
+// Capa 3: fallos por correo desde todas las IP, en una ventana fija de 1 h. Cuando un correo llega al
+// umbral, el 429 es solo para las IP que ya han fallado con ese correo en la ventana (las del
+// atacante): una IP que no ha fallado nunca con él (la conexión de la dueña) sigue pudiendo entrar,
+// y cada IP atacante nueva cae después de su primer fallo. En memoria, como express-rate-limit: vale
+// para una sola instancia (la demo) y se vacía al reiniciar.
+interface EmailFailures {
+  count: number;
+  resetAt: number;
+  ips: Set<string>;
+}
+
+const MAX_TRACKED_EMAILS = 10_000;
+
+export function failedLoginsByEmail(
+  limit: number,
+  windowMs: number,
+  now: () => number = Date.now,
+): RequestHandler {
+  const failures = new Map<string, EmailFailures>();
+
+  function current(email: string): EmailFailures | undefined {
+    const entry = failures.get(email);
+    if (entry && entry.resetAt <= now()) {
+      failures.delete(email);
+      return undefined;
+    }
+    return entry;
+  }
+
+  function forgetExpired(): void {
+    if (failures.size < MAX_TRACKED_EMAILS) return;
+    for (const [email, entry] of failures) {
+      if (entry.resetAt <= now()) failures.delete(email);
+    }
+  }
+
+  return (request, response, next) => {
+    const email = loginEmail(request);
+    if (limit === 0 || email === '') {
+      next();
+      return;
+    }
+
+    const ip = clientIp(request);
+    const entry = current(email);
+    if (entry && entry.count >= limit && entry.ips.has(ip)) {
+      response.status(429).json({ error: TOO_MANY_ATTEMPTS_MESSAGE });
+      return;
+    }
+
+    // Solo cuentan los fallidos: se mira la respuesta al terminar.
+    response.on('finish', () => {
+      if (response.statusCode < 400) return;
+      forgetExpired();
+      const failed = current(email) ?? {
+        count: 0,
+        resetAt: now() + windowMs,
+        ips: new Set<string>(),
+      };
+      failed.count += 1;
+      failed.ips.add(ip);
+      failures.set(email, failed);
+    });
+    next();
+  };
+}
+
+// Inicio de sesión, en tres capas. En todas solo cuentan los intentos FALLIDOS: quien acierta la
+// contraseña nunca suma.
 // 1. Por IP, con todas las cuentas (20 cada 15 min): frena a quien prueba muchas cuentas desde una IP.
 // 2. Por IP y correo (5 cada 15 min): frena pronto a quien ataca una cuenta desde su IP, sin afectar
-//    a la persona dueña, que entra desde otra IP.
-// 3. Por correo, desde todas las IP (50 cada hora): el freno contra la fuerza bruta repartida entre
-//    muchas IP. Compromiso aceptado a propósito: alguien con muchas IP puede dejar esa cuenta sin
-//    entrar durante lo que quede de la hora. Por eso el umbral es alto (nadie falla 50 veces) y la
-//    ventana acotada; sin esta capa, la contraseña se podría adivinar sin freno con IP distintas.
+//    a la dueña, que entra desde otra IP.
+// 3. Por correo, desde todas las IP (50 cada hora, failedLoginsByEmail): el freno contra la fuerza
+//    bruta repartida entre muchas IP. Pasado el umbral solo bloquea a las IP que ya han fallado con
+//    ese correo, así que la dueña entra desde su conexión.
 // Registro y alta de rider: todas las altas por IP (capa 1), con un contador compartido.
 // Un 0 quita esa capa; perIp = 0 las quita todas (tests y e2e, ver AUTH_RATE_LIMIT_MAX).
 export function createAuthRateLimiters(limits: AuthRateLimits): {
@@ -72,14 +138,7 @@ export function createAuthRateLimiters(limits: AuthRateLimits): {
         keyGenerator: (request) =>
           `ip-correo:${clientIp(request)}:${loginEmail(request)}`,
       }),
-      rateLimit({
-        ...failedLogins,
-        windowMs: ONE_HOUR_MS,
-        limit: limits.perEmail,
-        skip: (request) =>
-          disabled || limits.perEmail === 0 || loginEmail(request) === '',
-        keyGenerator: (request) => `correo:${loginEmail(request)}`,
-      }),
+      failedLoginsByEmail(disabled ? 0 : limits.perEmail, ONE_HOUR_MS),
     ],
     signup: rateLimit({
       ...common,

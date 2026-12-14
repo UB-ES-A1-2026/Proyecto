@@ -134,9 +134,9 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
     ).toBe(200);
   });
 
-  // Capa 3: la fuerza bruta repartida entre muchas IP contra una cuenta acaba en 429 para ese correo
-  // (compromiso aceptado: con muchas IP se puede bloquear la cuenta durante la ventana de 1 h).
-  it('por correo: muchos fallos desde IP distintas bloquean ese correo, pero no a los demás', async () => {
+  // Capa 3 (revisión de seguridad del PR): pasado el umbral del correo, solo caen las IP que ya han
+  // fallado con él. La dueña, desde una IP sin fallos, entra.
+  it('por correo: pasado el umbral bloquea a las IP que han fallado con ese correo, no a una IP limpia', async () => {
     await createTestUser();
     await createTestUser({ username: 'bruno', email: 'bruno@rentit.test' });
     const app = await appWithLimit('20', '5', '4');
@@ -154,16 +154,34 @@ describe('límite de intentos de inicio de sesión (bug #744)', () => {
       ).toBe(401);
     }
 
-    const blocked = await login(
+    // Una de las IP atacantes: 429, aunque acierte.
+    const attacker = await login(
       app,
       'ana@rentit.test',
       TEST_PASSWORD,
-      '198.51.100.99',
+      '198.51.100.1',
     );
-    expect(blocked.status).toBe(429);
-    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS);
+    expect(attacker.status).toBe(429);
+    expect(attacker.body).toEqual(TOO_MANY_ATTEMPTS);
+
+    // La IP de ana, sin fallos con su correo: entra.
     expect(
-      (await login(app, 'bruno@rentit.test', TEST_PASSWORD, '198.51.100.99'))
+      (await login(app, 'ana@rentit.test', TEST_PASSWORD, '192.0.2.50')).status,
+    ).toBe(200);
+
+    // Una IP atacante nueva cae después de su primer fallo.
+    expect(
+      (await login(app, 'ana@rentit.test', 'otra-cosa', '198.51.100.77'))
+        .status,
+    ).toBe(401);
+    expect(
+      (await login(app, 'ana@rentit.test', 'otra-cosa', '198.51.100.77'))
+        .status,
+    ).toBe(429);
+
+    // Los demás correos no se ven afectados, ni desde las IP atacantes.
+    expect(
+      (await login(app, 'bruno@rentit.test', TEST_PASSWORD, '198.51.100.1'))
         .status,
     ).toBe(200);
   });
