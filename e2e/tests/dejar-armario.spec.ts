@@ -19,9 +19,8 @@
  * - El segundo bloque deja la nevera en el armario, bruno la ve, y después bruno cancela y ana la
  *   saca. Va al final y sin reintentos, porque gasta la nevera: antes de repetir el fichero,
  *   `npm run db:seed`. Cada test la deja dentro por la API si hace falta, así que se puede lanzar
- *   solo. «Ya tengo el objeto»
- *   con el objeto dentro simula la respuesta de la API, porque hacerlo de verdad dejaría la nevera
- *   en curso y ya no se podría cancelar; lo que hace el backend lo cubren sus tests de API (#646).
+ *   solo. Con el objeto dentro, bruno ya no tiene «Ya tengo el objeto»: lo saca con el código del
+ *   armario (US-05.07, #591), que aquí no se pide para no gastar la nevera.
  */
 import {
   test,
@@ -654,8 +653,13 @@ test.describe('US-05.03 Dejar el objeto en el armario del punto de recogida', ()
         .click();
       await expect(brunoPage).toHaveURL(new RegExp(`/entregas/${id}$`));
       await expect(inLockerStep(brunoPage, number)).toContainText(STEP_TIME);
-      await expect(brunoPage.getByText(`Recógela en: ${POINT}, ${POINT_ADDRESS}`)).toBeVisible();
-      await expect(brunoPage.getByRole('button', { name: 'Ya tengo el objeto' })).toBeEnabled();
+      // Con el objeto dentro, bruno lo saca con el código (US-05.07, tarea #660): generado con
+      // asistencia de IA – revisado por Max, 14/12/2026
+      const pickUp = lockerBlock(brunoPage, 'Recoger del armario');
+      await expect(pickUp).toContainText(`${FRIDGE} está en la taquilla ${number} de ${POINT}.`);
+      await expect(pickUp).toContainText(POINT_ADDRESS);
+      await expect(pickUp.getByRole('button', { name: 'Mostrar el código' })).toBeEnabled();
+      await expect(brunoPage.getByRole('button', { name: 'Ya tengo el objeto' })).toHaveCount(0);
 
       // Una vez dentro, ni pedirla otra vez ni soltarla
       const anaAuth = auth(await apiToken(request, ANA));
@@ -674,9 +678,11 @@ test.describe('US-05.03 Dejar el objeto en el armario del punto de recogida', ()
       await brunoPage.context().close();
     });
 
-    // Decisión del 13/12: hasta #591, bruno lo recoge con «Ya tengo el objeto» y la reserva pasa a
-    // en curso. La respuesta de la API se simula para no gastar la nevera (ver la cabecera).
-    test('con el objeto dentro, «Ya tengo el objeto» deja la reserva en curso', async ({
+    // US-05.07 (#591, tarea #660): con el objeto dentro, «Ya tengo el objeto» deja de salir y bruno
+    // lo saca con el código del armario (lo prueba recoger-con-qr.spec.ts, de la tarea de QA). Aquí no
+    // se pide el código, para no gastar la nevera. Generado con asistencia de IA – revisado por Max,
+    // 14/12/2026
+    test('con el objeto dentro, bruno ve «Recoger del armario» en lugar de «Ya tengo el objeto»', async ({
       page,
       request,
     }) => {
@@ -684,49 +690,11 @@ test.describe('US-05.03 Dejar el objeto en el armario del punto de recogida', ()
       const real = await tracking(request, BRUNO, id);
       expect(real.locker?.depositedAt).toBeTruthy();
 
-      const now = new Date().toISOString();
-      const received: Tracking = {
-        ...real,
-        reservationStatus: 'in_progress',
-        status: 'delivered',
-        steps: real.steps.map((step) =>
-          step.status === 'delivered' ? { ...step, at: now } : step,
-        ),
-        locker: null,
-      };
-      let posted = 0;
-      await page.route(`**/api/entregas/${id}/recibida`, (route) => {
-        posted += 1;
-        return route.fulfill({
-          status: 200,
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          json: received,
-        });
-      });
-      await page.route(`**/api/entregas/${id}`, (route) =>
-        posted > 0 && route.request().method() === 'GET'
-          ? route.fulfill({
-              status: 200,
-              headers: { 'Access-Control-Allow-Origin': '*' },
-              json: received,
-            })
-          : route.fallback(),
-      );
-
       await login(page, BRUNO);
       await openTracking(page, id);
       await expect(inLockerStep(page, real.locker!.number)).toBeVisible();
-      await page.getByRole('button', { name: 'Ya tengo el objeto' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Ya tengo el objeto' });
-      await dialog.getByRole('button', { name: 'Sí, ya lo tengo' }).click();
-      await expect(dialog).toBeHidden();
-
-      expect(posted).toBe(1);
-      await expect(page.getByText(/Alquiler: En curso/)).toBeVisible();
-      await expect(steps(page).and(page.locator('[aria-current="step"]'))).toContainText(
-        'En curso',
-      );
-      await expect(steps(page).filter({ hasText: 'En el armario' })).toHaveCount(0);
+      const pickUp = lockerBlock(page, 'Recoger del armario');
+      await expect(pickUp.getByRole('button', { name: 'Mostrar el código' })).toBeEnabled();
       await expect(page.getByRole('button', { name: 'Ya tengo el objeto' })).toHaveCount(0);
     });
 
