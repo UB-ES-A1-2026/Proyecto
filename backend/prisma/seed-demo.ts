@@ -31,7 +31,10 @@ import {
   demoVerifications,
   upsertDemoVerifications,
   upsertDemoVerifiedOwner,
+  upsertDemoHistory,
+  upsertDemoRecentReturns,
 } from './demoSeed.js';
+import { DEMO_LIVE_ITEMS } from './demoData.js';
 
 const prisma = new PrismaClient();
 
@@ -45,6 +48,8 @@ async function main(): Promise<void> {
   const rounds = Number(process.env.BCRYPT_ROUNDS ?? '10');
   const ownerIds = await upsertUsers(prisma, DEMO_USERS, password, rounds);
   const items = await upsertDemoItems(prisma, ownerIds);
+  // Tarea #884 (TR-13): ocho objetos más en otros barrios, solo en la demo. Generado con asistencia de IA – revisado por Alex, 15/12/2026
+  const liveItems = await upsertDemoItems(prisma, ownerIds, DEMO_LIVE_ITEMS);
   const reservations = await upsertDemoReservations(prisma, ownerIds);
   // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
   await upsertDemoNotifications(prisma, ownerIds);
@@ -132,9 +137,16 @@ async function main(): Promise<void> {
     'pau@demo.rentit.test',
   );
 
+  // Tarea #884 (TR-13): historial de alquileres terminados con valoraciones y entregas de pau y ona,
+  // y cuatro alquileres devueltos hace unas horas con fotos de la entrega y de la devolución.
+  // Generado con asistencia de IA – revisado por Alex, 15/12/2026
+  const people = [...ownerIds, ...neighbourIds];
+  const history = await upsertDemoHistory(prisma, people, 'demo.rentit.test');
+  const recentReturns = await upsertDemoRecentReturns(prisma, people);
+
   // Nunca se escribe la contraseña en el log.
   console.info(
-    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations} solicitudes`,
+    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items + liveItems} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations + history + recentReturns} solicitudes`,
   );
 }
 
