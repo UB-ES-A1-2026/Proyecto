@@ -31,6 +31,8 @@ const DELIVERED_FLOWS = [
   "Consultar tus solicitudes",
   "Aceptar o rechazar una solicitud",
   "Seguir la entrega",
+  // Tarea #771 (US-05.10): devolver con un rider. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  "Devolver el objeto con un rider",
   "Ver tus notificaciones",
   "Valorar un alquiler",
   "Valorar a quien te ha alquilado un objeto",

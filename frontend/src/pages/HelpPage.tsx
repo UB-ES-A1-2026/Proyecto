@@ -331,6 +331,20 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
+  // Devolver con un rider (US-05.10, #733), lo que ve quien alquila; #734 añade la parte del rider.
+  // Tarea #771. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  {
+    id: 'devolver-rider',
+    title: 'Devolver el objeto con un rider',
+    steps: [
+      'Si alquilaste un objeto con entrega por rider, abre en «Mis solicitudes» → «Enviadas» el alquiler «En curso» y pulsa «Ver entrega».',
+      'En «Devolver con un rider» verás dónde lo recogerá (tu dirección) y la tarifa, la misma que la de la ida. Se cobra con la tarjeta del alquiler cuando el rider lo entregue.',
+      'Pulsa «Pedir un rider» y confirma con «Sí, pedir un rider». Verás «Devolución con rider» con sus pasos: «Buscando rider», «Asignada», «Recogida», «En camino» y «Devuelta». Avisaremos al propietario.',
+      'Mientras ningún rider lo acepte, puedes pulsar «Ya no necesito rider» para cancelarlo, o devolverlo tú y pulsar «He devuelto el objeto»: el alquiler pasa a «Finalizada» y cancelamos el rider.',
+      'Cuando un rider lo acepta, verás quién es y ya no puedes cancelarlo ni marcar «He devuelto el objeto»: el rider lo marca al entregarlo. Si eres el propietario, en «Ver entrega» verás los mismos pasos.',
+    ],
+    note: 'Solo se puede pedir un rider a la vez para cada alquiler, siempre «Lo antes posible». Si lo cancelas, no se cobra nada y puedes volver a pedirlo.',
+  },
   // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
   // de revisión
   {

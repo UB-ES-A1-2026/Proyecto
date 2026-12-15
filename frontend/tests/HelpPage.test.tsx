@@ -29,6 +29,7 @@ const SECTIONS = [
   { id: 'dejar-armario', title: 'Dejar el objeto en el armario' },
   { id: 'recoger-armario-qr', title: 'Recoger el objeto del armario con el código' },
   { id: 'devolver-armario', title: 'Devolver el objeto en el armario' },
+  { id: 'devolver-rider', title: 'Devolver el objeto con un rider' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-arrendatario', title: 'Valorar a quien te ha alquilado un objeto' },
@@ -389,5 +390,24 @@ describe('página de ayuda (#89)', () => {
     renderRoute('/');
 
     expect(screen.getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/ayuda');
+  });
+
+  // US-05.10 (#733): devolver con un rider. Tarea #771. Generado con asistencia de IA – revisado por
+  // Max, 14/12/2026.
+  it('«Devolver el objeto con un rider» explica pedirlo, cancelarlo y qué pasa cuando lo aceptan', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Devolver el objeto con un rider' }));
+    expect(
+      section.getByText(/Pulsa «Pedir un rider» y confirma con «Sí, pedir un rider»/),
+    ).toBeVisible();
+    expect(
+      section.getByText(/«Buscando rider», «Asignada», «Recogida», «En camino» y «Devuelta»/),
+    ).toBeVisible();
+    expect(section.getByText(/puedes pulsar «Ya no necesito rider» para cancelarlo/)).toBeVisible();
+    expect(
+      section.getByText(/ya no puedes cancelarlo ni marcar «He devuelto el objeto»/),
+    ).toBeVisible();
+    expect(section.getByText(/Si lo cancelas, no se cobra nada/)).toBeVisible();
   });
 });
