@@ -20,6 +20,11 @@ export default defineConfig({
     // En el CI, traza de todo test que falla, también los que no se reintentan (los de «cambia la BD»,
     // con retries: 0): sin ella, un fallo así no deja nada con que averiguar la causa (#759)
     trace: process.env.CI ? 'retain-on-failure' : 'on-first-retry',
+    // Sin animaciones (#867): con `scroll-behavior: smooth` y la animación al desplegar una tarjeta,
+    // Playwright hace el click en las coordenadas de antes del desplazamiento y cae en otro sitio.
+    // La app ya respeta `prefers-reduced-motion` (scroll automático y sin transiciones).
+    // Generado con asistencia de IA – pendiente de revisar por Kai, 15/12/2026.
+    reducedMotion: 'reduce',
   },
   projects: [
     {
