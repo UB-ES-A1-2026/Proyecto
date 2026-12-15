@@ -314,3 +314,44 @@
     align-items: flex-start;
   }
 }
+
+/* Verificación de identidad (US-01.5, #49): el motivo del rechazo encima de las acciones y la
+   ventana con la vista previa del documento. Wireframe: docs/wireframes/US-01.5-pedir-verificacion.
+   Tarea #765. Generado con asistencia de IA – revisado por Max, 14/12/2026 */
+.public-profile-verification-rejected {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin: var(--space-md) 0 0;
+  text-align: left;
+}
+
+.verify-identity-intro {
+  margin: 0 0 var(--space-md);
+}
+
+.verify-identity-preview {
+  margin: 0 0 var(--space-sm);
+}
+
+.verify-identity-preview img {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  max-height: 10rem;
+  object-fit: contain;
+  background-color: var(--color-surface);
+  border-radius: var(--radius);
+}
+
+.verify-identity-preview figcaption {
+  margin-top: var(--space-xs);
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.form-field .verify-identity-pick {
+  align-self: flex-start;
+  width: auto;
+}

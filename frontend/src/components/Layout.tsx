@@ -13,10 +13,14 @@ import {
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider';
+import { useFocusContentOnNavigation } from '../hooks/useFocusContentOnNavigation';
 import { Icon } from './Icon';
 import { NotificationBell } from './NotificationBell';
+import { MAIN_ID, SkipLink } from './SkipLink';
 
 // Bug #751 (etiquetas cortas y barra del admin en el móvil): generado con asistencia de IA – revisado por Max, 14/12/2026
+// Mejora #755: «Saltar al contenido», <main id="main"> y foco al cambiar de página. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
 // Layout base (#21): cabecera con la navegación entre login, registro, perfil y ayuda.
 // Iconos de la barra con lucide-react (#711): generado con asistencia de IA (Claude) – pendiente de
 // revisar por Kai, 13/12/2026.
@@ -42,6 +46,7 @@ export function Layout() {
   const rider = isRiderSession(session);
   const approvedRider = isApprovedRider(session);
   const { pathname, search, state } = useLocation();
+  useFocusContentOnNavigation(pageKey(pathname));
   // Al iniciar sesión se vuelve a la página en la que estaba (US-01.2, #224). Desde el registro no
   // hay a dónde volver y, si ya está en el login, se conserva la página pendiente.
   const loginState = ['/login', '/registro'].includes(pathname)
@@ -61,6 +66,7 @@ export function Layout() {
 
   return (
     <>
+      <SkipLink />
       <header className="app-header">
         <div className="app-header-inner">
           <Link to="/" className="app-logo">
@@ -157,7 +163,7 @@ export function Layout() {
           </NavLink>
         </div>
       </header>
-      <main className="app-main">
+      <main id={MAIN_ID} tabIndex={-1} className="app-main">
         {/* Cambiar de página reinicia la animación de entrada (en «Mensajes» y «Trabajos», solo al
             entrar en la sección, bug #745). */}
         <div key={pageKey(pathname)} className="page-enter">

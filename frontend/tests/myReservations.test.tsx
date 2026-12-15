@@ -1,3 +1,4 @@
+// Mejora #758: «No tienes solicitudes.». Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -203,7 +204,7 @@ describe('Mis solicitudes (US-04.02, #124)', () => {
 
     renderRoute('/mis-solicitudes');
 
-    expect(await screen.findByText('No tienes solicitudes abiertas')).toBeVisible();
+    expect(await screen.findByText('No tienes solicitudes.')).toBeVisible();
     expect(screen.getByText('Todavía no has recibido solicitudes.')).toBeVisible();
   });
 
@@ -689,7 +690,7 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
 
     renderRoute('/mis-solicitudes');
 
-    expect(await screen.findByText('No tienes solicitudes abiertas')).toBeInTheDocument();
+    expect(await screen.findByText('No tienes solicitudes.')).toBeInTheDocument();
     expect(screen.getByText('Todavía no has recibido solicitudes.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Solicitud elegida' })).toBeNull();
   });

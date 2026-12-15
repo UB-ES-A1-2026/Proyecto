@@ -6,7 +6,7 @@ import { sendMail } from '../../src/services/mailGateway.js';
 import { capture, release } from '../../src/services/paymentGateway.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
 import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 
@@ -62,8 +62,9 @@ async function setUp(status: 'pending' | 'paid' | 'in_progress') {
   });
   const reservation = await createTestReservation(item.id, renter.id, {
     status,
-    startDate: '2036-12-08',
-    endDate: '2036-12-10',
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
+    startDate: dayInSpain(0),
+    endDate: dayInSpain(2),
   });
   if (status !== 'pending') {
     await prisma.reservation.update({
@@ -452,7 +453,7 @@ describe('cuando la acción no llega a completarse no se escribe a nadie', () =>
     const competitor = await createTestReservation(
       reservation.itemId,
       carla.id,
-      { startDate: '2036-12-09', endDate: '2036-12-11' },
+      { startDate: dayInSpain(1), endDate: dayInSpain(3) },
     );
 
     const response = await post(

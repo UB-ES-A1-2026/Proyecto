@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 
 type HelpSection = {
@@ -10,6 +11,8 @@ type HelpSection = {
   note?: string;
 };
 
+// Mejora #758: «propietario» y «arrendatario» en toda la Ayuda, y «Mi perfil» sin pedir sesión.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
 // Textos de «Consultar tus solicitudes» y «Editar un objeto» corregidos (bug #425): generado con
 // asistencia de IA (Claude), pendiente de revisión.
 // Página de ayuda (TR-08, #89). Una sección por flujo ya entregado en develop;
@@ -81,7 +84,7 @@ const SECTIONS: HelpSection[] = [
         Pulsa «<Link to="/login">Iniciar sesión</Link>» en el menú.
       </>,
       'Escribe tu correo electrónico y tu contraseña.',
-      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mi perfil»), a esa página.',
+      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mis solicitudes»), a esa página.',
     ],
     note: 'Si el correo o la contraseña no son correctos, verás el error debajo del campo.',
   },
@@ -96,7 +99,21 @@ const SECTIONS: HelpSection[] = [
       'Verás tu foto, tu nombre de usuario, desde cuándo eres miembro, tu valoración media, tu bio y los objetos que tienes publicados. Tu correo electrónico solo lo ves tú.',
       'Para cambiar la foto o la bio, pulsa «Editar perfil». Puedes subir una foto JPG, PNG o WebP de hasta 5 MB o quitarla, y escribir una bio de hasta 500 caracteres. Después, pulsa «Guardar».',
     ],
-    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. Si no has iniciado sesión, «Mi perfil» primero te pedirá que lo hagas.',
+    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. «Mi perfil» solo aparece en el menú cuando has iniciado sesión.',
+  },
+  // Tarea #765: pedir la verificación de identidad (US-01.5, #49). Generado con asistencia de IA –
+  // revisado por Max, 14/12/2026
+  {
+    id: 'verificar-identidad',
+    title: 'Verificar tu identidad',
+    steps: [
+      <>
+        Ve a «<Link to="/perfil">Mi perfil</Link>» y pulsa «Verificar mi identidad».
+      </>,
+      'Pulsa «Subir una foto» y elige una foto de tu DNI, NIE o pasaporte (JPG, PNG o WebP, hasta 5 MB). Verás cómo queda antes de enviarla; si no se lee bien, pulsa «Cambiar la foto».',
+      'Pulsa «Enviar»: tu perfil mostrará «Verificación pendiente» hasta que la revisemos.',
+    ],
+    note: 'Solo la ve el equipo de Rentit para comprobar tu nombre. Si la rechazan, verás el motivo en tu perfil y podrás volver a pedirla. Las cuentas de rider no necesitan verificarse.',
   },
   {
     id: 'cerrar-sesion',
@@ -186,7 +203,7 @@ const SECTIONS: HelpSection[] = [
       'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
       'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
     ],
-    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su dueño los reanude. Los retirados ya no salen.',
+    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su propietario los reanude. Los retirados ya no salen.',
   },
   {
     id: 'solicitar',
@@ -264,6 +281,8 @@ const SECTIONS: HelpSection[] = [
       // Con el objeto en el armario, se recoge con el código (US-05.07, tarea #660): generado con
       // asistencia de IA – revisado por Max, 14/12/2026
       'Sin rider, cuando tengas el objeto pulsa «Ya tengo el objeto». Si el propietario lo ha dejado en el armario, se recoge con el código (mira «Recoger el objeto del armario con el código»).',
+      // Bug #737: generado con asistencia de IA – revisado por Alex, 14/12/2026
+      'El objeto se entrega a partir del día en que empieza el alquiler, no antes. En ese momento se retiene la fianza (o se cobra, si el alquiler dura más de un día) con la tarjeta con la que pagaste; si no se puede, el objeto no se entrega hasta que se pueda cobrar.',
       // En punto de recogida se devuelve en el armario (US-05.08, #647): generado con asistencia de IA
       // (Claude) – pendiente de revisar por Kai
       'Con rider o en casa del propietario, cuando lo devuelvas pulsa «He devuelto el objeto»: el alquiler pasa a «Finalizada». En un punto de recogida se devuelve en el armario (mira «Devolver el objeto en el armario»).',
@@ -313,6 +332,20 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
+  // Devolver con un rider (US-05.10, #733), lo que ve quien alquila; #734 añade la parte del rider.
+  // Tarea #771. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  {
+    id: 'devolver-rider',
+    title: 'Devolver el objeto con un rider',
+    steps: [
+      'Si alquilaste un objeto con entrega por rider, abre en «Mis solicitudes» → «Enviadas» el alquiler «En curso» y pulsa «Ver entrega».',
+      'En «Devolver con un rider» verás dónde lo recogerá (tu dirección) y la tarifa, la misma que la de la ida. Se cobra con la tarjeta del alquiler cuando el rider lo entregue.',
+      'Pulsa «Pedir un rider» y confirma con «Sí, pedir un rider». Verás «Devolución con rider» con sus pasos: «Buscando rider», «Asignada», «Recogida», «En camino» y «Devuelta». Avisaremos al propietario.',
+      'Mientras ningún rider lo acepte, puedes pulsar «Ya no necesito rider» para cancelarlo, o devolverlo tú y pulsar «He devuelto el objeto»: el alquiler pasa a «Finalizada» y cancelamos el rider.',
+      'Cuando un rider lo acepta, verás quién es y ya no puedes cancelarlo ni marcar «He devuelto el objeto»: el rider lo marca al entregarlo. Si eres el propietario, en «Ver entrega» verás los mismos pasos.',
+    ],
+    note: 'Solo se puede pedir un rider a la vez para cada alquiler, siempre «Lo antes posible». Si lo cancelas, no se cobra nada y puedes volver a pedirlo.',
+  },
   // Notificaciones de la campana (US-06.03, #481): generado con asistencia de IA (Claude) – pendiente
   // de revisión
   {
@@ -336,9 +369,9 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria y el comentario lo verán otras personas en el perfil del propietario.',
   },
-  // Valorar al inquilino (US-08.02, #299): generado con asistencia de IA (Claude)
+  // Valorar al arrendatario (US-08.02, #299): generado con asistencia de IA (Claude)
   {
-    id: 'valorar-inquilino',
+    id: 'valorar-arrendatario',
     title: 'Valorar a quien te ha alquilado un objeto',
     steps: [
       'En «Mis solicitudes», abre en «Recibidas» un alquiler «Finalizado» y pulsa «Valorar a…».',
@@ -393,7 +426,7 @@ const SECTIONS: HelpSection[] = [
         </table>
       </>,
     ],
-    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar.',
+    note: 'Una solicitud pendiente se cancela gratis. La fianza y la entrega no cuentan para la compensación: se recuperan enteras. Si cancela el propietario, la compensación queda registrada a su cargo; de momento no se cobra. Una reserva que ya ha empezado no se puede cancelar, ni tampoco cuando el rider ya ha recogido el objeto.',
   },
   // Ver tus pagos (US-07.02, #657): generado con asistencia de IA (Claude) – pendiente de revisar
   // por Kai.
@@ -407,8 +440,9 @@ const SECTIONS: HelpSection[] = [
       </>,
       'Verás lo que has pagado por cada alquiler, del más reciente al más antiguo: el objeto, las fechas, el alquiler, la entrega, el total y la fianza con su estado. En las reservas canceladas, también la penalización y lo que se te devolvió.',
       'Pulsa un pago para abrir su solicitud en «Mis solicitudes».',
+      'Pulsa «Descargar recibo» en un pago para guardar su recibo en PDF, con el desglose, la fianza y, si se canceló, la penalización y el reembolso.',
     ],
-    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada.',
+    note: 'Solo salen los alquileres que ya se te han cobrado: una solicitud pendiente solo tiene el importe bloqueado. Desde aquí no se paga ni se cambia nada. El recibo es de la demo: no lleva IVA ni datos fiscales.',
   },
   {
     id: 'publicar',
@@ -466,9 +500,21 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Un objeto con solicitudes pendientes o reservas activas no se puede retirar: antes hay que rechazar las pendientes. Retirar es definitivo: un objeto retirado ya no se puede editar. Si solo quieres dejarlo un tiempo, usa «Pausar». Con «Cancelar» no cambia nada.',
   },
+  // «Saltar al contenido» (mejora #755): generado con asistencia de IA – revisado por Max, 14/12/2026
+  {
+    id: 'teclado',
+    title: 'Moverte por la web con el teclado',
+    steps: [
+      'Pulsa Tab nada más entrar en una página: el primer elemento es «Saltar al contenido», que aparece arriba a la izquierda.',
+      'Pulsa Intro y irás directo al contenido de la página, sin pasar por el menú.',
+    ],
+    note: 'Cada página tiene su propio título en la pestaña, y al cambiar de página el foco pasa al contenido para que tu lector de pantalla la anuncie.',
+  },
 ];
 
 export function HelpPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Ayuda');
   return (
     <section className="help">
       <div className="page-header">
