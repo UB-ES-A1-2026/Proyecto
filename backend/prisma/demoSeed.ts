@@ -483,7 +483,16 @@ async function upsertDemoReservation(
       take: 2,
       select: { key: true },
     });
-    const keys = itemPhotos.map(({ key }) => key);
+    // Bug #878: la clave es única en toda la tabla, así que no se reutilizan las fotos del objeto que
+    // ya tiene otra reserva (otra del mismo objeto en el seed, o una creada al probar); sin ninguna
+    // libre, la clave de ejemplo. Generado con asistencia de IA – revisado por Alex, 15/12/2026
+    const taken = await prisma.statePhoto.findMany({
+      where: { key: { in: itemPhotos.map(({ key }) => key) } },
+      select: { key: true },
+    });
+    const keys = itemPhotos
+      .map(({ key }) => key)
+      .filter((key) => !taken.some((photo) => photo.key === key));
     // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
     const returnKey = reservation.returnPhotos && keys.splice(1)[0];
     // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.

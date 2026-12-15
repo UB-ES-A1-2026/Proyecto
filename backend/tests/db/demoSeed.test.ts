@@ -956,6 +956,115 @@ describe('solicitudes de la demo', () => {
     ).toBeGreaterThan(0);
   });
 
+  // Bug #878: la clave de foto_estado es única en toda la tabla y el seed usa las fotos del objeto;
+  // si otra reserva ya tiene esa clave, el seed caía con «Unique constraint» en preproducción.
+  // Generado con asistencia de IA – revisado por Alex, 15/12/2026
+  describe('fotos del estado con fotos del objeto (bug #878)', () => {
+    const NEVERA = 'Nevera portátil de 24 litros';
+
+    // Como en preproducción: el script de fotos de la demo le ha subido dos fotos a la nevera.
+    async function giveNeveraPhotos() {
+      const item = await prisma.item.findFirstOrThrow({
+        where: { title: NEVERA },
+      });
+      const keys = [`objetos/${item.id}/1.jpg`, `objetos/${item.id}/2.jpg`];
+      await prisma.itemPhoto.createMany({
+        data: keys.map((key, index) => ({
+          itemId: item.id,
+          key,
+          order: index + 1,
+        })),
+      });
+      return { item, keys };
+    }
+
+    it('no falla si otra reserva del objeto ya usa la clave de su foto, y se puede repetir', async () => {
+      const userIds = await seedDemo();
+      const { item, keys } = await giveNeveraPhotos();
+      // Otra reserva de la nevera (p. ej. creada al probar) con una foto del estado que tiene la
+      // clave de la primera foto del objeto.
+      const other = await prisma.reservation.create({
+        data: {
+          itemId: item.id,
+          renterId: userIds[2]!,
+          startDate: new Date('2026-10-01T00:00:00.000Z'),
+          endDate: new Date('2026-10-02T00:00:00.000Z'),
+          totalPrice: 10,
+          deliveryMode: 'pickup_point',
+          status: 'finished',
+        },
+      });
+      await prisma.statePhoto.create({
+        data: {
+          reservationId: other.id,
+          uploadedById: userIds[0]!,
+          phase: 'delivery',
+          key: keys[0]!,
+          order: 1,
+        },
+      });
+
+      await upsertDemoReservations(prisma, userIds, TODAY);
+      await upsertDemoReservations(prisma, userIds, TODAY);
+
+      const rental = await prisma.reservation.findFirstOrThrow({
+        where: { itemId: item.id, renterId: userIds[1] },
+        include: { statePhotos: { orderBy: { order: 'asc' } } },
+      });
+      // Usa la foto del objeto que nadie tiene y deja la de la otra reserva como estaba.
+      expect(rental.statePhotos.map(({ key }) => key)).toEqual([keys[1]]);
+      expect(
+        await prisma.statePhoto.findUniqueOrThrow({ where: { key: keys[0]! } }),
+      ).toMatchObject({ reservationId: other.id });
+    });
+
+    it('dos reservas con fotos del mismo objeto no comparten clave, con y sin devolución, y se puede repetir', async () => {
+      const userIds = await seedDemo();
+      const { item, keys } = await giveNeveraPhotos();
+      const nevera = DEMO_RESERVATIONS.find(
+        ({ item }) => item.title === NEVERA,
+      )!;
+      // La de jordi (como en el catálogo), una de marta y otra de marta con fotos de la devolución.
+      const reservations = [
+        nevera,
+        { ...nevera, renter: 2 },
+        { ...nevera, renter: 2, returnPhotos: true as const },
+      ];
+
+      for (let run = 0; run < 2; run += 1) {
+        await upsertDemoReservations(prisma, userIds, TODAY, reservations);
+      }
+
+      const photos = await prisma.statePhoto.findMany({
+        where: { reservation: { itemId: item.id } },
+      });
+      expect(photos.length).toBeGreaterThan(0);
+      const photoKeys = photos.map(({ key }) => key);
+      expect(new Set(photoKeys).size).toBe(photoKeys.length);
+      // La primera se queda las fotos del objeto; la otra, la clave de ejemplo.
+      expect(photoKeys).toEqual(expect.arrayContaining(keys));
+      expect(
+        photoKeys.filter((key) => key.endsWith('/entrega/demo.jpg')),
+      ).toHaveLength(1);
+      expect(
+        photoKeys.filter((key) => key.endsWith('/devolucion/demo.jpg')),
+      ).toHaveLength(1);
+    });
+
+    it('sin fotos del objeto, repetir el seed deja las claves de ejemplo', async () => {
+      const userIds = await seedWithReservations();
+      await upsertDemoReservations(prisma, userIds, TODAY);
+
+      const rental = await prisma.reservation.findFirstOrThrow({
+        where: { item: { title: NEVERA } },
+        include: { statePhotos: true },
+      });
+      expect(rental.statePhotos.map(({ key }) => key)).toEqual([
+        `reservas/${rental.id}/entrega/demo.jpg`,
+      ]);
+    });
+  });
+
   it('la finalizada de ana tiene las fotos de la entrega y de la devolución, y repetir el seed no las duplica (US-09.03)', async () => {
     const userIds = await seedWithReservations();
     await upsertDemoReservations(prisma, userIds, TODAY);
