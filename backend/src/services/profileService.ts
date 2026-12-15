@@ -33,6 +33,9 @@ export interface PublicProfile {
     photo: string | null;
   }[];
   isOwnProfile: boolean;
+  // Tarea #767: la insignia «Verificado» la ve cualquiera (US-11.06). Generado con asistencia de IA –
+  // revisado por Alex, 14/12/2026
+  verified: boolean;
   // Última petición de verificación de identidad (US-01.5, #49), solo en el perfil propio; null
   // para cualquier otra persona o si nunca la ha pedido. Nunca lleva la clave ni la URL del documento.
   verification: OwnVerification | null;
@@ -92,6 +95,7 @@ export async function getPublicProfile(
       photo: itemPhotos.get(item.id) ?? null,
     })),
     isOwnProfile,
+    verified: user.verified,
     verification: isOwnProfile ? await ownVerification(user.id) : null,
   };
 }

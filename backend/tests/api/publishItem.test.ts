@@ -71,7 +71,7 @@ describe('POST /api/objetos (US-02.01, #14)', () => {
         '17:00-19:00',
         '19:00-21:00',
       ],
-      owner: { id: ana.id, username: 'ana', photo: null },
+      owner: { id: ana.id, username: 'ana', photo: null, verified: false },
       createdAt: expect.any(String),
     });
     expect(JSON.stringify(response.body)).not.toContain('ana@rentit.test');

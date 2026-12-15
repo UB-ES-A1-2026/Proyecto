@@ -61,7 +61,13 @@ describe('menú del panel de admin en el móvil (US-11.05)', () => {
     const labels = links.map((link) => link.querySelector('.admin-nav-label')?.textContent);
     // Sin lista exacta: otras historias del panel (Usuarios, Incidencias) añaden secciones.
     expect(labels).toEqual(
-      expect.arrayContaining(['Resumen', 'Objetos', 'Riders activos', 'Solicitudes']),
+      expect.arrayContaining([
+        'Resumen',
+        'Objetos',
+        'Riders activos',
+        'Solicitudes',
+        'Verificaciones',
+      ]),
     );
 
     const current = links.filter((link) => link.getAttribute('aria-current') === 'page');

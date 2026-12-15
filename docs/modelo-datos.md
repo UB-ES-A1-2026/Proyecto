@@ -903,6 +903,26 @@ En la misma migración, `tipo_notificacion` gana `verificacion_pedida`, `verific
 
 **Datos de demo** (`upsertDemoVerifications`, idempotente; contraseña de siempre): irene pendiente (pedida ayer) y pablo rechazado hace 2 días con «La foto está borrosa y no se lee el nombre.» en los dos seeds; lucia, marcos y sofia pendientes (hace 3, 2 y 1 h) solo en `seed.ts`, para los e2e de US-11.06. Las pendientes usan la clave fija `verificaciones/demo/documento-ejemplo.jpg`, que no casa con el patrón por usuario y por eso no se borra al resolver; en staging y producción hay que subir una vez una imagen de un documento claramente falso («ESPÉCIMEN»), nunca uno real. El admin del seed tiene un aviso sin leer por cada pendiente y pablo, el de su rechazo, leído. `upsertDemoVerifiedOwner`: ana (local) / laura (producción) ya están verificadas, con una petición aprobada por el admin y sin clave. Repetir el seed deshace lo resuelto al probar.
 
+### Revisar (US-11.06)
+
+<!-- Tarea #767 (S3-T99). Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+Sin migración: usa esta tabla y los tipos `verificacion_aprobada` / `verificacion_rechazada`. Todo con sesión y **solo admin**: `assertAdmin` va antes de validar nada y, si no lo es (o está bloqueado), **403** «Solo un admin puede revisar las verificaciones de identidad.».
+
+- `GET /api/admin/verificaciones` → `{ verifications: [{ id, user: { id, username }, createdAt }] }`: solo las pendientes, la más antigua primero (`creada_en`, `id`).
+- `GET /api/admin/verificaciones/:id` → `{ id, user, createdAt, status, photo, reviewedAt, rejectionReason }`. `photo` es la URL firmada de lectura (`createViewUrl`) y **solo sale aquí**; `null` si ya está resuelta (no hay clave) o sin S3. **404** «No hemos encontrado esta petición.» si no existe o el id no es un UUID.
+- `POST /api/admin/verificaciones/:id/aprobar` → **200** con el detalle ya `approved`. `POST …/:id/rechazar` con `{ reason }` (se recorta) → **200** con el detalle `rejected`. **400** `field: "reason"` «Explica el motivo del rechazo.» (sin motivo, no es texto o en blanco) y «El motivo puede tener como máximo 500 caracteres.»; **409** «Esta petición ya está resuelta.».
+
+| Decisión | Por qué |
+|---|---|
+| Transición única | `UPDATE … WHERE estado = 'pendiente'` en una transacción (como `resolveIfPending` de US-11.03): si dos admins la resuelven a la vez, gana uno y el otro recibe 409 sin avisar a nadie. Aprobar pone `usuario.verificado = true` en la misma transacción; rechazar no lo toca. Las dos dejan `clave_documento = NULL`, `revisada_por_id` y `revisada_en`. |
+| Borrado de la foto | Después de la transacción y sin hacer fallar la resolución (`deleteQuietly`), **solo** si la clave casa con `^verificaciones/<usuarioId>/<uuid>\.(jpg\|png\|webp)$`. La clave fija del seed (`verificaciones/demo/documento-ejemplo.jpg`) no casa y no se borra, para que repetir el seed vuelva a enseñarla. |
+| Avisos | Con `notify()` después de la transacción; si falla, no se deshace. «Tu identidad está verificada» o «No hemos podido verificar tu identidad: {motivo}», los dos con enlace a `/perfil`. `mensaje` es `varchar(300)`: si el motivo no cabe, se recorta por caracteres con «…» (como el comentario de US-11.04); el motivo completo lo ve el usuario en su perfil. |
+| Tras rechazar | El usuario puede volver a pedirla (US-01.5 crea otra fila). Una vez aprobada no se quita: no hay «Desverificar». |
+
+**Insignia «Verificado»:** `GET /api/usuarios/:id` gana `verified: boolean` (de `usuario.verificado`, para cualquiera) y `GET /api/objetos/:id` gana `owner.verified`. No cambian la búsqueda ni las tarjetas.
+
+**Datos de demo:** ana (desarrollo) / laura (producción), la dueña de casi todos los objetos, ya está verificada: `verificado = true` y una fila `aprobada` revisada por el admin, sin clave (`upsertDemoVerifiedOwner`, de #764). Repetir el seed la deja igual.
+
 ## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
 
 La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objetos que le interesan desde el corazón de la ficha y de las tarjetas (US-02.06); «Mis favoritos» (US-02.07) los lista. Es **privada**: nadie más ve quién ha guardado qué.
