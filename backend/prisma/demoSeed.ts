@@ -41,6 +41,11 @@ import {
   type DemoReservation,
   DEMO_CONVERSATION,
   DEMO_FAVORITES,
+  DEMO_HISTORY,
+  DEMO_RECENT_RETURNS,
+  demoStatePhotoKey,
+  type DemoHistoryRental,
+  type DemoRecentReturn,
 } from './demoData.js';
 
 // Propietario y arrendatario del alquiler de DEV_RETURN_RESERVATION: solo para `devolucion-rider.spec.ts`
@@ -352,10 +357,11 @@ async function upsertDemoReservation(
     | 'incident'
     | 'returned'
     | 'lockerDeposited'
+    | 'statePhotoKeys'
   >,
   today: Date,
   cancelledById?: string,
-): Promise<void> {
+): Promise<string> {
   const item = await prisma.item.findFirst({
     where: { ownerId, title: reservation.item.title },
     select: { id: true, dailyPrice: true, deposit: true, neighborhood: true },
@@ -481,12 +487,16 @@ async function upsertDemoReservation(
   // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 27/11/2026
   await prisma.statePhoto.deleteMany({ where: { reservationId: id } });
   if (reservation.deliveryPhotos) {
-    const itemPhotos = await prisma.itemPhoto.findMany({
-      where: { itemId: item.id },
-      orderBy: { order: 'asc' },
-      take: 2,
-      select: { key: true },
-    });
+    // Tarea #884 (TR-13): con claves fijas no se usan las fotos del objeto. Generado con asistencia de IA – revisado por Alex, 15/12/2026
+    const fixedKeys = reservation.statePhotoKeys;
+    const itemPhotos = fixedKeys
+      ? []
+      : await prisma.itemPhoto.findMany({
+          where: { itemId: item.id },
+          orderBy: { order: 'asc' },
+          take: 2,
+          select: { key: true },
+        });
     // Bug #877: la clave es única en toda la tabla. Si otra reserva del mismo objeto ya usa una foto
     // del objeto, esta va con su clave de ejemplo (sin imagen) en vez de repetirla y hacer fallar el seed.
     // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
@@ -501,9 +511,15 @@ async function upsertDemoReservation(
         })
       ).map(({ key }) => key),
     );
-    const keys = taken.size ? [] : itemPhotos.map(({ key }) => key);
+    const keys = fixedKeys
+      ? [...fixedKeys.delivery]
+      : taken.size
+        ? []
+        : itemPhotos.map(({ key }) => key);
     // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
-    const returnKey = reservation.returnPhotos && keys.splice(1)[0];
+    const returnKey =
+      reservation.returnPhotos &&
+      (fixedKeys ? fixedKeys.return[0] : keys.splice(1)[0]);
     // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.
     const uploadedAt = new Date(today.getTime() - DAY_MS);
     const deliveryAt = reservation.returnPhotos ? data.startDate : uploadedAt;
@@ -646,6 +662,8 @@ async function upsertDemoReservation(
       },
     });
   }
+
+  return id;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 21/11/2026
@@ -1615,4 +1633,160 @@ export async function upsertDemoVerifiedOwner(
     }),
     prisma.user.update({ where: { id: userId }, data: { verified: true } }),
   ]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// TR-13 · Datos de demo de una app viva (tarea #884). Solo los llama seed-demo.ts.
+// Generado con asistencia de IA – revisado por Alex, 15/12/2026
+// ---------------------------------------------------------------------------------------------
+
+// Crea o actualiza los alquileres terminados de DEMO_HISTORY: finalizados hace semanas, entregados
+// el día de inicio y devueltos el último día, con el pago cobrado y la fianza devuelta, el rider que
+// los entregó y las valoraciones de las dos partes. `people` son los usuarios de la demo en el orden
+// de DEMO_HISTORY (laura, jordi, marta y vecino1 a vecino6) y `riderDomain`, el dominio de las
+// cuentas de rider. Va después de crear los riders. Repetir el seed rehace pagos y valoraciones.
+export async function upsertDemoHistory(
+  prisma: PrismaClient,
+  people: readonly string[],
+  riderDomain: string,
+  today = new Date(),
+  history: readonly DemoHistoryRental[] = DEMO_HISTORY,
+): Promise<number> {
+  for (const rental of history) {
+    const ownerId = people[rental.item.owner];
+    const renterId = people[rental.renter];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para el alquiler terminado de «${rental.item.title}»`,
+      );
+    }
+    let riderId: string | null = null;
+    if (rental.rider) {
+      const rider = await prisma.user.findUnique({
+        where: { email: `${rental.rider}@${riderDomain}` },
+        select: { id: true },
+      });
+      if (!rider) {
+        throw new Error(
+          `No existe el rider «${rental.rider}»: crea antes los riders (upsertDemoRiders)`,
+        );
+      }
+      riderId = rider.id;
+    }
+
+    const id = await upsertDemoReservation(
+      prisma,
+      ownerId,
+      renterId,
+      { ...rental, status: 'finished' },
+      today,
+    );
+
+    const start = daysFrom(today, rental.startInDays);
+    const end = daysFrom(today, rental.startInDays + rental.days - 1);
+    const hours = (date: Date, count: number) =>
+      new Date(date.getTime() + count * 60 * 60 * 1000);
+
+    // Se pidió tres días antes de empezar, como en «Mis solicitudes» de una cuenta de verdad.
+    await prisma.reservation.update({
+      where: { id },
+      data: { createdAt: hours(start, -72) },
+    });
+    const delivery = await prisma.delivery.update({
+      where: { reservationId: id },
+      data: {
+        status: 'delivered',
+        riderId,
+        assignedAt: riderId ? hours(start, -24) : null,
+        pickedUpAt: riderId ? hours(start, 9) : null,
+        onTheWayAt: riderId ? hours(start, 9.5) : null,
+        deliveredAt: hours(start, 10),
+        returnedAt: hours(end, 18),
+      },
+      select: { fee: true },
+    });
+
+    const reservation = await prisma.reservation.findUniqueOrThrow({
+      where: { id },
+      select: { totalPrice: true, item: { select: { deposit: true } } },
+    });
+    // upsertDemoReservation ya ha borrado el pago: una finalizada de hace semanas no lleva.
+    await prisma.payment.create({
+      data: {
+        reservationId: id,
+        rentalAmount: reservation.totalPrice,
+        deliveryAmount: delivery.fee ?? 0,
+        depositAmount: reservation.item.deposit,
+        status: 'paid',
+        paidAt: hours(start, -72),
+        depositStatus: reservation.item.deposit.gte(0.5) ? 'released' : null,
+      },
+    });
+
+    // upsertDemoReservation ya ha borrado las valoraciones: se vuelven a crear las del catálogo.
+    const ratings = [
+      rental.renterRating && {
+        authorId: renterId,
+        ratedUserId: ownerId,
+        type: 'rental' as const,
+        ...rental.renterRating,
+        createdAt: hours(end, 22),
+      },
+      rental.ownerRating && {
+        authorId: ownerId,
+        ratedUserId: renterId,
+        type: 'user' as const,
+        ...rental.ownerRating,
+        createdAt: hours(end, 30),
+      },
+    ].filter((rating) => rating !== undefined);
+    await prisma.rating.createMany({
+      data: ratings.map((rating) => ({ reservationId: id, ...rating })),
+    });
+  }
+
+  return history.length;
+}
+
+// Crea o actualiza los alquileres de DEMO_RECENT_RETURNS: entregados en casa, devueltos hace unas
+// horas (como la trona de US-09.05) y con una foto de la entrega y otra de la devolución en las
+// claves fijas de demoStatePhotoKey. Mismo orden de `people` que upsertDemoHistory.
+export async function upsertDemoRecentReturns(
+  prisma: PrismaClient,
+  people: readonly string[],
+  today = new Date(),
+  returns: readonly DemoRecentReturn[] = DEMO_RECENT_RETURNS,
+): Promise<number> {
+  for (const rental of returns) {
+    const ownerId = people[rental.item.owner];
+    const renterId = people[rental.renter];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para el alquiler devuelto de «${rental.item.title}»`,
+      );
+    }
+    await upsertDemoReservation(
+      prisma,
+      ownerId,
+      renterId,
+      {
+        item: rental.item,
+        delivery: { mode: 'home' },
+        // Empezó anteayer y acaba hoy: se ha devuelto a tiempo.
+        startInDays: -2,
+        days: 3,
+        status: 'finished',
+        returned: true,
+        deliveryPhotos: true,
+        returnPhotos: true,
+        statePhotoKeys: {
+          delivery: [demoStatePhotoKey(rental.rental, 'entrega')],
+          return: [demoStatePhotoKey(rental.rental, 'devolucion')],
+        },
+      },
+      today,
+    );
+  }
+
+  return returns.length;
 }

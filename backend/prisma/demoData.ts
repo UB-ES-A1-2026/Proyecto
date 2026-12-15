@@ -563,6 +563,10 @@ export interface DemoReservation {
   // «Mostrar el código» sin pasar antes por quien lo deja. En las finalizadas (US-05.09, #679), quien
   // alquila lo devolvió hace una hora y eso la finalizó (bug #738): la fianza ya está cobrada.
   lockerDeposited?: true;
+  // Tarea #884 (TR-13): claves fijas de las fotos del estado, en lugar de las del objeto. Solo las
+  // usan los alquileres recién devueltos del seed de la demo (DEMO_RECENT_RETURNS); el script
+  // subir-fotos-estado-demo.mjs sube a esas claves las fotos de verdad.
+  statePhotoKeys?: { delivery: readonly string[]; return: readonly string[] };
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -1227,3 +1231,542 @@ export const DEV_RETURN_RESERVATION: DemoReservation = {
   status: 'in_progress',
   deliveryPhotos: true,
 };
+
+// ---------------------------------------------------------------------------------------------
+// TR-13 · Datos de demo de una app viva (tarea #884). Solo los usa el seed de la demo
+// (seed-demo.ts), nunca el de desarrollo (seed.ts) ni los e2e: así no cambian sus listas ni cifras.
+// Generado con asistencia de IA – revisado por Alex, 15/12/2026
+// ---------------------------------------------------------------------------------------------
+
+// Más objetos en barrios que aún no salen en el mapa ni en la búsqueda. Índices de propietario:
+// 0 = laura, 1 = jordi, 2 = marta.
+export const DEMO_LIVE_ITEMS: readonly DemoItem[] = [
+  {
+    owner: 0,
+    category: 'Herramientas y bricolaje',
+    title: 'Lijadora orbital eléctrica',
+    description:
+      'Lijadora de 300 W con bolsa para el polvo y 20 discos de varios granos. Para muebles, puertas y parquet.',
+    dailyPrice: 6,
+    deposit: 35,
+    neighborhood: 'Sagrada Família',
+    address: 'Carrer de Sardenya, 310, 3º 2ª',
+    homeDelivery: true,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 0,
+    category: 'Deporte',
+    title: 'Kayak hinchable para dos',
+    description:
+      'Kayak biplaza con dos remos, hinchador y mochila. Se infla en 10 minutos y aguanta hasta 180 kg.',
+    dailyPrice: 18,
+    deposit: 120,
+    neighborhood: 'Poble-sec',
+    address: 'Carrer de Blai, 22, 1º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 1,
+    category: 'Otros',
+    title: 'Guitarra acústica con funda',
+    description:
+      'Guitarra acústica de tamaño completo con funda acolchada, afinador y púas. Cuerdas cambiadas este mes.',
+    dailyPrice: 7,
+    deposit: 60,
+    neighborhood: 'El Raval',
+    address: 'Carrer de Joaquín Costa, 41, 2º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 1,
+    category: 'Electrónica',
+    title: 'Cámara deportiva sumergible',
+    description:
+      'Cámara 4K con carcasa estanca hasta 30 m, arnés de pecho, soporte para casco y palo. Dos baterías.',
+    dailyPrice: 9,
+    deposit: 70,
+    neighborhood: 'El Clot',
+    address: 'Carrer del Clot, 120, 4º 2ª',
+    homeDelivery: true,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 1,
+    category: 'Camping y viajes',
+    title: 'Hornillo de camping de gas',
+    description:
+      'Hornillo de un fuego con encendido piezoeléctrico, cartucho de gas y cazo de aluminio. Cabe en la mochila.',
+    dailyPrice: 4,
+    deposit: 15,
+    neighborhood: 'El Guinardó',
+    address: 'Carrer de Pi i Molist, 15, 1º',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Infantil',
+    title: 'Cuna de viaje plegable',
+    description:
+      'Cuna de viaje con colchón y laterales de rejilla. Se pliega en una bolsa con asas; hasta 15 kg.',
+    dailyPrice: 5,
+    deposit: 40,
+    neighborhood: 'Sarrià',
+    address: 'Carrer Major de Sarrià, 64, 2º 2ª',
+    homeDelivery: true,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Hogar y jardín',
+    title: 'Robot de cocina multifunción',
+    description:
+      'Robot de cocina de 1.500 W con vaso de acero de 2 litros, cuchillas y recetario. Pica, amasa y cocina.',
+    dailyPrice: 12,
+    deposit: 90,
+    neighborhood: 'Sant Gervasi - Galvany',
+    address: 'Carrer de Calvet, 33, 5º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Fiestas y eventos',
+    title: 'Equipo de karaoke con dos micrófonos',
+    description:
+      'Altavoz de karaoke con ruedas, luces y dos micrófonos inalámbricos. Se conecta al móvil por Bluetooth.',
+    dailyPrice: 10,
+    deposit: 50,
+    neighborhood: 'La Sagrera',
+    address: 'Carrer Gran de la Sagrera, 150, 1º 2ª',
+    homeDelivery: true,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+];
+
+// Valoración de un alquiler terminado: la del arrendatario es del alquiler (al propietario) y la
+// del propietario, al arrendatario (US-08.01 y US-08.02).
+export interface DemoRatingText {
+  score: 1 | 2 | 3 | 4 | 5;
+  comment: string | null;
+}
+
+// Alquiler terminado hace semanas, con su pago cobrado y la fianza devuelta. Los índices de
+// `item.owner` y `renter` son los de la lista de personas de la demo: 0 = laura, 1 = jordi,
+// 2 = marta y 3 a 8 = vecino1 a vecino6. Cada par objeto–arrendatario va una sola vez y no se
+// repite con ninguno de los catálogos de arriba, porque el seed guarda como mucho una reserva por
+// objeto y arrendatario. `rider` es el usuario del rider aceptado que lo entregó (pau u ona).
+export interface DemoHistoryRental {
+  item: { owner: number; title: string };
+  renter: number;
+  delivery: DemoDelivery;
+  startInDays: number;
+  days: number;
+  rider?: 'pau' | 'ona';
+  renterRating?: DemoRatingText;
+  ownerRating?: DemoRatingText;
+}
+
+export const DEMO_HISTORY: readonly DemoHistoryRental[] = [
+  {
+    item: { owner: 0, title: 'Taladro percutor Bosch' },
+    renter: 3,
+    delivery: { mode: 'home' },
+    startInDays: -45,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment:
+        'Todo perfecto. Laura me explicó cómo cambiar las brocas y me dejó tacos de sobra.',
+    },
+    ownerRating: { score: 5, comment: 'Puntual y lo devolvió limpio.' },
+  },
+  {
+    item: { owner: 0, title: 'Taladro percutor Bosch' },
+    renter: 4,
+    delivery: {
+      mode: 'rider',
+      slot: '10:00-12:00',
+      address: 'Carrer de Bailèn, 180, 2º 1ª',
+      neighborhood: 'Gràcia',
+    },
+    startInDays: -24,
+    days: 1,
+    rider: 'pau',
+    renterRating: {
+      score: 4,
+      comment:
+        'Funciona muy bien. El maletín cierra un poco mal, pero nada grave.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 0, title: 'Taladro percutor Bosch' },
+    renter: 2,
+    delivery: { mode: 'home' },
+    startInDays: -12,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment: 'Tercera vez que se lo pido a Laura. Siempre a punto.',
+    },
+    ownerRating: {
+      score: 5,
+      comment: 'Marta siempre cuida las cosas como si fueran suyas.',
+    },
+  },
+  {
+    item: { owner: 0, title: 'Escalera de aluminio de 3 peldaños' },
+    renter: 6,
+    delivery: { mode: 'home' },
+    startInDays: -33,
+    days: 1,
+    renterRating: {
+      score: 5,
+      comment: 'Ligera y estable. Me salvó para pintar el techo.',
+    },
+    ownerRating: { score: 4, comment: 'Todo bien, llegó media hora tarde.' },
+  },
+  {
+    item: { owner: 1, title: 'Proyector Full HD' },
+    renter: 6,
+    delivery: {
+      mode: 'rider',
+      slot: '19:00-21:00',
+      address: 'Carrer de Sant Joan de Malta, 90, 3º',
+      neighborhood: 'Sant Martí de Provençals',
+    },
+    startInDays: -38,
+    days: 1,
+    rider: 'ona',
+    renterRating: {
+      score: 5,
+      comment:
+        'Vimos la final en la terraza con los vecinos. Imagen muy nítida.',
+    },
+    ownerRating: { score: 5, comment: 'Un placer, repetiría.' },
+  },
+  {
+    item: { owner: 1, title: 'Proyector Full HD' },
+    renter: 2,
+    delivery: { mode: 'home' },
+    startInDays: -17,
+    days: 2,
+    renterRating: {
+      score: 4,
+      comment:
+        'Muy bien para una sesión de cine en casa. El mando no traía pilas.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 1, title: 'Altavoz Bluetooth JBL' },
+    renter: 8,
+    delivery: {
+      mode: 'pickup_point',
+      pickupPoint: 'Biblioteca Poblenou - Manuel Arranz',
+    },
+    startInDays: -52,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment:
+        'Recogerlo en la biblioteca fue comodísimo. La batería aguanta muchísimo.',
+    },
+    ownerRating: {
+      score: 5,
+      comment: 'Lo dejó cargado y en su funda. Gracias.',
+    },
+  },
+  {
+    item: { owner: 2, title: 'Cortacésped eléctrico' },
+    renter: 0,
+    delivery: { mode: 'home' },
+    startInDays: -28,
+    days: 1,
+    renterRating: {
+      score: 5,
+      comment: 'Corta muy bien y la bolsa es grande. Marta muy amable.',
+    },
+    ownerRating: { score: 5, comment: 'Laura es de fiar, ¡cuando quieras!' },
+  },
+  {
+    item: { owner: 2, title: 'Cortacésped eléctrico' },
+    renter: 7,
+    delivery: { mode: 'home' },
+    startInDays: -60,
+    days: 1,
+    renterRating: {
+      score: 3,
+      comment: 'Cumple, pero el cable es corto y tuve que buscar un alargador.',
+    },
+    ownerRating: {
+      score: 4,
+      comment: 'Lo devolvió con algo de césped en la bolsa.',
+    },
+  },
+  {
+    item: { owner: 2, title: 'Hidrolimpiadora Kärcher' },
+    renter: 8,
+    delivery: {
+      mode: 'rider',
+      slot: '17:00-19:00',
+      address: 'Carrer de Pujades, 150, 3º',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -21,
+    days: 1,
+    rider: 'ona',
+    renterRating: {
+      score: 5,
+      comment:
+        'La terraza ha quedado como nueva. La rider llegó a la hora exacta.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 2, title: 'Silla de coche para bebé' },
+    renter: 6,
+    delivery: { mode: 'home' },
+    startInDays: -47,
+    days: 3,
+    renterRating: {
+      score: 5,
+      comment:
+        'Impecable y muy fácil de instalar con Isofix. Perfecta para la visita de mis nietos.',
+    },
+    ownerRating: { score: 5, comment: 'Muy cuidadoso, todo en orden.' },
+  },
+  {
+    item: { owner: 0, title: 'Lijadora orbital eléctrica' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -19,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment:
+        'Restauré una cómoda entera en una tarde. Los discos de repuesto, un detalle.',
+    },
+    ownerRating: { score: 5, comment: 'Jordi, vecino de confianza.' },
+  },
+  {
+    item: { owner: 0, title: 'Lijadora orbital eléctrica' },
+    renter: 5,
+    delivery: {
+      mode: 'rider',
+      slot: '11:00-13:00',
+      address: 'Carrer de Provença, 420, 1º 2ª',
+      neighborhood: 'Sagrada Família',
+    },
+    startInDays: -41,
+    days: 1,
+    rider: 'pau',
+    renterRating: { score: 4, comment: 'Va bien, aunque hace bastante ruido.' },
+    ownerRating: { score: 3, comment: 'Volvió con la bolsa del polvo llena.' },
+  },
+  {
+    item: { owner: 0, title: 'Kayak hinchable para dos' },
+    renter: 3,
+    delivery: { mode: 'home' },
+    startInDays: -55,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment: 'Fuimos hasta la Barceloneta remando. ¡Experiencia genial!',
+    },
+    ownerRating: { score: 5, comment: 'Lo devolvió seco y bien plegado.' },
+  },
+  {
+    item: { owner: 1, title: 'Guitarra acústica con funda' },
+    renter: 4,
+    delivery: { mode: 'home' },
+    startInDays: -30,
+    days: 3,
+    renterRating: {
+      score: 5,
+      comment: 'Suena de maravilla. La usé para el cumpleaños de mi hermana.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 1, title: 'Cámara deportiva sumergible' },
+    renter: 0,
+    delivery: {
+      mode: 'rider',
+      slot: '09:00-11:00',
+      address: "Carrer de l'Or, 18, 3º 2ª",
+      neighborhood: 'Gràcia',
+    },
+    startInDays: -36,
+    days: 3,
+    rider: 'ona',
+    renterRating: {
+      score: 5,
+      comment:
+        'Grabé todo el fin de semana en la Costa Brava. Muy recomendable.',
+    },
+    ownerRating: { score: 5, comment: 'Todo correcto y muy agradable.' },
+  },
+  {
+    item: { owner: 1, title: 'Cámara deportiva sumergible' },
+    renter: 8,
+    delivery: { mode: 'home' },
+    startInDays: -14,
+    days: 2,
+    renterRating: {
+      score: 4,
+      comment: 'Buena cámara; el arnés de pecho va un poco justo.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 1, title: 'Hornillo de camping de gas' },
+    renter: 2,
+    delivery: { mode: 'home' },
+    startInDays: -26,
+    days: 2,
+    renterRating: {
+      score: 5,
+      comment: 'Práctico y ligero. Venía con el cartucho lleno.',
+    },
+    ownerRating: { score: 5, comment: 'Marta, siempre puntual.' },
+  },
+  {
+    item: { owner: 2, title: 'Cuna de viaje plegable' },
+    renter: 0,
+    delivery: { mode: 'home' },
+    startInDays: -43,
+    days: 4,
+    renterRating: {
+      score: 5,
+      comment: 'Nos salvó la visita de mi sobrina. Se monta en un minuto.',
+    },
+    ownerRating: { score: 5, comment: null },
+  },
+  {
+    item: { owner: 2, title: 'Cuna de viaje plegable' },
+    renter: 6,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Passeig de la Bonanova, 70, 2º 1ª',
+      neighborhood: 'Sant Gervasi - La Bonanova',
+    },
+    startInDays: -16,
+    days: 3,
+    rider: 'pau',
+    renterRating: { score: 5, comment: 'Limpia y en perfecto estado.' },
+    ownerRating: { score: 5, comment: 'Muy amable, gracias.' },
+  },
+  {
+    item: { owner: 2, title: 'Robot de cocina multifunción' },
+    renter: 7,
+    delivery: { mode: 'home' },
+    startInDays: -22,
+    days: 2,
+    renterRating: {
+      score: 4,
+      comment:
+        'Hice pan y croquetas. Faltaba el recetario, pero Marta me pasó las recetas.',
+    },
+    ownerRating: { score: 4, comment: 'Lo devolvió sin lavar del todo.' },
+  },
+  {
+    item: { owner: 2, title: 'Equipo de karaoke con dos micrófonos' },
+    renter: 1,
+    delivery: {
+      mode: 'rider',
+      slot: '19:00-21:00',
+      address: 'Carrer de Pallars, 190, 4º 3ª',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -6,
+    days: 1,
+    rider: 'ona',
+    renterRating: {
+      score: 5,
+      comment: 'La fiesta del año. Los micros no se cortan nunca.',
+    },
+    ownerRating: { score: 5, comment: 'Jordi lo dejó todo cargado.' },
+  },
+  {
+    item: { owner: 2, title: 'Equipo de karaoke con dos micrófonos' },
+    renter: 3,
+    delivery: { mode: 'home' },
+    startInDays: -11,
+    days: 1,
+    renterRating: {
+      score: 2,
+      comment: 'Uno de los micros tenía la batería muy baja.',
+    },
+    ownerRating: { score: 4, comment: null },
+  },
+];
+
+// Clave fija de una foto del estado de un alquiler de la demo. Es única en toda la tabla
+// foto_estado (bug #877) y no depende del id de la reserva, que cambia en cada BD: así el script
+// subir-fotos-estado-demo.mjs sabe a qué clave del bucket subir cada foto.
+export function demoStatePhotoKey(
+  rental: string,
+  phase: 'entrega' | 'devolucion',
+): string {
+  return `reservas/demo/${rental}/${phase}/1.jpg`;
+}
+
+// Alquileres devueltos hace unas horas, con las fotos de la entrega y de la devolución (US-09.03).
+// El propietario los ve en «Recibidas» y puede comparar las fotos, marcar «Ha vuelto en buen estado»
+// (US-09.05) o abrir una incidencia con fotos (US-09.01). En los tres con `damaged`, la foto de la
+// devolución tiene un desperfecto. `rental` da nombre a sus claves en el bucket.
+export interface DemoRecentReturn {
+  rental: string;
+  item: { owner: number; title: string };
+  renter: number;
+  damaged: boolean;
+}
+
+export const DEMO_RECENT_RETURNS: readonly DemoRecentReturn[] = [
+  {
+    rental: 'guitarra-laura',
+    item: { owner: 1, title: 'Guitarra acústica con funda' },
+    renter: 0,
+    damaged: true,
+  },
+  {
+    rental: 'kayak-marta',
+    item: { owner: 0, title: 'Kayak hinchable para dos' },
+    renter: 2,
+    damaged: true,
+  },
+  {
+    rental: 'cuna-jordi',
+    item: { owner: 2, title: 'Cuna de viaje plegable' },
+    renter: 1,
+    damaged: true,
+  },
+  {
+    rental: 'hornillo-vecino3',
+    item: { owner: 1, title: 'Hornillo de camping de gas' },
+    renter: 5,
+    damaged: false,
+  },
+];
