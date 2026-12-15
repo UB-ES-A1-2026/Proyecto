@@ -34,7 +34,12 @@ describe('toReservationDetail', () => {
 
     expect(toReservationDetail(reservation, 'renter')).toEqual({
       id,
-      item: { id: item.id, title: item.title },
+      // Tarea #778: precio por día (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      item: {
+        id: item.id,
+        title: item.title,
+        dailyPrice: item.dailyPrice.toFixed(2),
+      },
       startDate: '2026-12-04',
       endDate: '2026-12-06',
       totalPrice: '15.00',

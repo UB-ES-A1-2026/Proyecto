@@ -702,8 +702,17 @@ describe('Armario: foco, doble clic, token y tiempo real (US-05.03, #641)', () =
     expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
 
     // La recarga de antes de pedirla llega ahora, todavía sin taquilla: se ignora.
-    late.resolve(Response.json(apiTracking(lockerTracking())));
-    await new Promise((done) => setTimeout(done, 50));
+    // Tarea #759: se espera a que el panel lea la recarga tardía, no un tiempo fijo.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    const lateResponse = Response.json(apiTracking(lockerTracking()));
+    const lateRead = new Promise<void>((done) => {
+      const read = lateResponse.json.bind(lateResponse);
+      lateResponse.json = () => read().finally(done);
+    });
+    await act(async () => {
+      late.resolve(lateResponse);
+      await lateRead;
+    });
     expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
     expect(section.queryByRole('button', { name: 'Dejar en el armario' })).not.toBeInTheDocument();
   });

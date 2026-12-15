@@ -1,5 +1,6 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 // Mejora #754: se actualiza sola con el canal de tiempo real. Generado con asistencia de IA – revisado por Max, 14/12/2026
+// Tarea #779: «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
 // Mejora #758: «No tienes solicitudes.» en «Enviadas». Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -14,6 +15,7 @@ import { OpenIncident } from '../components/OpenIncident';
 import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
+import { RequestExtension } from '../components/RequestExtension';
 import { useAuth } from '../context/useAuth';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useWideLayout } from '../hooks/useWideLayout';
@@ -383,8 +385,10 @@ export function MyReservationsPage() {
   }
 
   // Elegir otra entrega (US-05.05, #510): al confirmar, la solicitud pasa al resumen con lo que
-  // responde la API, sin volver a pedir la lista.
-  function handleChosen(updated: Reservation) {
+  // responde la API, sin volver a pedir la lista. Igual al pedir más días (US-04.06, #65): la
+  // tarjeta enseña la ampliación pendiente y ya no lleva el botón.
+  function replaceSent(updated: Reservation) {
+    // Descarta una recarga en vuelo (mejora #754): llegaría con la solicitud de antes.
     refreshSeq.current += 1;
     setReservations(
       (current) =>
@@ -404,7 +408,7 @@ export function MyReservationsPage() {
       return (
         <DeliveryChoice
           reservation={reservation}
-          onChosen={handleChosen}
+          onChosen={replaceSent}
           onOutdated={refreshReservations}
         />
       );
@@ -443,6 +447,13 @@ export function MyReservationsPage() {
           />
         )}
         <div className="incident-actions">
+          {/* «Pedir más días» en el alquiler en curso de «Enviadas» (US-04.06, #65). */}
+          <RequestExtension
+            reservation={reservation}
+            role={role}
+            onRequested={replaceSent}
+            onOutdated={refreshReservations}
+          />
           <OpenIncident
             reservation={reservation}
             role={role}

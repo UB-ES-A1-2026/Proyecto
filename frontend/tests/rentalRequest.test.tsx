@@ -1,5 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 03/11/2026
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RentalRequest, type RentalItem } from '../src/components/RentalRequest';
@@ -491,9 +491,18 @@ describe('consulta de disponibilidad (criterio 3 de US-04.01, #204)', () => {
     // Llega primero la respuesta nueva (libre) y después la antigua (ocupada).
     pending[1](Response.json({ available: true }));
     await waitFor(() => expect(requestButton()).toBeEnabled());
-    pending[0](Response.json({ available: false }));
+    // Tarea #759: se espera a que el componente lea la respuesta antigua, no un tiempo fijo.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    const stale = Response.json({ available: false });
+    const staleRead = new Promise<void>((done) => {
+      const read = stale.json.bind(stale);
+      stale.json = () => read().finally(done);
+    });
+    await act(async () => {
+      pending[0](stale);
+      await staleRead;
+    });
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requestButton()).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

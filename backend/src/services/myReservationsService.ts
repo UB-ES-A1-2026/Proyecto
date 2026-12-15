@@ -19,6 +19,13 @@ import {
 import { canMarkGoodCondition } from './goodConditionService.js';
 import { canOpenIncident, canRenterOpenIncident } from './incidentService.js';
 import { expireOverdueReservations } from './reservationExpiry.js';
+import {
+  canRequestExtension,
+  toExtensionView,
+  type ExtensionView,
+  type StoredExtension,
+} from './rentalExtension.js';
+import { expireOverdueExtensions } from './rentalExtensionExpiry.js';
 import type { DeliveryViewer } from './deliveryView.js';
 import { choiceRefusal } from './deliveryChoice.js';
 import { cancelPaidWithoutDelivery } from './noDeliveryService.js';
@@ -61,6 +68,12 @@ export type MyReservation = ReservationDetail & {
   // Es el arrendatario, hay una oferta sin elegir y la reserva aún no ha empezado (US-05.05): enseña
   // «Elegir entrega».
   canChooseDelivery: boolean;
+  // Tarea #778: ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // La última ampliación pedida (US-04.06, #65), en cualquier estado, o null si nunca se ha pedido.
+  extension: ExtensionView | null;
+  // Es el arrendatario, el alquiler está en curso, acaba hoy o después y no hay otra pendiente:
+  // enseña «Pedir más días». Siempre false en «Recibidas».
+  canRequestExtension: boolean;
 };
 
 export interface DeliveryOffer {
@@ -94,6 +107,8 @@ export type ReservationWithRatings = ReservationWithDetail & {
   ratings: (RatingSummary & { authorId: string })[];
   incident: MyReservation['incident'];
   payment: { depositStatus: DepositStatus | null } | null;
+  // La última ampliación (US-04.06): como mucho una.
+  extensions: StoredExtension[];
 };
 
 // Sin authorId: quién la ha escrito ya se sabe por si es la propia o la recibida.
@@ -150,6 +165,16 @@ export function toMyReservation(
     canChooseDelivery:
       reservation.renter.id === userId &&
       choiceRefusal(reservation, today) === null,
+    extension: reservation.extensions[0]
+      ? toExtensionView(reservation.extensions[0])
+      : null,
+    canRequestExtension:
+      viewer === 'renter' &&
+      canRequestExtension(
+        userId,
+        { ...reservation, renterId: reservation.renter.id },
+        now,
+      ),
   };
 }
 
@@ -177,6 +202,8 @@ export async function getMyReservations(
 ): Promise<MyReservations> {
   // Antes de leer, se caducan las solicitudes vencidas de este usuario (#343).
   await expireOverdueReservations(userId, now);
+  // Y sus ampliaciones vencidas (US-04.06, tarea #778), como arrendatario o como propietario.
+  await expireOverdueExtensions(userId, now);
   // Cancelación de lo que nadie ha elegido a tiempo (US-05.05), antes de retener fianzas: así no se retiene ni se cobra la de una reserva que
   // se cancela enseguida: de mejor esfuerzo, nunca lanza.
   await cancelUnchosenOffers(userId, now);

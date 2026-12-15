@@ -20,6 +20,10 @@ const KINDS: Record<NotificationType, NotificationKind> = {
   delivery_chosen: { title: 'Entrega elegida', icon: 'task_alt' },
   delivery_not_chosen: { title: 'Entrega sin elegir', icon: 'cancel' },
   deposit_released: { title: 'Fianza devuelta', icon: 'payments' },
+  // Tarea #779: ampliación (US-04.06 y US-04.10). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  extension_requested: { title: 'Ampliación pedida', icon: 'event' },
+  extension_accepted: { title: 'Ampliación aceptada', icon: 'check_circle' },
+  extension_rejected: { title: 'Ampliación rechazada', icon: 'cancel' },
   // Tarea #765: verificación de identidad (US-01.5; las dos últimas las crea US-11.06). Generado con
   // asistencia de IA – revisado por Max, 14/12/2026
   verification_requested: { title: 'Verificación pedida', icon: 'id_card' },
