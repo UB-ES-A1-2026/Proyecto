@@ -23,6 +23,8 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
     rating: { average: null, count: 0 },
     items: [],
     isOwnProfile: true,
+    verification: null,
+    verified: false,
     ...overrides,
   };
 }

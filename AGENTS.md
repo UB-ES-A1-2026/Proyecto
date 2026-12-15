@@ -42,7 +42,7 @@ Norma del profesor desde el Sprint 1. Detalle, plantilla y piezas en [docs/wiref
 - **Abre los PNG y revísalos** (nada cortado ni solapado). Después **para y enseña `flujo.png` a la persona** para que lo valide antes de programar. Si la historia no tiene criterios suficientes para dibujar el flujo (por ejemplo, no dice desde dónde se llega), pregunta en lugar de inventarlo.
 - Usa solo las clases de `docs/wireframes/wireframe.css`. Nada de estilos de la marca ni librerías nuevas.
 - Si la implementación cambia la pantalla, actualiza el wireframe y vuelve a generar los PNG en el mismo PR.
-- **Norma fija para todas las demos:** ninguna historia con pantalla llega a la demo sin su wireframe. Las de los Sprints 2 y 3 ya tienen uno propuesto en `docs/wireframes/`: al empezar cada historia, repásalo con la persona y actualízalo antes de programar.
+- **Norma fija para todas las demos:** ninguna historia con pantalla llega a la demo sin su wireframe. Las de los Sprints 2 y 3 tienen su carpeta en `docs/wireframes/` (las que no tienen carpeta propia están explicadas en el README de esa carpeta): al empezar cada historia, repásalo con la persona y actualízalo antes de programar.
 
 ## Historias de usuario
 **Lo técnico nunca es una historia** (corrección del profesor en la demo del Sprint 2, CONTRIBUTING regla 11): es una tarea de la historia que lo necesita o, si no lo necesita ninguna, un requisito técnico `TR-NN` con la plantilla `.github/ISSUE_TEMPLATE/requisito-tecnico.md`. **Cada historia es de una sola persona y hace una sola cosa**, y empieza por «Dónde ocurre» (la pantalla y la historia de la que forma parte). Si te piden una historia con dos personas o dos partes, propón partirla.
@@ -51,8 +51,11 @@ Cuando redactes o revises una historia (issue o Trello), usa la plantilla `.gith
 
 **Norma fija para todas las demos (tarjetas de Trello):** antes de cada demo, cada tarjeta de historia del sprint tiene en la descripción «Cómo llega el usuario», «Flujo», «Al terminar», los errores y el wireframe, además de la lista «Acceptance criteria». Solo va a «Done Sprint N» lo que ya está en `develop`, con sus criterios marcados y sin marcar los que aún no se cumplan. La tarjeta US-01.1 se deja como está a propósito, para mostrar cómo han mejorado las tarjetas.
 
-## Sprint 2 (10/11 → 24/11): lo que hay que saber
-Demo prevista el **25/11**. Todo tiene que estar en `develop` el **20/11**, para probarlo y estudiarlo.
+## Sprint 2 (10/11 → 24/11): lo que había que saber (histórico)
+<!-- Tarea #760 (TR-12): sección marcada como histórica. Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
+> **Histórico:** esto describe cómo se trabajó el Sprint 2 (cerrado el 24/11/2026). Las fechas, el reparto de tareas y las olas **ya no se aplican**; se conserva como registro de las decisiones del equipo. Las normas vigentes (ramas, commits, PR, Definition of Done) están en [CONTRIBUTING.md](CONTRIBUTING.md) y en el resto de este archivo. De la lista, siguen valiendo: Stripe solo con claves de prueba, cada historia con sus datos de demo y sus e2e, y las tablas nuevas en la tarea de backend de la primera historia que las usa.
+
+Demo del Sprint 2: **25/11** (todo en `develop` el 20/11).
 
 **Antes de empezar una tarea**, lee su issue y el de su historia (`gh issue view <nº>`). La historia es la fuente de verdad: cómo llega el usuario, flujo, errores y criterios de aceptación. Programa exactamente eso. Si algo no está claro, pregunta a la persona; no lo inventes.
 
@@ -104,11 +107,10 @@ El orden sigue las dependencias: la ola 2 necesita las tablas de entrega y pago 
    Al solicitar con menos de 3 días de margen se avisa. Si cancela el propietario, en este sprint la compensación solo queda registrada a su cargo; no se cobra (#64).
 6. **Seguimiento:** solo una máquina de estados, sin mapa. El alquiler llega a «Finalizada» cuando el arrendatario marca «He devuelto el objeto», y entonces se puede valorar.
 7. **Trabajos del rider:** todos los riders ven todos los trabajos (objeto, inicio, destino, fecha y lo que cobran) y aceptan cada uno por separado (cambio del 20/11, #78). Si otro se adelanta, avisa «Ya asignado a otro rider» y el trabajo desaparece de la lista.
-8. **Sin rider a 24 h del inicio:** es del Sprint 3 (US-05.04, #306). No se hace ahora.
+8. **Sin rider a 24 h del inicio:** se dejó para el Sprint 3 y ya está hecho: el propietario ofrece otra entrega en US-05.04 y el arrendatario la acepta en US-05.05 (wireframes `US-05.04-otra-entrega-propietario` y `US-05.05-otra-entrega-arrendatario`).
 9. **Fianza:** en alquileres de hasta 6 días se bloquea el día antes de empezar y se libera al terminar. En los de más de 6 días, se cobra el día antes y se devuelve al terminar, porque un bloqueo con tarjeta caduca a los ~7 días (#72).
 
-**Pendiente de decidir** (si te afecta, pregunta antes de programarlo):
-- Si los e2e de alguna historia los hace quien hace su frontend: Danyal tiene 10 tareas.
+**Pendiente de decidir** (en el Sprint 2; resuelto o ya sin efecto): si los e2e de alguna historia los hace quien hace su frontend.
 
 ## Restricciones permanentes
 - **No añadas dependencias nuevas** a ningún `package.json` sin que la tarea lo diga explícitamente.

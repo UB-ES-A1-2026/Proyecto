@@ -343,3 +343,17 @@
   top: 50%;
   transform: translate(-50%, -50%);
 }
+
+/*
+ * Tarea #779: fin actual del alquiler en «Pedir más días» (US-04.06). Generado con asistencia de
+ * IA – revisado por Max, 14/12/2026. Borde discontinuo y no un color, para que se distinga de la
+ * demanda y de lo elegido; con borde, el foco (outline) se sigue viendo.
+ */
+.calendar-day.is-current-end,
+.calendar-swatch.is-current-end {
+  border: 2px dashed var(--color-text);
+}
+
+.calendar-day.is-current-end.is-selected {
+  border-color: var(--color-on-primary);
+}

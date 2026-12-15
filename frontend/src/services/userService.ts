@@ -38,6 +38,21 @@ export type PublicProfile = {
   }[];
   // Solo es true si lo mira el propio usuario.
   isOwnProfile: boolean;
+  // Última petición de verificación de identidad (US-01.5, #49): solo en el perfil propio; null para
+  // cualquier otra persona o si nunca la ha pedido. Nunca lleva la foto del documento.
+  // Tarea #765: estado de la verificación. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  verification: OwnVerification | null;
+  // Tarea #768: insignia «Verificado» (US-11.06, #586), visible para cualquiera. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  verified: boolean;
+};
+
+export type VerificationStatus = 'pending' | 'approved' | 'rejected';
+
+export type OwnVerification = {
+  status: VerificationStatus;
+  // El motivo que escribió el admin; solo en una rechazada.
+  rejectionReason: string | null;
+  requestedAt: string;
 };
 
 // Pública: con sesión, el backend sabe si es tu propio perfil.

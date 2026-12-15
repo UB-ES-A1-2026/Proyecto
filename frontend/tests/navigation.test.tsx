@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -61,7 +63,9 @@ describe('layout y navegación (#21)', () => {
 
   it('navega a mis solicitudes con sesión', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ sent: [], received: [] }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [], received: [] })),
+    );
     const { router } = renderRoute('/');
 
     await userEvent.setup().click(mainNav().getByRole('link', { name: 'Mis solicitudes' }));
@@ -162,5 +166,47 @@ describe('layout y navegación (#21)', () => {
       'Mi perfil',
     ]);
     expect(mainNav().getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/admin');
+  });
+
+  // Bug #751: avatar siempre redondo y barra móvil del admin con etiquetas de una línea.
+  it('las pestañas con nombre largo llevan su nombre completo y uno corto para el móvil', () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    renderRoute('/');
+
+    for (const [name, short] of [
+      ['Mis objetos', 'Objetos'],
+      ['Mis solicitudes', 'Solicitudes'],
+      ['Mis favoritos', 'Favoritos'],
+    ]) {
+      const link = mainNav().getByRole('link', { name });
+      expect(link).toHaveAttribute('aria-label', name);
+      expect(link.querySelector('.nav-text')).toHaveAttribute('data-short', short);
+    }
+  });
+
+  it('el admin esconde «Mis favoritos» en la barra del móvil; quien no es admin, no', () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { unmount } = renderRoute('/');
+    expect(mainNav().getByRole('link', { name: 'Mis favoritos' })).not.toHaveClass(
+      'nav-admin-hidden',
+    );
+    unmount();
+
+    localStorage.setItem(
+      'rentit.session',
+      JSON.stringify({ ...SESSION, user: { ...SESSION.user, role: 'admin' } }),
+    );
+    renderRoute('/');
+    expect(mainNav().getByRole('link', { name: 'Mis favoritos' })).toHaveClass('nav-admin-hidden');
+  });
+
+  it('el CSS no deja que el avatar se aplaste y esconde los iconos de los enlaces hasta 900 px', () => {
+    const css = readFileSync('src/styles.css', 'utf8');
+    const profile = css.slice(css.indexOf('.app-nav .nav-profile {'));
+    expect(profile.slice(0, profile.indexOf('}'))).toMatch(/flex: none;/);
+    expect(css).toMatch(
+      /max-width: 900px\) \{\s*\.app-nav \.nav-link:not\(\.nav-profile\) \.nav-icon \{\s*display: none;/,
+    );
+    expect(css).toMatch(/\.app-nav \.nav-admin-hidden \{\s*display: none;/);
   });
 });

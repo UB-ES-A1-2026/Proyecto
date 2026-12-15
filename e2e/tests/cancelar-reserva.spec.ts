@@ -333,7 +333,9 @@ test.describe('US-04.05 Cancelar una reserva con penalización', () => {
     );
     await login(page, BRUNO);
 
-    await openCheckout(page, id, isoInDays(1));
+    // A 2 días: hoy y mañana el cortacésped ya está alquilado (empieza hoy desde el bug #737).
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    await openCheckout(page, id, isoInDays(2));
     await expect(warning).toBeVisible();
 
     await openCheckout(page, id, isoInDays(20));

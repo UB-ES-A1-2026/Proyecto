@@ -10,20 +10,28 @@ import {
   upsertDemoItems,
   upsertDemoModerations,
   upsertDemoNotifications,
+  upsertDemoExtensions,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
+  DEV_RETURN_USERS,
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
+  deliverDemoRiderRentals,
   upsertDemoOfferedDeliveries,
+  upsertDemoNeighbourReservations,
   upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
   upsertDemoFavorites,
   blockedDemoUser,
   upsertDemoBlock,
+  demoVerifications,
+  upsertDemoVerifications,
+  upsertDemoVerifiedOwner,
 } from './demoSeed.js';
+import { DEV_RETURN_ITEM, DEV_RETURN_RESERVATION } from './demoData.js';
 
 const prisma = new PrismaClient();
 
@@ -50,6 +58,25 @@ async function main(): Promise<void> {
   );
   await upsertDemoBlock(prisma, nachoId!, DEV_ADMIN_EMAIL);
 
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026 (Tarea #764)
+  // Verificación de identidad (US-01.5, #49): irene pendiente y pablo rechazado con motivo; lucia,
+  // marcos y sofia pendientes, que consumen los e2e de US-11.06. ana, la dueña de casi todos los
+  // objetos, ya está verificada.
+  const verifications = demoVerifications('rentit.test', true);
+  const verificationUserIds = await upsertUsers(
+    prisma,
+    verifications.map(({ user }) => user),
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoVerifications(
+    prisma,
+    verifications,
+    verificationUserIds,
+    DEV_ADMIN_EMAIL,
+  );
+  await upsertDemoVerifiedOwner(prisma, anaId!, DEV_ADMIN_EMAIL);
+
   // Las solicitudes son entre ana (0 y 2) y bruno (1), con los mismos dueños que los objetos: así
   // también se pueden usar los objetos del tercer dueño (US-05.02, #288).
   const reservations = await upsertDemoReservations(prisma, [
@@ -59,6 +86,10 @@ async function main(): Promise<void> {
   ]);
   // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
   await upsertDemoNotifications(prisma, [anaId, brunoId, anaId]);
+  // Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Tres ampliaciones pendientes que bruno ha pedido a ana (US-04.10, #590), con el aviso de la cámara sin
+  // leer. Van después de los avisos, que borran los de esas reservas.
+  await upsertDemoExtensions(prisma, [anaId, brunoId, anaId]);
   // bruno pregunta a ana por el taladro (US-06.01).
   await upsertDemoConversation(prisma, [anaId, brunoId, anaId]);
   // bruno ha guardado tres objetos en favoritos (US-02.06).
@@ -83,6 +114,13 @@ async function main(): Promise<void> {
     [anaId, brunoId, anaId],
     neighbourIds,
   );
+  // Tarea #778: reserva de vecino3. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // vecino3 tiene pagado el patinete de ana los días +4 y +5 (US-04.06, #65).
+  const neighbourReservations = await upsertDemoNeighbourReservations(
+    prisma,
+    [anaId, brunoId, anaId],
+    neighbourIds,
+  );
 
   // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
   // Cuatro cuentas de rider (US-10.03, US-11.03 y US-10.01): carla pendiente, dani y oscar
@@ -90,6 +128,12 @@ async function main(): Promise<void> {
   const riders = await upsertDemoRiders(prisma, DEV_PASSWORD, rounds);
   // dani ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher» (US-05.02, #288).
   await assignDemoRider(prisma, [anaId, brunoId, anaId], 'dani@rentit.test');
+  // Tarea #770: dani hizo ayer la ida de la raclette, en curso, para pedir un rider de vuelta (US-05.10).
+  await deliverDemoRiderRentals(
+    prisma,
+    [anaId, brunoId, anaId],
+    'dani@rentit.test',
+  );
   // dani ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
   await upsertDemoRiderDeliveries(
     prisma,
@@ -98,8 +142,20 @@ async function main(): Promise<void> {
     'dani@rentit.test',
   );
 
+  // Alquiler en curso con rider y sin vuelta, solo para `devolucion-rider.spec.ts` (US-10.05, #777).
+  const returnUserIds = await upsertUsers(
+    prisma,
+    DEV_RETURN_USERS,
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoItems(prisma, returnUserIds, [DEV_RETURN_ITEM]);
+  await upsertDemoReservations(prisma, returnUserIds, new Date(), [
+    DEV_RETURN_RESERVATION,
+  ]);
+
   console.info(
-    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
+    `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations} solicitudes`,
   );
 }
 

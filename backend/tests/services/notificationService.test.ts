@@ -122,3 +122,34 @@ describe('notify', () => {
     consoleError.mockRestore();
   });
 });
+
+// Tarea #764: enlaces de los avisos de la verificación de identidad (US-01.5 y US-11.06), que no
+// van de ninguna reserva. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('enlace de los avisos de la verificación de identidad', () => {
+  it.each([
+    ['verification_requested', '/admin/verificaciones'],
+    ['verification_approved', '/perfil'],
+    ['verification_rejected', '/perfil'],
+  ] as const)('%s lleva a %s', async (type, link) => {
+    vi.mocked(insertNotifications).mockResolvedValue([
+      {
+        id: 'n1',
+        userId: 'irene',
+        type,
+        message: 'x',
+        read: false,
+        createdAt,
+        reservationId: null,
+        reservation: null,
+      },
+    ]);
+    vi.mocked(countUnreadNotifications).mockResolvedValue(1);
+
+    await notify([{ userId: 'irene', type, message: 'x' }]);
+
+    expect(publish).toHaveBeenCalledWith(['irene'], 'notificacion.nueva', {
+      unreadCount: 1,
+      notification: expect.objectContaining({ type, link }),
+    });
+  });
+});

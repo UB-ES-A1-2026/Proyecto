@@ -3,6 +3,10 @@
 // También la vuelta (US-05.08, #647; wireframe validado por Kai el 13/12, contrato en #592): con el
 // alquiler en curso, quien alquila lo devuelve en el armario y el propietario lo saca, y eso lo
 // finaliza. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Y, para el arrendatario con el objeto dentro, el código para abrir la taquilla (US-05.07, tarea #660).
+// Tarea #661 (US-05.09): en la vuelta, el propietario también saca el objeto con el código; «Ya lo
+// he recogido» solo queda en la ida cancelada.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
@@ -22,6 +26,7 @@ import {
   NO_LOCKERS_PATTERN,
 } from '../utils/deliveryTracking';
 import { Icon } from './Icon';
+import { LockerCodePanel } from './LockerCodePanel';
 import { Modal } from './Modal';
 
 const UNEXPECTED_MESSAGE = 'Ha ocurrido un error inesperado.';
@@ -103,10 +108,22 @@ export function LockerPanel({
 
   const view = lockerView(tracking);
   if (!view) return null;
+  if (view === 'code') {
+    return (
+      <LockerCodePanel
+        tracking={tracking}
+        token={token}
+        onStart={onStart}
+        onReload={onReload}
+        onUnauthorized={onUnauthorized}
+      />
+    );
+  }
 
   const { reservationId, item, renter, owner } = tracking;
   const expired = view === 'assigned' && isLockerExpired(locker, now);
-  // Vuelta (US-05.08): la otra persona es el propietario, no hacen falta fotos y recogerlo finaliza.
+  // Vuelta (US-05.08): la otra persona es el propietario y no hacen falta fotos. Desde el bug #738 el
+  // alquiler acaba al dejarlo; recogerlo solo deja la taquilla libre. Generado con asistencia de IA – revisado por Alex, 14/12/2026
   const returning = isReturnLeg(tracking);
   const other = returning ? owner.username : renter.username;
 
@@ -133,9 +150,7 @@ export function LockerPanel({
       } else {
         onUpdated(
           await collectFromLocker(token, reservationId),
-          returning
-            ? `Listo. El alquiler ha finalizado y la taquilla ${number} ya está libre.`
-            : `Listo. La taquilla ${number} ya está libre.`,
+          `Listo. La taquilla ${number} ya está libre.`,
         );
       }
     } catch (requestError) {
@@ -203,8 +218,7 @@ export function LockerPanel({
         {title('Recoger del armario')}
         <p>
           <strong>
-            {item.title} {returning ? 'está' : 'sigue'} en la taquilla {locker.number} de{' '}
-            {locker.pickupPoint.name}.
+            {item.title} sigue en la taquilla {locker.number} de {locker.pickupPoint.name}.
           </strong>
         </p>
         <p className="tracking-locker-address">
@@ -229,11 +243,7 @@ export function LockerPanel({
           >
             <ConfirmBody
               question={`¿Has recogido el objeto de la taquilla ${locker.number}? No se puede deshacer`}
-              text={
-                returning
-                  ? `El alquiler de «${item.title}» pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.`
-                  : 'La taquilla quedará libre para otra persona.'
-              }
+              text="La taquilla quedará libre para otra persona."
               confirm="Sí, ya lo he recogido"
               busy={busy !== null}
               onConfirm={() => void run('collect')}
@@ -293,7 +303,7 @@ export function LockerPanel({
               question={`¿Has dejado el objeto en la taquilla ${locker.number}? No se puede deshacer`}
               text={
                 returning
-                  ? `${other} recibirá un aviso para recogerlo en ${locker.pickupPoint.name}. El alquiler seguirá «En curso» hasta que lo recoja.`
+                  ? `${other} recibirá un aviso para recogerlo en ${locker.pickupPoint.name}. Al dejarlo, el alquiler pasa a «Finalizada».`
                   : `${other} recibirá un aviso para recoger «${item.title}» en ${locker.pickupPoint.name}.`
               }
               confirm="Sí, ya lo he dejado"

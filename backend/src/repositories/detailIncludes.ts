@@ -6,7 +6,17 @@ import type { Prisma } from '@prisma/client';
 export const itemDetailInclude = {
   category: { select: { id: true, name: true } },
   // photoUrl es la clave de su foto de perfil: la ficha la enseña junto a su nombre (US-03.05).
-  owner: { select: { id: true, username: true, photoUrl: true, status: true } },
+  // verified: la insignia «Verificado» junto a «Publicado por» (US-11.06, tarea #767; generado con
+  // asistencia de IA – revisado por Alex, 14/12/2026).
+  owner: {
+    select: {
+      id: true,
+      username: true,
+      photoUrl: true,
+      status: true,
+      verified: true,
+    },
+  },
 } satisfies Prisma.ItemInclude;
 
 export type ItemWithDetail = Prisma.ItemGetPayload<{
@@ -19,6 +29,8 @@ export const reservationDetailInclude = {
       id: true,
       title: true,
       deposit: true,
+      // Tarea #778: para «{N} días más × {precio}» (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      dailyPrice: true,
       // Solo para decidir si el arrendatario la puede ver (services/deliveryView.ts).
       address: true,
       owner: { select: { id: true, username: true } },

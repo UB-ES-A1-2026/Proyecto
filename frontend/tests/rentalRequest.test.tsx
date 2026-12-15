@@ -1,5 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 03/11/2026
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RentalRequest, type RentalItem } from '../src/components/RentalRequest';
@@ -318,6 +318,31 @@ describe('solicitar un alquiler (US-04.01, #121)', () => {
     expect(alert).toHaveTextContent('La fecha de inicio no puede ser anterior a hoy.');
     expect(within(alert).getByRole('link', { name: 'Elegir otras fechas' })).toBeInTheDocument();
   });
+
+  // Bug #742: Stripe no cobra menos de 0,50 €; antes salía «La pasarela de pago no responde».
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('si el total no llega al mínimo de Stripe lo dice con el enlace para elegir otras fechas', async () => {
+    mockFetch(() =>
+      Response.json(
+        {
+          error: 'El importe mínimo que se puede pagar es de 0,50 €: elige más días.',
+          field: 'endDate',
+        },
+        { status: 400 },
+      ),
+    );
+    const user = userEvent.setup();
+    const { onRequested } = renderRentalRequest();
+
+    await confirmRequest(user);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'El importe mínimo que se puede pagar es de 0,50 €: elige más días.',
+    );
+    expect(within(alert).getByRole('link', { name: 'Elegir otras fechas' })).toBeInTheDocument();
+    expect(onRequested).not.toHaveBeenCalled();
+  });
   it('si falla el envío se queda en el resumen para reintentar', async () => {
     mockFetch(() => Response.json({ error: 'Ha ocurrido un error inesperado.' }, { status: 500 }));
     const user = userEvent.setup();
@@ -466,9 +491,18 @@ describe('consulta de disponibilidad (criterio 3 de US-04.01, #204)', () => {
     // Llega primero la respuesta nueva (libre) y después la antigua (ocupada).
     pending[1](Response.json({ available: true }));
     await waitFor(() => expect(requestButton()).toBeEnabled());
-    pending[0](Response.json({ available: false }));
+    // Tarea #759: se espera a que el componente lea la respuesta antigua, no un tiempo fijo.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    const stale = Response.json({ available: false });
+    const staleRead = new Promise<void>((done) => {
+      const read = stale.json.bind(stale);
+      stale.json = () => read().finally(done);
+    });
+    await act(async () => {
+      pending[0](stale);
+      await staleRead;
+    });
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requestButton()).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

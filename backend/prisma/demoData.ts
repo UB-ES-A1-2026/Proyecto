@@ -375,6 +375,127 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Solo para el alquiler devuelto en el armario de la Biblioteca Poblenou (US-05.09, #593 · tarea
+  // #679): ningún otro e2e lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o
+  // menos; y sin palabras que busquen los e2e (tienda, taladro, silla…).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    owner: 0,
+    category: 'Camping y viajes',
+    title: 'Saco de dormir de plumas',
+    description:
+      'Saco de plumas de ganso para noches de hasta 0 ºC, con funda de compresión. Pesa menos de 1 kg.',
+    dailyPrice: 5,
+    deposit: 25,
+    neighborhood: 'Poblenou',
+    address: 'Rambla del Poblenou, 80, 2º 1ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
+  // Tarea #778: patinete para pedir más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Solo para el alquiler «En curso» de bruno al que se piden más días (US-04.06, #65) y la reserva
+  // pagada de vecino3 que ocupa los días +4 y +5 (DEMO_NEIGHBOUR_RESERVATIONS): ningún otro e2e lo
+  // usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Patinete eléctrico plegable',
+    description:
+      'Patinete eléctrico con 25 km de autonomía, luces y cargador. Se pliega en un segundo y cabe en el maletero.',
+    dailyPrice: 10,
+    deposit: 60,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 96, 3º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  // Tarea #781: objetos de las ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Solo para los alquileres «En curso» de bruno con una ampliación pendiente (US-04.10, #590:
+  // DEMO_EXTENSIONS): ningún otro e2e los usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a
+  // 4 €/día o menos.
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Cámara réflex Canon EOS',
+    description:
+      'Cámara réflex de 24 MP con objetivo 18-55 mm, dos baterías, cargador y tarjeta de 64 GB.',
+    dailyPrice: 12,
+    deposit: 80,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 112, 1º 2ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Fiestas y eventos',
+    title: 'Juego de mesa y sillas plegables',
+    description:
+      'Mesa plegable de 180 cm y seis sillas a juego. Caben en el maletero de un coche pequeño.',
+    dailyPrice: 8,
+    deposit: 30,
+    neighborhood: 'Les Corts',
+    address: 'Carrer de Numància, 140, 4º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Consola Nintendo Switch con dos mandos',
+    description:
+      'Consola con base para la tele, dos mandos y tres juegos para jugar en familia.',
+    dailyPrice: 9,
+    deposit: 70,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sant Antoni, 25, 2º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  // Tarea #770: para pedir un rider de vuelta (US-05.10, #733). Solo por rider.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    owner: 0,
+    category: 'Hogar y jardín',
+    title: 'Máquina de raclette para 6',
+    description:
+      'Raclette eléctrica con plancha de piedra y seis sartenes. Ideal para una cena con amigos.',
+    dailyPrice: 7,
+    deposit: 30,
+    neighborhood: 'Gràcia',
+    address: 'Carrer de Verdi, 12, 1º 2ª',
+    homeDelivery: false,
+    riderDelivery: true,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
+  // Solo para el alquiler pagado con el objeto ya en el armario (US-05.07, #668): ningún otro e2e lo
+  // usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 0,
+    category: 'Camping y viajes',
+    title: 'Mochila de trekking de 40 litros',
+    description:
+      'Mochila con espalda ventilada, funda para la lluvia y bolsillo para la bolsa de agua. Ideal para salidas de un fin de semana.',
+    dailyPrice: 5,
+    deposit: 25,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sant Antoni, 18, 3º 2ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
 ];
 
 // Solicitudes de alquiler de ejemplo (US-04.02 a US-04.04). Con ellas, «Mis solicitudes» no sale
@@ -434,6 +555,14 @@ export interface DemoReservation {
   // Solo en las finalizadas (US-09.05, #477): se devolvió ayer, no hay incidencia y la fianza sigue
   // retenida o cobrada, así que el propietario aún puede pulsar «Ha vuelto en buen estado».
   returned?: true;
+  // Tarea #770: solo en las que están en curso con rider (US-05.10). El rider de la demo hizo la ida
+  // el día de inicio (deliverDemoRiderRentals, después de crear los riders).
+  riderDelivered?: true;
+  // El objeto ya está dentro de la taquilla 1 del punto de recogida (US-05.07, #668): en las pagadas,
+  // lo dejó el propietario (ida); en las en curso, quien alquila (vuelta). Así la demo empieza en
+  // «Mostrar el código» sin pasar antes por quien lo deja. En las finalizadas (US-05.09, #679), quien
+  // alquila lo devolvió hace una hora y eso la finalizó (bug #738): la fianza ya está cobrada.
+  lockerDeposited?: true;
 }
 
 export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
@@ -497,7 +626,9 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     renter: 0,
     // La bici solo se ofrece en punto de recogida (US-05.01).
     delivery: { mode: 'pickup_point', pickupPoint: 'Biblioteca Jaume Fuster' },
-    startInDays: 4,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737). Generado con
+    // asistencia de IA – revisado por Alex, 14/12/2026
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -525,7 +656,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     item: { owner: 2, title: 'Cortacésped eléctrico' },
     renter: 1,
     delivery: { mode: 'home' },
-    startInDays: 3,
+    // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -541,7 +673,8 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
       address: 'Carrer de Pallars, 120, 3º 1ª',
       neighborhood: 'Poblenou',
     },
-    startInDays: 2,
+    // Empieza hoy: el rider solo recoge el objeto desde la fecha de inicio (bug #737).
+    startInDays: 0,
     days: 2,
     status: 'paid',
     deliveryPhotos: true,
@@ -652,6 +785,103 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     days: 3,
     status: 'in_progress',
   },
+  // Tarea #778: alquiler al que se piden más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // En curso (US-04.06, #65): empezó ayer y acaba mañana; bruno (jordi en la demo) ya tiene el
+  // patinete de ana (marta) y puede pulsar «Pedir más días» en «Enviadas». Sin pasarela: la
+  // ampliación se guarda sin bloqueo. Es para el e2e de la historia (S3-T104): ningún otro e2e debe
+  // usarla. Repetir el seed la deja otra vez en curso y borra sus ampliaciones.
+  {
+    item: { owner: 2, title: 'Patinete eléctrico plegable' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  }, // Tarea #781: alquileres con una ampliación por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // En curso (US-04.10, #590), de ana (marta en la demo) a bruno (jordi): cada uno con la ampliación
+  // pendiente de DEMO_EXTENSIONS. La cámara y las mesas empezaron ayer y acaban mañana; la consola
+  // acabó ayer y bruno aún no la ha devuelto. Para el e2e de la historia (S3-T107): ningún otro e2e
+  // debe usarlos. Repetir el seed los deja otra vez en curso con la fecha de fin original.
+  {
+    item: { owner: 2, title: 'Cámara réflex Canon EOS' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
+  {
+    item: { owner: 2, title: 'Juego de mesa y sillas plegables' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
+  {
+    item: { owner: 2, title: 'Consola Nintendo Switch con dos mandos' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -4,
+    days: 4,
+    status: 'in_progress',
+  },
+  // Tarea #770: en curso con rider (US-05.10, #733): empezó ayer y el rider de la demo (dani en
+  // local) le llevó a bruno (jordi) la raclette de ana (laura). bruno pide un rider para devolverla
+  // (y US-10.05, #734, la devuelve con oscar). No se siembra la vuelta: saldría en «Disponibles» de
+  // todos los specs de riders. Solo la usan los e2e de esas dos historias. Repetir el seed borra la
+  // vuelta y la deja otra vez en curso. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    item: { owner: 0, title: 'Máquina de raclette para 6' },
+    renter: 1,
+    delivery: {
+      mode: 'rider',
+      slot: null,
+      address: 'Carrer de Pallars, 120, 3º 1ª',
+      neighborhood: 'Poblenou',
+    },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+    deliveryPhotos: true,
+    riderDelivered: true,
+  },
+  // Pagada en punto de recogida con la mochila ya dentro de la taquilla 1 del Centre Cívic Cotxeres
+  // de Sants (US-05.07, #668): bruno (jordi en la demo) pulsa «Mostrar el código» en «Entrega de
+  // Mochila…» y lo escribe en la pantalla del armario. Es el único alquiler del seed en ese punto.
+  // Ningún otro e2e debe usarla. Repetir el seed vuelve a dejar la mochila dentro y sin código.
+  {
+    item: { owner: 0, title: 'Mochila de trekking de 40 litros' },
+    renter: 1,
+    delivery: {
+      mode: 'pickup_point',
+      pickupPoint: 'Centre Cívic Cotxeres de Sants',
+    },
+    startInDays: 2,
+    days: 3,
+    status: 'paid',
+    deliveryPhotos: true,
+    lockerDeposited: true,
+  },
+  // Finalizada al dejar el saco en la taquilla 1 de la Biblioteca Poblenou - Manuel Arranz hace una
+  // hora (US-05.09, #593 · tarea #679; desde el bug #738 dejarlo la finaliza): ana (laura en la demo)
+  // pulsa «Mostrar el código» en «Entrega de Saco…» y lo escribe en la pantalla del armario. En ese
+  // punto solo hay una reserva rechazada, sin taquillas. Ningún otro e2e debe usarla. Repetir el seed
+  // vuelve a dejar el saco dentro y sin código. No es la hamaca (#592) ni la mochila (#591).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    item: { owner: 0, title: 'Saco de dormir de plumas' },
+    renter: 1,
+    delivery: {
+      mode: 'pickup_point',
+      pickupPoint: 'Biblioteca Poblenou - Manuel Arranz',
+    },
+    startInDays: -2,
+    days: 3,
+    status: 'finished',
+    deliveryPhotos: true,
+    lockerDeposited: true,
+  },
 ];
 
 // Demanda de fechas en el calendario (US-04.07, #311). Seis vecinos tienen solicitudes pendientes
@@ -675,6 +905,70 @@ export const DEMO_DEMAND_REQUESTS: readonly {
   { startInDays: 10, days: 2 },
   { startInDays: 10, days: 3 },
   { startInDays: 10, days: 1 },
+];
+
+// Tarea #778: reserva de un vecino que ocupa días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Reservas ya pagadas de vecinos de DEMO_DEMAND_REQUESTS (índice en esa lista: 2 = vecino3). La del
+// patinete ocupa los días +4 y +5 y deja libres el +2 y el +3: al pedir más días del alquiler de
+// bruno (US-04.06, #65) se ve el error «El objeto no está disponible en esas fechas.». Repetir el
+// seed la deja igual.
+export interface DemoNeighbourReservation {
+  item: { owner: number; title: string };
+  neighbour: number;
+  delivery: DemoDelivery;
+  startInDays: number;
+  days: number;
+  status: 'paid';
+}
+
+export const DEMO_NEIGHBOUR_RESERVATIONS: readonly DemoNeighbourReservation[] =
+  [
+    {
+      item: { owner: 2, title: 'Patinete eléctrico plegable' },
+      neighbour: 2,
+      delivery: { mode: 'home' },
+      startInDays: 4,
+      days: 2,
+      status: 'paid',
+    },
+  ];
+
+// Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Ampliaciones pendientes de los alquileres en curso de DEMO_RESERVATIONS (US-04.10, #590), que
+// bruno (jordi) ha pedido a ana (marta). `newEndInDays` es la nueva fecha de fin contando desde hoy;
+// el importe sale de los días de más por el precio por día. `hoursAgo` es cuándo la pidió (plazo de
+// 48 h desde entonces) y `notice`, si ana tiene el aviso sin leer para entrar desde la campana.
+// - Cámara: para aceptar. Mesas: para rechazar. Consola: el alquiler ya acabó, así que caduca al
+//   leer «Mis solicitudes» (por la fecha de fin, aunque el plazo de 48 h acaba mañana).
+export interface DemoExtension {
+  item: { owner: number; title: string };
+  renter: number;
+  newEndInDays: number;
+  hoursAgo: number;
+  notice?: true;
+}
+
+export const DEMO_EXTENSIONS: readonly DemoExtension[] = [
+  {
+    item: { owner: 2, title: 'Cámara réflex Canon EOS' },
+    renter: 1,
+    newEndInDays: 3,
+    hoursAgo: 1,
+    notice: true,
+  },
+  {
+    item: { owner: 2, title: 'Juego de mesa y sillas plegables' },
+    renter: 1,
+    newEndInDays: 2,
+    hoursAgo: 1,
+  },
+  {
+    item: { owner: 2, title: 'Consola Nintendo Switch con dos mandos' },
+    renter: 1,
+    newEndInDays: 1,
+    // La pidió ayer, el último día del alquiler: el plazo de 48 h acaba mañana.
+    hoursAgo: 24,
+  },
 ];
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
@@ -895,4 +1189,41 @@ export const DEMO_FAVORITES: DemoFavorites = {
     { owner: 2, title: 'Cortacésped eléctrico', minutesAgo: 120 },
     { owner: 0, title: 'Tienda de campaña para 4 personas', minutesAgo: 600 },
   ],
+};
+
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 14/12/2026
+// Solo para `devolucion-rider.spec.ts` (US-10.05, #777): un alquiler en curso con rider y sin vuelta,
+// con usuarios y objeto propios, para que el spec pueda finalizarlo sin tocar la raclette de ana y
+// bruno (la usa `devolver-con-rider.spec.ts`) ni cambiar las listas y cifras de otros specs. El objeto
+// va pausado, así que no sale en búsquedas, mapa ni filtros. Solo lo siembra seed.ts, no el de la
+// demo. Índices: 0 = propietario y 1 = arrendatario. Repetir el seed lo deja otra vez en curso y sin vuelta.
+export const DEV_RETURN_ITEM: DemoItem = {
+  owner: 0,
+  category: 'Hogar y jardín',
+  title: 'Freidora de aire de 5 litros',
+  description:
+    'Freidora de aire con cesta antiadherente, solo para el e2e de la vuelta con rider.',
+  dailyPrice: 4,
+  deposit: 20,
+  neighborhood: 'Sants',
+  address: 'Carrer de Galileu, 40, 1º 1ª',
+  homeDelivery: false,
+  riderDelivery: true,
+  pickupPointDelivery: false,
+  status: 'paused',
+};
+
+export const DEV_RETURN_RESERVATION: DemoReservation = {
+  item: { owner: 0, title: DEV_RETURN_ITEM.title },
+  renter: 1,
+  delivery: {
+    mode: 'rider',
+    slot: null,
+    address: 'Carrer de Floridablanca, 77, 2º 3ª',
+    neighborhood: 'Sant Antoni',
+  },
+  startInDays: -1,
+  days: 3,
+  status: 'in_progress',
+  deliveryPhotos: true,
 };

@@ -68,7 +68,7 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
         '17:00-19:00',
         '19:00-21:00',
       ],
-      owner: { id: ana.id, username: 'ana', photo: null },
+      owner: { id: ana.id, username: 'ana', photo: null, verified: false },
       createdAt: item.createdAt.toISOString(),
     });
   });
@@ -85,6 +85,7 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
       id: ana.id,
       username: 'ana',
       photo: null,
+      verified: false, // Tarea #767 (US-11.06), IA – revisado por Alex, 14/12/2026
     });
     expect(response.body).not.toHaveProperty('ownerId');
     expect(response.body).not.toHaveProperty('latitude');
@@ -148,6 +149,18 @@ describe('GET /api/objetos/:id (US-03.03, #119)', () => {
       }
     },
   );
+
+  // Bug #742: una fianza de menos de 0,50 € no se retiene nunca, así que la ficha no la enseña.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('shows a deposit under 0.50 € as no deposit', async () => {
+    const { ana } = await createOwners();
+    const item = await createTestItem(ana.id, { deposit: 0.3 });
+
+    const response = await getDetail(item.id);
+
+    expect(response.status).toBe(200);
+    expect(response.body.deposit).toBe('0.00');
+  });
 
   it('returns 404 for an item that does not exist', async () => {
     const response = await getDetail('00000000-0000-4000-8000-000000000000');

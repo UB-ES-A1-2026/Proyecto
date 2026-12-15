@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import {
   confirmDeposited,
+  listLockerPoints,
+  openLocker,
   releaseLocker,
   requestLocker,
+  requestLockerCode,
   withdrawFromLocker,
 } from '../controllers/lockerController.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
@@ -22,3 +25,13 @@ lockerRoutes.post(
   requireAuth,
   withdrawFromLocker,
 );
+
+// Código del armario (US-05.07, #591 · tarea #668). La pantalla del armario es pública: no pide
+// sesión, el código es la llave.
+lockerRoutes.post(
+  '/entregas/:id/taquilla/codigo',
+  requireAuth,
+  requestLockerCode,
+);
+lockerRoutes.get('/armarios', listLockerPoints);
+lockerRoutes.post('/armarios/:pickupPointId/abrir', openLocker);

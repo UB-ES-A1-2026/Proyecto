@@ -49,13 +49,20 @@ function toAuthorizationStatus(
     : 'other';
 }
 
+// Tarea #778: clave de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function depositIdempotencyKey(
   rentalReference: string,
   options: DepositOptions,
 ): string {
-  return options.purpose === 'incident'
-    ? `deposit_incident_${rentalReference}`
-    : `deposit_${rentalReference}`;
+  if (options.purpose === 'extension') {
+    return `extension_${options.extensionId}`;
+  }
+  if (options.purpose === 'incident')
+    return `deposit_incident_${rentalReference}`;
+  // Tarea #775 (US-10.05): la vuelta se entrega una sola vez por reserva, así que la clave no se
+  // repite con otros parámetros. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (options.purpose === 'return_fee') return `return_fee_${rentalReference}`;
+  return `deposit_${rentalReference}`;
 }
 
 function stringOrNull(
@@ -68,7 +75,8 @@ function stringOrNull(
 }
 
 export function createStripePaymentGateway(client: Stripe): PaymentGateway {
-  return {
+  // Tarea #781: la pasarela se nombra para que releaseOrRefund no dependa del this con que se llame. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  const gateway: PaymentGateway = {
     async authorize(amountCents, confirmationTokenId, metadata) {
       try {
         // Un cliente por solicitud (sin cambios en la BD): guarda la tarjeta para la fianza.
@@ -128,15 +136,21 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     },
 
     // Cobrar un PaymentIntent que ya está cobrado cuenta como éxito: el commit de la BD pudo fallar
-    // después de llamar a Stripe y el reintento vuelve a llamar.
+    // después de llamar a Stripe y el reintento vuelve a llamar. Excepción (tarea #781): uno
+    // reembolsado sigue en succeeded, pero su dinero ya se devolvió y no cuenta como cobrado.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
     async capture(reference) {
       try {
         await client.paymentIntents.capture(reference);
       } catch (error) {
         const intent = await client.paymentIntents
-          .retrieve(reference)
+          .retrieve(reference, { expand: ['latest_charge'] })
           .catch(() => null);
-        if (intent?.status === 'succeeded') {
+        const charge =
+          typeof intent?.latest_charge === 'object'
+            ? intent.latest_charge
+            : null;
+        if (intent?.status === 'succeeded' && !charge?.amount_refunded) {
           return;
         }
         throw translateError(error);
@@ -152,6 +166,27 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           .retrieve(reference)
           .catch(() => null);
         if (intent?.status === 'canceled') {
+          return;
+        }
+        throw translateError(error);
+      }
+    },
+
+    // Tarea #781: soltar o reembolsar la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    // Ya cancelado cuenta como éxito, como en release; ya cobrado (cobró y falló el commit al
+    // aceptar) se reembolsa entero, con la clave determinista de refund.
+    async releaseOrRefund(reference) {
+      try {
+        await client.paymentIntents.cancel(reference);
+      } catch (error) {
+        const intent = await client.paymentIntents
+          .retrieve(reference)
+          .catch(() => null);
+        if (intent?.status === 'canceled') {
+          return;
+        }
+        if (intent?.status === 'succeeded') {
+          await gateway.refund(reference);
           return;
         }
         throw translateError(error);
@@ -215,7 +250,8 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     // saveDeposit (BD caída), la fianza queda «pendiente» en la BD y la siguiente lectura repite
     // la llamada: dentro de las 24 h la clave devuelve el mismo PaymentIntent y no se duplica;
     // pasado ese plazo habría una fianza duplicada (en modo de prueba, sin dinero real).
-    // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro.
+    // Fianza fuera de sesión con la tarjeta guardada del alquiler: bloqueo (manual) o cobro. También
+    // el bloqueo de una ampliación (US-04.06), que es como una fianza retenida.
     // El cobro por incidencia usa otra clave: si el cobro automático ya se intentó con la misma
     // y falló, Stripe rechazaría la clave repetida con otros parámetros durante 24 h.
     async authorizeDeposit(rentalReference, amountCents, options) {
@@ -237,7 +273,17 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
             off_session: true,
             confirm: true,
             capture_method: options.capture ? 'automatic' : 'manual',
-            metadata: { ...rental.metadata, type: 'deposit' },
+            // La ampliación (US-04.06) se distingue de la fianza en el panel de Stripe; la tarifa de la
+            // devolución con rider (US-10.05), también.
+            metadata: {
+              ...rental.metadata,
+              type:
+                options.purpose === 'extension'
+                  ? 'extension'
+                  : options.purpose === 'return_fee'
+                    ? 'return_fee'
+                    : 'deposit',
+            },
           },
           { idempotencyKey: depositIdempotencyKey(rentalReference, options) },
         );
@@ -258,4 +304,5 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
       }
     },
   };
+  return gateway;
 }

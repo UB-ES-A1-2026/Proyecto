@@ -1,5 +1,6 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+// Tarea #779: chip y notas de la ampliación (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import {
   DELIVERY_MODE_LABELS,
@@ -9,7 +10,9 @@ import {
 import { INCIDENT_TYPE_LABELS } from '../services/incidentService';
 import {
   DEPOSIT_STATUS_LABELS,
+  type ExtensionStatus,
   type Rating,
+  type RentalExtension,
   type Reservation,
   type ReservationStatus,
 } from '../services/reservationService';
@@ -185,6 +188,7 @@ function ReservationSummary({
   badge,
   actionChip,
   incidentOpen = false,
+  extensionPending = false,
 }: {
   reservation: Reservation;
   status: string;
@@ -195,6 +199,8 @@ function ReservationSummary({
   // Hay una incidencia abierta (mejora #713; generado con asistencia de IA (Claude) – pendiente de
   // revisar por Kai).
   incidentOpen?: boolean;
+  // El arrendatario ha pedido más días y el propietario aún no ha respondido (US-04.06, #65).
+  extensionPending?: boolean;
 }) {
   return (
     <>
@@ -222,6 +228,13 @@ function ReservationSummary({
             {' '}
             <span className="manage-visually-hidden">·</span>{' '}
             <span className="badge delivery-chip is-accent">Incidencia abierta</span>
+          </>
+        )}
+        {extensionPending && (
+          <>
+            {' '}
+            <span className="manage-visually-hidden">·</span>{' '}
+            <span className="badge delivery-chip is-accent">Ampliación pendiente</span>
           </>
         )}
       </span>
@@ -285,6 +298,15 @@ export function ReservationCard({
     if (hasIncident && !hadIncident.current) incidentRef.current?.focus();
     hadIncident.current = hasIncident;
   }, [hasIncident]);
+
+  // Al pedir más días, el botón desaparece: el foco va a la nota «Ampliación pendiente…» (US-04.06).
+  const extensionPending = reservation.extension?.status === 'pending';
+  const extensionRef = useRef<HTMLParagraphElement>(null);
+  const hadPendingExtension = useRef(extensionPending);
+  useEffect(() => {
+    if (extensionPending && !hadPendingExtension.current) extensionRef.current?.focus();
+    hadPendingExtension.current = extensionPending;
+  }, [extensionPending]);
   const detailId = useId();
   const status =
     statusLabels[reservation.status as ReservationStatus] ?? String(reservation.status);
@@ -320,6 +342,7 @@ export function ReservationCard({
             status={status}
             badge={statusStyle.badge}
             incidentOpen={incidentOpen}
+            extensionPending={extensionPending}
           />
         </div>
       ) : (
@@ -338,6 +361,7 @@ export function ReservationCard({
             badge={statusStyle.badge}
             actionChip={actionChip}
             incidentOpen={incidentOpen}
+            extensionPending={extensionPending}
           />
           <span className="reservation-card-chevron">
             <Icon name="keyboard_arrow_down" />
@@ -400,6 +424,13 @@ export function ReservationCard({
                       : 'No respondiste a tiempo y la solicitud ha caducado.'}
                   </span>
                 </p>
+              )}
+              {role === 'sent' && reservation.extension && (
+                <ExtensionNote
+                  reservation={reservation}
+                  extension={reservation.extension}
+                  noteRef={extensionRef}
+                />
               )}
               {!hideTrackLink && canTrack && (
                 <Link
@@ -483,6 +514,62 @@ export function ReservationCard({
         </div>
       )}
     </article>
+  );
+}
+
+// La última ampliación en la tarjeta del arrendatario (US-04.06, #65): pendiente, con lo bloqueado y
+// el plazo del propietario; respondida (US-04.10, #590), solo mientras el alquiler sigue en curso.
+function ExtensionNote({
+  reservation,
+  extension,
+  noteRef,
+}: {
+  reservation: Reservation;
+  extension: RentalExtension;
+  noteRef: RefObject<HTMLParagraphElement | null>;
+}) {
+  const owner = reservation.owner.username;
+  const until = formatLongDate(extension.newEndDate);
+
+  if (extension.status === 'pending') {
+    return (
+      <p ref={noteRef} role="status" tabIndex={-1} className="reservation-payment-note">
+        <Icon name="lock" size="1.125rem" />
+        <span>
+          <strong>Ampliación pendiente hasta el {until}.</strong> Hemos bloqueado{' '}
+          {priceFormatter.format(Number(extension.amount))} en tu tarjeta. Se cobran si {owner}{' '}
+          acepta; si no, se liberan.
+          {extension.expiresAt &&
+            ` Tiene hasta el ${formatDeadline(extension.expiresAt)} para responder.`}
+        </span>
+      </p>
+    );
+  }
+  if (reservation.status !== 'in_progress') return null;
+
+  const answers = {
+    accepted: {
+      icon: 'check_circle',
+      text: `${owner} ha aceptado la ampliación: lo tienes hasta el ${until}.`,
+    },
+    rejected: {
+      icon: 'cancel',
+      text: `${owner} no ha aceptado la ampliación hasta el ${until}. Hemos liberado el importe.`,
+    },
+    expired: {
+      icon: 'schedule',
+      text: `${owner} no respondió a tiempo a la ampliación hasta el ${until}. Hemos liberado el importe.`,
+    },
+  } as const satisfies Record<
+    Exclude<ExtensionStatus, 'pending'>,
+    { icon: IconName; text: string }
+  >;
+  const answer = answers[extension.status];
+  return (
+    <p className="reservation-payment-note">
+      <Icon name={answer.icon} size="1.125rem" />
+      <span>{answer.text}</span>
+    </p>
   );
 }
 

@@ -3,6 +3,7 @@
 // Nadie recibe aviso de lo que acaba de hacer él mismo (decisión del 01/12 en la tarea #466).
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 import type { NewNotification } from './notificationService.js';
+import { formatDateRange } from './reservationEmails.js';
 
 // Lo mínimo de una reserva para avisar: quién la pide, de quién es el objeto y cuál.
 export interface NoticeReservation {
@@ -131,6 +132,56 @@ export function deliveryChanged(
       return toOwner(`${renter.username} ya tiene tu ${item.title}`);
     case 'returned':
       return toOwner(`${renter.username} ha devuelto tu ${item.title}`);
+  }
+}
+
+// Tarea #770: cambios de la devolución con rider (US-05.10, #733). Pedirla y cancelarla las hace el
+// arrendatario, así que solo avisan al propietario. Los pasos del rider (US-10.05, #734, tarea
+// #775) avisan a los dos, como los de la ida. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type ReturnTripNotice =
+  | 'requested'
+  | 'cancelled'
+  | 'assigned'
+  | 'picked_up'
+  | 'on_the_way'
+  | 'delivered';
+
+export function returnTripChanged(
+  reservation: NoticeReservation,
+  change: ReturnTripNotice,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  const to = (userIds: string[], message: string): NewNotification[] =>
+    userIds.map((userId) => ({
+      userId,
+      type: 'delivery_status',
+      message,
+      reservationId: id,
+    }));
+  const both = [renter.id, item.owner.id];
+
+  switch (change) {
+    case 'requested':
+      return to(
+        [item.owner.id],
+        `${renter.username} ha pedido un rider para devolverte ${item.title}`,
+      );
+    case 'cancelled':
+      return to(
+        [item.owner.id],
+        `${renter.username} ya no necesita rider para devolver ${item.title}`,
+      );
+    case 'assigned':
+      return to(both, `Un rider ha aceptado la devolución de ${item.title}`);
+    case 'picked_up':
+      return to(both, `El rider ha recogido ${item.title} para devolverlo`);
+    case 'on_the_way':
+      return to(both, `${item.title} vuelve de camino`);
+    case 'delivered':
+      return to(
+        both,
+        `Se ha devuelto ${item.title}. El alquiler ha finalizado.`,
+      );
   }
 }
 
@@ -318,6 +369,31 @@ export function deliveryNotChosen(
   ];
 }
 
+// A los dos: la reserva estaba pagada y su inicio pasó sin que se entregara el objeto, así que se
+// ha cancelado sola y se devuelve todo al arrendatario (bug #736). Es una cancelación más
+// («solicitud cancelada»), pero sin que la pida nadie: cada uno ve por qué.
+// Bug #736: aviso de la cancelación sin entrega. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function requestCancelledWithoutDelivery(
+  reservation: NoticeReservation,
+  refunded: boolean,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'request_cancelled',
+      message: `Se ha cancelado tu solicitud de ${item.title} porque no se entregó antes del inicio.${refunded ? ' Te hemos devuelto todo.' : ''}`,
+      reservationId: id,
+    },
+    {
+      userId: item.owner.id,
+      type: 'request_cancelled',
+      message: `Se ha cancelado la solicitud de ${item.title} de ${renter.username} porque no se entregó antes del inicio.`,
+      reservationId: id,
+    },
+  ];
+}
+
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 08/12/2026
 // A las dos personas: un admin resuelve la incidencia (US-11.04, #450, tarea #457), con la decisión
 // sobre la fianza y su comentario. El mensaje cabe en `mensaje` (varchar 300): si el comentario es
@@ -385,6 +461,57 @@ export function depositReleased(
       userId: renterId,
       type: 'deposit_released',
       message: `${item.owner.username} ha confirmado que ${item.title} ha vuelto en buen estado. ${deposit}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Tarea #778: aviso de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Al propietario: el arrendatario pide quedarse el objeto más días (US-04.06, #65). La fecha, como
+// en los correos: «16 de diciembre de 2026».
+export function extensionRequested(
+  reservation: NoticeReservation,
+  newEndDate: Date,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: item.owner.id,
+      type: 'extension_requested',
+      message: `${renter.username} quiere quedarse ${item.title} hasta ${formatDateRange(newEndDate, newEndDate)}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Tarea #781: avisos de la respuesta a la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Al arrendatario: el propietario acepta que se quede el objeto más días (US-04.10, #590). Lleva a
+// «Enviadas», como el resto de avisos al arrendatario.
+export function extensionAccepted(
+  reservation: NoticeReservation,
+  newEndDate: Date,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'extension_accepted',
+      message: `${item.owner.username} ha aceptado que te quedes ${item.title} hasta ${formatDateRange(newEndDate, newEndDate)}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Al arrendatario: el propietario rechaza la ampliación (US-04.10, #590). Al caducar no hay aviso.
+export function extensionRejected(
+  reservation: NoticeReservation,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: renter.id,
+      type: 'extension_rejected',
+      message: `${item.owner.username} no puede ampliar el alquiler de ${item.title}`,
       reservationId: id,
     },
   ];

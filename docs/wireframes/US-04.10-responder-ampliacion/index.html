@@ -1,0 +1,644 @@
+<!doctype html>
+<!-- Tarea #782: wireframe de US-04.10 Aceptar o rechazar una ampliación. Generado con asistencia de IA – revisado por Max, 14/12/2026 -->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-04.10 Aceptar o rechazar una ampliación del alquiler · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Piezas solo de este wireframe, con los grises de wireframe.css. */
+      /* Demanda sin depender del color: uno, dos o tres puntos (copiado de US-04.07 / US-04.09). */
+      .wf-calendario > [class*='wf-demanda-'], .wf-muestra[class*='wf-demanda-'] { position: relative; }
+      .wf-calendario > [class*='wf-demanda-'] { padding-top: 9px; }
+      .wf-calendario > [class*='wf-demanda-']::before, .wf-muestra[class*='wf-demanda-']::before { position: absolute; top: 2px; left: 0; right: 0; line-height: 6px; font-size: 7px; letter-spacing: 1px; text-align: center; color: var(--tinta); }
+      .wf-calendario > .wf-demanda-3::before, .wf-muestra.wf-demanda-3::before { color: var(--pantalla); }
+      .wf-calendario > .wf-demanda-1::before, .wf-muestra.wf-demanda-1::before { content: '●'; }
+      .wf-calendario > .wf-demanda-2::before, .wf-muestra.wf-demanda-2::before { content: '●●'; }
+      .wf-calendario > .wf-demanda-3::before, .wf-muestra.wf-demanda-3::before { content: '●●●'; }
+      .wfx-rejilla .wf-muestra { width: 24px; height: 14px; }
+      .wf-leyenda.wfx-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .wfx-rejilla > span { white-space: nowrap; }
+      /* Hoy, con una raya bajo el número; la fecha de fin actual, con un borde discontinuo. */
+      .wf-calendario > .wfx-hoy { text-decoration: underline; text-decoration-thickness: 2px; }
+      .wf-calendario > .wfx-fin-actual, .wf-muestra.wfx-fin-actual { outline: 2px dashed var(--tinta); outline-offset: -2px; }
+      .wf-calendario > span { min-height: 22px; }
+      /* «Mis solicitudes» a 1360 px o más: lista a la izquierda y detalle a la derecha. */
+      .wfx-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .wfx-md { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+      .wfx-seccion { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 14px; font-weight: bold; }
+      .wfx-fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; margin-bottom: 6px; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: var(--radio); font-size: 12.5px; }
+      .wfx-fila small { display: block; color: var(--gris); font-size: 11.5px; }
+      .wfx-fila.wf-activo { border: 2px solid var(--tinta); background: var(--relleno); }
+      .wfx-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+      .wfx-chips .wf-chip { padding: 1px 8px; font-size: 11.5px; }
+      .wfx-detalle h4 { margin: 0 0 8px; font-size: 16px; }
+      .wfx-hechos p { margin: 0 0 6px; font-size: 13px; }
+      .wfx-hechos p::before { content: '▪ '; color: var(--gris); }
+      .wfx-nota { display: flex; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-left: 4px solid var(--tinta); border-radius: var(--radio); background: var(--relleno); font-size: 12.5px; line-height: 1.4; }
+      .wfx-nota > i { flex: none; font-style: normal; }
+      .wfx-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .wfx-acciones .wf-boton { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+      .wfx-ok { margin: 0 0 12px; padding: 8px 12px; border: 1.5px solid var(--tinta); border-radius: var(--radio); font-size: 13px; }
+      .wfx-ok::before { content: '✓ '; font-weight: bold; }
+      .wfx-alerta { margin: 8px 0; padding: 8px 12px; border: 2px solid var(--tinta); border-radius: var(--radio); font-size: 12.5px; font-weight: 600; }
+      .wfx-alerta::before { content: '⚠ '; }
+      /* Ventana sobre la página: la página queda detrás, oscurecida. */
+      .wfx-velo { padding: 22px 16px; border-radius: var(--radio); background: repeating-linear-gradient(135deg, #e4e4e4 0 6px, #dadada 6px 12px); }
+      .wf-movil .wfx-velo { padding: 14px 8px; }
+      .wfx-velo .wf-ventana { max-width: 440px; }
+      .wfx-velo .wf-ventana h4 { margin: 0 0 8px; font-size: 16px; }
+      .wfx-importe { margin: 8px 0; font-size: 14px; }
+      .wf-movil .wfx-acciones .wf-boton { flex: 1 1 100%; }
+      .wf-movil .wf-ventana-botones { flex-wrap: wrap-reverse; }
+      .wf-movil .wf-ventana-botones .wf-boton { flex: 1 1 100%; }
+    </style>
+    <style>
+      .wf-avisos { display: grid; gap: 8px; margin: 0 0 10px; }
+      .wf-avisos-titulo { margin: 10px 0 6px; color: var(--gris); font-size: 11px; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+      .wf-aviso-n { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: 8px; font-size: 12px; line-height: 1.35; }
+      .wf-aviso-n.wf-nueva { border-left: 5px solid var(--tinta); background: var(--relleno); }
+      .wf-tipo { display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--gris); border-radius: 50%; background: var(--pantalla); font-size: 13px; }
+      .wf-aviso-n b { display: block; font-size: 12.5px; }
+      .wf-aviso-n small { color: var(--gris); font-size: 11px; white-space: nowrap; }
+      .wfx-campana { position: relative; }
+      .wfx-desplegable { width: 380px; margin: -8px 0 0 auto; border: 2px solid var(--tinta); border-radius: var(--radio); background: var(--pantalla); padding: 12px 14px; }
+      .wfx-desplegable h4 { margin: 0 0 4px; }
+      .wfx-decision { margin: 10px 0; padding: 10px 12px; border: 2px solid var(--tinta); border-radius: var(--radio); font-size: 13px; }
+      .wfx-decision p { margin: 0 0 4px; }
+      .wfx-decision .wf-ayuda { margin-bottom: 8px; }
+      .wfx-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-04.10 Aceptar o rechazar una ampliación del alquiler</h1>
+      <p class="wf-historia">
+        Como <strong>propietario</strong>, quiero <strong>aceptar o rechazar que el arrendatario se quede mi objeto más días</strong>,
+        para <strong>decidir si lo necesito antes</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #590 · Tarea #782 (S3-T106) · Dónde ocurre: «Mis solicitudes» → «Recibidas», en un alquiler «En curso» con «Ampliación
+        pendiente» (después de US-04.06, #65) · Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Datos del seed: hoy es el 13 de diciembre; bruno tiene alquilada la cámara de ana (12,00 €/día) del 12 al 14 y hace 1 h pidió
+        quedársela hasta el 16 (2 días, 24,00 €). La consola de la pantalla 8 acabó el 11 y su ampliación caduca al leer.
+      </p>
+      <p class="wf-meta">Tarea #782: wireframe. Generado con asistencia de IA – revisado por Max, 14/12/2026</p>
+    </header>
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: la notificación o «Mis solicitudes» › «Recibidas» <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana · 1</span><span class="wf-marca">1</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-desplegable">
+              <h4>Notificaciones</h4>
+              <p class="wf-avisos-titulo">Nuevas</p>
+              <div class="wf-avisos">
+                <div class="wf-aviso-n wf-nueva"><span class="wf-tipo">📅</span><div><b>Ampliación pedida</b>bruno quiere quedarse Cámara réflex Canon EOS hasta el 16 de diciembre de 2026 <span class="wf-marca">2</span></div><small>hace 1 h</small></div>
+              </div>
+              <p class="wf-avisos-titulo">Leídas</p>
+              <div class="wf-avisos">
+                <div class="wf-aviso-n"><span class="wf-tipo">✉</span><div><b>Nueva solicitud</b>bruno te ha enviado una solicitud de Cámara réflex Canon EOS</div><small>10 dic.</small></div>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">La página en la que esté ana</div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+            <div class="wfx-fila"><span>Bicicleta de paseo<small>27–28 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+            <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span> <span class="wf-marca">3</span></p>
+            <div class="wfx-fila"><span>Cámara réflex Canon EOS<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+            <div class="wfx-fila"><span>Juego de mesa y sillas plegables<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>ana (propietaria) tiene un aviso nuevo en la campana (US-06.03), del tipo <code>extension_requested</code>, con la marca y el título «Ampliación pedida» (los añade US-04.06, #779).</li>
+        <li>Texto de la API: «{arrendatario} quiere quedarse {objeto} hasta el {fecha}». Al pulsarlo queda leído y lleva a «Mis solicitudes» con ese alquiler abierto en «Recibidas» (<code>/mis-solicitudes?pestana=recibidas&amp;solicitud=&lt;id&gt;</code>).</li>
+        <li>La otra entrada: cabecera → «Mis solicitudes» → «Recibidas». El chip «Ampliación pendiente» (de US-04.06) ya se ve en la fila, también en el móvil, donde se despliega la tarjeta.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en el aviso (o en la cámara de «Recibidas»)</p>
+
+    <section class="wf-pantalla" data-captura="2-recibidas">
+      <h2><span class="wf-paso">2</span>«Recibidas»: alquiler en curso con la ampliación pendiente <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=recibidas&amp;solicitud=a3b2…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Bicicleta de paseo<small>27–28 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Cámara réflex Canon EOS</strong><small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+                <div class="wfx-fila"><span>Juego de mesa y sillas plegables<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                
+                <h4>Cámara réflex Canon EOS</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Cámara réflex Canon EOS</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                  <p>Alquiler: 36,00 € · Total: 36,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Solicitada por: bruno</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                </div>
+                <div class="wfx-decision">
+                  <p><strong>bruno pide quedárselo hasta el 16 de diciembre de 2026 · 24,00 € más</strong><span class="wf-marca">1</span></p>
+                  <p class="wf-ayuda">Responde antes del 15 de diciembre a las 09:30: si no, caduca.</p>
+                  
+                  <div class="wfx-acciones"><span class="wf-boton">Aceptar ampliación</span><span class="wf-boton wf-secundario">Rechazar ampliación</span><span class="wf-marca">2</span></div>
+                </div>
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a bruno</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Cámara réflex Canon EOS</strong><span>▴</span></div>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></p>
+              <div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p><p>Solicitada por: bruno</p></div>
+                <div class="wfx-decision">
+                  <p><strong>bruno pide quedárselo hasta el 16 de diciembre de 2026 · 24,00 € más</strong></p>
+                  <p class="wf-ayuda">Responde antes del 15 de diciembre a las 09:30: si no, caduca.</p>
+                  
+                  <div class="wfx-acciones"><span class="wf-boton">Aceptar ampliación</span><span class="wf-boton wf-secundario">Rechazar ampliación</span></div>
+                </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 1 (<code>ExtensionDecision</code>, solo en «Recibidas» y con <code>extension.status === "pending"</code>): «{arrendatario} pide quedárselo hasta el {fecha} · {importe} más», con <code>extension.newEndDate</code> y <code>extension.amount</code>; debajo, el plazo de 48 h (<code>expiresAt</code>): «Responde antes del {plazo}: si no, caduca.». Las fechas del alquiler aún no cambian.</li>
+        <li>«Aceptar ampliación» (primario) y «Rechazar ampliación» (secundario) abren su confirmación. Solo los ve el propietario: en «Enviadas» bruno ve la nota de US-04.06, sin botones. En el móvil, los botones a todo el ancho.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Aceptar ampliación»</p>
+
+    <section class="wf-pantalla" data-captura="3-confirmar-aceptar">
+      <h2><span class="wf-paso">3</span>Confirmar: «¿Aceptar la ampliación?» <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>¿Aceptar la ampliación?</h4>
+                  <p class="wf-texto">bruno se quedará Cámara réflex Canon EOS hasta el 16 de diciembre de 2026 y se le cobrarán 24,00 €.</p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Volver</span><span class="wf-boton">Sí, aceptar</span><span class="wf-marca">1</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>¿Aceptar la ampliación?</h4>
+                  <p class="wf-texto">bruno se quedará Cámara réflex Canon EOS hasta el 16 de diciembre de 2026 y se le cobrarán 24,00 €.</p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Volver</span><span class="wf-boton">Sí, aceptar</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>«Sí, aceptar» → <code>POST /api/reservas/:id/ampliacion/aceptar</code>; mientras envía, «Aceptando…» y los botones desactivados. Se cobra lo bloqueado y cambia la fecha de fin (pantalla 6). «Volver», Esc o pulsar fuera cierran sin hacer nada.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">O clic en «Rechazar ampliación» (pantalla 2)</p>
+
+    <section class="wf-pantalla" data-captura="4-confirmar-rechazar">
+      <h2><span class="wf-paso">4</span>Confirmar: «¿Rechazar la ampliación?» <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wfx-velo">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>¿Rechazar la ampliación?</h4>
+                  <p class="wf-texto">Se liberará el importe bloqueado y bruno tendrá que devolverlo el 14 de diciembre de 2026.</p>
+                </div>
+                <div class="wf-ventana-botones"><span class="wf-boton wf-secundario">Volver</span><span class="wf-boton">Sí, rechazar</span><span class="wf-marca">1</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>«Sí, rechazar» → <code>POST /api/reservas/:id/ampliacion/rechazar</code>; mientras envía, «Rechazando…». La fecha del texto es la de fin actual (<code>endDate</code>), que no cambia (pantalla 7).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si el cobro falla al aceptar</p>
+
+    <section class="wf-pantalla" data-captura="5-error-cobro">
+      <h2><span class="wf-paso">5</span>Error: no se ha podido cobrar <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=recibidas&amp;solicitud=a3b2…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Bicicleta de paseo<small>27–28 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Cámara réflex Canon EOS</strong><small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+                <div class="wfx-fila"><span>Juego de mesa y sillas plegables<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                
+                <h4>Cámara réflex Canon EOS</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Cámara réflex Canon EOS</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p>
+                  <p>Alquiler: 36,00 € · Total: 36,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Solicitada por: bruno</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                </div>
+                <div class="wfx-decision">
+                  <p><strong>bruno pide quedárselo hasta el 16 de diciembre de 2026 · 24,00 € más</strong></p>
+                  <p class="wf-ayuda">Responde antes del 15 de diciembre a las 09:30: si no, caduca.</p>
+                  <p class="wfx-alerta" role="alert">No se ha podido cobrar la ampliación. Inténtalo de nuevo. <span class="wf-marca">1</span></p>
+                  <div class="wfx-acciones"><span class="wf-boton">Aceptar ampliación</span><span class="wf-boton wf-secundario">Rechazar ampliación</span></div>
+                </div>
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a bruno</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Cámara réflex Canon EOS</strong><span>▴</span></div>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></p>
+              <div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026</p><p>Solicitada por: bruno</p></div>
+                <div class="wfx-decision">
+                  <p><strong>bruno pide quedárselo hasta el 16 de diciembre de 2026 · 24,00 € más</strong></p>
+                  <p class="wf-ayuda">Responde antes del 15 de diciembre a las 09:30: si no, caduca.</p>
+                  <p class="wfx-alerta" role="alert">El objeto no está disponible en esas fechas.<span class="wf-marca">2</span></p>
+                  <div class="wfx-acciones"><span class="wf-boton wf-secundario">Rechazar ampliación</span></div>
+                </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Error de la historia (502 de cobro): sale el mensaje de la API (<code>role="alert"</code>), la ampliación sigue pendiente, no cambia nada y los dos botones siguen para volver a intentarlo. Igual con el 502 al rechazar: «No se ha podido liberar el importe bloqueado. Inténtalo de nuevo.».</li>
+        <li>Móvil: si mientras tanto ana ha aceptado otra reserva en esos días, aceptar responde 409 con <code>field: "endDate"</code>: «El objeto no está disponible en esas fechas.» y desaparece «Aceptar ampliación»; solo se puede rechazar. Con un 409 sin campo («No hay ninguna ampliación pendiente en este alquiler.» o «Esta ampliación ha caducado y ya no se puede aceptar.»), el mensaje y se recarga la lista. Con 401, la sesión se borra como en el resto de la web.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">200 al aceptar (pantalla 3)</p>
+
+    <section class="wf-pantalla" data-captura="6-aceptada">
+      <h2><span class="wf-paso">6</span>Aceptada: fechas nuevas y el mensaje <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=recibidas&amp;solicitud=a3b2…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Bicicleta de paseo<small>27–28 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Cámara réflex Canon EOS</strong><small>12–16 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span></span><span class="wf-marca">2</span></div>
+                <div class="wfx-fila"><span>Juego de mesa y sillas plegables<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                <p class="wfx-ok" role="status">Has aceptado la ampliación. Se ha cobrado el importe. <span class="wf-marca">1</span></p>
+                <h4>Cámara réflex Canon EOS</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Cámara réflex Canon EOS</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 16 de diciembre de 2026</p>
+                  <p>Alquiler: 60,00 € · Total: 60,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Solicitada por: bruno</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                </div>
+
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a bruno</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wfx-ok" role="status">Has aceptado la ampliación. Se ha cobrado el importe. </p>
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Cámara réflex Canon EOS</strong><span>▴</span></div>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+              <div class="wfx-hechos"><p>Fechas: Del 12 de diciembre de 2026 al 16 de diciembre de 2026</p><p>Solicitada por: bruno</p></div>
+
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La tarjeta se sustituye por la respuesta de la API y queda el mensaje (<code>role="status"</code>). Sin el bloque de la ampliación ni los botones.</li>
+        <li>La fecha de fin pasa a la nueva en las dos partes (aquí y en «Enviadas» de bruno) y el total del alquiler suma los días de más (36,00 € + 24,00 €). bruno recibe «ana ha aceptado que te quedes Cámara réflex Canon EOS hasta el 16 de diciembre de 2026» y ve la entrada «Ampliación» en «Mis pagos» (pantalla 9). Las solicitudes pendientes de otras personas en esos días se rechazan, como al aceptar una solicitud.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">200 al rechazar (pantalla 4)</p>
+
+    <section class="wf-pantalla" data-captura="7-rechazada">
+      <h2><span class="wf-paso">7</span>Rechazada: la fecha no cambia <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=recibidas&amp;solicitud=a3b2…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido.</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila"><span>Bicicleta de paseo<small>27–28 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">Pendiente</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">2</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Cámara réflex Canon EOS</strong><small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span></span></div>
+                <div class="wfx-fila"><span>Juego de mesa y sillas plegables<small>12–14 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación pendiente</span></span></div>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                <p class="wfx-ok" role="status">Has rechazado la ampliación. Se ha liberado el importe bloqueado. <span class="wf-marca">1</span></p>
+                <h4>Cámara réflex Canon EOS</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+                <div class="wfx-hechos">
+                  <p>Objeto: <u>Cámara réflex Canon EOS</u></p>
+                  <p>Fechas: Del 12 de diciembre de 2026 al 14 de diciembre de 2026 <span class="wf-marca">2</span></p>
+                  <p>Alquiler: 36,00 € · Total: 36,00 €</p>
+                  <p>Estado: En curso</p>
+                  <p>Solicitada por: bruno</p>
+                  <p>Entrega: Recogida en casa del propietario</p>
+                </div>
+
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a bruno</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Mensaje (<code>role="status"</code>) y la tarjeta de la respuesta, sin el bloque de la ampliación. Se ha liberado lo bloqueado en la tarjeta de bruno.</li>
+        <li>La fecha de fin sigue siendo el 14. bruno recibe «ana no puede ampliar el alquiler de Cámara réflex Canon EOS» y en su tarjeta ve «ana no ha aceptado la ampliación hasta el 16 de diciembre de 2026. Hemos liberado el importe.» (US-04.06). Puede pedir otra.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Si nadie responde en 48 h o el alquiler termina antes</p>
+
+    <section class="wf-pantalla" data-captura="8-caducada">
+      <h2><span class="wf-paso">8</span>Caducada: la ve bruno en «Enviadas»; ana, sin botones <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace"><strong>Mis solicitudes</strong></span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wf-texto">Sigue las que has enviado y responde a las que has recibido. (Sesión de bruno)</p>
+            <div class="wfx-md">
+              <div>
+                <p class="wfx-seccion">→ Enviadas <span class="wf-chip">1</span></p>
+                <div class="wfx-fila wf-activo"><span><strong>Consola Nintendo Switch con dos mandos</strong><small>9–11 dic. 2026</small></span><span class="wfx-chips"><span class="wf-chip">En curso</span></span></div>
+                <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">0</span></p>
+                <p class="wf-ayuda">Todavía no has recibido solicitudes.</p>
+              </div>
+              <div class="wf-tarjeta wfx-detalle">
+                <h4>Consola Nintendo Switch con dos mandos</h4>
+                <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+                <div class="wfx-hechos"><p>Fechas: Del 9 de diciembre de 2026 al 11 de diciembre de 2026</p><p>Alquiler: 27,00 € · Total: 27,00 €</p><p>Propietario: ana</p></div>
+                <p class="wfx-nota"><i>⏱</i><span>ana no respondió a tiempo a la ampliación hasta el 14 de diciembre de 2026. Hemos liberado el importe. <span class="wf-marca">1</span></span></p>
+                <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a ana</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">Sesión de ana</p>
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <p class="wfx-seccion">✉ Recibidas <span class="wf-chip">3</span></p>
+            <div class="wf-tarjeta">
+              <div class="wfx-cab"><strong>Consola Nintendo Switch con dos mandos</strong><span>▴</span></div>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+              <div class="wfx-hechos"><p>Fechas: Del 9 de diciembre de 2026 al 11 de diciembre de 2026</p><p>Solicitada por: bruno</p></div>
+              <p class="wf-ayuda">Sin «Aceptar ampliación» ni «Rechazar ampliación» <span class="wf-marca">2</span></p>
+              <div class="wfx-acciones"><span class="wf-boton wf-secundario">Enviar mensaje a bruno</span><span class="wf-boton wf-secundario">Abrir incidencia</span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Criterio 4 y criterio del 13/12: vencida si pasan las 48 h, si la fecha de fin del alquiler ya ha pasado (aquí acabó el 11 y bruno aún no lo ha devuelto) o si se ha devuelto. Caduca al abrir «Mis solicitudes» cualquiera de los dos y se libera lo bloqueado. Sin aviso en la campana: bruno lo ve en su tarjeta (nota de US-04.06, #779).</li>
+        <li>ana deja de ver el bloque de la ampliación y el chip «Ampliación pendiente». Si intenta aceptar justo cuando vence: 409 «Esta ampliación ha caducado y ya no se puede aceptar.» y se recarga la lista.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Destino de bruno cuando se acepta: «Mi perfil» → «Mis pagos»</p>
+
+    <section class="wf-pantalla" data-captura="9-mis-pagos">
+      <h2><span class="wf-paso">9</span>Destino de bruno: «Mis pagos» con la entrada «Ampliación» <code>/mis-pagos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Inicio</span>
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mensajes</span>
+              <span class="wf-enlace">Favoritos</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">← Mi perfil</p>
+            <h3 class="wf-h1">Mis pagos</h3>
+            <p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo.</p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila">
+                <p class="wf-texto"><strong><u>Cámara réflex Canon EOS</u></strong><br />15–16 dic. 2026 · Pagado el 13 dic. 2026 <span class="wf-marca">1</span></p>
+                <span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación</span>
+              </div>
+              <div class="wfx-cifras">
+                <p class="wf-texto"><span class="wf-ayuda">Días de más</span><br />24,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>24,00 €</strong> <span class="wf-marca">2</span></p>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila">
+                <p class="wf-texto"><strong><u>Cámara réflex Canon EOS</u></strong><br />12–14 dic. 2026 · Pagado el 10 dic. 2026 <span class="wf-marca">3</span></p>
+                <span class="wf-chip">En curso</span>
+              </div>
+              <div class="wf-columnas wf-tres">
+                <p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />36,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>36,00 €</strong></p>
+              </div>
+              <p class="wf-texto">Fianza: 80,00 € · <strong>Retenida</strong></p>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">← Mi perfil</p>
+            <h3 class="wf-h1">Mis pagos</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong><u>Cámara réflex Canon EOS</u></strong></p>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span><span class="wf-chip wf-activo">Ampliación</span></p>
+              <p class="wf-ayuda">15–16 dic. 2026 · Pagado el 13 dic. 2026</p>
+              <p class="wf-texto">Días de más: 24,00 €<br /><strong>Total: 24,00 €</strong></p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong><u>Cámara réflex Canon EOS</u></strong></p>
+              <p class="wfx-chips"><span class="wf-chip">En curso</span></p>
+              <p class="wf-ayuda">12–14 dic. 2026 · Pagado el 10 dic. 2026</p>
+              <div class="wf-lineas"><span></span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mensajes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Una ampliación aceptada es un pago aparte (<code>kind: "extension"</code> en <code>GET /api/usuarios/me/pagos</code>): chip «Ampliación» junto al estado, fechas = solo los días de más (del 15 al 16) y «Pagado el» = cuándo ana la aceptó. Se ordena con los demás por esa fecha. El enlace lleva a la solicitud, como el resto.</li>
+        <li>Solo «Días de más» y «Total»: sin «Entrega», sin fianza y sin «Descargar recibo» (el recibo de US-07.03 va por el pago del alquiler; el de una ampliación queda fuera, #594). Las pendientes, rechazadas y caducadas no salen: no se cobró nada.</li>
+        <li>El pago del alquiler (<code>kind: "rental"</code>) conserva sus fechas originales (del 12 al 14) y sus importes; si US-07.03 ya está en <code>develop</code>, solo esta entrada lleva «Descargar recibo».</li>
+      </ol>
+    </section>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 // Entregas hechas del rider (US-10.02, #604): GET /api/trabajos/hechos y «Mis trabajos» sin las
 // entregadas. Contrato en la sección «API» de #79.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+// Tarea #775: los trabajos llevan `leg` (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { DeliveryStatus } from '@prisma/client';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -130,6 +131,8 @@ describe('GET /api/trabajos/hechos', () => {
     ]);
     expect(response.body.jobs[0]).toEqual({
       id: newer.id,
+      // Tarea #775 (US-10.05): la ida.
+      leg: 'outbound',
       item: { id: item.id, title: 'Taladro percutor Bosch' },
       startDate: '2026-12-08',
       slot: '09:00-11:00',

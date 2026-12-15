@@ -1,6 +1,7 @@
 // Funciones comunes de los seeds (#97): crear usuarios y objetos sin duplicarlos si se ejecutan
 // varias veces. Las usan seed.ts (desarrollo) y seed-demo.ts (demo en producción).
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 31/10/2026
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import {
   UserRole,
@@ -17,6 +18,7 @@ import type { NewNotification } from '../src/services/notificationService.js';
 import {
   deliveryChanged,
   deliveryOffered,
+  extensionRequested,
   requestAccepted,
   requestCancelled,
   requestReceived,
@@ -26,17 +28,35 @@ import {
 import {
   DEMO_DEMAND_ITEM,
   DEMO_DEMAND_REQUESTS,
+  DEMO_EXTENSIONS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
+  DEMO_NEIGHBOUR_RESERVATIONS,
   DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
   DEMO_RIDER_DELIVERIES,
   DEMO_RIDER_JOBS,
   type DemoDelivery,
+  type DemoItem,
   type DemoReservation,
   DEMO_CONVERSATION,
   DEMO_FAVORITES,
 } from './demoData.js';
+
+// Propietario y arrendatario del alquiler de DEV_RETURN_RESERVATION: solo para `devolucion-rider.spec.ts`
+// (US-10.05, #777). Cuentas propias para no cambiar nada de ana, bruno, los riders ni las cifras de otros specs.
+export const DEV_RETURN_USERS: readonly SeedUser[] = [
+  {
+    username: 'vuelta_dueno',
+    email: 'vuelta.dueno@rentit.test',
+    role: UserRole.user,
+  },
+  {
+    username: 'vuelta_inquilino',
+    email: 'vuelta.inquilino@rentit.test',
+    role: UserRole.user,
+  },
+];
 
 // Contraseña de las cuentas del seed de desarrollo: está en el repo, que es público.
 export const DEV_PASSWORD = 'Rentit2026';
@@ -143,13 +163,14 @@ export async function upsertUsers(
 export async function upsertDemoItems(
   prisma: PrismaClient,
   ownerIds: readonly string[],
+  items: readonly DemoItem[] = DEMO_ITEMS,
 ): Promise<number> {
   const categories = await prisma.category.findMany();
   const categoryIdByName = new Map(
     categories.map(({ id, name }) => [name, id]),
   );
 
-  for (const { owner, category, riderSlots, ...item } of DEMO_ITEMS) {
+  for (const { owner, category, riderSlots, ...item } of items) {
     const ownerId = ownerIds[owner];
     const categoryId = categoryIdByName.get(category);
 
@@ -181,7 +202,7 @@ export async function upsertDemoItems(
     }
   }
 
-  return DEMO_ITEMS.length;
+  return items.length;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -205,12 +226,15 @@ function startedDepositStatus(days: number): 'held' | 'collected' {
 }
 
 // Fecha (sin hora) a N días de `today`, a medianoche UTC, como guarda Prisma las columnas DATE.
+// «Hoy» es el día de España, como en la API (todayInSpain de reservationService, que no se importa
+// para no cargar la pasarela de pago): entre las 00:00 y las 02:00 en Madrid en UTC aún es ayer y
+// las reservas que empiezan «hoy» quedarían como empezadas ayer.
+// Bug #737: «hoy» del seed = «hoy» de la API. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function daysFrom(today: Date, days: number): Date {
-  const midnight = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate(),
-  );
+  const spainToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+  }).format(today);
+  const midnight = Date.parse(`${spainToday}T00:00:00.000Z`);
   return new Date(midnight + days * DAY_MS);
 }
 
@@ -281,8 +305,9 @@ export async function upsertDemoReservations(
   prisma: PrismaClient,
   userIds: readonly string[],
   today = new Date(),
+  reservations: readonly DemoReservation[] = DEMO_RESERVATIONS,
 ): Promise<number> {
-  for (const reservation of DEMO_RESERVATIONS) {
+  for (const reservation of reservations) {
     const ownerId = userIds[reservation.item.owner];
     const renterId = userIds[reservation.renter];
     if (!ownerId || !renterId) {
@@ -305,7 +330,7 @@ export async function upsertDemoReservations(
     );
   }
 
-  return DEMO_RESERVATIONS.length;
+  return reservations.length;
 }
 
 // Una solicitud del catálogo con su entrega y su pago. Hay como mucho una por objeto y
@@ -326,6 +351,7 @@ async function upsertDemoReservation(
     | 'returnPhotos'
     | 'incident'
     | 'returned'
+    | 'lockerDeposited'
   >,
   today: Date,
   cancelledById?: string,
@@ -368,6 +394,13 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
+  // El objeto que está en la taquilla 1 (US-05.07 y US-05.09) se dejó hace una hora.
+  const lockerAssignedAt = new Date(today.getTime() - 70 * 60 * 1000);
+  const lockerDepositedAt = new Date(
+    lockerAssignedAt.getTime() + 10 * 60 * 1000,
+  );
+  const returnedInLocker =
+    reservation.status === 'finished' && reservation.lockerDeposited === true;
   const delivery = {
     ...(await demoDeliveryData(
       prisma,
@@ -385,14 +418,24 @@ async function upsertDemoReservation(
       deliveredAt: data.startDate,
       returnedAt: new Date(today.getTime() - DAY_MS),
     }),
-    // Devuelta ayer (US-09.05, #477): entregada el día de inicio y devuelta el día antes del seed.
+    // Devuelta hace 12 h (US-09.05, #477): entregada el día de inicio y devuelta 12 h antes del seed,
+    // relativo a `now` (no a medianoche) para que la ventana de 48 h dure 36 h más y un e2e que
+    // cruce la medianoche UTC no la pierda. Tarea #759: generado con asistencia de IA – revisado por Alex Matos, 15/12/2026
     ...(reservation.returned && {
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
-      returnedAt: new Date(today.getTime() - DAY_MS),
+      returnedAt: new Date(today.getTime() - 12 * 60 * 60 * 1000),
+    }),
+    // Devuelta en el armario hace una hora (US-05.09, #593 · tarea #679): desde el bug #738, dejarla
+    // en la taquilla de la vuelta la finaliza, y la hora de la devolución es la del depósito.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    ...(returnedInLocker && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+      returnedAt: lockerDepositedAt,
     }),
   };
-  await prisma.delivery.upsert({
+  const savedDelivery = await prisma.delivery.upsert({
     where: { reservationId: id },
     update: delivery,
     create: { reservationId: id, ...delivery },
@@ -401,6 +444,31 @@ async function upsertDemoReservation(
   await prisma.lockerUse.deleteMany({
     where: { delivery: { reservationId: id } },
   });
+  // Tarea #770: sin rider de vuelta (US-05.10): se borra el que se haya pedido al probar.
+  await prisma.riderReturn.deleteMany({ where: { reservationId: id } });
+
+  // Con el objeto ya dentro de la taquilla 1 del punto (US-05.07, #668), sin código: lo dejaron hace
+  // una hora. Ida en las pagadas y vuelta en las en curso y en las finalizadas al dejarlo (#679).
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+  if (reservation.lockerDeposited && savedDelivery.pickupPointId) {
+    const locker = await prisma.locker.findFirstOrThrow({
+      where: { pickupPointId: savedDelivery.pickupPointId, number: 1 },
+      select: { id: true },
+    });
+    await prisma.lockerUse.create({
+      data: {
+        lockerId: locker.id,
+        deliveryId: savedDelivery.id,
+        leg:
+          reservation.status === 'in_progress' || returnedInLocker
+            ? 'inbound'
+            : 'outbound',
+        assignedAt: lockerAssignedAt,
+        expiresAt: new Date(lockerAssignedAt.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: lockerDepositedAt,
+      },
+    });
+  }
 
   // Fotos del estado antes de entregar (US-09.02, #454). Se rehacen en cada ejecución: las subidas
   // al probar desaparecen y las del catálogo vuelven a estar confirmadas. Se usan las fotos del
@@ -459,10 +527,18 @@ async function upsertDemoReservation(
           'delivery_offered',
           'delivery_chosen',
           'delivery_not_chosen',
+          // Tarea #778: el aviso de pedir más días (US-04.06), que se borra con sus ampliaciones.
+          'extension_requested',
+          'extension_accepted',
+          'extension_rejected',
         ],
       },
     },
   });
+  // Tarea #778: ampliaciones. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Las ampliaciones pedidas al probar (US-04.06, #65) desaparecen y vuelve a salir «Pedir más días».
+  // Se borran aquí porque no se borran con la reserva (onDelete: Restrict).
+  await prisma.rentalExtension.deleteMany({ where: { reservationId: id } });
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas
@@ -475,8 +551,12 @@ async function upsertDemoReservation(
     reservation.status === 'paid' ||
     reservation.status === 'in_progress' ||
     (reservation.status === 'finished' && reservation.returned === true) ||
+    returnedInLocker ||
     reservation.status === 'cancelled';
   if (hasPayment) {
+    const paymentStatus = reservation.incident
+      ? 'paid'
+      : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS];
     await prisma.payment.create({
       data: {
         reservationId: id,
@@ -484,9 +564,10 @@ async function upsertDemoReservation(
         // Con rider, la tarifa se bloquea y se cobra con el alquiler (US-05.01).
         deliveryAmount: delivery.fee ?? 0,
         depositAmount: item.deposit,
-        status: reservation.incident
-          ? 'paid'
-          : PAYMENT_STATUS[reservation.status as keyof typeof PAYMENT_STATUS],
+        status: paymentStatus,
+        // Bug #743: los cobrados (pagados o reembolsados) llevan la fecha del cobro, la de «Mis
+        // pagos»; los bloqueados, no. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+        paidAt: paymentStatus === 'authorized' ? null : new Date(),
         // La fianza se retiene el día antes de empezar (#72): de momento, «pendiente». Sin fianza
         // (menos de 0,50 €) no hay estado. En la cancelada (US-04.05) ya está liberada, y en la que
         // está en curso (US-09.01) o se devolvió ayer (US-09.05) ya se retuvo o se cobró.
@@ -495,7 +576,9 @@ async function upsertDemoReservation(
             ? 'collected'
             : reservation.status === 'cancelled'
               ? 'released'
-              : reservation.status === 'in_progress' || reservation.returned
+              : reservation.status === 'in_progress' ||
+                  reservation.returned ||
+                  returnedInLocker
                 ? startedDepositStatus(reservation.days)
                 : 'pending'
           : null,
@@ -576,6 +659,117 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Crea las ampliaciones pendientes de DEMO_EXTENSIONS (US-04.10, #590) en los alquileres en curso de
+// DEMO_RESERVATIONS, con el importe que calcula la API y un bloqueo simulado (la pasarela simulada lo
+// cobra o lo suelta sin hacer nada). Va después de upsertDemoReservations y de
+// upsertDemoNotifications (que borra los avisos de esas reservas): repetir el seed borra las
+// ampliaciones respondidas al probar (upsertDemoReservation) y las vuelve a dejar pendientes, con la
+// fecha de fin original. Devuelve cuántas ha creado.
+export async function upsertDemoExtensions(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  for (const demo of DEMO_EXTENSIONS) {
+    const ownerId = userIds[demo.item.owner];
+    const renterId = userIds[demo.renter];
+    const reservation = await prisma.reservation.findFirst({
+      where: {
+        renterId,
+        status: 'in_progress',
+        item: { ownerId, title: demo.item.title },
+      },
+      select: {
+        id: true,
+        endDate: true,
+        renter: { select: { id: true, username: true } },
+        item: {
+          select: {
+            title: true,
+            dailyPrice: true,
+            owner: { select: { id: true, username: true } },
+          },
+        },
+      },
+    });
+    if (!reservation) {
+      throw new Error(
+        `No existe el alquiler en curso de «${demo.item.title}»: crea antes las solicitudes (upsertDemoReservations)`,
+      );
+    }
+
+    const newEndDate = daysFrom(now, demo.newEndInDays);
+    const extraDays = Math.round(
+      (newEndDate.getTime() - reservation.endDate.getTime()) / DAY_MS,
+    );
+    const createdAt = new Date(now.getTime() - demo.hoursAgo * 60 * 60 * 1000);
+    await prisma.rentalExtension.deleteMany({
+      where: { reservationId: reservation.id },
+    });
+    await prisma.rentalExtension.create({
+      data: {
+        reservationId: reservation.id,
+        previousEndDate: reservation.endDate,
+        newEndDate,
+        amount: reservation.item.dailyPrice.times(extraDays),
+        paymentReference: `simulado_ampliacion_${randomUUID()}`,
+        createdAt,
+        expiresAt: new Date(createdAt.getTime() + 48 * 60 * 60 * 1000),
+      },
+    });
+    await prisma.notification.deleteMany({
+      where: {
+        reservationId: reservation.id,
+        type: {
+          in: [
+            'extension_requested',
+            'extension_accepted',
+            'extension_rejected',
+          ],
+        },
+      },
+    });
+    if (demo.notice) {
+      await prisma.notification.createMany({
+        data: extensionRequested(reservation, newEndDate).map((notice) => ({
+          ...notice,
+          reservationId: notice.reservationId ?? null,
+          read: false,
+          createdAt,
+        })),
+      });
+    }
+  }
+
+  return DEMO_EXTENSIONS.length;
+}
+
+// Tarea #778: reservas de vecinos. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Crea o actualiza las reservas de DEMO_NEIGHBOUR_RESERVATIONS (US-04.06, #65): pagadas, de un vecino
+// a un objeto de la lista de dueños. Va después de crear los vecinos (demandNeighbours). Repetir el
+// seed las deja igual, con las fechas contadas desde hoy. Devuelve cuántas ha creado o actualizado.
+export async function upsertDemoNeighbourReservations(
+  prisma: PrismaClient,
+  ownerIds: readonly string[],
+  neighbourIds: readonly string[],
+  today = new Date(),
+): Promise<number> {
+  for (const reservation of DEMO_NEIGHBOUR_RESERVATIONS) {
+    const ownerId = ownerIds[reservation.item.owner];
+    const renterId = neighbourIds[reservation.neighbour];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para la reserva de «${reservation.item.title}»`,
+      );
+    }
+
+    await upsertDemoReservation(prisma, ownerId, renterId, reservation, today);
+  }
+
+  return DEMO_NEIGHBOUR_RESERVATIONS.length;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
@@ -957,6 +1151,54 @@ export async function assignDemoRider(
   return assigned;
 }
 
+// Tarea #770: el rider indicado hizo la ida de las reservas de DEMO_RESERVATIONS con
+// riderDelivered (US-05.10, #733): aceptó el día antes del inicio y entregó a las 10:00 UTC del día
+// de inicio, como las entregas hechas de US-10.02. Va después de upsertDemoRiders. Devuelve cuántas
+// entregas ha cambiado. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function deliverDemoRiderRentals(
+  prisma: PrismaClient,
+  userIds: readonly string[],
+  riderEmail: string,
+  today = new Date(),
+): Promise<number> {
+  const rider = await prisma.user.findUnique({
+    where: { email: riderEmail },
+    select: { id: true },
+  });
+  if (!rider) {
+    throw new Error(
+      `No existe el rider «${riderEmail}»: crea antes los riders (upsertDemoRiders)`,
+    );
+  }
+
+  let delivered = 0;
+  for (const reservation of DEMO_RESERVATIONS) {
+    if (!reservation.riderDelivered) continue;
+    const ownerId = userIds[reservation.item.owner];
+    const renterId = userIds[reservation.renter];
+    const start = daysFrom(today, reservation.startInDays);
+    const { count } = await prisma.delivery.updateMany({
+      where: {
+        reservation: {
+          renterId,
+          item: { ownerId, title: reservation.item.title },
+        },
+      },
+      data: {
+        riderId: rider.id,
+        status: 'delivered',
+        assignedAt: new Date(start.getTime() - DAY_MS),
+        pickedUpAt: new Date(start.getTime() + 9 * 60 * 60 * 1000),
+        onTheWayAt: new Date(start.getTime() + 9.5 * 60 * 60 * 1000),
+        deliveredAt: new Date(start.getTime() + 10 * 60 * 60 * 1000),
+      },
+    });
+    delivered += count;
+  }
+
+  return delivered;
+}
+
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
 // Crea o actualiza la retirada del admin de los objetos de DEMO_MODERATIONS (US-11.03). Necesita
 // que existan antes los objetos (upsertDemoItems) y el admin. Repetirlo deja el objeto retirado
@@ -1201,4 +1443,158 @@ export async function upsertDemoFavorites(
     });
   }
   return DEMO_FAVORITES.items.length;
+}
+
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026 (Tarea #764)
+// Peticiones de verificación de identidad de la demo (US-01.5, #49). Los usuarios son nuevos, solo
+// para esto, para no cambiar los datos de los e2e que ya existen (ana, bruno, vecinos, riders).
+// La clave de las pendientes es fija y no casa con `verificaciones/<idUsuario>/<uuid>`, así que
+// US-11.06 no la borra al resolver y repetir el seed vuelve a enseñar la misma imagen de ejemplo
+// (en staging y producción se sube una vez; tiene que ser un documento claramente falso).
+export const DEMO_VERIFICATION_KEY =
+  'verificaciones/demo/documento-ejemplo.jpg';
+export const DEMO_VERIFICATION_REJECTION =
+  'La foto está borrosa y no se lee el nombre.';
+
+export interface DemoVerification {
+  user: SeedUser;
+  status: 'pending' | 'rejected';
+  // Cuándo la pidió, en horas hacia atrás. La rechazada la revisó el admin 24 h después.
+  hoursAgo: number;
+}
+
+// irene (pendiente, para la demo en directo) y pablo (rechazado) en los dos seeds; lucia, marcos y
+// sofia (pendientes) solo en el de desarrollo, porque las consumen los e2e de US-11.06.
+export function demoVerifications(
+  domain: string,
+  forReviewTests: boolean,
+): DemoVerification[] {
+  const rows: [string, DemoVerification['status'], number][] = [
+    ['irene', 'pending', 24],
+    ['pablo', 'rejected', 72],
+    ...(forReviewTests
+      ? ([
+          ['lucia', 'pending', 3],
+          ['marcos', 'pending', 2],
+          ['sofia', 'pending', 1],
+        ] as const)
+      : []),
+  ];
+  return rows.map(([username, status, hoursAgo]) => ({
+    user: { username, email: `${username}@${domain}` },
+    status,
+    hoursAgo,
+  }));
+}
+
+async function findSeedAdminId(
+  prisma: PrismaClient,
+  adminEmail: string,
+): Promise<string> {
+  const admin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+    select: { id: true },
+  });
+  if (!admin) {
+    throw new Error(
+      `No existe el admin ${adminEmail}: crea antes los usuarios del seed`,
+    );
+  }
+  return admin.id;
+}
+
+// Guarda las peticiones de `verifications` (userIds en el mismo orden, de upsertUsers) con los
+// avisos que crearía la API: uno sin leer al admin por cada pendiente y, a quien se la rechazaron,
+// el aviso del rechazo ya leído. Repetir el seed deshace lo que se haya resuelto al probar.
+export async function upsertDemoVerifications(
+  prisma: PrismaClient,
+  verifications: readonly DemoVerification[],
+  userIds: readonly string[],
+  adminEmail: string,
+  now = new Date(),
+): Promise<number> {
+  const adminId = await findSeedAdminId(prisma, adminEmail);
+  const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+
+  for (const [index, { user, status, hoursAgo }] of verifications.entries()) {
+    const userId = userIds[index];
+    if (!userId) throw new Error(`Falta el usuario ${user.username}`);
+    const requestedMessage = `${user.username} ha pedido verificar su identidad`;
+    const rejected = status === 'rejected';
+
+    await prisma.$transaction([
+      prisma.identityVerification.deleteMany({ where: { userId } }),
+      prisma.notification.deleteMany({
+        where: {
+          OR: [
+            {
+              userId: adminId,
+              type: 'verification_requested',
+              message: requestedMessage,
+            },
+            {
+              userId,
+              type: { in: ['verification_approved', 'verification_rejected'] },
+            },
+          ],
+        },
+      }),
+      prisma.user.update({ where: { id: userId }, data: { verified: false } }),
+      prisma.identityVerification.create({
+        data: {
+          userId,
+          status,
+          createdAt: at(hoursAgo),
+          documentKey: rejected ? null : DEMO_VERIFICATION_KEY,
+          reviewedById: rejected ? adminId : null,
+          reviewedAt: rejected ? at(hoursAgo - 24) : null,
+          rejectionReason: rejected ? DEMO_VERIFICATION_REJECTION : null,
+        },
+      }),
+      prisma.notification.create({
+        data: rejected
+          ? {
+              userId,
+              type: 'verification_rejected',
+              message: `No hemos podido verificar tu identidad: ${DEMO_VERIFICATION_REJECTION}`,
+              read: true,
+              createdAt: at(hoursAgo - 24),
+            }
+          : {
+              userId: adminId,
+              type: 'verification_requested',
+              message: requestedMessage,
+              createdAt: at(hoursAgo),
+            },
+      }),
+    ]);
+  }
+  return verifications.length;
+}
+
+// La dueña de casi todos los objetos (ana en desarrollo, laura en producción) ya está verificada:
+// `verificado = true` y una petición aprobada por el admin hace un mes, sin clave (su foto ya se
+// borró). Repetir el seed la deja igual.
+export async function upsertDemoVerifiedOwner(
+  prisma: PrismaClient,
+  userId: string,
+  adminEmail: string,
+  now = new Date(),
+): Promise<void> {
+  const adminId = await findSeedAdminId(prisma, adminEmail);
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+  await prisma.$transaction([
+    prisma.identityVerification.deleteMany({ where: { userId } }),
+    prisma.identityVerification.create({
+      data: {
+        userId,
+        status: 'approved',
+        createdAt: daysAgo(30),
+        reviewedById: adminId,
+        reviewedAt: daysAgo(29),
+      },
+    }),
+    prisma.user.update({ where: { id: userId }, data: { verified: true } }),
+  ]);
 }

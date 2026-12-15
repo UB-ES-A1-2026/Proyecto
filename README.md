@@ -78,8 +78,8 @@ Exposición final: 22/12.
 | Autenticación | Token de sesión opaco en `Authorization: Bearer`, guardado como hash en la tabla `sesion`; contraseñas con bcrypt |
 | Tests | Vitest (FE y BE), Supertest (API), Playwright (e2e) |
 | Calidad | ESLint + Prettier |
-| CI/CD | GitHub Actions (Sprint 1) |
-| Despliegue | Vercel (frontend) y Render (backend) (Sprint 1) |
+| CI/CD | GitHub Actions |
+| Despliegue | Vercel (frontend) y Render (backend), en preproducción y en producción |
 
 La justificación está en el ADR [docs/adr/0001-stack.md](docs/adr/0001-stack.md).
 
@@ -198,6 +198,7 @@ Cada carpeta tiene su `.env.example`; cópialo a `.env` (que nunca se sube al re
 | `RESEND_API_KEY` | Clave de Resend (empieza por `re_`) para los correos de US-06.04 (ADR 0007). **Opcional**: sin ella no se envía nada y solo se escribe una línea en el log | vacía |
 | `MAIL_FROM` | Remitente de los correos. Con un dominio sin verificar, Resend solo deja `onboarding@resend.dev` | `Rentit <onboarding@resend.dev>` |
 | `APP_URL` | Dirección del frontend, para el enlace «Ver solicitud» de los correos (origen HTTP o HTTPS, sin barra final) | `http://localhost:5173` |
+| `AUTH_RATE_LIMIT_MAX`, `AUTH_SIGNUP_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | Límite de intentos del inicio de sesión y del registro (bug #744). **Opcionales**: por defecto 100, 100, 5 y 50. `0` quita esa capa (solo en local y en el CI) | `0` en `backend/.env.example` |
 
 Los tests del backend usan `backend/.env.test`, que apunta a la BD `rentit_test`.
 
@@ -279,6 +280,7 @@ Respuesta `201`: igual que la del login (el usuario queda con la sesión iniciad
 | `400` | Algún campo no cumple las reglas | `username`, `email` o `password` |
 | `409` | Ya existe una cuenta con ese correo | `email` |
 | `409` | El nombre de usuario ya está en uso | `username` |
+| `429` | Demasiadas altas desde la misma IP en 15 minutos (cuenta junto con `POST /riders`, bug #744) | — |
 
 ### `POST /auth/login`
 
@@ -311,6 +313,9 @@ Respuesta `200`:
 | `401` | No existe ninguna cuenta con ese correo | `email` |
 | `401` | La contraseña no es correcta | `password` |
 | `403` | La cuenta está bloqueada | — |
+| `429` | Demasiados intentos fallidos: desde la misma IP, desde la misma IP con el mismo correo, o con el mismo correo desde todas las IP si esa IP ya ha fallado con él (bug #744) | — |
+
+El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. Solo cuentan los intentos fallidos, en tres capas: 100 por IP cada 15 minutos (`AUTH_RATE_LIMIT_MAX`), 5 por IP y correo cada 15 minutos (`AUTH_RATE_LIMIT_IP_EMAIL_MAX`) y 50 por correo desde todas las IP cada hora (`AUTH_RATE_LIMIT_EMAIL_MAX`; pasado ese umbral solo responde `429` a las IP que ya han fallado con ese correo, así que su dueña entra desde la suya). `AUTH_RATE_LIMIT_MAX=0` quita el límite (solo en local y en el CI). El porqué de cada capa está en `docs/despliegue.md`.
 
 ### `POST /auth/logout` (privado)
 
@@ -369,8 +374,8 @@ Cuerpo:
 |---|---|
 | `title` | De 1 a 100 caracteres |
 | `description` | De 1 a 2000 caracteres |
-| `dailyPrice` | Mayor que 0, con hasta 2 decimales |
-| `deposit` | 0 o más, con hasta 2 decimales |
+| `dailyPrice` | De 0,50 a 999.999,99, con hasta 2 decimales (lo que Stripe cobra de una vez, bug #742) |
+| `deposit` | 0, o de 0,50 a 999.999,99, con hasta 2 decimales |
 
 Respuesta `200`: el objeto con los importes como texto (`"7.50"`), su categoría, sus fotos y el `id` y el `username` del propietario.
 
@@ -479,7 +484,7 @@ Respuesta `201`:
 
 | Código | Cuándo | `field` |
 |---|---|---|
-| `400` | Falta un campo o tiene un formato incorrecto, la fecha de inicio es anterior a hoy, la de fin es anterior a la de inicio o el importe es demasiado alto | `itemId`, `startDate` o `endDate` |
+| `400` | Falta un campo o tiene un formato incorrecto, la fecha de inicio es anterior a hoy, la de fin es anterior a la de inicio, o el importe que se bloquea (alquiler + entrega) pasa de 999.999,99 € o no llega a 0,50 € (límites de Stripe, bug #742) | `itemId`, `startDate` o `endDate` |
 | `401` | No hay sesión | — |
 | `403` | El objeto es tuyo | — |
 | `404` | El objeto no existe o no está publicado | — |
@@ -682,7 +687,13 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (#19) se ejec
 | **Frontend** | `npm ci`, lint, tests y build |
 | **E2E** | Si los dos anteriores pasan: BD temporal con migraciones y seed, backend compilado, build del frontend y todos los tests de Playwright en Chromium |
 
-Si el PR está en rojo, abre el job que falla en la pestaña *Checks* del PR. Si fallan los e2e, el informe de Playwright queda como artefacto (`informe-playwright`) en la ejecución.
+Si el PR está en rojo, abre el job que falla en la pestaña *Checks* del PR. El informe de Playwright queda siempre como artefacto (`informe-playwright`) en la ejecución, también cuando todo pasa, con la traza de cada test que falla.
+
+Cosas que conviene saber del CI (TR-11, #759):
+
+- Un push nuevo a un PR cancela la ejecución anterior de ese PR; un push a `develop`, `staging` o `main` **no** cancela la anterior, para que cada commit tenga su resultado.
+- Los e2e se reintentan hasta 2 veces (`retries: 2`). Si un test solo pasa en el reintento, el run sale en verde pero con un aviso amarillo «Test inestable» y una tabla en el resumen del job: hay que arreglarlo, no ignorarlo.
+- Chromium se guarda en caché por la versión de `@playwright/test`; al subirla, el primer run lo vuelve a descargar.
 
 - Por defecto apuntan al frontend en `http://localhost:5173` y a la API en `http://localhost:3000/api`. Para otro entorno: `BASE_URL=<url del frontend> API_URL=<url de la API> npx playwright test`.
 - El test de registro con datos válidos crea un usuario nuevo en cada ejecución; para dejar la BD limpia, usa `npm run db:reset` en `backend/`.
@@ -719,10 +730,23 @@ Usamos **GitFlow**: cada historia de usuario va en una rama `feature/<nº histor
 
 ## Integración continua y despliegue
 
-Planificado para el Sprint 1 (#19, #96, #100):
+<!-- Tarea #760: sección en presente. Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
+Todo corre en GitHub Actions, con 7 workflows en `.github/workflows/`:
 
-- **CI:** GitHub Actions ejecutará lint, tests y build en cada PR, con un servicio PostgreSQL para los tests.
-- **Despliegue:** frontend en Vercel (con preview por PR), backend en Render y base de datos en Supabase, al hacer merge a `main`.
+| Workflow | Cuándo corre | Qué hace |
+|---|---|---|
+| `ci.yml` («CI») | PR hacia `develop`, `staging`, `main` y `feature/**`; push a `develop`, `staging` y `main` | Jobs **Backend** (lint, tipos, formato y tests con PostgreSQL), **Frontend** (lint, tipos, formato, tests y build), **Test del arreglo** (en los bugs), **Cobertura** y **E2E** (Playwright) |
+| `secretos.yml` («Secretos») | Igual que el CI | **gitleaks** revisa todo el historial en busca de claves |
+| `metodologia.yml` («Metodología») | Todo PR | Comprueba que la rama y los commits llevan el código de su historia, spike o requisito técnico |
+| `deploy-frontend.yml` | PR (preview), push a `staging` y `main` | Compila y despliega la web en Vercel: preview por PR, preproducción y producción |
+| `deploy-backend.yml` | Push a `staging` y `main` | Lanza el despliegue en Render, aplica las migraciones y, en preproducción, carga los datos de demo y pasa el smoke test |
+| `datos-demo.yml` | A mano | Carga los datos de demo en la BD de producción |
+| `metricas-tests.yml` | Cada lunes y a mano | Informe semanal de métricas de tests |
+
+- **Checks obligatorios** para mergear a `develop`, `staging` y `main`: «Backend», «Frontend», «E2E», «gitleaks» y «Metodología».
+- **Entornos:** `develop` → PR a `staging` (preproducción: Render `rentit-api-staging`, Vercel `rentit-staging` y su propia base de datos en Supabase) → PR a `main` (producción: Render `rentit-api`, Vercel `rentit` y Supabase). Los secretos de cada entorno están separados.
+- **Producción:** web en https://rentit-ub.vercel.app y API en https://rentit-api-gfkc.onrender.com. **Preproducción:** https://rentit-staging.vercel.app y https://rentit-api-staging.onrender.com.
+- **Cómo se monta y se opera** (servicios, variables de entorno, secretos, datos y fotos de demo): [docs/despliegue.md](docs/despliegue.md) y [docs/secretos.md](docs/secretos.md).
 
 Más detalle en [docs/arquitectura.md](docs/arquitectura.md#4-despliegue).
 

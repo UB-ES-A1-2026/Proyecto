@@ -193,6 +193,11 @@
   align-items: center;
 }
 
+.badge-return {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+}
+
 .job-side {
   display: grid;
   gap: var(--space-md);

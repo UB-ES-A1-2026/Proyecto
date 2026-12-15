@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 31/10/2026
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useReferenceList } from '../hooks/useReferenceList';
 import { getCategories, type Category } from '../services/categoryService';
 import { getNeighborhoods } from '../services/neighborhoodService';
 import { FiltersPanel, type FilterFieldError } from './FiltersPanel';
@@ -17,22 +18,49 @@ import {
 // Lee y escribe los filtros en la URL, y la página vuelve a pedir GET /api/objetos cuando cambian
 // sus parámetros. En escritorio el panel siempre se ve a un lado de los resultados y el botón no
 // sale; en móvil, el botón lo abre y lo cierra (lo decide el CSS).
+// Bug #749 («Reintentar» si fallan las listas): generado con asistencia de IA – revisado por Max, 14/12/2026
+// Bug #809: con la página en error, los avisos de las listas no compiten con el suyo. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
 // Barrio de la lista y distancia (US-03.08, #629): generado con asistencia de IA (Claude) –
 // revisado por Kai Oliveros, 13/12/2026.
+const CATEGORIES_ERROR = 'No se han podido cargar las categorías.';
+const NEIGHBORHOODS_ERROR = 'No se han podido cargar los barrios.';
+// Listas vacías estables mientras cargan, para no cambiar de referencia en cada render.
+const NO_CATEGORIES: Category[] = [];
+const NO_NEIGHBORHOODS: string[] = [];
+
 type SearchFiltersProps = {
   // Error 400 de la búsqueda con su campo, para enseñarlo debajo de ese campo del panel.
   serverError?: FilterFieldError | null;
+  // Bug #809: la página enseña su vista de error (con la API caída fallan también las listas). Un
+  // solo aviso y un solo «Reintentar»: los de las listas se esconden mientras tanto.
+  hideListErrors?: boolean;
+  // Cambia con cada «Reintentar» de la página: vuelve a pedir también las listas que fallaron.
+  retryKey?: number;
 };
 
-export function SearchFilters({ serverError = null }: SearchFiltersProps) {
+export function SearchFilters({
+  serverError = null,
+  hideListErrors = false,
+  retryKey = 0,
+}: SearchFiltersProps) {
   const panelId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlFilters = readFilters(searchParams);
   const [open, setOpen] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [categoriesError, setCategoriesError] = useState<string | null>(null);
-  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
-  const [neighborhoodsError, setNeighborhoodsError] = useState<string | null>(null);
+  // Bug #749: si una lista falla, el panel ofrece «Reintentar» junto a su desplegable.
+  const categoriesList = useReferenceList(getCategories, CATEGORIES_ERROR);
+  const neighborhoodsList = useReferenceList(getNeighborhoods, NEIGHBORHOODS_ERROR);
+  const categories = categoriesList.items ?? NO_CATEGORIES;
+  const neighborhoods = neighborhoodsList.items ?? NO_NEIGHBORHOODS;
+  // Bug #809: el «Reintentar» de la página también vale para las listas que fallaron (las que
+  // cargaron no se vuelven a pedir). Se hace al pintar, como el resto de cambios que vienen de fuera.
+  const [shownRetryKey, setShownRetryKey] = useState(retryKey);
+  if (retryKey !== shownRetryKey) {
+    setShownRetryKey(retryKey);
+    if (categoriesList.error) categoriesList.retry();
+    if (neighborhoodsList.error) neighborhoodsList.retry();
+  }
 
   // Una categoría que no existe (URL antigua o escrita a mano) no cuenta como filtro: el
   // desplegable mostraría «Todas» y el chip no tendría nombre.
@@ -54,27 +82,6 @@ export function SearchFilters({ serverError = null }: SearchFiltersProps) {
     filters.maxDistanceKm = undefined;
   }
   const activeCount = countActiveFilters(filters);
-  useEffect(() => {
-    let ignore = false;
-    getCategories()
-      .then((data) => {
-        if (!ignore) setCategories(data);
-      })
-      .catch(() => {
-        if (!ignore) setCategoriesError('No se han podido cargar las categorías.');
-      });
-    getNeighborhoods()
-      .then((data) => {
-        if (!ignore) setNeighborhoods(data);
-      })
-      .catch(() => {
-        if (!ignore) setNeighborhoodsError('No se han podido cargar los barrios.');
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
   useEffect(() => {
     if (!unknownNeighborhood) return;
     setSearchParams(
@@ -137,9 +144,11 @@ export function SearchFilters({ serverError = null }: SearchFiltersProps) {
         id={panelId}
         open={open}
         categories={categories}
-        categoriesError={categoriesError}
+        categoriesError={hideListErrors ? null : categoriesList.error}
+        onRetryCategories={categoriesList.retry}
         neighborhoods={neighborhoods}
-        neighborhoodsError={neighborhoodsError}
+        neighborhoodsError={hideListErrors ? null : neighborhoodsList.error}
+        onRetryNeighborhoods={neighborhoodsList.retry}
         initialFilters={filters}
         serverError={serverError}
         onApply={applyFilters}

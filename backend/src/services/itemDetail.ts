@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 01/11/2026
 import type { ItemWithDetail } from '../repositories/detailIncludes.js';
+import { shownDeposit } from './paymentLimits.js';
 
 // Representación pública de un objeto: la devuelven POST /api/objetos (#14) y
 // GET /api/objetos/:id (#119). Del propietario solo salen id, username y la URL de su foto de
@@ -29,7 +30,14 @@ export interface ItemDetail {
   // propietario (para rellenar el formulario de editar). Nunca en la API pública.
   address?: string | null;
   // photo: URL de lectura de su foto de perfil, o null (la misma que da su perfil público).
-  owner: { id: string; username: string; photo: string | null };
+  // Tarea #767: verified para la insignia «Verificado» (US-11.06). Generado con asistencia de IA –
+  // revisado por Alex, 14/12/2026
+  owner: {
+    id: string;
+    username: string;
+    photo: string | null;
+    verified: boolean;
+  };
   createdAt: Date;
 }
 
@@ -47,7 +55,8 @@ export function toItemDetail(
     title: item.title,
     description: item.description,
     dailyPrice: item.dailyPrice.toFixed(2),
-    deposit: item.deposit.toFixed(2),
+    // Bug #742: la fianza que no se retiene (menos de 0,50 €) sale como «Sin fianza».
+    deposit: shownDeposit(item.deposit),
     neighborhood: item.neighborhood,
     status: item.status,
     category: item.category,
@@ -61,6 +70,7 @@ export function toItemDetail(
       id: item.owner.id,
       username: item.owner.username,
       photo: ownerPhoto,
+      verified: item.owner.verified,
     },
     createdAt: item.createdAt,
   };

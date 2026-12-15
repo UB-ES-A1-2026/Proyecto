@@ -1,4 +1,5 @@
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
+// Bug #749 (desplegables con «Reintentar»): generado con asistencia de IA – revisado por Max, 14/12/2026
 // Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import {
   useEffect,
@@ -9,11 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon, type IconName } from '../components/Icon';
+import { ListLoadError } from '../components/ListLoadError';
 import { RiderSlotsField } from '../components/RiderSlotsField';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import { getCategories, type Category } from '../services/categoryService';
+import { useReferenceList } from '../hooks/useReferenceList';
+import { getCategories } from '../services/categoryService';
 import { ACCEPTED_PHOTO_TYPES, uploadItemPhoto } from '../services/photoService';
 import { getNeighborhoods } from '../services/neighborhoodService';
 import { createItem, type NewItem } from '../services/publishItemService';
@@ -30,6 +34,7 @@ import {
   validateDelivery,
   type DeliveryModes,
 } from '../utils/delivery';
+import { isChargeable, isValidDeposit } from '../utils/paymentLimits';
 
 type Field =
   | 'title'
@@ -88,6 +93,8 @@ const API_FIELDS: Record<string, Field> = {
 const PRICE_PATTERN = /^\d{1,8}([.,]\d{1,2})?$/;
 const ACCEPTED_TYPES = ACCEPTED_PHOTO_TYPES.split(',');
 const MAX_PHOTOS = 5;
+const CATEGORIES_ERROR = 'No se han podido cargar las categorías.';
+const NEIGHBORHOODS_ERROR = 'No se han podido cargar los barrios.';
 const GENERIC_ERROR = 'No hemos podido publicar el objeto. Inténtalo de nuevo más tarde.';
 const PHOTO_UPLOAD_ERROR = 'El anuncio se ha publicado, pero alguna foto no se ha podido subir.';
 
@@ -122,10 +129,15 @@ function validate(values: {
     errors.description = fieldError('description');
   }
   if (!values.categoryId) errors.categoryId = fieldError('categoryId');
-  if (!PRICE_PATTERN.test(dailyPrice) || Number(dailyPrice.replace(',', '.')) <= 0) {
+  // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €), como la API.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (!PRICE_PATTERN.test(dailyPrice) || !isChargeable(Number(dailyPrice.replace(',', '.')))) {
     errors.dailyPrice = fieldError('dailyPrice');
   }
-  if (deposit !== '' && (!PRICE_PATTERN.test(deposit) || Number(deposit.replace(',', '.')) < 0)) {
+  if (
+    deposit !== '' &&
+    (!PRICE_PATTERN.test(deposit) || !isValidDeposit(Number(deposit.replace(',', '.'))))
+  ) {
     errors.deposit = fieldError('deposit');
   }
   if (!neighborhood || neighborhood.length > 100) {
@@ -171,6 +183,8 @@ function OptionCard({
 
 // Generado con asistencia de IA – revisado por Danyal, 03/11/2026
 export function PublishItemPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Publicar un objeto');
   const { session, clearSession } = useAuth();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
@@ -188,8 +202,11 @@ export function PublishItemPage() {
   const [riderSlots, setRiderSlots] = useState<string[]>([...DELIVERY_SLOTS]);
   const [pickupPointDelivery, setPickupPointDelivery] = useState(false);
   const [address, setAddress] = useState('');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
+  // Bug #749: las dos listas se pueden volver a pedir sin recargar la página.
+  const categoriesList = useReferenceList(getCategories, CATEGORIES_ERROR);
+  const neighborhoodsList = useReferenceList(getNeighborhoods, NEIGHBORHOODS_ERROR);
+  const categories = categoriesList.items ?? [];
+  const neighborhoods = neighborhoodsList.items ?? [];
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [partialSuccessId, setPartialSuccessId] = useState<string | null>(null);
@@ -209,29 +226,6 @@ export function PublishItemPage() {
   const submittingRef = useRef(false);
   const nextPhotoId = useRef(0);
   const activePreviewUrls = useRef(new Set<string>());
-
-  useEffect(() => {
-    let ignore = false;
-    getCategories()
-      .then((result) => {
-        if (!ignore) setCategories(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar las categorías.');
-      });
-    // El barrio se elige de la lista de la API (US-05.01, #307).
-    getNeighborhoods()
-      .then((result) => {
-        if (!ignore) setNeighborhoods(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar los barrios.');
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   useEffect(
     () => () => {
@@ -481,6 +475,9 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {categoriesList.error && (
+                  <ListLoadError message={categoriesList.error} onRetry={categoriesList.retry} />
+                )}
                 {errors.categoryId && (
                   <p id="publish-item-categoryId-error" className="field-error">
                     {errors.categoryId}
@@ -508,6 +505,12 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {neighborhoodsList.error && (
+                  <ListLoadError
+                    message={neighborhoodsList.error}
+                    onRetry={neighborhoodsList.retry}
+                  />
+                )}
                 {errors.neighborhood && (
                   <p id="publish-item-neighborhood-error" className="field-error">
                     {errors.neighborhood}
@@ -534,8 +537,11 @@ export function PublishItemPage() {
                     clearError('dailyPrice');
                   }}
                   aria-invalid={errors.dailyPrice ? true : undefined}
-                  aria-describedby={describedBy('dailyPrice')}
+                  aria-describedby={describedBy('dailyPrice', 'publish-item-dailyPrice-hint')}
                 />
+                <p id="publish-item-dailyPrice-hint" className="field-hint">
+                  De 0,50 € a 999.999,99 €, con hasta 2 decimales
+                </p>
                 {errors.dailyPrice && (
                   <p id="publish-item-dailyPrice-error" className="field-error">
                     {errors.dailyPrice}
@@ -559,7 +565,7 @@ export function PublishItemPage() {
                   aria-describedby={describedBy('deposit', 'publish-item-deposit-hint')}
                 />
                 <p id="publish-item-deposit-hint" className="field-hint">
-                  Déjalo vacío si no pides fianza
+                  Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €
                 </p>
                 {errors.deposit && (
                   <p id="publish-item-deposit-error" className="field-error">

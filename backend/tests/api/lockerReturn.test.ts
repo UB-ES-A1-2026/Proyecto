@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import {
+  IN_LOCKER_MESSAGE,
   RETURN_IN_LOCKER_MESSAGE,
   NOT_NEXT_STEP_MESSAGE,
 } from '../../src/services/deliveryTrackingService.js';
@@ -25,6 +26,10 @@ import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 // Devolver el objeto en el armario (US-05.08, #592 · tarea #650): el tramo de vuelta, con el cambio
 // de Kai en #592 sobre el contrato de #68.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Bug #738: el alquiler acaba al dejar el objeto en el armario, no cuando el propietario lo saca.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Tarea #679 (US-05.09): el propietario ya no lo saca con «Ya lo he recogido» sino con el código del
+// armario; con el objeto dentro, `recogida` da 409. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 
 vi.mock('../../src/services/realtimeService.js', async (importOriginal) => {
   const actual =
@@ -127,13 +132,23 @@ const withdraw = (id: string, token: string) =>
   call('post', `${id}/taquilla/recogida`, token);
 const returned = (id: string, token: string) =>
   call('post', `${id}/devuelta`, token);
+// El propietario saca el objeto con el código, en la pantalla del armario (tarea #679).
+async function collectWithCode(id: string, pointId: string, token: string) {
+  const asked = await call('post', `${id}/taquilla/codigo`, token);
+  expect(asked.status).toBe(200);
+  const opened = await request(app)
+    .post(`/api/armarios/${pointId}/abrir`)
+    .send({ code: asked.body.code });
+  expect(opened.status).toBe(200);
+  return track(id, token);
+}
 const track = (id: string, token: string) =>
   request(app)
     .get(`/api/entregas/${id}`)
     .set('Authorization', `Bearer ${token}`);
 
 describe('vuelta completa en el armario', () => {
-  it('el arrendatario pide taquilla y la deja; el propietario la recoge y el alquiler acaba', async () => {
+  it('el arrendatario pide taquilla y la deja: el alquiler acaba; después el propietario la saca con el código', async () => {
     const { id, delivery, point, ownerToken, renterToken } = await setUp();
 
     const asked = await askLocker(id, renterToken);
@@ -142,7 +157,8 @@ describe('vuelta completa en el armario', () => {
     expect(asked.body.locker).toEqual({
       leg: 'return',
       number: 1,
-      pickupPoint: { name: POINT_NAME, address: point.address },
+      // Tarea #668: con el id para la URL del QR (US-05.07). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      pickupPoint: { id: point.id, name: POINT_NAME, address: point.address },
       assignedAt: expect.any(String),
       expiresAt: expect.any(String),
       depositedAt: null,
@@ -151,14 +167,16 @@ describe('vuelta completa en el armario', () => {
     const deposited = await deposit(id, renterToken);
     expect(deposited.status).toBe(200);
     expect(deposited.body.locker.depositedAt).toEqual(expect.any(String));
-    // Dejarlo no cambia ningún estado.
-    expect(deposited.body.reservationStatus).toBe('in_progress');
-    expect(deposited.body.returnedAt).toBeNull();
+    // Dejarlo cuenta como devuelto (bug #738): «Finalizada» y la hora de la devolución es la del
+    // depósito, aunque el propietario aún no lo haya sacado.
+    expect(deposited.body.reservationStatus).toBe('finished');
+    expect(deposited.body.returnedAt).toBe(deposited.body.locker.depositedAt);
 
-    const collected = await withdraw(id, ownerToken);
+    const collected = await collectWithCode(id, point.id, ownerToken);
     expect(collected.status).toBe(200);
     expect(collected.body.reservationStatus).toBe('finished');
-    expect(collected.body.returnedAt).toEqual(expect.any(String));
+    // Sacarlo no cambia la hora de la devolución.
+    expect(collected.body.returnedAt).toBe(deposited.body.returnedAt);
     expect(collected.body.locker).toBeNull();
     const [use] = await prisma.lockerUse.findMany({
       where: { deliveryId: delivery.id },
@@ -171,12 +189,13 @@ describe('vuelta completa en el armario', () => {
     const saved = await prisma.delivery.findUniqueOrThrow({
       where: { id: delivery.id },
     });
-    expect(saved.returnedAt).toEqual(use!.withdrawnAt);
+    expect(saved.returnedAt).toEqual(use!.depositedAt);
     expect((await track(id, renterToken)).body.locker).toBeNull();
   });
 
-  it('al dejarlo avisa solo al propietario, con el correo de siempre, y al recogerlo, al arrendatario', async () => {
-    const { id, item, owner, renter, ownerToken, renterToken } = await setUp();
+  it('al dejarlo avisa solo al propietario, con el correo de siempre, y al sacarlo, al arrendatario', async () => {
+    const { id, item, point, owner, renter, ownerToken, renterToken } =
+      await setUp();
     await askLocker(id, renterToken);
 
     await deposit(id, renterToken);
@@ -196,14 +215,15 @@ describe('vuelta completa en el armario', () => {
       kind: 'returned',
       to: owner.email,
     });
+    // Dejarlo finaliza el alquiler (bug #738).
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renter.id, owner.id],
       'entrega.estado',
-      expect.objectContaining({ reservationId: id, status: 'in_locker' }),
+      expect.objectContaining({ reservationId: id, status: 'finished' }),
     );
 
     vi.mocked(publish).mockClear();
-    await withdraw(id, ownerToken);
+    await collectWithCode(id, point.id, ownerToken);
 
     notifications = await prisma.notification.findMany({
       where: { reservationId: id, userId: renter.id },
@@ -338,20 +358,20 @@ describe('taquillas de la vuelta', () => {
     expect(depositAgain.body).toEqual({ error: ALREADY_DEPOSITED_MESSAGE });
   });
 
-  it('recogerlo dos veces a la vez solo finaliza una vez', async () => {
-    const { id, ownerToken, renterToken } = await setUp();
+  // Tarea #679: con el objeto dentro, «Ya lo he recogido» ya no lo saca (se saca con el código).
+  it('con el objeto dentro, «recogida» responde 409 y no lo saca', async () => {
+    const { id, delivery, ownerToken, renterToken } = await setUp();
     await askLocker(id, renterToken);
     await deposit(id, renterToken);
 
-    const responses = await Promise.all([
-      withdraw(id, ownerToken),
-      withdraw(id, ownerToken),
-    ]);
+    const response = await withdraw(id, ownerToken);
 
-    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
-    expect(responses.find(({ status }) => status === 409)!.body).toEqual({
-      error: NOT_NEXT_STEP_MESSAGE,
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: IN_LOCKER_MESSAGE });
+    const [use] = await prisma.lockerUse.findMany({
+      where: { deliveryId: delivery.id },
     });
+    expect(use).toMatchObject({ active: true, withdrawnAt: null });
   });
 
   it('sin el objeto dentro no hay nada que recoger', async () => {
@@ -401,8 +421,8 @@ describe('lockerToCollect en «Recibidas» con la vuelta', () => {
     ).find((reservation) => reservation.id === id);
   }
 
-  it('es true con el objeto devuelto en la taquilla, hasta que el propietario lo recoge', async () => {
-    const { id, ownerToken, renterToken } = await setUp();
+  it('es true con el objeto devuelto en la taquilla, hasta que el propietario lo saca', async () => {
+    const { id, point, ownerToken, renterToken } = await setUp();
     expect(await receivedCard(id, ownerToken)).toMatchObject({
       lockerToCollect: false,
     });
@@ -418,9 +438,97 @@ describe('lockerToCollect en «Recibidas» con la vuelta', () => {
       lockerToCollect: true,
     });
 
-    await withdraw(id, ownerToken);
+    await collectWithCode(id, point.id, ownerToken);
     expect(await receivedCard(id, ownerToken)).toMatchObject({
       lockerToCollect: false,
+    });
+  });
+});
+
+// Bug #738: si el propietario no saca el objeto, el alquiler no se queda «En curso» para siempre.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('el propietario no saca el objeto del armario (bug #738)', () => {
+  async function withDeposit() {
+    const context = await setUp();
+    await prisma.payment.create({
+      data: {
+        reservationId: context.id,
+        rentalAmount: 15,
+        depositAmount: 30,
+        status: 'paid',
+        rentalReference: 'pi_alquiler',
+        depositStatus: 'held',
+      },
+    });
+    return context;
+  }
+
+  it('al dejarlo, el alquiler queda «Finalizada» con la hora de la devolución, sin que lo saque', async () => {
+    const { id, ownerToken, renterToken } = await withDeposit();
+    await askLocker(id, renterToken);
+    await deposit(id, renterToken);
+
+    const saved = await prisma.reservation.findUniqueOrThrow({
+      where: { id },
+      include: { delivery: true },
+    });
+    expect(saved.status).toBe('finished');
+    expect(saved.delivery?.returnedAt).toEqual(expect.any(Date));
+    // El propietario sigue viendo que tiene que sacarlo.
+    expect((await track(id, ownerToken)).body.locker).toMatchObject({
+      leg: 'return',
+      depositedAt: expect.any(String),
+    });
+  });
+
+  it('a las 48 h del depósito la fianza se libera aunque el propietario no lo haya sacado', async () => {
+    const { id, renterToken } = await withDeposit();
+    await askLocker(id, renterToken);
+    await deposit(id, renterToken);
+    await prisma.delivery.update({
+      where: { reservationId: id },
+      data: { returnedAt: new Date(Date.now() - 49 * HOUR_MS) },
+    });
+
+    const response = await request(app)
+      .get('/api/usuarios/me/reservas')
+      .set('Authorization', `Bearer ${renterToken}`);
+
+    expect(response.status).toBe(200);
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: id },
+    });
+    expect(payment.depositStatus).toBe('released');
+  });
+
+  it('un objeto dejado antes del arreglo (alquiler aún en curso) finaliza al sacarlo con el código', async () => {
+    const { id, point, delivery, ownerToken, renterToken } =
+      await withDeposit();
+    await askLocker(id, renterToken);
+    // Como quedaban antes del bug #738: el objeto dentro y la reserva en curso, sin devolución.
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { depositedAt: new Date() },
+    });
+
+    const collected = await collectWithCode(id, point.id, ownerToken);
+
+    expect(collected.status).toBe(200);
+    expect(collected.body.reservationStatus).toBe('finished');
+    expect(collected.body.returnedAt).toEqual(expect.any(String));
+    expect(collected.body.locker).toBeNull();
+  });
+
+  it('con el alquiler ya finalizado, no se puede soltar ni dejar otra vez', async () => {
+    const { id, renterToken } = await withDeposit();
+    await askLocker(id, renterToken);
+    await deposit(id, renterToken);
+
+    expect((await release(id, renterToken)).body).toEqual({
+      error: CANNOT_CHANGE_MESSAGE,
+    });
+    expect((await deposit(id, renterToken)).body).toEqual({
+      error: ALREADY_DEPOSITED_MESSAGE,
     });
   });
 });

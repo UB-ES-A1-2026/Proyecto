@@ -11,7 +11,7 @@ import {
   rejectIfPending,
 } from '../repositories/reservationDecisionRepository.js';
 import { sendReservationEmail } from './emailService.js';
-import { capture, release } from './paymentGateway.js';
+import { capture, releaseOrRefund } from './paymentGateway.js';
 import {
   EXPIRED_MESSAGE,
   expiryLimits,
@@ -94,8 +94,9 @@ export async function acceptReservation(
     throw new AppError(409, OVERLAPPING_MESSAGE, 'startDate');
   }
 
-  // Ya confirmado: soltar los bloqueos de las solicitudes que se han cerrado.
-  await releaseHoldsBestEffort(result.releaseReferences);
+  // Ya confirmado: soltar los bloqueos de las solicitudes que se han cerrado. Bug #846:
+  // releaseOrRefund, porque la caducada puede estar ya cobrada (cobro bien y commit fallido).
+  await releaseHoldsBestEffort(result.releaseReferences, releaseOrRefund);
 
   if (result.outcome === 'expired') {
     throw new AppError(409, EXPIRED_MESSAGE);
@@ -118,9 +119,12 @@ export async function rejectReservation(
 ): Promise<ReservationDetail> {
   await findOwnPendingReservation(userId, id);
 
+  // Bug #846: releaseOrRefund. Si el cobro fue bien y falló el commit al aceptar, el pago ya está
+  // cobrado y `release` (cancelar) fallaría siempre: así se devuelve entero y la solicitud se rechaza.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 15/12/2026
   const rejected = await rejectIfPending(id, async (reference) => {
     try {
-      await release(reference);
+      await releaseOrRefund(reference);
     } catch (error) {
       logGatewayError('liberar', error);
       throw new AppError(502, RELEASE_FAILED_MESSAGE);

@@ -5,6 +5,7 @@ import { NO_MODE_MESSAGE, NO_POINT_MESSAGE } from '../src/components/DeliveryCho
 import type { Reservation } from '../src/services/reservationService';
 import { getDeliveryChoiceState } from '../src/utils/deliveryChoice';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -114,25 +115,27 @@ function mockApi(
   { post, points = POINTS }: { post?: Post; points?: Post | typeof POINTS } = {},
 ) {
   let reads = 0;
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    if (init?.method === 'POST') return post ? post() : Response.json({});
-    // El objeto no tiene activado «Punto de recogida»: GET /objetos/:id/entrega no devuelve
-    // ninguno, y solo el endpoint de la oferta los da.
-    if (String(url).includes('/entrega?')) {
-      return Response.json({
-        modes: { home: true, rider: true, pickupPoint: false },
-        pickupPoints: [],
-        slots: [],
-      });
-    }
-    if (String(url).endsWith('/reservas/r1/otra-entrega/puntos')) {
-      if (typeof points === 'function') return points();
-      return Response.json({ pickupPoints: points });
-    }
-    const list = lists[Math.min(reads, lists.length - 1)];
-    reads += 1;
-    return Response.json({ sent: list, received: [] });
-  });
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(
+    withIdleStream((url, init) => {
+      if (init?.method === 'POST') return post ? post() : Response.json({});
+      // El objeto no tiene activado «Punto de recogida»: GET /objetos/:id/entrega no devuelve
+      // ninguno, y solo el endpoint de la oferta los da.
+      if (String(url).includes('/entrega?')) {
+        return Response.json({
+          modes: { home: true, rider: true, pickupPoint: false },
+          pickupPoints: [],
+          slots: [],
+        });
+      }
+      if (String(url).endsWith('/reservas/r1/otra-entrega/puntos')) {
+        if (typeof points === 'function') return points();
+        return Response.json({ pickupPoints: points });
+      }
+      const list = lists[Math.min(reads, lists.length - 1)];
+      reads += 1;
+      return Response.json({ sent: list, received: [] });
+    }),
+  );
 }
 
 const postCalls = (fetchMock: ReturnType<typeof mockApi>) =>
@@ -225,8 +228,8 @@ describe('Elegir otra entrega (US-05.05, #510): aviso', () => {
 
   it('no enseña el panel en «Recibidas»', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({ sent: [], received: [sent()] }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [], received: [sent()] })),
     );
 
     await openDetail();
@@ -738,8 +741,9 @@ describe('Elegir otra entrega (US-05.05, #510): envío', () => {
     clearSpy.mockClear();
     unmount();
 
-    expect(clearSpy).toHaveBeenCalled();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Tarea #759: sin esperar un tiempo fijo; al desmontar se limpia el temporizador del foco.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    await vi.waitFor(() => expect(clearSpy).toHaveBeenCalled());
   });
 });
 
@@ -760,8 +764,8 @@ describe('Elegir otra entrega (US-05.05, #510): lista y detalle, más casos', ()
   it('el propietario conserva «Ver entrega» en una recibida ya elegida por el arrendatario', async () => {
     wide();
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({ sent: [], received: [chosenPoint()] }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [], received: [chosenPoint()] })),
     );
 
     renderRoute('/mis-solicitudes');

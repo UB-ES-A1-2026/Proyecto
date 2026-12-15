@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { adminIncidentRoutes } from './adminIncidentRoutes.js';
+import { adminVerificationRoutes } from './adminVerificationRoutes.js';
 import { adminItemRoutes } from './adminItemRoutes.js';
 import { adminUserRoutes } from './adminUserRoutes.js';
 import { adminWeeklyRentalsRoutes } from './adminWeeklyRentalsRoutes.js';
@@ -20,6 +21,7 @@ import { itemPauseRoutes } from './itemPauseRoutes.js';
 import { itemWithdrawRoutes } from './itemWithdrawRoutes.js';
 import { reservationCancellationRoutes } from './reservationCancellationRoutes.js';
 import { reservationDecisionRoutes } from './reservationDecisionRoutes.js';
+import { rentalExtensionRoutes } from './rentalExtensionRoutes.js';
 import { itemRoutes } from './itemRoutes.js';
 import { neighborhoodRoutes } from './neighborhoodRoutes.js';
 import { notificationRoutes } from './notificationRoutes.js';
@@ -51,6 +53,9 @@ apiRoutes.use(eventRoutes);
 apiRoutes.use(adminRiderRoutes);
 apiRoutes.use(adminItemRoutes);
 apiRoutes.use(adminIncidentRoutes);
+// Tarea #767: verificaciones de identidad (US-11.06). Generado con asistencia de IA – revisado por
+// Alex, 14/12/2026
+apiRoutes.use(adminVerificationRoutes);
 apiRoutes.use(adminSummaryRoutes);
 apiRoutes.use(adminUserRoutes);
 apiRoutes.use(adminWeeklyRentalsRoutes);
@@ -66,6 +71,8 @@ apiRoutes.use(itemPauseRoutes);
 apiRoutes.use(itemWithdrawRoutes);
 apiRoutes.use(reservationDecisionRoutes);
 apiRoutes.use(reservationCancellationRoutes);
+// Tarea #778: pedir más días de un alquiler en curso (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+apiRoutes.use(rentalExtensionRoutes);
 apiRoutes.use(categoryRoutes);
 apiRoutes.use(neighborhoodRoutes);
 apiRoutes.use(itemRoutes);

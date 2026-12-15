@@ -94,6 +94,16 @@ export function release(reference: string): Promise<void> {
   return gateway.release(reference);
 }
 
+// Tarea #781: soltar el bloqueo de una ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Suelta el bloqueo de una ampliación o, si ya se cobró (cobro bien y commit fallido al aceptar), lo
+// reembolsa entero: el dinero nunca se queda cobrado sin los días.
+export function releaseOrRefund(reference: string): Promise<void> {
+  if (isStoredSimulatedReference(reference)) {
+    return Promise.resolve();
+  }
+  return gateway.releaseOrRefund(reference);
+}
+
 // Devuelve lo cobrado: todo o, si se indica, solo amountCents.
 export function refund(
   reference: string,
@@ -120,4 +130,19 @@ export function authorizeDeposit(
     );
   }
   return gateway.authorizeDeposit(rentalReference, amountCents, options);
+}
+
+// Tarea #778: bloqueo de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Ampliación de un alquiler en curso (US-04.06, #65): bloquea el importe, sin cobrarlo, con la tarjeta
+// guardada del alquiler y fuera de sesión, como la fianza (ADR 0003). Una clave por ampliación.
+export function authorizeExtension(
+  rentalReference: string,
+  amountCents: number,
+  extensionId: string,
+): Promise<{ reference: string }> {
+  return authorizeDeposit(rentalReference, amountCents, {
+    capture: false,
+    purpose: 'extension',
+    extensionId,
+  });
 }

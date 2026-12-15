@@ -1,20 +1,29 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { LockerPanel } from '../components/LockerPanel';
 import { Modal } from '../components/Modal';
+import { ReturnRiderPanel } from '../components/ReturnRiderPanel';
+import { StepList } from '../components/StepList';
 import { StatePhotos } from '../components/StatePhotos';
 import { useAuth } from '../context/useAuth';
 import { useLiveRefresh, type LiveStatus } from '../hooks/useLiveRefresh';
 import { ApiError } from '../services/apiClient';
 import {
   advanceDelivery,
+  advanceReturn,
+  cancelReturnRider,
   confirmItemReceived,
   getDeliveryTracking,
+  renewReturnCode,
   requestNewDeliveryCode,
+  requestReturnRider,
   returnItem,
   type DeliveryTracking,
+  type RiderStep,
 } from '../services/deliveryTrackingService';
 import type { StreamEvent } from '../services/eventStreamService';
 import { NO_STATE_PHOTOS_MESSAGE } from '../services/statePhotoService';
@@ -23,15 +32,20 @@ import {
   describeMode,
   formatDateRange,
   formatDeliveryCode,
-  formatStepTime,
   isDelivered,
   isReturnOpen,
+  isReturnedToLocker,
+  lockerView,
   nextRiderStep,
   RESERVATION_STATUS_LABELS,
+  RETURN_CANCELLED_MESSAGE,
   RETURN_IN_LOCKER_MESSAGE,
+  RETURN_REQUESTED_MESSAGE,
+  RETURN_TRIP_CONFLICTS,
+  isNotStartedMessage,
   STEP_LABELS,
-  type StepView,
 } from '../utils/deliveryTracking';
+import { isRiderSession } from '../utils/rider';
 import '../styles/tracking.css';
 
 // Textos validados por Marc en el wireframe de US-05.02 (13/11).
@@ -39,6 +53,7 @@ const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
 const OUTDATED_MESSAGE =
   'Este paso ya no está disponible: el estado ha cambiado. Te enseñamos el actual.';
 const CODE_FORMAT_MESSAGE = 'Escribe las 6 cifras del código de entrega.';
+// El código de la devolución usa el mismo aviso al renovarse (US-10.05, tarea #776).
 const NEW_CODE_MESSAGE = 'Hemos generado un código nuevo. El anterior ya no vale.';
 
 type LoadState =
@@ -72,33 +87,6 @@ const RENTER_DIALOGS: Record<
   },
 };
 
-const STEP_MARKS: Record<StepView['state'], { mark: string; text: string }> = {
-  done: { mark: '✔', text: 'hecho' },
-  current: { mark: '●', text: 'estado actual' },
-  todo: { mark: '○', text: 'pendiente' },
-};
-
-function StepList({ steps }: { steps: StepView[] }) {
-  return (
-    <ol className="tracking-steps">
-      {steps.map((step) => (
-        <li
-          key={step.step}
-          className={`tracking-step is-${step.state}`}
-          aria-current={step.state === 'current' ? 'step' : undefined}
-        >
-          <span className="tracking-step-mark" aria-hidden="true">
-            {STEP_MARKS[step.state].mark}
-          </span>
-          <span className="tracking-step-label">{step.label}</span>
-          <span className="manage-visually-hidden"> ({STEP_MARKS[step.state].text})</span>
-          {step.at && <span className="tracking-step-time"> · {formatStepTime(step.at)}</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function LiveIndicator({ status }: { status: LiveStatus }) {
   if (status === 'connecting') return null;
   return (
@@ -113,7 +101,32 @@ function LiveIndicator({ status }: { status: LiveStatus }) {
 // Seguimiento de una entrega y del alquiler (US-05.02, #67): solo una lista de estados con su
 // fecha y hora, sin mapa. Lo ven el arrendatario, el propietario y el rider de la reserva; cada uno
 // con sus botones. Los cambios llegan solos por el canal de tiempo real (#289).
+// Mejora #756: esqueleto con la forma de la página (volver, título, datos y los pasos) en lugar de
+// «Cargando la entrega…». Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function TrackingSkeleton() {
+  return (
+    <section className="tracking" aria-busy="true">
+      <span role="status" className="manage-visually-hidden">
+        Cargando la entrega…
+      </span>
+      <div aria-hidden="true">
+        <span className="skeleton tracking-skeleton-back" />
+        <span className="skeleton tracking-skeleton-title" />
+        <span className="skeleton tracking-skeleton-facts" />
+        <div className="card tracking-card">
+          {[0, 1, 2, 3].map((index) => (
+            <span key={index} className="skeleton tracking-skeleton-step" />
+          ))}
+          <span className="skeleton tracking-skeleton-action" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function DeliveryTrackingPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Seguimiento de la entrega');
   const { id = '' } = useParams();
   const { session, clearSession } = useAuth();
   const token = session?.token;
@@ -153,7 +166,12 @@ export function DeliveryTrackingPage() {
         ) {
           // No existe o no es tuya: el mismo mensaje en los dos casos.
           setState({ status: 'not-found' });
-        } else if (requestError instanceof ApiError && requestError.status === 0) {
+        } else if (
+          requestError instanceof ApiError &&
+          (requestError.status === 0 || requestError.status === 409)
+        ) {
+          // 409: la reserva aún no está pagada y no hay entrega que seguir (bug #735). Generado con
+          // asistencia de IA – revisado por Alex, 14/12/2026
           setState({ status: 'error', message: requestError.message });
         } else {
           setState({
@@ -226,11 +244,16 @@ export function DeliveryTrackingPage() {
         requestError instanceof ApiError &&
         requestError.status === 409 &&
         (requestError.message === NO_STATE_PHOTOS_MESSAGE ||
-          requestError.message === RETURN_IN_LOCKER_MESSAGE)
+          requestError.message === RETURN_IN_LOCKER_MESSAGE ||
+          RETURN_TRIP_CONFLICTS.includes(requestError.message) ||
+          isNotStartedMessage(requestError.message))
       ) {
         // Faltan las fotos del estado (US-09.02), o en un punto de recogida se devuelve en el armario
         // (US-05.08, #647; generado con asistencia de IA (Claude) – pendiente de revisar por Kai): se
-        // dice eso, no que el paso ya no está disponible.
+        // dice eso, no que el paso ya no está disponible. Lo mismo antes de la fecha de inicio
+        // (bug #737; generado con asistencia de IA – revisado por Alex, 14/12/2026) y con los 409 de
+        // la devolución con rider (US-05.10, tarea #771; generado con asistencia de IA – revisado por
+        // Max, 14/12/2026): un rider ya la ha aceptado, ya estaba pedida o el alquiler ya no la admite.
         setActionError(requestError.message);
         load();
       } else if (requestError instanceof ApiError && requestError.status === 409) {
@@ -271,30 +294,32 @@ export function DeliveryTrackingPage() {
     load();
   }
 
-  if (state.status === 'loading') {
-    return (
-      <section className="tracking" aria-busy="true">
-        <p role="status" className="field-hint">
-          Cargando la entrega…
-        </p>
-      </section>
-    );
-  }
+  if (state.status === 'loading') return <TrackingSkeleton />;
 
   if (state.status === 'not-found' || state.status === 'error') {
+    // Bug #748: «Reintentar» y encabezado si no carga.
+    // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+    // Un rider no tiene «Mis solicitudes» (RenterOnlyRoute lo mandaría al inicio): vuelve a sus
+    // trabajos. Lo que no existe no se arregla volviendo a pedirlo: sin «Reintentar».
     return (
-      <section className="tracking" aria-labelledby="tracking-title">
-        <h1 id="tracking-title" className="page-title">
-          Entrega
-        </h1>
-        <p role="alert" className="form-error manage-notice">
-          <Icon name="error" />
-          {state.status === 'not-found' ? NOT_FOUND_MESSAGE : state.message}
-        </p>
-        <Link to="/mis-solicitudes" className="tracking-back" aria-label="Volver a Mis solicitudes">
-          <Icon name="chevron_left" size="1.25rem" />
-          Mis solicitudes
-        </Link>
+      <section className="tracking">
+        <LoadError
+          title="Entrega"
+          message={state.status === 'not-found' ? NOT_FOUND_MESSAGE : state.message}
+          onRetry={
+            state.status === 'error'
+              ? () => {
+                  setState({ status: 'loading' });
+                  load();
+                }
+              : undefined
+          }
+          back={
+            isRiderSession(session)
+              ? { to: '/trabajos/mios', label: 'Volver a Mis trabajos' }
+              : { to: '/mis-solicitudes', label: 'Volver a Mis solicitudes' }
+          }
+        />
       </section>
     );
   }
@@ -307,10 +332,17 @@ export function DeliveryTrackingPage() {
   // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
   const waitingPhotos = !current.deliveryPhotosConfirmed;
   const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
+  // Tarea #776 (US-10.05): el rider de la vuelta ve solo los pasos de la devolución (los de la ida
+  // ya están hechos) y el propietario, además, a quién se la lleva.
+  const isReturnRider = current.role === 'rider' && current.returnTrip?.mine === true;
+  // Con el objeto en la taquilla, el arrendatario lo saca con el código (US-05.07, #591; tarea #660):
+  // «Ya tengo el objeto» no sale. Generado con asistencia de IA – revisado por Max, 14/12/2026
+  const lockerCode = lockerView(current) === 'code';
   const facts = [
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
     ...(isRenter ? [] : [`Arrendatario: ${current.renter.username}`]),
+    ...(isReturnRider ? [`Propietario: ${current.owner.username}`] : []),
     `Alquiler: ${RESERVATION_STATUS_LABELS[current.reservationStatus]}`,
   ];
 
@@ -378,10 +410,13 @@ export function DeliveryTrackingPage() {
             tabIndex={-1}
             ref={(heading) => heading?.focus()}
           >
-            <Icon name="check_circle" /> Objeto entregado correctamente
+            <Icon name="check_circle" />{' '}
+            {isReturnRider ? 'Objeto devuelto correctamente' : 'Objeto entregado correctamente'}
           </h1>
           <p>
-            {current.item.title} · entregado a {current.renter.username}
+            {isReturnRider
+              ? `${current.item.title} · devuelto a ${current.owner.username}`
+              : `${current.item.title} · entregado a ${current.renter.username}`}
           </p>
           <Link to="/trabajos" className="button-primary tracking-action">
             Volver a mis trabajos
@@ -424,7 +459,50 @@ export function DeliveryTrackingPage() {
     void runAction(() => requestNewDeliveryCode(token, id), NEW_CODE_MESSAGE);
   }
 
+  // Devolución con rider (US-05.10, tarea #771): el aviso de éxito se lleva el foco, porque el botón
+  // pulsado ya no está. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  function requestReturn() {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => requestReturnRider(token, id),
+      RETURN_REQUESTED_MESSAGE,
+      () => setFocusSuccess((count) => count + 1),
+    );
+  }
+
+  function cancelReturn() {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => cancelReturnRider(token, id),
+      RETURN_CANCELLED_MESSAGE,
+      () => setFocusSuccess((count) => count + 1),
+    );
+  }
+
+  // Devolución con rider, lado del rider y del propietario (US-10.05, tarea #776). Generado con
+  // asistencia de IA – revisado por Max, 14/12/2026.
+  function advanceReturnStep(step: RiderStep, digits?: string) {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => advanceReturn(token, id, step, digits),
+      undefined,
+      step === 'delivered' ? () => setRiderDelivered(true) : undefined,
+    );
+  }
+
+  function renewReturn() {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => renewReturnCode(token, id),
+      NEW_CODE_MESSAGE,
+      () => setFocusSuccess((count) => count + 1),
+    );
+  }
+
   const dialogTexts = dialog ? RENTER_DIALOGS[dialog] : null;
+  // Con la vuelta pedida, «He devuelto el objeto» va dentro de su bloque (y desaparece cuando un rider
+  // la acepta); con la vuelta por pedir, pasa a secundario para que el principal sea «Pedir un rider».
+  const returnTripPending = current.returnTrip?.status === 'pending';
 
   return (
     <section className="tracking" aria-labelledby="tracking-title">
@@ -459,11 +537,26 @@ export function DeliveryTrackingPage() {
           </p>
         )}
 
-        <StepList steps={steps} />
+        {!isReturnRider && <StepList steps={steps} />}
 
         {current.role !== 'rider' && (
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
         )}
+
+        {/* Ya recogido en un punto de recogida (US-05.07, pantalla 9 del wireframe): hasta cuándo lo
+            tiene. Tarea #660: generado con asistencia de IA – revisado por Max, 14/12/2026 */}
+        {isRenter &&
+          current.reservationStatus === 'in_progress' &&
+          current.mode === 'pickup_point' &&
+          !isReturnedToLocker(current) && (
+            <p className="tracking-address">
+              <Icon name="task_alt" />
+              <span>
+                Ya tienes el objeto. Devuélvelo el{' '}
+                {formatDateRange(current.endDate, current.endDate)}.
+              </span>
+            </p>
+          )}
 
         {/* Armario del punto de recogida: la ida es del propietario (US-05.03, #641) y la vuelta, de
             quien alquila hasta que lo deja y del propietario para recogerlo (US-05.08, #647). */}
@@ -478,6 +571,19 @@ export function DeliveryTrackingPage() {
             onUnauthorized={clearSession}
           />
         )}
+
+        {/* Devolución con rider (US-05.10, #733): el bloque del arrendatario y los pasos de la vuelta. */}
+        <ReturnRiderPanel
+          tracking={current}
+          submitting={submitting}
+          onRequest={requestReturn}
+          onCancel={cancelReturn}
+          onReturned={() => setDialog('returned')}
+          onAdvance={advanceReturnStep}
+          onRenewCode={renewReturn}
+          codeError={codeError}
+          onCodeChange={() => setCodeError(null)}
+        />
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}
         {isRenter && current.mode === 'rider' && current.deliveryCode && !delivered && (
@@ -500,7 +606,7 @@ export function DeliveryTrackingPage() {
           </>
         )}
 
-        {isRenter && current.mode !== 'rider' && !delivered && (
+        {isRenter && current.mode !== 'rider' && !delivered && !lockerCode && (
           <>
             {current.pickupAddress && (
               <p className="tracking-address">
@@ -531,14 +637,15 @@ export function DeliveryTrackingPage() {
         {/* En un punto de recogida, «Devolver en el armario» lo sustituye (US-05.08, #647). */}
         {isRenter &&
           current.reservationStatus === 'in_progress' &&
-          current.mode !== 'pickup_point' && (
+          current.mode !== 'pickup_point' &&
+          !current.returnTrip && (
             <>
               <p className="field-hint">
                 Cuando se lo hayas devuelto al propietario, márcalo aquí.
               </p>
               <button
                 type="button"
-                className="button-primary tracking-action"
+                className={`${current.returnRequest ? 'button-secondary' : 'button-primary'} tracking-action`}
                 disabled={submitting}
                 onClick={() => setDialog('returned')}
               >
@@ -619,6 +726,9 @@ export function DeliveryTrackingPage() {
               <p className="withdraw-notice-question">{dialogTexts.question}</p>
               <p className="withdraw-notice-text">
                 El alquiler de «{current.item.title}» pasará a «{dialogTexts.result}».
+                {dialog === 'returned' &&
+                  returnTripPending &&
+                  ' Cancelaremos el rider que habías pedido.'}
               </p>
             </div>
           </div>

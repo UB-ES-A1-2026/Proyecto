@@ -334,6 +334,26 @@ describe('Fotos de la entrega: arrendatario y rider (US-09.02)', () => {
     expect(screen.queryByText(/Este paso ya no está disponible/)).not.toBeInTheDocument();
   });
 
+  // Bug #737: antes de la fecha de inicio la API responde 409 con el motivo, y se enseña tal cual.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('antes de la fecha de inicio (409), dice cuándo empieza el alquiler', async () => {
+    const user = userEvent.setup();
+    const message =
+      'El alquiler empieza el 8 de diciembre de 2036: hasta ese día no se puede entregar el objeto.';
+    mockApi(
+      () => pickupTracking(),
+      () => Response.json({ delivery: phase({ photos: [photo(1)], canEdit: false }) }),
+      () => Response.json({ error: message }, { status: 409 }),
+    );
+
+    renderRoute('/entregas/r1');
+    await user.click(await screen.findByRole('button', { name: 'Ya tengo el objeto' }));
+    await user.click(screen.getByRole('button', { name: 'Sí, ya lo tengo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByText(/Este paso ya no está disponible/)).not.toBeInTheDocument();
+  });
+
   it('el rider no puede recogerlo sin las fotos, ni las pide', async () => {
     const fetchMock = mockApi(
       () =>

@@ -25,6 +25,8 @@ export function findReservationForTracking(reservationId: string) {
           title: true,
           ownerId: true,
           address: true,
+          // Tarea #770: para la tarifa de la vuelta si la ida no la guardó (US-05.10).
+          neighborhood: true,
           owner: { select: { id: true, username: true } },
         },
       },
@@ -45,11 +47,32 @@ export function findReservationForTracking(reservationId: string) {
           deliveredAt: true,
           returnedAt: true,
           rider: { select: { id: true, username: true } },
+          // Tarea #770: la vuelta con rider sale de donde llegó la ida (US-05.10).
+          deliveryAddress: true,
+          deliveryNeighborhood: true,
+          fee: true,
+        },
+      },
+      // Tarea #770: la devolución con rider, si se ha pedido (US-05.10, #733).
+      riderReturn: {
+        select: {
+          status: true,
+          riderId: true,
+          fee: true,
+          code: true,
+          requestedAt: true,
+          assignedAt: true,
+          pickedUpAt: true,
+          onTheWayAt: true,
+          deliveredAt: true,
+          rider: { select: { id: true, username: true } },
         },
       },
     },
   });
 }
+
+class DeliveryConflict extends Error {}
 
 // Hora de cada estado del rider antes de la entrega.
 const RIDER_STEP_TIME = {
@@ -59,33 +82,59 @@ const RIDER_STEP_TIME = {
 
 // Pasa la entrega de `from` a `to` y guarda la hora. Solo cambia si sigue en `from`: con un doble
 // clic o dos peticiones a la vez, la segunda no encuentra la entrega en `from` y devuelve false.
+// Bug #739: tampoco si la reserva ya no está pagada. El UPDATE de la entrega espera a una
+// cancelación en marcha (bloquea la entrega con FOR UPDATE) y, después, la reserva se vuelve a leer
+// en otra sentencia, ya con la cancelación confirmada: si está cancelada, se deshace y false.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
 export async function moveDelivery(
   reservationId: string,
   from: DeliveryStatus,
   to: keyof typeof RIDER_STEP_TIME,
   at: Date,
 ): Promise<boolean> {
-  const { count } = await prisma.delivery.updateMany({
-    where: { reservationId, status: from },
-    data: { status: to, [RIDER_STEP_TIME[to]]: at },
-  });
-  return count === 1;
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.delivery.updateMany({
+        where: { reservationId, status: from },
+        data: { status: to, [RIDER_STEP_TIME[to]]: at },
+      });
+      const stillPaid = await transaction.reservation.count({
+        where: { id: reservationId, status: 'paid' },
+      });
+      if (count !== 1 || stillPaid !== 1) {
+        // Deshace lo que se haya cambiado dentro de la transacción.
+        throw new DeliveryConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof DeliveryConflict) return false;
+    throw error;
+  }
 }
 
-// Suma un intento fallido de código, solo mientras queden intentos: así nunca pasa del máximo,
-// ni con dos peticiones a la vez. Devuelve false si ya estaba bloqueado.
-export async function recordFailedCodeAttempt(
+// Bug #740: comprueba el código y, si no es el bueno, cuenta el intento en una sola sentencia.
+// Con varias peticiones a la vez, cada UPDATE espera a que acabe el anterior sobre la misma fila y
+// vuelve a mirar `intentos_codigo` ya actualizado: así nunca se comparan más de `maxAttempts`
+// códigos, aunque lleguen cientos a la vez. null si ya estaba bloqueado (no se compara nada);
+// `attempts`, los intentos fallidos después de este.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function checkDeliveryCode(
   reservationId: string,
+  code: string,
   maxAttempts: number,
-): Promise<boolean> {
-  const { count } = await prisma.delivery.updateMany({
-    where: { reservationId, codeAttempts: { lt: maxAttempts } },
-    data: { codeAttempts: { increment: 1 } },
-  });
-  return count === 1;
+): Promise<{ matches: boolean; attempts: number } | null> {
+  const rows = await prisma.$queryRaw<{ matches: boolean; attempts: number }[]>`
+    UPDATE entrega
+    SET intentos_codigo = CASE
+      WHEN codigo_entrega = ${code} THEN intentos_codigo
+      ELSE intentos_codigo + 1
+    END
+    WHERE reserva_id = ${reservationId}::uuid AND intentos_codigo < ${maxAttempts}
+    RETURNING COALESCE(codigo_entrega = ${code}, false) AS matches,
+      intentos_codigo::int AS attempts`;
+  return rows[0] ?? null;
 }
-
-class DeliveryConflict extends Error {}
 
 // Con el código correcto: la entrega pasa a «Entregada» y la reserva a «En curso», las dos en la
 // misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
@@ -133,12 +182,22 @@ const TRANSACTION_TIMEOUT_MS = 20_000;
 // hora de la devolución, las dos en la misma transacción. false si ya no estaba en curso.
 // La fianza ya no se libera aquí (US-09.01, #456): se queda 48 h por si el propietario abre una
 // incidencia, y la libera releaseDeposit (depositService.releaseReturnedDeposits).
+// Tarea #770 (US-05.10): si había pedido un rider para devolverlo y ninguno lo ha aceptado, la
+// petición se borra en la misma transacción; si ya lo ha aceptado uno, no cambia nada y devuelve
+// 'rider_accepted' (lo marcará el rider al entregarlo). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type MarkReturnedResult =
+  'returned' | 'not_in_progress' | 'rider_accepted';
+
+class RiderAcceptedConflict extends Error {}
+
 export async function markReturned(
   reservationId: string,
   at: Date,
-): Promise<boolean> {
+): Promise<MarkReturnedResult> {
   try {
     return await prisma.$transaction(async (transaction) => {
+      // Primero la reserva: su bloqueo hace esperar a quien pide la vuelta o la acepta a la vez
+      // (los dos leen la reserva «En curso» con FOR SHARE).
       const reservation = await transaction.reservation.updateMany({
         where: { id: reservationId, status: 'in_progress' },
         data: { status: 'finished' },
@@ -150,10 +209,19 @@ export async function markReturned(
       if (reservation.count !== 1 || delivery.count !== 1) {
         throw new DeliveryConflict();
       }
-      return true;
+      await transaction.riderReturn.deleteMany({
+        where: { reservationId, status: 'pending', riderId: null },
+      });
+      if (
+        (await transaction.riderReturn.count({ where: { reservationId } })) > 0
+      ) {
+        throw new RiderAcceptedConflict();
+      }
+      return 'returned' as const;
     });
   } catch (error) {
-    if (error instanceof DeliveryConflict) return false;
+    if (error instanceof DeliveryConflict) return 'not_in_progress';
+    if (error instanceof RiderAcceptedConflict) return 'rider_accepted';
     throw error;
   }
 }

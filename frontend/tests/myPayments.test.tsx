@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentRecord } from '../src/services/paymentHistoryService';
+import * as downloadFile from '../src/utils/downloadFile';
 import { renderRoute } from './renderRoute';
 
 const SESSION_KEY = 'rentit.session';
@@ -29,6 +30,7 @@ const RIDER = {
 
 function payment(overrides: Partial<PaymentRecord> = {}): PaymentRecord {
   return {
+    kind: 'rental',
     id: 'p1',
     reservationId: 'res-1',
     item: { id: 'o1', title: 'Taladro percutor Bosch' },
@@ -118,6 +120,45 @@ afterEach(() => {
 
 describe('«Mis pagos» (US-07.02, #657)', () => {
   // Criterio 1
+  // Tarea #782 (US-04.10, #590): generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('una ampliación cobrada sale con el chip «Ampliación», «Días de más» y sin entrega ni fianza', async () => {
+    mockApi(() =>
+      Response.json([
+        payment({
+          kind: 'extension',
+          id: 'e1',
+          startDate: '2026-12-15',
+          endDate: '2026-12-16',
+          reservationStatus: 'in_progress',
+          rentalAmount: '24.00',
+          deliveryAmount: '0.00',
+          totalAmount: '24.00',
+          deposit: null,
+        }),
+      ]),
+    );
+    renderRoute('/mis-pagos');
+
+    const [card] = await screen.findAllByRole('listitem');
+    expect(within(card).getByText('Ampliación')).toBeInTheDocument();
+    expect(within(card).getByText('Días de más')).toBeInTheDocument();
+    expect(within(card).getByText('Total')).toBeInTheDocument();
+    expect(within(card).getAllByText(/24,00/)).toHaveLength(2);
+    expect(within(card).queryByText('Entrega')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Alquiler')).not.toBeInTheDocument();
+    expect(within(card).queryByText(/fianza/i)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/recibo/i)).not.toBeInTheDocument();
+  });
+
+  it('el pago del alquiler no lleva el chip «Ampliación»', async () => {
+    mockApi();
+    renderRoute('/mis-pagos');
+
+    const cards = await screen.findAllByRole('listitem');
+    expect(within(cards[0]).queryByText('Ampliación')).not.toBeInTheDocument();
+    expect(within(cards[0]).getByText('Entrega')).toBeInTheDocument();
+  });
+
   it('desde «Mi perfil», «Mis pagos» lleva a la lista de pagos', async () => {
     mockApi();
     const user = userEvent.setup();
@@ -332,5 +373,150 @@ describe('«Mis pagos» (US-07.02, #657)', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Volver a Mi perfil' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/usuarios/u1'));
+  });
+});
+
+// Tarea #762 (US-07.03, #594): «Descargar recibo». Generado con asistencia de IA – revisado por Max, 14/12/2026
+describe('«Descargar recibo» (US-07.03, #594)', () => {
+  const RECEIPT_ERROR = 'No se ha podido generar el recibo. Inténtalo de nuevo.';
+
+  // Responde a /pagos/<id>/recibo con el handler y deja el resto como la API vacía.
+  function mockWithReceipt(receipt: Handler) {
+    const base = mockApi();
+    base.mockImplementation(async (input) => {
+      const url = String(input);
+      if (/\/pagos\/[^/]+\/recibo$/.test(url)) return receipt(url);
+      if (url.endsWith('/usuarios/me/pagos')) return Response.json(PAYMENTS);
+      if (url.endsWith('/usuarios/me/reservas')) return Response.json({ sent: [], received: [] });
+      if (url.endsWith('/notificaciones')) return Response.json({ notifications: [], unread: 0 });
+      if (url.endsWith('/eventos/stream')) return new Response('', { status: 204 });
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+    return base;
+  }
+
+  const pdf = () => new Response('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf' } });
+
+  it('cada tarjeta tiene su botón «Descargar recibo»', async () => {
+    mockApi();
+    renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Taladro percutor Bosch' });
+    for (const card of paymentCards()) {
+      expect(within(card).getByRole('button', { name: 'Descargar recibo' })).toBeEnabled();
+    }
+  });
+
+  it('pide el recibo de ese pago y lo guarda como recibo-rentit-<REF>.pdf', async () => {
+    const fetchMock = mockWithReceipt(pdf);
+    const save = vi.spyOn(downloadFile, 'downloadBlob').mockImplementation(() => {});
+    const user = userEvent.setup();
+    const { router } = renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Tienda de campaña 4 plazas' });
+    await user.click(within(paymentCards()[1]).getByRole('button', { name: 'Descargar recibo' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/pagos/p2/recibo'));
+    expect(call?.[1]).toMatchObject({ headers: { Authorization: 'Bearer token-de-ana' } });
+    expect(save.mock.calls[0][1]).toBe('recibo-rentit-P2.pdf');
+    expect(await save.mock.calls[0][0].text()).toBe('%PDF-1.4');
+    // Pulsar el botón no abre «Mis solicitudes»: el enlace que cubre la tarjeta no se lleva el clic.
+    expect(router.state.location.pathname).toBe('/mis-pagos');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('la referencia son los 8 primeros caracteres del id en mayúsculas', async () => {
+    const fetchMock = mockWithReceipt(pdf);
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/usuarios/me/pagos')) {
+        return Response.json([payment({ id: '1b2c3d4e-0000-4000-8000-000000000001' })]);
+      }
+      if (url.endsWith('/recibo')) return pdf();
+      return Response.json({ notifications: [], unread: 0 });
+    });
+    const save = vi.spyOn(downloadFile, 'downloadBlob').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderRoute('/mis-pagos');
+
+    await user.click(await screen.findByRole('button', { name: 'Descargar recibo' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).toBe('recibo-rentit-1B2C3D4E.pdf');
+  });
+
+  it('mientras descarga, solo esa tarjeta pasa a «Descargando…», desactivado', async () => {
+    let answer: (response: Response) => void = () => {};
+    mockWithReceipt(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const save = vi.spyOn(downloadFile, 'downloadBlob').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Taladro percutor Bosch' });
+    await user.click(within(paymentCards()[0]).getByRole('button', { name: 'Descargar recibo' }));
+
+    const busy = within(paymentCards()[0]).getByRole('button', { name: 'Descargando…' });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(
+      within(paymentCards()[1]).getByRole('button', { name: 'Descargar recibo' }),
+    ).toBeEnabled();
+
+    answer(pdf());
+    expect(
+      await within(paymentCards()[0]).findByRole('button', { name: 'Descargar recibo' }),
+    ).toBeEnabled();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('si falla, el mensaje sale solo en esa tarjeta y se puede reintentar', async () => {
+    let fail = true;
+    mockWithReceipt(() =>
+      fail ? Response.json({ error: 'Error interno.' }, { status: 500 }) : pdf(),
+    );
+    const save = vi.spyOn(downloadFile, 'downloadBlob').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Taladro percutor Bosch' });
+    await user.click(within(paymentCards()[0]).getByRole('button', { name: 'Descargar recibo' }));
+
+    expect(await within(paymentCards()[0]).findByRole('alert')).toHaveTextContent(RECEIPT_ERROR);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(within(paymentCards()[1]).queryByRole('alert')).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    const retry = within(paymentCards()[0]).getByRole('button', { name: 'Descargar recibo' });
+    expect(retry).toBeEnabled();
+
+    fail = false;
+    await user.click(retry);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sin conexión también enseña el mensaje del recibo', async () => {
+    mockWithReceipt(() => {
+      throw new TypeError('Failed to fetch');
+    });
+    const user = userEvent.setup();
+    renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Taladro percutor Bosch' });
+    await user.click(within(paymentCards()[0]).getByRole('button', { name: 'Descargar recibo' }));
+
+    expect(await within(paymentCards()[0]).findByRole('alert')).toHaveTextContent(RECEIPT_ERROR);
+  });
+
+  it('con la sesión caducada (401) cierra la sesión y lleva a «Iniciar sesión»', async () => {
+    mockWithReceipt(() => Response.json({ error: 'Tu sesión ha caducado.' }, { status: 401 }));
+    const user = userEvent.setup();
+    const { router } = renderRoute('/mis-pagos');
+
+    await screen.findByRole('link', { name: 'Taladro percutor Bosch' });
+    await user.click(within(paymentCards()[0]).getByRole('button', { name: 'Descargar recibo' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   });
 });

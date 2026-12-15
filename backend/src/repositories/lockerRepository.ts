@@ -12,7 +12,8 @@ const lockerUseSelect = {
   locker: {
     select: {
       number: true,
-      pickupPoint: { select: { name: true, address: true } },
+      // El id va en la URL del QR (US-05.07, #591).
+      pickupPoint: { select: { id: true, name: true, address: true } },
     },
   },
 } satisfies Prisma.LockerUseSelect;
@@ -141,7 +142,8 @@ export async function withdrawLockerUse(
 
 // Para «Recibidas»: de esas reservas, las que tienen un objeto en el armario que el propietario
 // tiene que sacar. En US-05.03, las canceladas con el objeto ya dentro de la taquilla de la ida; en
-// US-05.08 (#650), las en curso con el objeto ya devuelto en la taquilla de la vuelta.
+// US-05.08 (#650), las que tienen el objeto ya devuelto en la taquilla de la vuelta: finalizadas
+// desde el bug #738 (en curso, las que se dejaron antes del arreglo).
 export async function findReservationsWithLockerToCollect(
   reservationIds: string[],
 ): Promise<Set<string>> {
@@ -155,7 +157,9 @@ export async function findReservationsWithLockerToCollect(
         { leg: 'outbound', delivery: { reservation: { status: 'cancelled' } } },
         {
           leg: 'inbound',
-          delivery: { reservation: { status: 'in_progress' } },
+          delivery: {
+            reservation: { status: { in: ['in_progress', 'finished'] } },
+          },
         },
       ],
     },
@@ -166,10 +170,14 @@ export async function findReservationsWithLockerToCollect(
 
 class LockerConflict extends Error {}
 
-// La vuelta (US-05.08, #650): el propietario saca el objeto que dejó el arrendatario y el alquiler
-// acaba como con «He devuelto el objeto» (reserva «Finalizada» y la hora de la devolución), todo en
-// la misma transacción. Devuelve false, sin cambiar nada, si otra petición se ha adelantado.
-export async function withdrawReturnAndFinish(
+// Bug #738: el arrendatario deja el objeto en la taquilla de la vuelta («Ya lo he dejado») y eso
+// cuenta como devuelto, como «He devuelto el objeto»: la reserva pasa a «Finalizada» y la entrega
+// guarda la hora de la devolución, que es la del depósito; desde ahí cuentan las 48 h de la fianza.
+// El propietario lo saca después con el código (withdrawReturnWithCode, tarea #679) sin cambiar
+// ningún estado. Todo en la misma
+// transacción; false, sin cambiar nada, si otra petición se ha adelantado o la taquilla ha caducado.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function depositReturnAndFinish(
   useId: string,
   reservationId: string,
   at: Date,
@@ -181,9 +189,10 @@ export async function withdrawReturnAndFinish(
           id: useId,
           leg: 'inbound',
           active: true,
-          depositedAt: { not: null },
+          depositedAt: null,
+          expiresAt: { gt: at },
         },
-        data: { withdrawnAt: at, active: null },
+        data: { depositedAt: at },
       });
       const reservation = await transaction.reservation.updateMany({
         where: { id: reservationId, status: 'in_progress' },
@@ -194,7 +203,6 @@ export async function withdrawReturnAndFinish(
         data: { returnedAt: at },
       });
       if (use.count !== 1 || reservation.count !== 1 || delivery.count !== 1) {
-        // Deshace lo que se haya cambiado dentro de la transacción.
         throw new LockerConflict();
       }
       return true;
@@ -228,4 +236,191 @@ export async function settleLockerUses(
     where: { delivery: { reservationId }, active: true, depositedAt: null },
     data: { releasedAt: at, active: null },
   });
+}
+
+// Código para abrir la taquilla (US-05.07, #591 · tarea #668)
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+
+// Guarda el hash del código nuevo y sustituye al anterior. Solo con el objeto dentro y sin sacar:
+// false si ya no lo está.
+export async function setLockerCode(
+  useId: string,
+  codeHash: string,
+  codeExpiresAt: Date,
+): Promise<boolean> {
+  const { count } = await prisma.lockerUse.updateMany({
+    where: {
+      id: useId,
+      active: true,
+      depositedAt: { not: null },
+      withdrawnAt: null,
+    },
+    data: { codeHash, codeExpiresAt },
+  });
+  return count === 1;
+}
+
+export type LockerUseWithCode = {
+  id: string;
+  leg: LockerLeg;
+  codeHash: string;
+  lockerNumber: number;
+  reservationId: string;
+};
+
+// Los usos de las taquillas del punto que se pueden abrir ahora con un código: objeto dentro, código
+// sin caducar y la reserva en el estado de su tramo (en la ida, pagada; en la vuelta, finalizada o,
+// si se dejó antes del bug #738, en curso: tarea #679). Como mucho uno por taquilla.
+export async function findLockerUsesWithCode(
+  pickupPointId: string,
+  now: Date,
+): Promise<LockerUseWithCode[]> {
+  const uses = await prisma.lockerUse.findMany({
+    where: {
+      active: true,
+      depositedAt: { not: null },
+      withdrawnAt: null,
+      codeHash: { not: null },
+      codeExpiresAt: { gt: now },
+      locker: { pickupPointId },
+      OR: [
+        { leg: 'outbound', delivery: { reservation: { status: 'paid' } } },
+        {
+          leg: 'inbound',
+          delivery: {
+            reservation: { status: { in: ['in_progress', 'finished'] } },
+          },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      leg: true,
+      codeHash: true,
+      locker: { select: { number: true } },
+      delivery: { select: { reservationId: true } },
+    },
+  });
+  return uses.map((use) => ({
+    id: use.id,
+    leg: use.leg,
+    codeHash: use.codeHash ?? '',
+    lockerNumber: use.locker.number,
+    reservationId: use.delivery.reservationId,
+  }));
+}
+
+class LockerOpenConflict extends Error {}
+
+// Abrir la taquilla de la ida con el código, todo en una transacción: el uso queda retirado y sin
+// código, y la entrega pasa a «Entregada» y la reserva a «En curso», como con «Ya tengo el objeto».
+// El UPDATE solo encuentra el uso si sigue sin retirar y con el código vigente: si llegan dos
+// peticiones a la vez, solo una gana. false si ha perdido o la reserva ya no estaba pagada.
+// Tarea #668 (revisión de seguridad): solo con el MISMO hash que se ha comprobado. Si entre la
+// comprobación con bcrypt y el UPDATE se ha pedido un código nuevo (el hash cambia) o lo ha usado otra
+// petición, el UPDATE no encuentra nada y el código viejo no abre.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function withdrawOutboundWithCode(
+  useId: string,
+  reservationId: string,
+  at: Date,
+  verifiedHash: string,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          leg: 'outbound',
+          active: true,
+          withdrawnAt: null,
+          codeHash: verifiedHash,
+          codeExpiresAt: { gt: at },
+        },
+        data: {
+          withdrawnAt: at,
+          active: null,
+          codeHash: null,
+          codeExpiresAt: null,
+        },
+      });
+      if (use.count !== 1) return false;
+      const delivery = await transaction.delivery.updateMany({
+        where: { reservationId, status: 'pending' },
+        data: { status: 'delivered', deliveredAt: at },
+      });
+      const reservation = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'paid' },
+        data: { status: 'in_progress' },
+      });
+      if (delivery.count !== 1 || reservation.count !== 1) {
+        // Deshace la retirada: la taquilla sigue con el objeto y el código.
+        throw new LockerOpenConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerOpenConflict) return false;
+    throw error;
+  }
+}
+
+// Abrir la taquilla de la vuelta con el código (US-05.09, #593 · tarea #679), en una transacción y
+// con las mismas defensas que la ida: el UPDATE solo encuentra el uso de la vuelta si sigue dentro,
+// con el MISMO hash comprobado y sin caducar, así que de dos peticiones a la vez solo gana una.
+// Desde el bug #738 el alquiler ya está «Finalizada» desde el depósito: solo queda libre la
+// taquilla y no cambia la hora de la devolución (las 48 h cuentan desde que se dejó). Si se dejó
+// antes del arreglo (reserva aún en curso), finaliza ahora, como hacía la recogida de US-05.08.
+// false, sin cambiar nada, si ha perdido o la reserva no está en ninguno de esos dos estados.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export async function withdrawReturnWithCode(
+  useId: string,
+  reservationId: string,
+  at: Date,
+  verifiedHash: string,
+): Promise<boolean> {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const use = await transaction.lockerUse.updateMany({
+        where: {
+          id: useId,
+          leg: 'inbound',
+          active: true,
+          depositedAt: { not: null },
+          withdrawnAt: null,
+          codeHash: verifiedHash,
+          codeExpiresAt: { gt: at },
+        },
+        data: {
+          withdrawnAt: at,
+          active: null,
+          codeHash: null,
+          codeExpiresAt: null,
+        },
+      });
+      if (use.count !== 1) return false;
+      const finishedNow = await transaction.reservation.updateMany({
+        where: { id: reservationId, status: 'in_progress' },
+        data: { status: 'finished' },
+      });
+      if (finishedNow.count === 1) {
+        const delivery = await transaction.delivery.updateMany({
+          where: { reservationId, status: 'delivered', returnedAt: null },
+          data: { returnedAt: at },
+        });
+        if (delivery.count !== 1) throw new LockerOpenConflict();
+      } else if (
+        (await transaction.reservation.count({
+          where: { id: reservationId, status: 'finished' },
+        })) !== 1
+      ) {
+        // Deshace la retirada: la taquilla sigue con el objeto y el código.
+        throw new LockerOpenConflict();
+      }
+      return true;
+    });
+  } catch (error) {
+    if (error instanceof LockerOpenConflict) return false;
+    throw error;
+  }
 }

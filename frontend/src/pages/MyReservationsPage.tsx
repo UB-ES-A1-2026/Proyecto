@@ -1,18 +1,27 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+// Mejora #754: se actualiza sola con el canal de tiempo real. Generado con asistencia de IA – revisado por Max, 14/12/2026
+// Tarea #779: «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+// Mejora #758: «No tienes solicitudes.» en «Enviadas». Generado con asistencia de IA – revisado por Max, 14/12/2026
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { CancelReservation } from '../components/CancelReservation';
 import { DeliveryChoice } from '../components/DeliveryChoice';
 import { DeliveryOffer } from '../components/DeliveryOffer';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon, type IconName } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { MarkGoodCondition } from '../components/MarkGoodCondition';
 import { OpenIncident } from '../components/OpenIncident';
 import { OpenConversationButton } from '../components/OpenConversationButton';
 import { ReservationCard } from '../components/ReservationCard';
 import { ReservationDecision } from '../components/ReservationDecision';
+import { ExtensionDecision } from '../components/ExtensionDecision';
+import { RequestExtension } from '../components/RequestExtension';
 import { useAuth } from '../context/useAuth';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useWideLayout } from '../hooks/useWideLayout';
 import { ApiError } from '../services/apiClient';
+import type { StreamEvent } from '../services/eventStreamService';
 import { getDeliveryChoiceState } from '../utils/deliveryChoice';
 import type { OpenedIncident } from '../services/incidentService';
 import type { DecidedReservation } from '../services/reservationDecisionService';
@@ -22,6 +31,17 @@ import {
   type Reservation,
 } from '../services/reservationService';
 import { pendingCount, pendingNotice, sortReceived } from '../utils/receivedOrder';
+
+// Qué avisos del canal cambian esta lista: una solicitud nueva o una respuesta llegan como
+// `notificacion.nueva` (el backend avisa a las dos partes) y los cambios de la entrega, como
+// `entrega.estado`. Por si se añaden, también cualquier `reserva.*`.
+function affectsReservations(event: StreamEvent): boolean {
+  return (
+    event.type === 'notificacion.nueva' ||
+    event.type === 'entrega.estado' ||
+    event.type.startsWith('reserva.')
+  );
+}
 
 type ReservationSectionProps = {
   headingId: string;
@@ -116,7 +136,7 @@ function ReservationsMasterDetail({
           title="Enviadas"
           icon="arrow_forward"
           count={reservations.sent.length}
-          emptyMessage="No tienes solicitudes abiertas"
+          emptyMessage="No tienes solicitudes."
         >
           {reservations.sent.map((reservation) => (
             <ReservationCard
@@ -171,10 +191,16 @@ function ReservationsMasterDetail({
 }
 
 export function MyReservationsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis solicitudes');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [reservations, setReservations] = useState<MyReservations | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir la lista.
+  const [attempt, setAttempt] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useWideLayout();
@@ -208,6 +234,10 @@ export function MyReservationsPage() {
   // La última que se ha cancelado aquí: su tarjeta lleva el foco al texto de la cancelación.
   const [justCancelledId, setJustCancelledId] = useState<string | null>(null);
 
+  // Cada recarga lleva un número: solo vale la última, y un cambio hecho aquí (cancelar, ofrecer…)
+  // descarta las que estaban en vuelo para que no devuelvan la tarjeta a como estaba.
+  const refreshSeq = useRef(0);
+
   useEffect(() => {
     if (!token) return;
     let ignore = false;
@@ -232,26 +262,30 @@ export function MyReservationsPage() {
     return () => {
       ignore = true;
     };
-  }, [token, clearSession, visit]);
+  }, [token, clearSession, visit, attempt]);
 
-  // Al responder a una solicitud, su tarjeta pasa al estado nuevo sin volver a pedir la lista.
+  // Al responder a una solicitud, su tarjeta toma enseguida lo que devuelve la API (estado, fianza,
+  // entrega…), mezclado con lo que ya tenía: la respuesta no trae valoraciones, incidencia ni «otra
+  // entrega». Después se vuelve a pedir la lista, que sí trae todo: al aceptar, la API rechaza sola
+  // las pendientes que se solapan (bug #747).
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
   function handleDecided(updated: DecidedReservation) {
     setReservations(
       (current) =>
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id
-              ? { ...reservation, status: updated.status }
-              : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
+    refreshReservations();
   }
 
   // Al cancelar (US-04.05, #309), la tarjeta pasa a «Cancelada» con la compensación, sin volver a
   // pedir la lista.
   function handleCancelled(updated: Reservation) {
+    refreshSeq.current += 1;
     setJustCancelledId(updated.id);
     const replace = (list: Reservation[]) =>
       list.map((reservation) => (reservation.id === updated.id ? updated : reservation));
@@ -291,48 +325,78 @@ export function MyReservationsPage() {
   // Al marcar que ha vuelto en buen estado (US-09.05, #469), la tarjeta pasa a la solicitud que
   // devuelve la API: fianza «Liberada» y sin los dos botones.
   function handleGoodCondition(updated: Reservation) {
+    refreshSeq.current += 1;
     setReservations(
       (current) =>
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
   }
 
   // Si falla, la tarjeta se queda como estaba: el aviso ya explica lo que ha pasado.
+  // Sin volver al esqueleto: la lista se cambia en el sitio, así que se conservan la solicitud
+  // elegida y el scroll. Mejora #754.
   function refreshReservations() {
     if (!token) return;
+    refreshSeq.current += 1;
+    const seq = refreshSeq.current;
     getMyReservations(token)
-      .then(setReservations)
-      .catch(() => undefined);
+      .then((data) => {
+        if (seq !== refreshSeq.current) return;
+        setReservations(data);
+        setError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (requestError instanceof ApiError && requestError.status === 401) clearSession();
+      });
   }
+
+  // Una solicitud nueva o un cambio de estado aparecen sin recargar (mejora #754). Lo ocurrido
+  // durante un corte del canal no llega por él: al reconectar se vuelve a pedir. La primera
+  // apertura no hace falta, la lista ya se pidió al entrar.
+  const connectedBefore = useRef(false);
+  useLiveRefresh({
+    token,
+    refresh: refreshReservations,
+    isRelevant: affectsReservations,
+    onUnauthorized: clearSession,
+    onConnect: () => {
+      if (connectedBefore.current) refreshReservations();
+      connectedBefore.current = true;
+    },
+  });
 
   // Ofrecer otra entrega (US-05.04, #509): al enviar, la solicitud pasa a «Esperando…» con lo que
   // responde la API, sin volver a pedir la lista.
   function handleOffered(updated: Reservation) {
+    refreshSeq.current += 1;
     setReservations(
       (current) =>
         current && {
           ...current,
           received: current.received.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
   }
 
   // Elegir otra entrega (US-05.05, #510): al confirmar, la solicitud pasa al resumen con lo que
-  // responde la API, sin volver a pedir la lista.
-  function handleChosen(updated: Reservation) {
+  // responde la API, sin volver a pedir la lista. Igual al pedir más días (US-04.06, #65): la
+  // tarjeta enseña la ampliación pendiente y ya no lleva el botón.
+  function replaceSent(updated: Reservation) {
+    // Descarta una recarga en vuelo (mejora #754): llegaría con la solicitud de antes.
+    refreshSeq.current += 1;
     setReservations(
       (current) =>
         current && {
           ...current,
           sent: current.sent.map((reservation) =>
-            reservation.id === updated.id ? updated : reservation,
+            reservation.id === updated.id ? { ...reservation, ...updated } : reservation,
           ),
         },
     );
@@ -345,7 +409,7 @@ export function MyReservationsPage() {
       return (
         <DeliveryChoice
           reservation={reservation}
-          onChosen={handleChosen}
+          onChosen={replaceSent}
           onOutdated={refreshReservations}
         />
       );
@@ -383,7 +447,22 @@ export function MyReservationsPage() {
             onOutdated={refreshReservations}
           />
         )}
+        {/* Aceptar o rechazar la ampliación pendiente (US-04.10, #590). */}
+        {role === 'received' && (
+          <ExtensionDecision
+            reservation={reservation}
+            onDecided={handleOffered}
+            onOutdated={refreshReservations}
+          />
+        )}
         <div className="incident-actions">
+          {/* «Pedir más días» en el alquiler en curso de «Enviadas» (US-04.06, #65). */}
+          <RequestExtension
+            reservation={reservation}
+            role={role}
+            onRequested={replaceSent}
+            onOutdated={refreshReservations}
+          />
           <OpenIncident
             reservation={reservation}
             role={role}
@@ -424,10 +503,13 @@ export function MyReservationsPage() {
         </p>
       )}
       {error ? (
-        <p role="alert" className="form-error manage-notice">
-          <Icon name="error" />
-          {error}
-        </p>
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((current) => current + 1);
+          }}
+        />
       ) : ordered && wide ? (
         <ReservationsMasterDetail
           key={visit}
@@ -445,7 +527,7 @@ export function MyReservationsPage() {
             title="Enviadas"
             icon="arrow_forward"
             count={ordered.sent.length}
-            emptyMessage="No tienes solicitudes abiertas"
+            emptyMessage="No tienes solicitudes."
           >
             {ordered.sent.map((reservation) => (
               <ReservationCard

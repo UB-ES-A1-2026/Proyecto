@@ -1,3 +1,4 @@
+// Mejora #758: «No tienes solicitudes.». Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReservationCard } from '../src/components/ReservationCard';
 import type { Reservation } from '../src/services/reservationService';
 import { renderRoute } from './renderRoute';
+import { sseResponse, withIdleStream } from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -29,8 +31,30 @@ function reservation(overrides: Partial<Reservation> = {}): Reservation {
   };
 }
 
+// Lo que devuelve el POST de aceptar/rechazar (`toReservationDetail`): la solicitud sin lo que solo
+// trae la lista «Mis solicitudes» (valoraciones, incidencia, fianza, «otra entrega»…). Bug #747.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function detailOf(full: Reservation) {
+  const { id, item, startDate, endDate, totalPrice, status, renter, owner, createdAt } = full;
+  return {
+    id,
+    item,
+    startDate,
+    endDate,
+    totalPrice,
+    status,
+    renter,
+    owner,
+    createdAt,
+    delivery: full.delivery,
+    expiresAt: full.expiresAt,
+  };
+}
+
 function mockReservations(data: { sent: Reservation[]; received: Reservation[] }) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(data));
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(withIdleStream(() => Response.json(data)));
 }
 
 afterEach(() => localStorage.clear());
@@ -183,7 +207,7 @@ describe('Mis solicitudes (US-04.02, #124)', () => {
 
     renderRoute('/mis-solicitudes');
 
-    expect(await screen.findByText('No tienes solicitudes abiertas')).toBeVisible();
+    expect(await screen.findByText('No tienes solicitudes.')).toBeVisible();
     expect(screen.getByText('Todavía no has recibido solicitudes.')).toBeVisible();
   });
 
@@ -277,12 +301,19 @@ describe('ReservationCard', () => {
 });
 
 describe('Aceptar y rechazar desde Mis solicitudes (US-04.03 y US-04.04, #126)', () => {
+  // Tras responder, la lista se vuelve a pedir (bug #747): ya trae la solicitud respondida.
   function mockApi(data: { sent: Reservation[]; received: Reservation[] }) {
+    let current = data;
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (init?.method !== 'POST') return Response.json(data);
+      if (init?.method !== 'POST') return Response.json(current);
       const status = url.endsWith('/aceptar') ? 'accepted' : 'rejected';
-      return Response.json(reservation({ id: 'r1', status }));
+      const decided = reservation({ id: 'r1', status });
+      current = {
+        ...current,
+        received: current.received.map((entry) => (entry.id === 'r1' ? decided : entry)),
+      };
+      return Response.json(detailOf(decided));
     });
   }
 
@@ -338,6 +369,65 @@ describe('Aceptar y rechazar desde Mis solicitudes (US-04.03 y US-04.04, #126)',
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(String(post?.[0])).toMatch(new RegExp(`${path}$`));
+  });
+});
+
+// Bug #747: al aceptar o rechazar, la solicitud se actualiza entera con la respuesta de la API y la
+// lista se vuelve a pedir (al aceptar, la API rechaza sola las que se solapan).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
+describe('tras aceptar o rechazar se actualiza toda la solicitud (bug #747)', () => {
+  const RIDER_DELIVERY = {
+    mode: 'rider' as const,
+    slot: null,
+    pickupPoint: null,
+    fee: '5.00',
+    deliveryNeighborhood: 'Sants',
+    deliveryAddress: null,
+    ownerAddress: null,
+  };
+  const OVERLAPPING = reservation({
+    id: 'r2',
+    item: { id: 'item-1', title: 'Taladro percutor Bosch' },
+    renter: { id: 'u3', username: 'carla' },
+  });
+
+  it('al aceptar se completa con la lista y las solapadas pasan a «Rechazada»', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const pending = reservation({
+      id: 'r1',
+      delivery: RIDER_DELIVERY,
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    });
+    // El POST devuelve solo el detalle (`detailOf`); la segunda lista, sin rider a menos de 24 h, ya
+    // trae `canOfferDelivery`.
+    const accepted = reservation({ id: 'r1', status: 'paid', delivery: RIDER_DELIVERY });
+    const acceptedInList = { ...accepted, canOfferDelivery: true };
+    const lists = [
+      { sent: [], received: [pending, OVERLAPPING] },
+      { sent: [], received: [acceptedInList, { ...OVERLAPPING, status: 'rejected' as const }] },
+    ];
+    let gets = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') return Response.json(detailOf(accepted));
+      if (String(input).endsWith('/usuarios/me/reservas')) {
+        return Response.json(lists[Math.min(gets++, lists.length - 1)]);
+      }
+      return Response.json({ error: 'No encontrado.' }, { status: 404 });
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/mis-solicitudes');
+    // Las dos son del mismo objeto y las mismas fechas: la primera es la de bruno (r1).
+    const [first] = await screen.findAllByRole('button', { name: /Taladro percutor Bosch/ });
+    await user.click(first);
+    await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+    expect(await screen.findByRole('button', { name: 'Ofrecer otra entrega' })).toBeVisible();
+    // La de carla, que se solapaba, ya sale «Rechazada» sin recargar la página.
+    expect(
+      await screen.findByRole('button', { name: /Taladro percutor Bosch.*Rechazada/ }),
+    ).toBeInTheDocument();
+    expect(gets).toBe(2);
   });
 });
 
@@ -603,7 +693,7 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
 
     renderRoute('/mis-solicitudes');
 
-    expect(await screen.findByText('No tienes solicitudes abiertas')).toBeInTheDocument();
+    expect(await screen.findByText('No tienes solicitudes.')).toBeInTheDocument();
     expect(screen.getByText('Todavía no has recibido solicitudes.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Solicitud elegida' })).toBeNull();
   });
@@ -637,7 +727,9 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
   };
 
   function mockFresh(data: () => { sent: Reservation[]; received: Reservation[] }) {
-    return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(data()));
+    return vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(withIdleStream(() => Response.json(data())));
   }
 
   it('con «?solicitud» elige esa, y al llegar a otra la cambia y vuelve a pedir la lista', async () => {
@@ -671,7 +763,10 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'aria-pressed',
       'true',
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // La lista, dos veces; el canal de tiempo real (mejora #754) abre su propia petición.
+    expect(
+      fetchMock.mock.calls.filter(([url]) => !String(url).endsWith('/eventos/stream')),
+    ).toHaveLength(2);
   });
 
   it('si la solicitud del aviso ya no está, elige la primera, como siempre', async () => {
@@ -708,7 +803,10 @@ describe('Mis solicitudes con lista y detalle (pantallas anchas)', () => {
       'aria-expanded',
       'false',
     );
-    expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]);
+    // Bug #652: el scroll va en un useEffect, que React puede ejecutar en una tarea posterior a la
+    // que pinta la tarjeta (en el CI lento, después de que findByRole ya haya terminado): se espera.
+    // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/12/2026
+    await waitFor(() => expect(scrolled).toEqual([expect.stringContaining('Escalera plegable')]));
 
     await user.click(card());
     expect(card()).toHaveAttribute('aria-expanded', 'false');
@@ -861,5 +959,190 @@ describe('Recibidas: pendientes primero (US-04.08, #539)', () => {
       expect(texts[0]).toContain('Enviada terminada');
       expect(texts[1]).toContain('Enviada pendiente');
     });
+  });
+});
+
+// Mejora #754: «Mis solicitudes» se actualiza sola con el canal de tiempo real. Generado con asistencia
+// de IA – revisado por Max, 14/12/2026.
+describe('Actualización en vivo (mejora #754)', () => {
+  const NUEVA = reservation({
+    id: 'nueva',
+    item: { id: 'i9', title: 'Proyector Full HD' },
+    renter: { id: 'u3', username: 'carla' },
+  });
+  const VIEJA = reservation({ id: 'vieja', item: { id: 'i1', title: 'Bicicleta de paseo' } });
+
+  // Cada lista que devuelve la API, en orden; la última se repite. El canal lo lleva el test.
+  function mockLive(lists: { sent: Reservation[]; received: Reservation[] }[]) {
+    const stream = sseResponse();
+    let gets = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input).endsWith('/eventos/stream')) return stream.response;
+      const list = lists[Math.min(gets, lists.length - 1)];
+      gets += 1;
+      return list instanceof Response ? list : Response.json(list);
+    });
+    return { stream, fetchMock };
+  }
+
+  const reservationGets = (fetchMock: ReturnType<typeof mockLive>['fetchMock']) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/usuarios/me/reservas')).length;
+
+  it('una solicitud nueva aparece en «Recibidas» sin recargar y sin volver al esqueleto', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream } = mockLive([
+      { sent: [], received: [VIEJA] },
+      { sent: [], received: [NUEVA, VIEJA] },
+    ]);
+    renderRoute('/mis-solicitudes');
+    expect((await screen.findAllByText('Bicicleta de paseo'))[0]).toBeVisible();
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {"unreadCount":1}\n\n');
+
+    expect((await screen.findAllByText('Proyector Full HD'))[0]).toBeVisible();
+    expect(screen.getAllByText('Bicicleta de paseo')[0]).toBeVisible();
+    expect(screen.queryByText('Cargando tus solicitudes…')).not.toBeInTheDocument();
+  });
+
+  it('un cambio de estado de una reserva se ve en la lista', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream } = mockLive([
+      { sent: [reservation({ id: 's1', status: 'pending' })], received: [] },
+      { sent: [reservation({ id: 's1', status: 'rejected' })], received: [] },
+    ]);
+    renderRoute('/mis-solicitudes');
+    await screen.findAllByText('Taladro percutor Bosch');
+    expect(screen.queryByText('Rechazada')).toBeNull();
+
+    stream.send('id: 1\nevent: entrega.estado\ndata: {"reservationId":"s1"}\n\n');
+
+    expect(await screen.findAllByText('Rechazada')).not.toHaveLength(0);
+  });
+
+  it('un evento que no afecta a la lista no la vuelve a pedir', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([{ sent: [], received: [VIEJA] }]);
+    renderRoute('/mis-solicitudes');
+    await screen.findAllByText('Bicicleta de paseo');
+    const initial = reservationGets(fetchMock);
+
+    stream.send('id: 1\nevent: mensaje.nuevo\ndata: {}\n\n');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+
+    expect(reservationGets(fetchMock)).toBe(initial);
+  });
+
+  it('si la actualización falla se queda la lista y no sale ningún error', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([
+      { sent: [], received: [VIEJA] },
+      Response.json({ error: 'Error interno.' }, { status: 500 }) as never,
+    ]);
+    renderRoute('/mis-solicitudes');
+    await screen.findAllByText('Bicicleta de paseo');
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+    await waitFor(() => expect(reservationGets(fetchMock)).toBe(2));
+
+    expect(screen.getAllByText('Bicicleta de paseo')[0]).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('en la vista ancha conserva la solicitud elegida aunque llegue una nueva por delante', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream } = mockLive([
+      { sent: [], received: [VIEJA] },
+      { sent: [], received: [NUEVA, VIEJA] },
+    ]);
+    renderRoute('/mis-solicitudes');
+    expect(await screen.findByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+
+    expect(await screen.findByRole('button', { name: /Proyector Full HD/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: /Bicicleta de paseo/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    vi.unstubAllGlobals();
+  });
+  // La tarjeta desplegada, el formulario abierto y lo escrito no se pierden al llegar un evento:
+  // las tarjetas no se vuelven a montar. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  const ACTIVE = reservation({
+    id: 'curso',
+    status: 'in_progress',
+    canOpenIncident: true,
+    item: { id: 'i5', title: 'Escalera plegable' },
+  });
+
+  async function openIncidentForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Escalera plegable/ }));
+    await user.click(screen.getByRole('button', { name: 'Abrir incidencia' }));
+    await user.type(screen.getByLabelText('Descripción'), 'El rider no ha venido');
+  }
+
+  it('con la tarjeta desplegada y el formulario abierto, un evento no los cierra ni borra lo escrito', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([
+      { sent: [ACTIVE], received: [VIEJA] },
+      { sent: [ACTIVE], received: [NUEVA, VIEJA] },
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+    await openIncidentForm(user);
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+    await waitFor(() => expect(reservationGets(fetchMock)).toBe(2));
+    expect((await screen.findAllByText('Proyector Full HD'))[0]).toBeVisible();
+
+    expect(screen.getByLabelText('Descripción')).toHaveValue('El rider no ha venido');
+    expect(screen.getByRole('button', { name: /Escalera plegable/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('en la vista ancha, el formulario del detalle abierto sobrevive a un evento', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    localStorage.setItem('rentit.session', JSON.stringify(SESSION));
+    const { stream, fetchMock } = mockLive([
+      { sent: [ACTIVE], received: [VIEJA] },
+      { sent: [ACTIVE], received: [NUEVA, VIEJA] },
+    ]);
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+    const detail = await screen.findByRole('region', { name: 'Solicitud elegida' });
+    await user.click(within(detail).getByRole('button', { name: 'Abrir incidencia' }));
+    await user.type(within(detail).getByLabelText('Descripción'), 'Llegó roto');
+
+    stream.send('id: 1\nevent: notificacion.nueva\ndata: {}\n\n');
+    await waitFor(() => expect(reservationGets(fetchMock)).toBe(2));
+    await screen.findByRole('button', { name: /Proyector Full HD/ });
+
+    expect(within(detail).getByLabelText('Descripción')).toHaveValue('Llegó roto');
+    vi.unstubAllGlobals();
   });
 });

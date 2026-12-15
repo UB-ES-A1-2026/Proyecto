@@ -41,6 +41,11 @@ export interface PaymentGateway {
   getAuthorization(paymentIntentId: string): Promise<AuthorizationInfo>;
   capture(reference: string): Promise<void>;
   release(reference: string): Promise<void>;
+  // Tarea #781: soltar el bloqueo de una ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Como release, pero si el PaymentIntent ya está cobrado lo reembolsa entero. Para la ampliación
+  // (US-04.10): el cobro va dentro de la transacción de aceptar y, si cobra y falla el commit, sigue
+  // pendiente con el dinero cobrado; rechazarla o caducarla tiene que devolverlo.
+  releaseOrRefund(reference: string): Promise<void>;
   // `kind` distingue un reembolso parcial de otro con el mismo importe en el mismo PaymentIntent
   // (p. ej. la tarifa del rider de US-05.05): entra en la clave de idempotencia y en la búsqueda
   // de un reembolso ya hecho.
@@ -58,7 +63,14 @@ export interface PaymentGateway {
 
 // purpose 'incident': el cobro que ordena el admin al resolver una incidencia (US-11.04). Lleva su
 // propia clave de idempotencia para no chocar con la del cobro automático de la fianza.
-export type DepositOptions = { capture: boolean; purpose?: 'incident' };
+// Tarea #775: 'return_fee', la tarifa de la devolución con rider que paga el arrendatario al
+// entregarse (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Tarea #778: purpose 'extension'. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// purpose 'extension': el bloqueo de una ampliación del alquiler (US-04.06, #65), siempre sin cobrar;
+// su clave de idempotencia es la de la ampliación, así que pedir otra con la misma fecha no choca.
+export type DepositOptions =
+  | { capture: boolean; purpose?: 'incident' | 'return_fee' }
+  | { capture: false; purpose: 'extension'; extensionId: string };
 
 // Importe de la BD (DECIMAL(10,2)) a céntimos enteros, sin pasar por coma flotante.
 export function toCents(amount: Prisma.Decimal): number {

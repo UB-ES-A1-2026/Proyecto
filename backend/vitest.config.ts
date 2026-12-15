@@ -7,6 +7,9 @@ Object.assign(process.env, testEnvironment);
 process.env.STRIPE_SECRET_KEY = '';
 // Ni envían correos de verdad (US-06.04, #472).
 process.env.RESEND_API_KEY = '';
+// Ni limitan los intentos de inicio de sesión y registro (bug #744): cada test inicia sesión desde la
+// misma IP. Los tests del límite lo activan ellos (authRateLimit.test.ts).
+process.env.AUTH_RATE_LIMIT_MAX ??= '0';
 process.env.PORT ??= '3000';
 process.env.CORS_ORIGINS ??= '';
 
