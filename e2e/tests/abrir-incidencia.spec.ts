@@ -72,27 +72,27 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .filter({ has: page.locator('.reservation-card-title', { hasText: title }) });
 }
 
-// Tarea #759: la tarjeta tiene que quedar desplegada antes de seguir. Si no lo está (un clic que se
-// pierde mientras la página termina de pintar), se vuelve a pulsar; con retries: 0 en «cambia la BD»,
-// un solo clic perdido tumbaba el test. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+// Tarea #759: se espera a que la lista de «Mis solicitudes» haya llegado y pintado (la respuesta de
+// la API y el fin del esqueleto) antes de pulsar, y se pulsa una sola vez. No se reintenta el clic:
+// si la tarjeta se remontara tras otra recarga y perdiera lo desplegado, el test tiene que fallar, no
+// taparlo (Max, revisión de #840). Con la app en local la lista se pide una sola vez y la tarjeta no
+// se remonta. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
+  const listLoaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname.endsWith('/usuarios/me/reservas') &&
+      response.ok(),
+  );
   await page.goto('/mis-solicitudes');
+  await listLoaded;
+  await expect(page.getByText('Cargando tus solicitudes…')).toHaveCount(0);
   const reservation = card(page, section, title);
   const toggle = reservation.locator('.reservation-card-toggle');
-  await expect(async () => {
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   return reservation;
-}
-
-// Pulsa `button` hasta que `opened` esté visible (el formulario o la ventana), sin volver a pulsar
-// si ya se abrió. Tarea #759; generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
-async function clickUntilVisible(button: Locator, opened: Locator) {
-  await expect(async () => {
-    if (!(await opened.isVisible())) await button.click({ timeout: 2_000 });
-    await expect(opened).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 20_000 });
 }
 
 async function carpa(
@@ -361,15 +361,13 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', CARPA);
       const form = received.locator('form.incident-form');
-      await clickUntilVisible(received.getByRole('button', { name: 'Abrir incidencia' }), form);
+      await received.getByRole('button', { name: 'Abrir incidencia' }).click();
+      await expect(form).toBeVisible();
       await form.getByRole('radio', { name: 'Daño' }).check();
       await form.getByLabel('Descripción').fill(description);
-      await clickUntilVisible(
-        form.getByRole('button', { name: 'Abrir incidencia' }),
-        page.getByRole('dialog', { name: '¿Abrir una incidencia?' }),
-      );
-
       const dialog = page.getByRole('dialog', { name: '¿Abrir una incidencia?' });
+      await form.getByRole('button', { name: 'Abrir incidencia' }).click();
+      await expect(dialog).toBeVisible();
       await expect(dialog.getByText(CARPA)).toBeVisible();
       await expect(dialog.getByText(/solicitada por bruno/)).toBeVisible();
       await expect(dialog.getByText('Tipo: Daño')).toBeVisible();

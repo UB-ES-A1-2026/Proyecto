@@ -388,11 +388,13 @@ async function upsertDemoReservation(
       deliveredAt: data.startDate,
       returnedAt: new Date(today.getTime() - DAY_MS),
     }),
-    // Devuelta ayer (US-09.05, #477): entregada el día de inicio y devuelta el día antes del seed.
+    // Devuelta hace 12 h (US-09.05, #477): entregada el día de inicio y devuelta 12 h antes del seed,
+    // relativo a `now` (no a medianoche) para que la ventana de 48 h dure 36 h más y un e2e que
+    // cruce la medianoche UTC no la pierda. Tarea #759: generado con asistencia de IA – revisado por Alex Matos, 15/12/2026
     ...(reservation.returned && {
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
-      returnedAt: new Date(today.getTime() - DAY_MS),
+      returnedAt: new Date(today.getTime() - 12 * 60 * 60 * 1000),
     }),
   };
   await prisma.delivery.upsert({

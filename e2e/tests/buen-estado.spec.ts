@@ -79,27 +79,27 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .first();
 }
 
-// Tarea #759: la tarjeta tiene que quedar desplegada antes de seguir. Si no lo está (un clic que se
-// pierde mientras la página termina de pintar), se vuelve a pulsar; con retries: 0 en «cambia la BD»,
-// un solo clic perdido tumbaba el test. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+// Tarea #759: se espera a que la lista de «Mis solicitudes» haya llegado y pintado (la respuesta de
+// la API y el fin del esqueleto) antes de pulsar, y se pulsa una sola vez. No se reintenta el clic:
+// si la tarjeta se remontara tras otra recarga y perdiera lo desplegado, el test tiene que fallar, no
+// taparlo (Max, revisión de #840). Con la app en local la lista se pide una sola vez y la tarjeta no
+// se remonta. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
+  const listLoaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname.endsWith('/usuarios/me/reservas') &&
+      response.ok(),
+  );
   await page.goto('/mis-solicitudes');
+  await listLoaded;
+  await expect(page.getByText('Cargando tus solicitudes…')).toHaveCount(0);
   const reservation = card(page, section, title);
   const toggle = reservation.locator('.reservation-card-toggle');
-  await expect(async () => {
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   return reservation;
-}
-
-// Pulsa `button` hasta que `opened` esté visible (el formulario o la ventana), sin volver a pulsar
-// si ya se abrió. Tarea #759; generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
-async function clickUntilVisible(button: Locator, opened: Locator) {
-  await expect(async () => {
-    if (!(await opened.isVisible())) await button.click({ timeout: 2_000 });
-    await expect(opened).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 20_000 });
 }
 
 async function findReservation(
@@ -383,10 +383,8 @@ test.describe('US-09.05 Marcar que el objeto ha vuelto en buen estado', () => {
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', TRONA);
       const dialog = page.getByRole('dialog', { name: '¿Ha vuelto en buen estado?' });
-      await clickUntilVisible(
-        received.getByRole('button', { name: 'Ha vuelto en buen estado' }),
-        dialog,
-      );
+      await received.getByRole('button', { name: 'Ha vuelto en buen estado' }).click();
+      await expect(dialog).toBeVisible();
       await dialog
         .getByRole('button', { name: 'Ha vuelto en buen estado', exact: true })
         .click();
