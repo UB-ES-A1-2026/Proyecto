@@ -956,6 +956,53 @@ describe('solicitudes de la demo', () => {
     ).toBeGreaterThan(0);
   });
 
+  // Bug #876: la clave de una foto de estado es única en toda la tabla y el seed usa la de las
+  // fotos del objeto; si otra reserva ya tenía una foto con esa clave, repetir el seed fallaba.
+  // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 15/12/2026
+  it('repetir el seed con las fotos del objeto ya subidas no falla aunque otra reserva tenga esa clave (bug #876)', async () => {
+    const userIds = await seedWithReservations();
+    const cortacesped = await prisma.item.findFirstOrThrow({
+      where: { title: 'Cortacésped eléctrico' },
+    });
+    const sharedKey = `objetos/${cortacesped.id}/foto-demo.jpg`;
+    await prisma.itemPhoto.create({
+      data: { itemId: cortacesped.id, key: sharedKey, order: 1 },
+    });
+    // La tabla de paddle (sin fotos de estado en el seed) tiene una foto con esa misma clave.
+    const paddle = await prisma.reservation.findFirstOrThrow({
+      where: {
+        status: 'paid',
+        item: { title: 'Tabla de paddle surf hinchable' },
+      },
+    });
+    await prisma.statePhoto.create({
+      data: {
+        reservationId: paddle.id,
+        uploadedById: userIds[2]!,
+        phase: 'delivery',
+        key: sharedKey,
+        order: 1,
+      },
+    });
+
+    await expect(
+      upsertDemoReservations(prisma, userIds, TODAY),
+    ).resolves.not.toThrow();
+
+    const owners = await prisma.statePhoto.findMany({
+      where: { key: sharedKey },
+      include: { reservation: { include: { item: true } } },
+    });
+    expect(owners).toHaveLength(1);
+    expect(owners[0]!.reservation.item.title).toBe('Cortacésped eléctrico');
+    expect(owners[0]!.confirmedAt).not.toBeNull();
+    // Y repetirlo otra vez lo deja igual.
+    await upsertDemoReservations(prisma, userIds, TODAY);
+    expect(await prisma.statePhoto.count({ where: { key: sharedKey } })).toBe(
+      1,
+    );
+  });
+
   it('la finalizada de ana tiene las fotos de la entrega y de la devolución, y repetir el seed no las duplica (US-09.03)', async () => {
     const userIds = await seedWithReservations();
     await upsertDemoReservations(prisma, userIds, TODAY);

@@ -486,6 +486,15 @@ async function upsertDemoReservation(
     const keys = itemPhotos.map(({ key }) => key);
     // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
     const returnKey = reservation.returnPhotos && keys.splice(1)[0];
+    // La clave es única en toda la tabla: si otra reserva (de las pruebas, no del seed) ya tiene una
+    // foto con la clave de las del objeto, la quitamos para que las del catálogo sean las del seed.
+    // Sin esto, repetir el seed con las fotos de los objetos ya subidas fallaba (bug #876).
+    const wanted = [...keys, ...(returnKey ? [returnKey] : [])];
+    if (wanted.length) {
+      await prisma.statePhoto.deleteMany({
+        where: { key: { in: wanted }, reservationId: { not: id } },
+      });
+    }
     // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.
     const uploadedAt = new Date(today.getTime() - DAY_MS);
     const deliveryAt = reservation.returnPhotos ? data.startDate : uploadedAt;
