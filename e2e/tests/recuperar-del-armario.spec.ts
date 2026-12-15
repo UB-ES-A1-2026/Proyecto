@@ -271,10 +271,13 @@ test.describe('US-05.09 Recuperar mi objeto del armario con el código QR', () =
       const outbound = await request.post(`${API_URL}/entregas/${backpackId}/taquilla/codigo`, {
         headers: auth(await apiToken(request, BRUNO)),
       });
+      // Solo 409 o 404 (la mochila ya no está para abrir): con un 5xx u otro error el test falla.
       if (outbound.status() === 200) {
         const { code } = (await outbound.json()) as LockerCode;
         await typeCode(kiosk, code);
         await expect(kiosk.getByRole('alert')).toHaveText(INVALID);
+      } else {
+        expect([404, 409]).toContain(outbound.status());
       }
     }
     // Nada se ha abierto
