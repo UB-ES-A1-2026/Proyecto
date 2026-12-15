@@ -1427,7 +1427,7 @@ export const DEMO_HISTORY: readonly DemoHistoryRental[] = [
     days: 2,
     renterRating: {
       score: 5,
-      comment: 'Tercera vez que se lo pido a Laura. Siempre a punto.',
+      comment: 'Lo necesitaba para montar la cuna. Laura me lo dejó a punto.',
     },
     ownerRating: {
       score: 5,

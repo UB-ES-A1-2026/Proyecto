@@ -1719,7 +1719,12 @@ export async function upsertDemoHistory(
         depositAmount: reservation.item.deposit,
         status: 'paid',
         paidAt: hours(start, -72),
-        depositStatus: reservation.item.deposit.gte(0.5) ? 'released' : null,
+        // Como al terminar de verdad: retenida y liberada (1 día) o cobrada y devuelta (más días).
+        depositStatus: reservation.item.deposit.gte(0.5)
+          ? startedDepositStatus(rental.days) === 'held'
+            ? 'released'
+            : 'returned'
+          : null,
       },
     });
 
@@ -1765,7 +1770,7 @@ export async function upsertDemoRecentReturns(
         `Faltan usuarios para el alquiler devuelto de «${rental.item.title}»`,
       );
     }
-    await upsertDemoReservation(
+    const id = await upsertDemoReservation(
       prisma,
       ownerId,
       renterId,
@@ -1786,6 +1791,11 @@ export async function upsertDemoRecentReturns(
       },
       today,
     );
+    // Se pidió tres días antes de empezar, como los del historial.
+    await prisma.reservation.update({
+      where: { id },
+      data: { createdAt: daysFrom(today, -5) },
+    });
   }
 
   return returns.length;

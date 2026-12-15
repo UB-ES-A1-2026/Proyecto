@@ -169,7 +169,13 @@ describe('seed de la demo viva (TR-13)', () => {
     expect(withRatings.length).toBe(DEMO_HISTORY.length);
     for (const rental of withRatings) {
       expect(rental.payment).toMatchObject({ status: 'paid' });
-      expect(['released', null]).toContain(rental.payment!.depositStatus);
+      expect(rental.payment!.depositStatus).toBe(
+        rental.item.deposit.lt(0.5)
+          ? null
+          : rental.endDate.getTime() === rental.startDate.getTime()
+            ? 'released'
+            : 'returned',
+      );
     }
 
     // Algunos objetos se han alquilado varias veces.
@@ -275,6 +281,17 @@ describe('seed de la demo viva (TR-13)', () => {
 
     expect(await count()).toEqual(first);
     expect(first.items).toBe(DEMO_ITEMS.length + DEMO_LIVE_ITEMS.length);
+    // Ninguna reserva nueva pisa otra: hay tantas como entradas en los catálogos que siembra.
+    expect(first.reservations).toBe(
+      DEMO_RESERVATIONS.length +
+        DEMO_DEMAND_REQUESTS.length +
+        DEMO_RIDER_JOBS.length +
+        DEMO_OFFERED_DELIVERIES.length +
+        DEMO_NEIGHBOUR_RESERVATIONS.length +
+        DEMO_RIDER_DELIVERIES.length +
+        DEMO_HISTORY.length +
+        DEMO_RECENT_RETURNS.length,
+    );
     const keys = await prisma.statePhoto.findMany({ select: { key: true } });
     expect(new Set(keys.map(({ key }) => key)).size).toBe(keys.length);
   });
