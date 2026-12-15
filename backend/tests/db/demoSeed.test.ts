@@ -956,6 +956,63 @@ describe('solicitudes de la demo', () => {
     ).toBeGreaterThan(0);
   });
 
+  // Bug #877: la clave de las fotos del estado es única en toda la tabla. Al probar la demo, jordi
+  // vuelve a pedir un objeto que ya tiene alquilado en el seed; repetir el seed no puede fallar.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+  it('con fotos en los objetos y otra reserva del mismo objeto hecha al probar, repetir el seed no repite claves (bug #877)', async () => {
+    const userIds = await seedWithReservations();
+    const items = await prisma.item.findMany({
+      where: { reservations: { some: {} } },
+      select: { id: true },
+    });
+    await prisma.itemPhoto.createMany({
+      data: items.flatMap(({ id }) => [
+        { itemId: id, key: `objetos/${id}/1.jpg`, order: 1 },
+        { itemId: id, key: `objetos/${id}/2.jpg`, order: 2 },
+      ]),
+    });
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    // Una reserva nueva del mismo objeto y la misma persona que una sembrada con fotos.
+    const seeded = await prisma.reservation.findFirstOrThrow({
+      where: { statePhotos: { some: { key: { startsWith: 'objetos/' } } } },
+    });
+    const {
+      id: seededId,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      ...copy
+    } = seeded as typeof seeded & { createdAt: Date; updatedAt?: Date };
+    await prisma.reservation.create({
+      data: { ...copy, status: 'pending', createdAt: new Date() },
+    });
+    const { id: copyId } = await prisma.reservation.findFirstOrThrow({
+      where: {
+        itemId: seeded.itemId,
+        renterId: seeded.renterId,
+        id: { not: seededId },
+      },
+    });
+    // Como en preproducción: una carga anterior dejó las fotos del objeto en la reserva nueva.
+    await prisma.statePhoto.updateMany({
+      where: { reservationId: seededId },
+      data: { reservationId: copyId },
+    });
+
+    await expect(
+      upsertDemoReservations(prisma, userIds, TODAY),
+    ).resolves.not.toThrow();
+
+    const photos = await prisma.statePhoto.findMany({
+      select: { key: true, reservationId: true },
+    });
+    expect(new Set(photos.map(({ key }) => key)).size).toBe(photos.length);
+    // El seed sigue actualizando la reserva sembrada, no la nueva.
+    expect(photos.some(({ reservationId }) => reservationId === seededId)).toBe(
+      true,
+    );
+  });
+
   it('la finalizada de ana tiene las fotos de la entrega y de la devolución, y repetir el seed no las duplica (US-09.03)', async () => {
     const userIds = await seedWithReservations();
     await upsertDemoReservations(prisma, userIds, TODAY);

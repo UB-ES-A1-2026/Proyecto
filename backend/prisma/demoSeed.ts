@@ -383,8 +383,12 @@ async function upsertDemoReservation(
         : null,
   };
 
+  // Bug #877: al probar la demo se puede pedir otra vez el mismo objeto. Sin orden, findFirst podía
+  // devolver esa reserva nueva y el seed la pisaba, mientras la sembrada seguía con sus fotos.
+  // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
   const existing = await prisma.reservation.findFirst({
     where: { itemId: item.id, renterId },
+    orderBy: { createdAt: 'asc' },
     select: { id: true },
   });
 
@@ -483,7 +487,21 @@ async function upsertDemoReservation(
       take: 2,
       select: { key: true },
     });
-    const keys = itemPhotos.map(({ key }) => key);
+    // Bug #877: la clave es única en toda la tabla. Si otra reserva del mismo objeto ya usa una foto
+    // del objeto, esta va con su clave de ejemplo (sin imagen) en vez de repetirla y hacer fallar el seed.
+    // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+    const taken = new Set(
+      (
+        await prisma.statePhoto.findMany({
+          where: {
+            key: { in: itemPhotos.map(({ key }) => key) },
+            reservationId: { not: id },
+          },
+          select: { key: true },
+        })
+      ).map(({ key }) => key),
+    );
+    const keys = taken.size ? [] : itemPhotos.map(({ key }) => key);
     // La clave es única: con fotos de la devolución, la segunda del objeto es para esa fase.
     const returnKey = reservation.returnPhotos && keys.splice(1)[0];
     // Se subieron el día antes de cargar el seed; con devolución, las de la entrega son del inicio.
