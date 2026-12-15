@@ -649,7 +649,10 @@ describe('hora de entrega rechazada al confirmar (US-05.06, #587)', () => {
     const slot = await screen.findByLabelText('Hora de entrega (10/11/2026)');
     expect(slot).toHaveValue('');
     expect(slot).toHaveAccessibleDescription(SLOT_UNAVAILABLE);
-    expect(slot).toHaveFocus();
+    // Bug #786: DeliveryStep pone el foco desde un useEffect, que React puede ejecutar en una tarea posterior
+    // a la que pinta el campo (más a menudo con el CI cargado): se espera en vez de comprobarlo al instante.
+    // Generado con asistencia de IA – revisado por Max, 14/12/2026
+    await waitFor(() => expect(slot).toHaveFocus());
     expect(
       within(slot)
         .getAllByRole('option')

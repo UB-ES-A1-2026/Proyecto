@@ -106,7 +106,11 @@ export function sseResponse() {
 export const LOCKER: DeliveryLocker = {
   leg: 'outbound',
   number: 3,
-  pickupPoint: { name: 'Biblioteca Jaume Fuster', address: 'Plaça de Lesseps, 20-22' },
+  pickupPoint: {
+    id: 'pp-fuster',
+    name: 'Biblioteca Jaume Fuster',
+    address: 'Plaça de Lesseps, 20-22',
+  },
   assignedAt: '2026-12-14T09:40:00.000Z',
   expiresAt: '2026-12-14T11:40:00.000Z',
   depositedAt: null,
@@ -136,7 +140,11 @@ export function lockerTracking(overrides: Partial<DeliveryTracking> = {}): Deliv
 export const RETURN_LOCKER: DeliveryLocker = {
   leg: 'return',
   number: 2,
-  pickupPoint: { name: 'Biblioteca Jaume Fuster', address: 'Plaça de Lesseps, 20-22' },
+  pickupPoint: {
+    id: 'pp-fuster',
+    name: 'Biblioteca Jaume Fuster',
+    address: 'Plaça de Lesseps, 20-22',
+  },
   assignedAt: '2026-12-17T16:00:00.000Z',
   expiresAt: '2026-12-17T18:00:00.000Z',
   depositedAt: null,

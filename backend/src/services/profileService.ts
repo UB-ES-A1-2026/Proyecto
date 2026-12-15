@@ -1,5 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 11/11/2026
+import type { IdentityVerificationStatus } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
+import { findLatestVerification } from '../repositories/identityVerificationRepository.js';
 import {
   findPublicProfile,
   updateBio,
@@ -31,6 +33,30 @@ export interface PublicProfile {
     photo: string | null;
   }[];
   isOwnProfile: boolean;
+  // Última petición de verificación de identidad (US-01.5, #49), solo en el perfil propio; null
+  // para cualquier otra persona o si nunca la ha pedido. Nunca lleva la clave ni la URL del documento.
+  verification: OwnVerification | null;
+}
+
+// Tarea #764: estado de la verificación en el perfil propio. Generado con asistencia de IA –
+// revisado por Alex, 14/12/2026
+export interface OwnVerification {
+  status: IdentityVerificationStatus;
+  rejectionReason: string | null;
+  requestedAt: string;
+}
+
+async function ownVerification(
+  userId: string,
+): Promise<OwnVerification | null> {
+  const latest = await findLatestVerification(userId);
+  return latest
+    ? {
+        status: latest.status,
+        rejectionReason: latest.rejectionReason,
+        requestedAt: latest.createdAt.toISOString(),
+      }
+    : null;
 }
 
 // Perfil público de un usuario. `viewerId` es quien lo mira (undefined si no tiene sesión).
@@ -48,6 +74,7 @@ export async function getPublicProfile(
   }
 
   const itemPhotos = await listFirstPhotoUrls(user.items.map(({ id }) => id));
+  const isOwnProfile = viewerId === user.id;
 
   return {
     id: user.id,
@@ -64,7 +91,8 @@ export async function getPublicProfile(
       neighborhood: item.neighborhood,
       photo: itemPhotos.get(item.id) ?? null,
     })),
-    isOwnProfile: viewerId === user.id,
+    isOwnProfile,
+    verification: isOwnProfile ? await ownVerification(user.id) : null,
   };
 }
 
