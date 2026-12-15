@@ -57,6 +57,12 @@ interface StoredNotification {
 // solicitudes», en la pestaña de quien la recibe y con la solicitud abierta.
 function linkFor(userId: string, notification: StoredNotification): string {
   const { type, reservationId, reservation } = notification;
+  // Tarea #764: los de la verificación de identidad no van de ninguna reserva (US-01.5 y US-11.06).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (type === 'verification_requested') return '/admin/verificaciones';
+  if (type === 'verification_approved' || type === 'verification_rejected') {
+    return '/perfil';
+  }
   if (!reservationId || !reservation) return '/mis-solicitudes';
   if (type === 'delivery_status') return `/entregas/${reservationId}`;
   const tab = reservation.renterId === userId ? 'enviadas' : 'recibidas';

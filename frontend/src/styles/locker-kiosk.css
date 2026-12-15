@@ -1,0 +1,100 @@
+/* Pantalla del armario, simulada (US-05.07, #591; tarea #660). El bloque del código en «Entrega de
+   {objeto}» está en tracking.css. Generado con asistencia de IA – revisado por Max, 14/12/2026 */
+
+.kiosk {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--color-page);
+}
+
+.kiosk-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.kiosk-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  /* .card solo pone el fondo y el borde: el margen interior va aquí, como en .tracking-card. */
+  padding: var(--space-lg);
+}
+
+.kiosk-card p {
+  margin: 0;
+}
+
+.kiosk-list-title {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--font-size-section);
+}
+
+.kiosk-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-points a[aria-current='page'] {
+  font-weight: var(--font-weight-bold);
+}
+
+.kiosk-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+.kiosk-form input {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kiosk-opened {
+  align-items: flex-start;
+}
+
+.kiosk-opened .page-title {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  margin: 0;
+  color: var(--color-success);
+}
+
+.kiosk-opened-text {
+  font-size: var(--font-size-tagline);
+}
+
+/* En pantallas anchas, la lista de armarios al lado del formulario (pantalla 6 del wireframe); en el
+   móvil, solo el formulario. */
+.kiosk-aside {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .kiosk-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-lg);
+    align-items: start;
+  }
+
+  .kiosk-aside {
+    display: block;
+  }
+}
