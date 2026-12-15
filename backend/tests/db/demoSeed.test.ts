@@ -72,6 +72,8 @@ const DEMO_PASSWORD = 'una-contraseña-larga';
 // devuelve en el armario (US-05.08) y el de la incidencia del arrendatario (US-09.04).
 const CARPA = 'Carpa plegable 3x3 para fiestas';
 const HAMACA = 'Hamaca de playa plegable';
+// Tarea #679 (US-05.09): finalizada al dejarlo en la taquilla de la vuelta.
+const SACO = 'Saco de dormir de plumas';
 const CAFETERA = 'Cafetera italiana para 6 tazas';
 const PATINETE = 'Patinete eléctrico plegable';
 // Tarea #770: en curso con la ida hecha por dani, para pedir un rider de vuelta (US-05.10).
@@ -655,6 +657,82 @@ describe('solicitudes de la demo', () => {
     ).toBe(1);
   });
 
+  // Tarea #679 (US-05.09). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('deja el saco finalizado al dejarlo en la taquilla 1 de la Biblioteca Poblenou, sin código (US-05.09)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: SACO } },
+      include: {
+        item: true,
+        payment: true,
+        delivery: { include: { pickupPoint: true } },
+      },
+    });
+    expect(rental).toMatchObject({ status: 'finished', renterId: userIds[1] });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.payment).toMatchObject({
+      status: 'paid',
+      depositStatus: 'collected',
+    });
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: rental.delivery!.id },
+      include: { locker: true },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'inbound',
+      active: true,
+      depositedAt: expect.any(Date),
+      withdrawnAt: null,
+      codeHash: null,
+      locker: { number: 1 },
+    });
+    // Devuelta al dejarla (bug #738): la hora de la devolución es la del depósito.
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: uses[0]!.depositedAt,
+      pickupPoint: { name: 'Biblioteca Poblenou - Manuel Arranz' },
+    });
+    // Es el único alquiler con taquilla en ese punto.
+    expect(
+      await prisma.lockerUse.count({
+        where: { locker: { pickupPointId: rental.delivery!.pickupPointId! } },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vuelve a dejar el saco dentro y sin código', async () => {
+    const userIds = await seedWithReservations();
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: { reservation: { item: { title: SACO } } },
+    });
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { withdrawnAt: TODAY, active: null },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: delivery.id },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'inbound',
+      active: true,
+      withdrawnAt: null,
+      codeHash: null,
+    });
+    expect(
+      (
+        await prisma.reservation.findFirstOrThrow({
+          where: { id: delivery.reservationId },
+        })
+      ).status,
+    ).toBe('finished');
+  });
+
   it('repetir el seed vuelve a dejar la mochila dentro y sin código', async () => {
     const userIds = await seedWithReservations();
     const delivery = await prisma.delivery.findFirstOrThrow({
@@ -721,7 +799,7 @@ describe('solicitudes de la demo', () => {
   });
 
   // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 10/12/2026
-  it('deja un alquiler devuelto ayer, sin incidencia y con la fianza cobrada, y es el único en el que el propietario puede marcar «Ha vuelto en buen estado»', async () => {
+  it('deja un alquiler devuelto ayer, sin incidencia y con la fianza cobrada, y es el único fuera del armario en el que el propietario puede marcar «Ha vuelto en buen estado»', async () => {
     const userIds = await seedWithReservations();
 
     const reservations = await prisma.reservation.findMany({
@@ -730,8 +808,15 @@ describe('solicitudes de la demo', () => {
     const markable = reservations.filter((reservation) =>
       canMarkGoodCondition(reservation, TODAY),
     );
-    expect(markable).toHaveLength(1);
-    const [rental] = markable;
+    // Tarea #679: el saco, devuelto en el armario hace una hora, también está en sus 48 h (cuentan
+    // desde el depósito, bug #738); es de su e2e, no del de «Ha vuelto en buen estado».
+    expect(markable.map(({ item }) => item.title).sort()).toEqual([
+      SACO,
+      'Trona de viaje plegable',
+    ]);
+    const rental = markable.find(
+      ({ item }) => item.title === 'Trona de viaje plegable',
+    )!;
     expect(rental.item.title).toBe('Trona de viaje plegable');
     expect(rental.item.ownerId).toBe(userIds[2]);
     expect(rental.renterId).toBe(userIds[1]);
@@ -1093,10 +1178,12 @@ describe('solicitudes de la demo', () => {
     });
     const twoDays = 48 * 60 * 60 * 1000;
     // Las finalizadas que se acaban de devolver (US-09.05) también tienen pago.
+    // Y la devuelta en el armario (US-05.09, tarea #679): dejarla la finalizó (bug #738).
     const returnedTitles = new Set(
-      DEMO_RESERVATIONS.filter(({ returned }) => returned).map(
-        ({ item }) => item.title,
-      ),
+      DEMO_RESERVATIONS.filter(
+        ({ returned, status, lockerDeposited }) =>
+          returned || (status === 'finished' && lockerDeposited),
+      ).map(({ item }) => item.title),
     );
 
     for (const reservation of reservations) {

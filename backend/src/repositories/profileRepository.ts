@@ -13,6 +13,9 @@ export function findPublicProfile(userId: string) {
       photoUrl: true,
       createdAt: true,
       status: true,
+      // La insignia «Verificado» (US-11.06, tarea #767; generado con asistencia de IA – revisado por
+      // Alex, 14/12/2026).
+      verified: true,
       // Solo los objetos publicados, el más nuevo primero.
       items: {
         where: { status: 'published' },

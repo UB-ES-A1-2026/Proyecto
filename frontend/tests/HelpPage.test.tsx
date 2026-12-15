@@ -200,6 +200,18 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // Mejora #754. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('explica que «Mis solicitudes» y los trabajos disponibles se actualizan solos', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Consultar tus solicitudes' })).toHaveTextContent(
+      'La lista se actualiza sola',
+    );
+    expect(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' })).toHaveTextContent(
+      'Los trabajos nuevos aparecen solos',
+    );
+  });
+
   // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
     renderRoute('/ayuda');
@@ -250,6 +262,9 @@ describe('página de ayuda (#89)', () => {
     ).toBeInTheDocument();
     expect(section.getByText(/«Verificación pendiente»/)).toBeInTheDocument();
     expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
+    // Tarea #768: la revisión (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+    expect(section.getByText(/te avisaremos en la campana/)).toBeInTheDocument();
+    expect(section.getByText(/mostrarán «Verificado»/)).toBeInTheDocument();
   });
 
   // Bug #737: el objeto se entrega desde la fecha de inicio y con la fianza retenida.
@@ -312,6 +327,7 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/al pedir otro, el anterior deja de valer/)).toBeVisible();
     expect(section.getByText(/Si sales de la página, tendrás que pedir otro/)).toBeVisible();
     expect(section.getByText(/se bloquea durante 10 minutos/)).toBeVisible();
+    expect(section.getByText(/recuperar el objeto que se ha devuelto en el armario/)).toBeVisible();
 
     const leave = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
     expect(leave.getByText(/para que lo recoja con su código/)).toBeVisible();
@@ -337,9 +353,11 @@ describe('página de ayuda (#89)', () => {
     ).toBeVisible();
     expect(
       section.getByText(
-        /Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario\./,
+        // Tarea #661 (US-05.09): el propietario lo saca con el código. Generado con asistencia de IA – revisado por Max, 14/12/2026
+        /Pulsa «Mostrar el código» y escríbelo en la pantalla del armario .* y las 48 horas para revisar cómo ha vuelto cuentan desde entonces\./,
       ),
     ).toBeVisible();
+    expect(section.queryByText(/pulsa «Ya lo he recogido»/)).not.toBeInTheDocument();
     expect(
       section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
     ).toBeVisible();
@@ -442,5 +460,24 @@ describe('página de ayuda (#89)', () => {
       section.getByText(/ya no puedes cancelarlo ni marcar «He devuelto el objeto»/),
     ).toBeVisible();
     expect(section.getByText(/Si lo cancelas, no se cobra nada/)).toBeVisible();
+  });
+
+  // US-10.05 (#734): el código de devolución del propietario y la parte del rider. Tarea #776.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('«Devolver el objeto con un rider» explica el código del propietario y «Generar un código nuevo»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Devolver el objeto con un rider' }));
+    expect(section.getByText(/verás «Tu código de devolución»/)).toBeVisible();
+    expect(section.getByText(/pulsa «Generar un código nuevo»/)).toBeVisible();
+    expect(section.getByText(/el alquiler pasa a «Finalizada» y se cobra la tarifa/)).toBeVisible();
+  });
+
+  it('«Aceptar trabajos de entrega» explica la etiqueta «Devolución» y el código de devolución', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' }));
+    expect(section.getByText(/con la etiqueta «Devolución»/)).toBeVisible();
+    expect(section.getByText(/«Código de devolución» que te da el propietario/)).toBeVisible();
   });
 });

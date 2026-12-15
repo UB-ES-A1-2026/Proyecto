@@ -104,6 +104,7 @@ describe('panel de administración (US-11.03)', () => {
       '/admin/incidencias',
       '/admin/riders',
       '/admin/solicitudes',
+      '/admin/verificaciones', // Tarea #768. Generado con asistencia de IA – revisado por Max, 14/12/2026
     ]);
     expect(screen.queryByRole('navigation', { name: 'Principal' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver la web' })).toHaveAttribute('href', '/');

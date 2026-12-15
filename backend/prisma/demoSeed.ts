@@ -37,10 +37,26 @@ import {
   DEMO_RIDER_DELIVERIES,
   DEMO_RIDER_JOBS,
   type DemoDelivery,
+  type DemoItem,
   type DemoReservation,
   DEMO_CONVERSATION,
   DEMO_FAVORITES,
 } from './demoData.js';
+
+// Propietario y arrendatario del alquiler de DEV_RETURN_RESERVATION: solo para `devolucion-rider.spec.ts`
+// (US-10.05, #777). Cuentas propias para no cambiar nada de ana, bruno, los riders ni las cifras de otros specs.
+export const DEV_RETURN_USERS: readonly SeedUser[] = [
+  {
+    username: 'vuelta_dueno',
+    email: 'vuelta.dueno@rentit.test',
+    role: UserRole.user,
+  },
+  {
+    username: 'vuelta_inquilino',
+    email: 'vuelta.inquilino@rentit.test',
+    role: UserRole.user,
+  },
+];
 
 // Contraseña de las cuentas del seed de desarrollo: está en el repo, que es público.
 export const DEV_PASSWORD = 'Rentit2026';
@@ -147,13 +163,14 @@ export async function upsertUsers(
 export async function upsertDemoItems(
   prisma: PrismaClient,
   ownerIds: readonly string[],
+  items: readonly DemoItem[] = DEMO_ITEMS,
 ): Promise<number> {
   const categories = await prisma.category.findMany();
   const categoryIdByName = new Map(
     categories.map(({ id, name }) => [name, id]),
   );
 
-  for (const { owner, category, riderSlots, ...item } of DEMO_ITEMS) {
+  for (const { owner, category, riderSlots, ...item } of items) {
     const ownerId = ownerIds[owner];
     const categoryId = categoryIdByName.get(category);
 
@@ -185,7 +202,7 @@ export async function upsertDemoItems(
     }
   }
 
-  return DEMO_ITEMS.length;
+  return items.length;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -288,8 +305,9 @@ export async function upsertDemoReservations(
   prisma: PrismaClient,
   userIds: readonly string[],
   today = new Date(),
+  reservations: readonly DemoReservation[] = DEMO_RESERVATIONS,
 ): Promise<number> {
-  for (const reservation of DEMO_RESERVATIONS) {
+  for (const reservation of reservations) {
     const ownerId = userIds[reservation.item.owner];
     const renterId = userIds[reservation.renter];
     if (!ownerId || !renterId) {
@@ -312,7 +330,7 @@ export async function upsertDemoReservations(
     );
   }
 
-  return DEMO_RESERVATIONS.length;
+  return reservations.length;
 }
 
 // Una solicitud del catálogo con su entrega y su pago. Hay como mucho una por objeto y
@@ -376,6 +394,13 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
+  // El objeto que está en la taquilla 1 (US-05.07 y US-05.09) se dejó hace una hora.
+  const lockerAssignedAt = new Date(today.getTime() - 70 * 60 * 1000);
+  const lockerDepositedAt = new Date(
+    lockerAssignedAt.getTime() + 10 * 60 * 1000,
+  );
+  const returnedInLocker =
+    reservation.status === 'finished' && reservation.lockerDeposited === true;
   const delivery = {
     ...(await demoDeliveryData(
       prisma,
@@ -401,6 +426,14 @@ async function upsertDemoReservation(
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
       returnedAt: new Date(today.getTime() - 12 * 60 * 60 * 1000),
     }),
+    // Devuelta en el armario hace una hora (US-05.09, #593 · tarea #679): desde el bug #738, dejarla
+    // en la taquilla de la vuelta la finaliza, y la hora de la devolución es la del depósito.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    ...(returnedInLocker && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+      returnedAt: lockerDepositedAt,
+    }),
   };
   const savedDelivery = await prisma.delivery.upsert({
     where: { reservationId: id },
@@ -415,22 +448,24 @@ async function upsertDemoReservation(
   await prisma.riderReturn.deleteMany({ where: { reservationId: id } });
 
   // Con el objeto ya dentro de la taquilla 1 del punto (US-05.07, #668), sin código: lo dejaron hace
-  // una hora. Ida en las pagadas y vuelta en las en curso.
+  // una hora. Ida en las pagadas y vuelta en las en curso y en las finalizadas al dejarlo (#679).
   // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
   if (reservation.lockerDeposited && savedDelivery.pickupPointId) {
     const locker = await prisma.locker.findFirstOrThrow({
       where: { pickupPointId: savedDelivery.pickupPointId, number: 1 },
       select: { id: true },
     });
-    const assignedAt = new Date(today.getTime() - 70 * 60 * 1000);
     await prisma.lockerUse.create({
       data: {
         lockerId: locker.id,
         deliveryId: savedDelivery.id,
-        leg: reservation.status === 'in_progress' ? 'inbound' : 'outbound',
-        assignedAt,
-        expiresAt: new Date(assignedAt.getTime() + 2 * 60 * 60 * 1000),
-        depositedAt: new Date(assignedAt.getTime() + 10 * 60 * 1000),
+        leg:
+          reservation.status === 'in_progress' || returnedInLocker
+            ? 'inbound'
+            : 'outbound',
+        assignedAt: lockerAssignedAt,
+        expiresAt: new Date(lockerAssignedAt.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: lockerDepositedAt,
       },
     });
   }
@@ -516,6 +551,7 @@ async function upsertDemoReservation(
     reservation.status === 'paid' ||
     reservation.status === 'in_progress' ||
     (reservation.status === 'finished' && reservation.returned === true) ||
+    returnedInLocker ||
     reservation.status === 'cancelled';
   if (hasPayment) {
     const paymentStatus = reservation.incident
@@ -540,7 +576,9 @@ async function upsertDemoReservation(
             ? 'collected'
             : reservation.status === 'cancelled'
               ? 'released'
-              : reservation.status === 'in_progress' || reservation.returned
+              : reservation.status === 'in_progress' ||
+                  reservation.returned ||
+                  returnedInLocker
                 ? startedDepositStatus(reservation.days)
                 : 'pending'
           : null,

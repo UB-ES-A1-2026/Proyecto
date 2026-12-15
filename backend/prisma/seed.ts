@@ -14,6 +14,7 @@ import {
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
+  DEV_RETURN_USERS,
   demandNeighbours,
   upsertDemoDemand,
   assignDemoRider,
@@ -30,6 +31,7 @@ import {
   upsertDemoVerifications,
   upsertDemoVerifiedOwner,
 } from './demoSeed.js';
+import { DEV_RETURN_ITEM, DEV_RETURN_RESERVATION } from './demoData.js';
 
 const prisma = new PrismaClient();
 
@@ -139,6 +141,18 @@ async function main(): Promise<void> {
     neighbourIds,
     'dani@rentit.test',
   );
+
+  // Alquiler en curso con rider y sin vuelta, solo para `devolucion-rider.spec.ts` (US-10.05, #777).
+  const returnUserIds = await upsertUsers(
+    prisma,
+    DEV_RETURN_USERS,
+    DEV_PASSWORD,
+    rounds,
+  );
+  await upsertDemoItems(prisma, returnUserIds, [DEV_RETURN_ITEM]);
+  await upsertDemoReservations(prisma, returnUserIds, new Date(), [
+    DEV_RETURN_RESERVATION,
+  ]);
 
   console.info(
     `Seed completado: ${DEV_USERS.length} usuarios de prueba, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations} solicitudes`,

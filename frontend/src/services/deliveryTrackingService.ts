@@ -250,6 +250,28 @@ export function cancelReturnRider(token: string, reservationId: string): Promise
   return trackingRequest(`${trackingPath(reservationId)}/vuelta`, { method: 'DELETE', token });
 }
 
+// Tarea #776 (US-10.05, #734). Generado con asistencia de IA – revisado por Max, 14/12/2026.
+// El rider de la vuelta avanza: Recogida → En camino → Devuelta. Para «Devuelta» hace falta `code`, el
+// de 6 cifras que solo ve el propietario (400 con field "code" si es erróneo o falta; 409 con field
+// "code" si se bloqueó tras 5 intentos).
+export function advanceReturn(
+  token: string,
+  reservationId: string,
+  status: RiderStep,
+  code?: string,
+): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/vuelta/estado`, {
+    method: 'POST',
+    token,
+    body: code === undefined ? { status } : { status, code },
+  });
+}
+
+// El propietario genera un código de devolución nuevo (p. ej. si se bloqueó): el anterior deja de valer.
+export function renewReturnCode(token: string, reservationId: string): Promise<DeliveryTracking> {
+  return trackingRequest(`${trackingPath(reservationId)}/vuelta/codigo`, { method: 'POST', token });
+}
+
 // Armario del punto de recogida (US-05.03, #641; contrato en #68). Ninguna lleva cuerpo y todas
 // devuelven el seguimiento completo. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 

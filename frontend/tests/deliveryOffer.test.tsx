@@ -7,6 +7,7 @@ import { NO_ADDRESS_HINT } from '../src/components/DeliveryOffer';
 import type { Reservation } from '../src/services/reservationService';
 import { getDeliveryOfferState } from '../src/utils/deliveryOffer';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -66,12 +67,14 @@ const offered = (
 // petición de ofrecer con `post`.
 function mockApi(lists: Reservation[][], post?: () => Response | Promise<Response>) {
   let reads = 0;
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-    if (init?.method === 'POST') return post ? post() : Response.json({});
-    const received = lists[Math.min(reads, lists.length - 1)];
-    reads += 1;
-    return Response.json({ sent: [], received });
-  });
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(
+    withIdleStream((_url, init) => {
+      if (init?.method === 'POST') return post ? post() : Response.json({});
+      const received = lists[Math.min(reads, lists.length - 1)];
+      reads += 1;
+      return Response.json({ sent: [], received });
+    }),
+  );
 }
 
 const postCalls = (fetchMock: ReturnType<typeof mockApi>) =>
@@ -148,8 +151,8 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
 
   it('no enseña nada en las enviadas', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({ sent: [reservation()], received: [] }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [reservation()], received: [] })),
     );
 
     await openDetail();
@@ -333,7 +336,12 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
     );
     expect(screen.queryByRole('button', { name: 'Ofrecer otra entrega' })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(RIDER_ACCEPTED);
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method !== 'POST')).toHaveLength(2);
+    // Sin contar el canal de tiempo real (mejora #754).
+    expect(
+      fetchMock.mock.calls.filter(
+        ([url, init]) => init?.method !== 'POST' && !String(url).endsWith('/eventos/stream'),
+      ),
+    ).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -381,11 +389,13 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
   ])('%s: enseña el aviso, mantiene el formulario abierto y deja reintentar', async (_, fail) => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
     let calls = 0;
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      if (init?.method !== 'POST') return Response.json({ sent: [], received: [reservation()] });
-      calls += 1;
-      return calls === 1 ? fail() : Response.json(reservation(offered(['home', 'pickup_point'])));
-    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream((_url, init) => {
+        if (init?.method !== 'POST') return Response.json({ sent: [], received: [reservation()] });
+        calls += 1;
+        return calls === 1 ? fail() : Response.json(reservation(offered(['home', 'pickup_point'])));
+      }),
+    );
     const user = await openForm();
 
     await user.click(screen.getByRole('button', { name: 'Enviar a bruno' }));
@@ -561,8 +571,8 @@ describe('Ofrecer otra entrega (US-05.04, #509)', () => {
 
   it('las enviadas no llevan la etiqueta', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({ sent: [reservation()], received: [] }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [reservation()], received: [] })),
     );
 
     renderRoute('/mis-solicitudes');

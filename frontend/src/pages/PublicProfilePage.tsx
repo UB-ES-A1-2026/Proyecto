@@ -183,6 +183,15 @@ function PublicProfileView({ id }: { id: string }) {
             <p className="public-profile-own">Tu perfil · así lo ven los demás</p>
           )}
           <h1 className="public-profile-name">{profile.username}</h1>
+          {/* Tarea #768: insignia «Verificado» (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026 */}
+          {profile.verified && (
+            <p>
+              <span className="badge badge-success">
+                <Icon name="verified" />
+                Verificado
+              </span>
+            </p>
+          )}
           <p className="public-profile-since">
             Miembro desde {dateFormatter.format(new Date(profile.memberSince))}
           </p>

@@ -3,6 +3,9 @@
 // pantalla del armario, que es pública: el armario es una máquina del punto y el código es la llave.
 // El código en claro solo sale en la respuesta de quien lo pide: nunca en logs, avisos ni correos.
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// Vuelta (US-05.09, #593 · tarea #679): el mismo código y la misma pantalla con los papeles
+// cambiados. El propietario lo pide cuando quien alquila ya ha devuelto el objeto en el armario
+// (desde el bug #738, con el alquiler ya «Finalizada»). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
 import { AppError } from '../errors/appError.js';
@@ -12,13 +15,18 @@ import {
   findLockerUsesWithCode,
   setLockerCode,
   withdrawOutboundWithCode,
+  withdrawReturnWithCode,
   type LockerUseWithCode,
 } from '../repositories/lockerRepository.js';
 import {
   findPickupPointById,
   listPickupPointsByName,
 } from '../repositories/pickupPointRepository.js';
-import { loadTracking, NOT_PAID_MESSAGE } from './deliveryTrackingService.js';
+import {
+  loadTracking,
+  NOT_NEXT_STEP_MESSAGE,
+  NOT_PAID_MESSAGE,
+} from './deliveryTrackingService.js';
 import { sendReservationEmail } from './emailService.js';
 import { startLockerAttempt } from './lockerAttempts.js';
 import {
@@ -29,10 +37,13 @@ import {
 } from './lockerCode.js';
 import { notify } from './notificationService.js';
 import { publish } from './realtimeService.js';
-import { deliveryChanged } from './reservationNotices.js';
+import { deliveryChanged, lockerCollected } from './reservationNotices.js';
 
 export const NOT_RENTER_CODE_MESSAGE =
   'Solo el arrendatario puede ver el código del armario.';
+// Tarea #679: en la vuelta, el código es del propietario.
+export const NOT_OWNER_CODE_MESSAGE =
+  'Solo el propietario puede ver el código del armario.';
 export const NOT_IN_LOCKER_MESSAGE = 'El objeto todavía no está en el armario.';
 export const INVALID_CODE_MESSAGE = 'Este código no es válido.';
 export const LOCKER_NOT_FOUND_MESSAGE = 'Este armario no existe.';
@@ -53,6 +64,8 @@ export type LockerCode = {
 
 // POST /api/entregas/:id/taquilla/codigo: genera el código para sacar el objeto. Vale 30 minutos y
 // sustituye al anterior. En la ida (reserva pagada), solo el arrendatario y con el objeto dentro.
+// En la vuelta (tarea #679), solo el propietario y con el objeto devuelto dentro: con el alquiler
+// «Finalizada» (al dejarlo, desde el bug #738) o aún «En curso» (si se dejó antes del arreglo).
 export async function requestLockerCode(
   userId: string,
   reservationId: string,
@@ -62,18 +75,31 @@ export async function requestLockerCode(
     userId,
     reservationId,
   );
-  if (reservation.status !== 'paid') {
+  const { status } = reservation;
+  let leg: 'outbound' | 'inbound';
+  if (status === 'paid') {
+    if (viewer !== 'renter') {
+      throw new AppError(403, NOT_RENTER_CODE_MESSAGE);
+    }
+    leg = 'outbound';
+  } else if (status === 'in_progress' || status === 'finished') {
+    if (viewer !== 'owner') {
+      throw new AppError(403, NOT_OWNER_CODE_MESSAGE);
+    }
+    leg = 'inbound';
+  } else {
     throw new AppError(409, NOT_PAID_MESSAGE);
-  }
-  if (viewer !== 'renter') {
-    throw new AppError(403, NOT_RENTER_CODE_MESSAGE);
   }
   const use =
     mode === 'pickup_point'
-      ? await findActiveLockerUse(delivery.id, 'outbound')
+      ? await findActiveLockerUse(delivery.id, leg)
       : null;
   if (!use?.depositedAt) {
-    throw new AppError(409, NOT_IN_LOCKER_MESSAGE);
+    // Finalizada sin nada dentro: ya lo ha sacado o se devolvió sin armario.
+    throw new AppError(
+      409,
+      status === 'finished' ? NOT_NEXT_STEP_MESSAGE : NOT_IN_LOCKER_MESSAGE,
+    );
   }
 
   const code = generateLockerCode();
@@ -130,9 +156,26 @@ async function afterOutboundOpened(
   await sendReservationEmail('received', reservationId);
 }
 
+// Después de abrir en la vuelta (tarea #679): lo mismo que la recogida de la vuelta de US-05.08
+// (aviso a quien alquila y el cambio en tiempo real). Sin correo, como esa recogida.
+async function afterReturnOpened(
+  reservationId: string,
+  at: Date,
+): Promise<void> {
+  const reservation = await findReservationForTracking(reservationId);
+  if (!reservation) return;
+  publish([reservation.renterId, reservation.item.ownerId], 'entrega.estado', {
+    reservationId,
+    status: 'finished',
+    at: at.toISOString(),
+  });
+  await notify(lockerCollected(reservation));
+}
+
 // POST /api/armarios/:pickupPointId/abrir, público. El 400 es siempre el mismo, para no dar pistas:
 // formato incorrecto, de otro punto, ya usado, caducado o sustituido. Cada 400 cuenta como fallo
-// para el límite de intentos de esa IP y de ese armario.
+// para el límite de intentos de esa IP y de ese armario. El armario no distingue ida y vuelta: lo
+// dice el uso del código (tarea #679).
 export async function openLocker(
   pickupPointId: string,
   rawCode: unknown,
@@ -153,20 +196,18 @@ export async function openLocker(
 
   const code = normalizeLockerCode(rawCode);
   const use = code ? await findUseForCode(point.id, code, now) : null;
+  const withdraw =
+    use?.leg === 'inbound' ? withdrawReturnWithCode : withdrawOutboundWithCode;
   // Si dos peticiones llegan a la vez con el mismo código, solo una lo retira; la otra es un 400.
-  if (
-    !use ||
-    !(await withdrawOutboundWithCode(
-      use.id,
-      use.reservationId,
-      now,
-      use.codeHash,
-    ))
-  ) {
+  if (!use || !(await withdraw(use.id, use.reservationId, now, use.codeHash))) {
     throw new AppError(400, INVALID_CODE_MESSAGE, 'code');
   }
   await attempt.succeeded();
 
-  await afterOutboundOpened(use.reservationId, now);
+  if (use.leg === 'inbound') {
+    await afterReturnOpened(use.reservationId, now);
+  } else {
+    await afterOutboundOpened(use.reservationId, now);
+  }
   return { lockerNumber: use.lockerNumber, pickupPoint: { name: point.name } };
 }

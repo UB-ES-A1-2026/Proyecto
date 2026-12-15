@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 describe('rutas', () => {
   it('muestra la home en /', () => {
@@ -26,7 +27,9 @@ describe('rutas', () => {
         user: { id: 'u1', username: 'ana', email: 'ana@rentit.test', role: 'user' },
       }),
     );
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ sent: [], received: [] }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [], received: [] })),
+    );
 
     renderRoute('/mis-solicitudes');
 
