@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceDelivery,
+  cancelReturnRider,
   collectFromLocker,
   confirmItemReceived,
   confirmLockerDeposit,
@@ -9,6 +10,7 @@ import {
   releaseLocker,
   requestLocker,
   requestNewDeliveryCode,
+  requestReturnRider,
   returnItem,
   toDeliveryTracking,
 } from '../src/services/deliveryTrackingService';
@@ -19,7 +21,10 @@ import {
   lockerTracking,
   pickupTracking,
   RETURNED_LOCKER,
+  RETURN_REQUEST,
+  returnTrip,
   returnTracking,
+  riderReturnTracking,
   tracking,
 } from './trackingFixtures';
 
@@ -215,5 +220,49 @@ describe('toDeliveryTracking: la taquilla de la vuelta (US-05.08)', () => {
     expect(view.locker?.leg).toBe('outbound');
     expect(view.history).toContainEqual({ status: 'in_locker', at: DEPOSITED_LOCKER.depositedAt });
     expect(view.history.some((entry) => entry.status === 'returned_to_locker')).toBe(false);
+  });
+});
+
+// Devolución con rider (US-05.10, #733). Tarea #771. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026.
+describe('deliveryTrackingService: la devolución con rider (US-05.10)', () => {
+  it.each([
+    ['pedir un rider', requestReturnRider, 'POST'],
+    ['cancelarlo', cancelReturnRider, 'DELETE'],
+  ] as const)('%s: %s …/vuelta sin cuerpo, con el token', async (_, action, method) => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        Response.json(
+          apiTracking(riderReturnTracking({ returnRequest: null, returnTrip: returnTrip() })),
+        ),
+      );
+
+    const view = await action('token-de-prueba', 'r 1');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/api/entregas/r%201/vuelta');
+    expect(init?.method).toBe(method);
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(view.returnTrip).toEqual(returnTrip());
+    expect(view.returnRequest).toBeNull();
+  });
+
+  it('pasa returnRequest y returnTrip a la vista tal cual', () => {
+    expect(toDeliveryTracking(apiTracking(riderReturnTracking())).returnRequest).toEqual(
+      RETURN_REQUEST,
+    );
+  });
+
+  it('si la API aún no los envía, no hay vuelta con rider', () => {
+    const {
+      returnRequest: _request,
+      returnTrip: _trip,
+      ...api
+    } = apiTracking(riderReturnTracking());
+    const view = toDeliveryTracking(api);
+    expect(view.returnRequest).toBeNull();
+    expect(view.returnTrip).toBeNull();
   });
 });

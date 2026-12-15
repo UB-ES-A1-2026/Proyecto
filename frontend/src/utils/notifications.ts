@@ -24,6 +24,11 @@ const KINDS: Record<NotificationType, NotificationKind> = {
   extension_requested: { title: 'Ampliación pedida', icon: 'event' },
   extension_accepted: { title: 'Ampliación aceptada', icon: 'check_circle' },
   extension_rejected: { title: 'Ampliación rechazada', icon: 'cancel' },
+  // Tarea #765: verificación de identidad (US-01.5; las dos últimas las crea US-11.06). Generado con
+  // asistencia de IA – revisado por Max, 14/12/2026
+  verification_requested: { title: 'Verificación pedida', icon: 'id_card' },
+  verification_approved: { title: 'Identidad verificada', icon: 'verified' },
+  verification_rejected: { title: 'Verificación rechazada', icon: 'cancel' },
 };
 
 // Un tipo que la web todavía no conoce se enseña igual, con un título genérico.

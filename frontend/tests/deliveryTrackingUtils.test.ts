@@ -1,15 +1,20 @@
 // Generado con asistencia de IA (Claude)
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildReturnSteps,
   buildSteps,
+  compactLockerCode,
   describeMode,
   formatDateRange,
+  formatFee,
   formatDeliveryCode,
+  formatLockerCode,
   formatLockerTime,
   isLockerExpired,
   isReturnedToLocker,
   isReturnLeg,
   formatStepTime,
+  lockerKioskPath,
   lockerStepLabel,
   lockerView,
   nextRiderStep,
@@ -23,6 +28,8 @@ import {
   RETURNED_LOCKER,
   returnTracking,
   pickupTracking,
+  ASSIGNED_RETURN_TRIP,
+  returnTrip,
   tracking,
 } from './trackingFixtures';
 
@@ -225,7 +232,7 @@ describe('lockerView: qué bloque del armario ve el propietario (US-05.03)', () 
       null,
     ],
     ['ya entregada', { deliveryStatus: 'delivered', reservationStatus: 'in_progress' }, null],
-    ['quien alquila', { role: 'renter' }, null],
+    ['quien alquila, sin el objeto dentro', { role: 'renter' }, null],
     ['el rider', { role: 'rider' }, null],
     ['recoger en casa', { mode: 'home' }, null],
     ['con rider', { mode: 'rider' }, null],
@@ -308,5 +315,93 @@ describe('el armario de la vuelta (US-05.08)', () => {
     ['finalizada', { reservationStatus: 'finished' }, null],
   ] as const)('lockerView en la vuelta: %s', (_, overrides, expected) => {
     expect(lockerView(returnTracking(overrides))).toBe(expected);
+  });
+});
+
+// Devolución con rider (US-05.10, #733). Tarea #771. Generado con asistencia de IA – revisado por Max,
+// 14/12/2026.
+describe('buildReturnSteps: los pasos de la vuelta con rider', () => {
+  it('pedida y sin rider: «Buscando rider» es el actual, sin hora, y los demás pendientes', () => {
+    expect(summary(buildReturnSteps(returnTrip()))).toEqual([
+      'Buscando rider:current',
+      'Asignada:todo',
+      'Recogida:todo',
+      'En camino:todo',
+      'Devuelta:todo',
+    ]);
+  });
+
+  it('con rider: «Buscando rider» desaparece y «Asignada» lleva su hora', () => {
+    const steps = buildReturnSteps(ASSIGNED_RETURN_TRIP);
+    expect(summary(steps)).toEqual([
+      'Asignada:current:hora',
+      'Recogida:todo',
+      'En camino:todo',
+      'Devuelta:todo',
+    ]);
+    expect(steps[0].at).toBe('2026-12-13T17:02:00.000Z');
+  });
+
+  it('devuelta: todos hechos, también el último', () => {
+    const at = '2026-12-13T18:00:00.000Z';
+    const trip = returnTrip({
+      status: 'delivered',
+      steps: (['assigned', 'picked_up', 'on_the_way', 'delivered'] as const).map((status) => ({
+        status,
+        at,
+      })),
+    });
+    expect(summary(buildReturnSteps(trip))).toEqual([
+      'Asignada:done:hora',
+      'Recogida:done:hora',
+      'En camino:done:hora',
+      'Devuelta:done:hora',
+    ]);
+  });
+
+  it('un paso alcanzado sin hora en la API sale sin hora', () => {
+    expect(buildReturnSteps(returnTrip({ status: 'assigned' }))[0].at).toBeNull();
+  });
+
+  it('formatFee: «5.00» → «5,00 €»', () => {
+    expect(formatFee('5.00')).toBe('5,00\u00a0€');
+    expect(formatFee('7')).toBe('7,00\u00a0€');
+  });
+});
+
+// Recoger con el código QR (US-05.07, #591; tarea #660). Generado con asistencia de IA – revisado por
+// Max, 14/12/2026
+describe('lockerView: el código del armario para quien alquila (US-05.07)', () => {
+  it.each([
+    ['pagada y con el objeto dentro', {}, 'code'],
+    ['con la taquilla solo guardada (no debería llegar)', { locker: LOCKER }, null],
+    ['sin taquilla (sigue «Ya tengo el objeto»)', { locker: null }, null],
+    ['cancelada con el objeto dentro', { reservationStatus: 'cancelled' }, null],
+    ['el propietario, con el objeto dentro', { role: 'owner' }, null],
+    ['el rider', { role: 'rider' }, null],
+  ] as const)('%s', (_, overrides, expected) => {
+    expect(
+      lockerView(lockerTracking({ role: 'renter', locker: DEPOSITED_LOCKER, ...overrides })),
+    ).toBe(expected);
+  });
+
+  it('en la vuelta, con el objeto devuelto, no hay código (lo saca el propietario)', () => {
+    expect(lockerView(returnTracking({ locker: RETURNED_LOCKER }))).toBe('returned');
+  });
+});
+
+describe('código del armario (US-05.07)', () => {
+  it('quita espacios y guiones y lo pasa a mayúsculas', () => {
+    expect(compactLockerCode(' k7pm - q2xd ')).toBe('K7PMQ2XD');
+  });
+
+  it('se enseña en dos grupos de 4; si no son 8 caracteres, tal cual', () => {
+    expect(formatLockerCode('k7pmq2xd')).toBe('K7PM-Q2XD');
+    expect(formatLockerCode('K7PM-Q2XD')).toBe('K7PM-Q2XD');
+    expect(formatLockerCode('abc')).toBe('abc');
+  });
+
+  it('la URL de la pantalla del armario lleva el código sin guion', () => {
+    expect(lockerKioskPath('pp-fuster', 'K7PM-Q2XD')).toBe('/armario/pp-fuster?codigo=K7PMQ2XD');
   });
 });

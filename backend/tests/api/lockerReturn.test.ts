@@ -144,7 +144,8 @@ describe('vuelta completa en el armario', () => {
     expect(asked.body.locker).toEqual({
       leg: 'return',
       number: 1,
-      pickupPoint: { name: POINT_NAME, address: point.address },
+      // Tarea #668: con el id para la URL del QR (US-05.07). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      pickupPoint: { id: point.id, name: POINT_NAME, address: point.address },
       assignedAt: expect.any(String),
       expiresAt: expect.any(String),
       depositedAt: null,

@@ -1,6 +1,7 @@
 // Generado con asistencia de IA (Claude)
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon } from '../components/Icon';
 import { LoadError } from '../components/LoadError';
 import { RentalCheckout } from '../components/RentalCheckout';
@@ -17,7 +18,40 @@ type LoadState =
 
 // «Confirmar y pagar» (`/objetos/:id/solicitar?inicio=…&fin=…`, US-07.01): el resumen y el pago,
 // en una página propia en lugar del panel de la ficha. Las fechas se eligen en la ficha.
+// Mejora #756: esqueleto con la forma de la página (el pago a la izquierda y «Tu solicitud» a la
+// derecha) en lugar de «Cargando el resumen…». Generado con asistencia de IA – revisado por Max, 14/12/2026.
+function ConfirmRentalSkeleton() {
+  return (
+    <section className="confirm-rental" aria-busy="true">
+      <span role="status" className="manage-visually-hidden">
+        Cargando el resumen…
+      </span>
+      <div aria-hidden="true">
+        <span className="skeleton confirm-skeleton-back" />
+        <span className="skeleton confirm-skeleton-title" />
+        <div className="checkout">
+          <div className="card checkout-payment">
+            <span className="skeleton manage-skeleton-title" />
+            <span className="skeleton confirm-skeleton-field" />
+            <span className="skeleton confirm-skeleton-field" />
+            <span className="skeleton confirm-skeleton-button" />
+          </div>
+          <div className="card checkout-summary">
+            <span className="skeleton manage-skeleton-title" />
+            <span className="skeleton confirm-skeleton-item" />
+            <span className="skeleton manage-skeleton-line" />
+            <span className="skeleton manage-skeleton-line" />
+            <span className="skeleton manage-skeleton-line" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ConfirmRentalPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Confirmar y pagar');
   const { id = '' } = useParams();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -96,15 +130,7 @@ export function ConfirmRentalPage() {
     );
   }
 
-  if (!current) {
-    return (
-      <section className="confirm-rental" aria-busy="true">
-        <p role="status" className="field-hint">
-          Cargando el resumen…
-        </p>
-      </section>
-    );
-  }
+  if (!current) return <ConfirmRentalSkeleton />;
 
   const { item } = current;
   // Un objeto propio o que ya no se puede alquilar: la ficha explica por qué.

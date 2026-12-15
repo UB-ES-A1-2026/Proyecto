@@ -18,6 +18,7 @@ import {
   upsertDemoRiders,
   upsertUsers,
   assignDemoRider,
+  deliverDemoRiderRentals,
   upsertDemoOfferedDeliveries,
   upsertDemoNeighbourReservations,
   upsertDemoRiderDeliveries,
@@ -26,6 +27,9 @@ import {
   upsertDemoFavorites,
   blockedDemoUser,
   upsertDemoBlock,
+  demoVerifications,
+  upsertDemoVerifications,
+  upsertDemoVerifiedOwner,
 } from './demoSeed.js';
 
 const prisma = new PrismaClient();
@@ -85,6 +89,24 @@ async function main(): Promise<void> {
   );
   await upsertDemoBlock(prisma, nachoId!, DEMO_ADMIN.email);
 
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026 (Tarea #764)
+  // Verificación de identidad (US-01.5, #49): irene pendiente y pablo rechazado con motivo.
+  // laura, la dueña de casi todos los objetos, ya está verificada.
+  const verifications = demoVerifications('demo.rentit.test', false);
+  const verificationUserIds = await upsertUsers(
+    prisma,
+    verifications.map(({ user }) => user),
+    password,
+    rounds,
+  );
+  await upsertDemoVerifications(
+    prisma,
+    verifications,
+    verificationUserIds,
+    DEMO_ADMIN.email,
+  );
+  await upsertDemoVerifiedOwner(prisma, ownerIds[0]!, DEMO_ADMIN.email);
+
   const riders = await upsertDemoRiders(
     prisma,
     password,
@@ -95,6 +117,8 @@ async function main(): Promise<void> {
   // pau, el rider aceptado de la demo, ya ha aceptado el trabajo de la «Hidrolimpiadora Kärcher»
   // (US-05.02, #288).
   await assignDemoRider(prisma, ownerIds, 'pau@demo.rentit.test');
+  // Tarea #770: pau hizo ayer la ida de la raclette, en curso, para pedir un rider de vuelta (US-05.10).
+  await deliverDemoRiderRentals(prisma, ownerIds, 'pau@demo.rentit.test');
   // pau ya ha hecho seis entregas, en varias semanas y meses (US-10.02, #604).
   await upsertDemoRiderDeliveries(
     prisma,

@@ -50,6 +50,7 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
       },
     ],
     isOwnProfile: false,
+    verification: null,
     ...overrides,
   };
 }
