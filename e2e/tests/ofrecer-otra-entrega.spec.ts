@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
+// Mejora #754 (arreglo del e2e del criterio 5): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -555,6 +556,12 @@ test.describe('US-05.04 Ofrecer otra entrega si ningún rider la acepta', () => 
   test(
     'si un rider ya la había aceptado, se muestra «Un rider acaba de aceptar la entrega. Ya no hace falta cambiarla.» y no cambia nada',
     withSetup({}, async ({ page, request, setup }) => {
+      // Desde la mejora #754, «Mis solicitudes» se actualiza sola con el canal de tiempo real: al
+      // aceptar el rider, la tarjeta pasa a «Entrega por rider» y el formulario desaparece antes
+      // de pulsar «Enviar». Aquí se prueba el caso de una pantalla que todavía no se ha enterado
+      // (canal cortado), así que se bloquea el canal solo en este test. Sin esto, el click espera
+      // un botón que ya no existe hasta agotar los 30 s del test y la limpieza falla.
+      await page.route('**/api/eventos/stream', (route) => route.abort());
       await login(page, setup.owner);
       const card = await openReceivedCard(page, setup.title);
       await card.getByRole('button', { name: 'Ofrecer otra entrega' }).click();
