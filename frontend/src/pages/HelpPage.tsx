@@ -11,6 +11,8 @@ type HelpSection = {
   note?: string;
 };
 
+// Mejora #758: «propietario» y «arrendatario» en toda la Ayuda, y «Mi perfil» sin pedir sesión.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
 // Textos de «Consultar tus solicitudes» y «Editar un objeto» corregidos (bug #425): generado con
 // asistencia de IA (Claude), pendiente de revisión.
 // Página de ayuda (TR-08, #89). Una sección por flujo ya entregado en develop;
@@ -82,7 +84,7 @@ const SECTIONS: HelpSection[] = [
         Pulsa «<Link to="/login">Iniciar sesión</Link>» en el menú.
       </>,
       'Escribe tu correo electrónico y tu contraseña.',
-      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mi perfil»), a esa página.',
+      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mis solicitudes»), a esa página.',
     ],
     note: 'Si el correo o la contraseña no son correctos, verás el error debajo del campo.',
   },
@@ -97,7 +99,7 @@ const SECTIONS: HelpSection[] = [
       'Verás tu foto, tu nombre de usuario, desde cuándo eres miembro, tu valoración media, tu bio y los objetos que tienes publicados. Tu correo electrónico solo lo ves tú.',
       'Para cambiar la foto o la bio, pulsa «Editar perfil». Puedes subir una foto JPG, PNG o WebP de hasta 5 MB o quitarla, y escribir una bio de hasta 500 caracteres. Después, pulsa «Guardar».',
     ],
-    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. Si no has iniciado sesión, «Mi perfil» primero te pedirá que lo hagas.',
+    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. «Mi perfil» solo aparece en el menú cuando has iniciado sesión.',
   },
   // Tarea #765: pedir la verificación de identidad (US-01.5, #49). Generado con asistencia de IA –
   // revisado por Max, 14/12/2026
@@ -201,7 +203,7 @@ const SECTIONS: HelpSection[] = [
       'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
       'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
     ],
-    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su dueño los reanude. Los retirados ya no salen.',
+    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su propietario los reanude. Los retirados ya no salen.',
   },
   {
     id: 'solicitar',
@@ -366,9 +368,9 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria y el comentario lo verán otras personas en el perfil del propietario.',
   },
-  // Valorar al inquilino (US-08.02, #299): generado con asistencia de IA (Claude)
+  // Valorar al arrendatario (US-08.02, #299): generado con asistencia de IA (Claude)
   {
-    id: 'valorar-inquilino',
+    id: 'valorar-arrendatario',
     title: 'Valorar a quien te ha alquilado un objeto',
     steps: [
       'En «Mis solicitudes», abre en «Recibidas» un alquiler «Finalizado» y pulsa «Valorar a…».',

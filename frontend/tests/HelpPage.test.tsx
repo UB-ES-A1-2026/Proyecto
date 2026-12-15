@@ -32,7 +32,7 @@ const SECTIONS = [
   { id: 'devolver-rider', title: 'Devolver el objeto con un rider' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
-  { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
+  { id: 'valorar-arrendatario', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'incidencia-arrendatario', title: 'Abrir una incidencia de un objeto que has alquilado' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
   { id: 'mis-pagos', title: 'Ver tus pagos' },
@@ -53,6 +53,45 @@ const SESSION = {
 afterEach(() => localStorage.clear());
 
 describe('página de ayuda (#89)', () => {
+  // Mejora #758: generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('usa «propietario» y «arrendatario», no «dueño» ni «inquilino»', () => {
+    renderRoute('/ayuda');
+
+    const text = screen
+      .getByRole('heading', { level: 1, name: 'Ayuda' })
+      .closest('section')!.textContent!;
+    expect(text).not.toMatch(/dueñ[oa]/i);
+    expect(text).not.toMatch(/inquilin/i);
+    expect(text).toContain('hasta que su propietario los reanude');
+  });
+
+  it('el apartado de valorar a quien te ha alquilado se llama «valorar-arrendatario»', () => {
+    renderRoute('/ayuda');
+
+    expect(document.getElementById('valorar-inquilino')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Valorar a quien te ha alquilado un objeto' }),
+    ).toHaveAttribute('href', '#valorar-arrendatario');
+  });
+
+  it('no dice que «Mi perfil» pida iniciar sesión: sin sesión ese enlace no sale', () => {
+    renderRoute('/ayuda');
+
+    const login = screen.getByRole('region', { name: 'Iniciar sesión' });
+    expect(login).not.toHaveTextContent('«Mi perfil»');
+    const profile = screen.getByRole('region', { name: 'Ver y editar tu perfil' });
+    expect(profile).not.toHaveTextContent('te pedirá que lo hagas');
+    expect(profile).toHaveTextContent(
+      '«Mi perfil» solo aparece en el menú cuando has iniciado sesión.',
+    );
+    // Y es verdad: sin sesión la cabecera no tiene «Mi perfil».
+    expect(
+      within(screen.getByRole('navigation', { name: 'Principal' })).queryByRole('link', {
+        name: 'Mi perfil',
+      }),
+    ).toBeNull();
+  });
+
   it('se ve sin sesión iniciada', () => {
     renderRoute('/ayuda');
 
