@@ -143,6 +143,7 @@ let reservationId: string;
 let lockerNumber: number;
 let pointAddress: string;
 let backpackId: string | undefined;
+let backpackStatus: string | undefined;
 
 // Cambia datos (CP-QRV-05 abre la taquilla y gasta el saco) y comparten estado: en orden y sin
 // reintentos, porque un reintento ya no tendría el saco dentro. Generado con asistencia de IA – revisado por Alex, 14/12/2026
@@ -162,7 +163,9 @@ test.beforeAll(async ({ request }) => {
   lockerNumber = locker!.number;
 
   const { sent } = await reservations(request, BRUNO);
-  backpackId = sent.find((reservation) => reservation.item.title === BACKPACK)?.id;
+  const backpack = sent.find((reservation) => reservation.item.title === BACKPACK);
+  backpackId = backpack?.id;
+  backpackStatus = backpack?.status;
 });
 
 test.describe('US-05.09 Recuperar mi objeto del armario con el código QR', () => {
@@ -271,13 +274,16 @@ test.describe('US-05.09 Recuperar mi objeto del armario con el código QR', () =
       const outbound = await request.post(`${API_URL}/entregas/${backpackId}/taquilla/codigo`, {
         headers: auth(await apiToken(request, BRUNO)),
       });
-      // Solo 409 o 404 (la mochila ya no está para abrir): con un 5xx u otro error el test falla.
+      // Solo se omite con 409 o 404 (la mochila ya no está para abrir). Con la suite entera,
+      // recoger-con-qr ya la ha recogido («En curso») y bruno, que no es el propietario, recibe 403.
+      // Con un 5xx u otro error el test falla.
       if (outbound.status() === 200) {
         const { code } = (await outbound.json()) as LockerCode;
         await typeCode(kiosk, code);
         await expect(kiosk.getByRole('alert')).toHaveText(INVALID);
       } else {
-        expect([404, 409]).toContain(outbound.status());
+        const omitted = backpackStatus === 'paid' ? [404, 409] : [403, 404, 409];
+        expect(omitted).toContain(outbound.status());
       }
     }
     // Nada se ha abierto
