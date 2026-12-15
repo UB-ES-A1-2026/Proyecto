@@ -286,7 +286,9 @@ export function lockerView(tracking: DeliveryTracking): LockerView | null {
       if (!locker) return 'request';
       return locker.depositedAt ? 'returned' : 'assigned';
     }
-    return tracking.role === 'owner' && locker?.depositedAt ? 'collect' : null;
+    // Tarea #661 (US-05.09, #593): el propietario saca el objeto devuelto con el código QR, como en la
+    // ida; «Ya lo he recogido» solo queda en la ida cancelada. Generado con asistencia de IA – revisado por Max, 14/12/2026
+    return tracking.role === 'owner' && locker?.depositedAt ? 'code' : null;
   }
   // Recoger con el código QR (US-05.07, #591; tarea #660): sustituye a «Ya tengo el objeto».
   if (

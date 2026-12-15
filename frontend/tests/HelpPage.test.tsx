@@ -200,6 +200,18 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // Mejora #754. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('explica que «Mis solicitudes» y los trabajos disponibles se actualizan solos', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Consultar tus solicitudes' })).toHaveTextContent(
+      'La lista se actualiza sola',
+    );
+    expect(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' })).toHaveTextContent(
+      'Los trabajos nuevos aparecen solos',
+    );
+  });
+
   // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
     renderRoute('/ayuda');
@@ -312,6 +324,7 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/al pedir otro, el anterior deja de valer/)).toBeVisible();
     expect(section.getByText(/Si sales de la página, tendrás que pedir otro/)).toBeVisible();
     expect(section.getByText(/se bloquea durante 10 minutos/)).toBeVisible();
+    expect(section.getByText(/recuperar el objeto que se ha devuelto en el armario/)).toBeVisible();
 
     const leave = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
     expect(leave.getByText(/para que lo recoja con su código/)).toBeVisible();
@@ -337,9 +350,11 @@ describe('página de ayuda (#89)', () => {
     ).toBeVisible();
     expect(
       section.getByText(
-        /Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario\./,
+        // Tarea #661 (US-05.09): el propietario lo saca con el código. Generado con asistencia de IA – revisado por Max, 14/12/2026
+        /Pulsa «Mostrar el código» y escríbelo en la pantalla del armario .* y las 48 horas para revisar cómo ha vuelto cuentan desde entonces\./,
       ),
     ).toBeVisible();
+    expect(section.queryByText(/pulsa «Ya lo he recogido»/)).not.toBeInTheDocument();
     expect(
       section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
     ).toBeVisible();

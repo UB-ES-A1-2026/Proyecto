@@ -375,6 +375,25 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Solo para el alquiler devuelto en el armario de la Biblioteca Poblenou (US-05.09, #593 · tarea
+  // #679): ningún otro e2e lo usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o
+  // menos; y sin palabras que busquen los e2e (tienda, taladro, silla…).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    owner: 0,
+    category: 'Camping y viajes',
+    title: 'Saco de dormir de plumas',
+    description:
+      'Saco de plumas de ganso para noches de hasta 0 ºC, con funda de compresión. Pesa menos de 1 kg.',
+    dailyPrice: 5,
+    deposit: 25,
+    neighborhood: 'Poblenou',
+    address: 'Rambla del Poblenou, 80, 2º 1ª',
+    homeDelivery: false,
+    riderDelivery: false,
+    pickupPointDelivery: true,
+    status: 'published',
+  },
   // Tarea #778: patinete para pedir más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
   // Solo para el alquiler «En curso» de bruno al que se piden más días (US-04.06, #65) y la reserva
   // pagada de vecino3 que ocupa los días +4 y +5 (DEMO_NEIGHBOUR_RESERVATIONS): ningún otro e2e lo
@@ -492,7 +511,8 @@ export interface DemoReservation {
   riderDelivered?: true;
   // El objeto ya está dentro de la taquilla 1 del punto de recogida (US-05.07, #668): en las pagadas,
   // lo dejó el propietario (ida); en las en curso, quien alquila (vuelta). Así la demo empieza en
-  // «Mostrar el código» sin pasar antes por quien lo deja.
+  // «Mostrar el código» sin pasar antes por quien lo deja. En las finalizadas (US-05.09, #679), quien
+  // alquila lo devolvió hace una hora y eso la finalizó (bug #738): la fianza ya está cobrada.
   lockerDeposited?: true;
 }
 
@@ -763,6 +783,25 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     startInDays: 2,
     days: 3,
     status: 'paid',
+    deliveryPhotos: true,
+    lockerDeposited: true,
+  },
+  // Finalizada al dejar el saco en la taquilla 1 de la Biblioteca Poblenou - Manuel Arranz hace una
+  // hora (US-05.09, #593 · tarea #679; desde el bug #738 dejarlo la finaliza): ana (laura en la demo)
+  // pulsa «Mostrar el código» en «Entrega de Saco…» y lo escribe en la pantalla del armario. En ese
+  // punto solo hay una reserva rechazada, sin taquillas. Ningún otro e2e debe usarla. Repetir el seed
+  // vuelve a dejar el saco dentro y sin código. No es la hamaca (#592) ni la mochila (#591).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  {
+    item: { owner: 0, title: 'Saco de dormir de plumas' },
+    renter: 1,
+    delivery: {
+      mode: 'pickup_point',
+      pickupPoint: 'Biblioteca Poblenou - Manuel Arranz',
+    },
+    startInDays: -2,
+    days: 3,
+    status: 'finished',
     deliveryPhotos: true,
     lockerDeposited: true,
   },

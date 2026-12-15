@@ -308,7 +308,7 @@ describe('el armario de la vuelta (US-05.08)', () => {
       { role: 'owner', locker: RETURN_LOCKER },
       null,
     ],
-    ['el propietario, ya devuelto', { role: 'owner', locker: RETURNED_LOCKER }, 'collect'],
+    ['el propietario, ya devuelto', { role: 'owner', locker: RETURNED_LOCKER }, 'code'],
     ['el rider', { role: 'rider', locker: RETURNED_LOCKER }, null],
     ['una taquilla de la ida (no debería llegar)', { locker: DEPOSITED_LOCKER }, null],
     ['recoger en casa', { mode: 'home' }, null],
