@@ -58,11 +58,13 @@ export interface PaymentGateway {
 
 // purpose 'incident': el cobro que ordena el admin al resolver una incidencia (US-11.04). Lleva su
 // propia clave de idempotencia para no chocar con la del cobro automático de la fianza.
+// Tarea #775: 'return_fee', la tarifa de la devolución con rider que paga el arrendatario al
+// entregarse (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 // Tarea #778: purpose 'extension'. Generado con asistencia de IA – revisado por Alex, 14/12/2026
 // purpose 'extension': el bloqueo de una ampliación del alquiler (US-04.06, #65), siempre sin cobrar;
 // su clave de idempotencia es la de la ampliación, así que pedir otra con la misma fecha no choca.
 export type DepositOptions =
-  | { capture: boolean; purpose?: 'incident' }
+  | { capture: boolean; purpose?: 'incident' | 'return_fee' }
   | { capture: false; purpose: 'extension'; extensionId: string };
 
 // Importe de la BD (DECIMAL(10,2)) a céntimos enteros, sin pasar por coma flotante.

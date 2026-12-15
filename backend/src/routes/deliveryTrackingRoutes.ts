@@ -7,7 +7,9 @@ import {
   renewCode,
 } from '../controllers/deliveryTrackingController.js';
 import {
+  advanceReturn,
   cancelReturnRider,
+  renewReturnCode,
   requestReturnRider,
 } from '../controllers/riderReturnController.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
@@ -42,4 +44,16 @@ deliveryTrackingRoutes.delete(
   '/entregas/:id/vuelta',
   requireAuth,
   cancelReturnRider,
+);
+// Tarea #775: el rider de la vuelta la avanza y el propietario renueva su código (US-10.05, #734).
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+deliveryTrackingRoutes.post(
+  '/entregas/:id/vuelta/estado',
+  requireAuth,
+  advanceReturn,
+);
+deliveryTrackingRoutes.post(
+  '/entregas/:id/vuelta/codigo',
+  requireAuth,
+  renewReturnCode,
 );

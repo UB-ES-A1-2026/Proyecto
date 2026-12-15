@@ -32,6 +32,8 @@ function mockApi({
   renew,
   requestReturn,
   cancelReturn,
+  advanceReturn,
+  renewReturn,
   stream = () => sseResponse().response,
 }: {
   get: Reply;
@@ -41,6 +43,9 @@ function mockApi({
   // Devolución con rider (US-05.10, tarea #771): POST y DELETE de «/vuelta».
   requestReturn?: Reply;
   cancelReturn?: Reply;
+  // Tarea #776 (US-10.05): «/vuelta/estado» (el rider) y «/vuelta/codigo» (el propietario).
+  advanceReturn?: Reply;
+  renewReturn?: Reply;
   stream?: Reply;
 }) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -48,6 +53,12 @@ function mockApi({
     if (url.endsWith('/eventos/stream')) return stream();
     // Las fotos del estado (US-09.02) se prueban en deliveryPhotos.test.tsx: aquí, ninguna.
     if (url.includes('/fotos')) return Response.json({ delivery: NO_PHOTOS });
+    if (init?.method === 'POST' && url.endsWith('/vuelta/estado') && advanceReturn) {
+      return advanceReturn();
+    }
+    if (init?.method === 'POST' && url.endsWith('/vuelta/codigo') && renewReturn) {
+      return renewReturn();
+    }
     // Las acciones de la API de T13 (#288): el rider con «/estado», el arrendatario con «/recibida»
     // (las dos cambian la entrega) y «/devuelta».
     if (init?.method === 'POST' && /\/(estado|recibida)$/.test(url) && patch) return patch();
@@ -715,12 +726,12 @@ describe('Devolver el objeto con un rider (US-05.10, #733)', () => {
     ).toBeVisible();
   });
 
-  it('el rider de la vuelta no ve este bloque (es de US-10.05, #734)', async () => {
+  it('un rider que no es el de la vuelta (el de la ida) no ve el bloque de la devolución', async () => {
     mockApi({
       get: json({
         ...ASSIGNED,
         role: 'rider',
-        returnTrip: { ...ASSIGNED_RETURN_TRIP, mine: true },
+        returnTrip: { ...ASSIGNED_RETURN_TRIP, mine: false },
       }),
     });
 
@@ -837,5 +848,178 @@ describe('Devolver el objeto con un rider (US-05.10, #733)', () => {
 
     expect(await screen.findByText('Rider:')).toHaveTextContent('Rider: oscar');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+// Tarea #776 (US-10.05, #734): el rider de la vuelta y el código del propietario. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
+describe('Devolución con rider: rider y propietario (US-10.05, #734)', () => {
+  const STEPS = (done: number) =>
+    (['pending', 'assigned', 'picked_up', 'on_the_way', 'delivered'] as const).map(
+      (status, index) => ({
+        status,
+        at: index <= done ? `2026-12-13T17:0${index}:00.000Z` : null,
+      }),
+    );
+  const riderView = (status: 'assigned' | 'picked_up' | 'on_the_way' | 'delivered', done: number) =>
+    riderReturnTracking({
+      role: 'rider',
+      returnTrip: returnTrip({
+        status,
+        steps: STEPS(done),
+        rider: { id: 'u2', username: 'oscar' },
+        mine: true,
+      }),
+    });
+  const body = (fetchMock: ReturnType<typeof mockApi>) =>
+    JSON.parse(
+      String(
+        fetchMock.mock.calls.find(([url]) => String(url).endsWith('/vuelta/estado'))?.[1]?.body,
+      ),
+    );
+
+  it('el rider ve solo los pasos de la devolución y marca «Recogida» sin código', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({
+      get: json(riderView('assigned', 1)),
+      advanceReturn: json(riderView('picked_up', 2)),
+    });
+
+    renderRoute('/entregas/r1');
+
+    const block = within(await screen.findByRole('region', { name: 'Devolución con rider' }));
+    expect(block.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+    expect(screen.getByText(/Propietario: ana/)).toBeVisible();
+    expect(screen.queryByLabelText('Código de devolución')).not.toBeInTheDocument();
+    await user.click(block.getByRole('button', { name: 'Marcar como Recogida' }));
+
+    expect(await block.findByRole('button', { name: 'Marcar como En camino' })).toBeVisible();
+    expect(body(fetchMock)).toEqual({ status: 'picked_up' });
+  });
+
+  it('para «Devuelta» pide el código: 6 cifras, error de la API y confirmación al acertar', async () => {
+    const user = userEvent.setup();
+    const replies = [
+      () =>
+        Response.json(
+          { error: 'El código no es correcto. Te quedan 3 intentos.', field: 'code' },
+          { status: 400 },
+        ),
+      json({
+        ...riderView('delivered', 4),
+        reservationStatus: 'finished',
+      }),
+    ];
+    const fetchMock = mockApi({
+      get: json(riderView('on_the_way', 3)),
+      advanceReturn: () => replies.shift()!(),
+    });
+
+    renderRoute('/entregas/r1');
+    const input = await screen.findByLabelText('Código de devolución');
+    expect(screen.getByText('Pídeselo al propietario (ana).')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Marcar como Devuelta' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Escribe las 6 cifras del código de devolución.',
+    );
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/vuelta/estado'))).toBe(
+      false,
+    );
+
+    await user.type(input, '111 111');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Marcar como Devuelta' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El código no es correcto. Te quedan 3 intentos.',
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(body(fetchMock)).toEqual({ status: 'delivered', code: '111111' });
+
+    await user.clear(input);
+    await user.type(input, '482193');
+    await user.click(screen.getByRole('button', { name: 'Marcar como Devuelta' }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Objeto devuelto correctamente/ }),
+    ).toBeVisible();
+    expect(screen.getByText('Máquina de raclette para 6 · devuelto a ana')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Volver a mis trabajos' })).toHaveAttribute(
+      'href',
+      '/trabajos',
+    );
+  });
+
+  it('con el código bloqueado (409 del código) el aviso sale en su campo', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      get: json(riderView('on_the_way', 3)),
+      advanceReturn: () =>
+        Response.json(
+          { error: 'El código está bloqueado. Pide uno nuevo al propietario.', field: 'code' },
+          { status: 409 },
+        ),
+    });
+
+    renderRoute('/entregas/r1');
+    await user.type(await screen.findByLabelText('Código de devolución'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Marcar como Devuelta' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El código está bloqueado');
+    expect(screen.queryByText(/Este paso ya no está disponible/)).not.toBeInTheDocument();
+  });
+
+  it('el propietario ve su código y genera uno nuevo', async () => {
+    const user = userEvent.setup();
+    const ownerView = (code: string) =>
+      riderReturnTracking({
+        role: 'owner',
+        returnTrip: returnTrip({
+          status: 'picked_up',
+          steps: STEPS(2),
+          rider: { id: 'u5', username: 'oscar' },
+          code,
+        }),
+      });
+    const fetchMock = mockApi({
+      get: json(ownerView('482193')),
+      renewReturn: json(ownerView('730584')),
+    });
+
+    renderRoute('/entregas/r1');
+
+    expect(await screen.findByText('482 193')).toBeVisible();
+    expect(screen.getByText(/Dáselo al rider cuando te traiga el objeto/)).toBeVisible();
+    expect(screen.getByText('¿El rider te dice que el código se ha bloqueado?')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Generar un código nuevo' }));
+
+    expect(await screen.findByText('730 584')).toBeVisible();
+    expect(screen.queryByText('482 193')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Hemos generado un código nuevo. El anterior ya no vale.',
+    );
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/vuelta/codigo')),
+    ).toHaveLength(1);
+  });
+
+  it('el arrendatario no ve el código de devolución', async () => {
+    mockApi({
+      get: json(
+        riderReturnTracking({
+          returnRequest: null,
+          returnTrip: returnTrip({ status: 'assigned', steps: STEPS(1), code: null }),
+        }),
+      ),
+    });
+
+    renderRoute('/entregas/r1');
+
+    await screen.findByRole('region', { name: 'Devolución con rider' });
+    expect(screen.queryByText(/Tu código de devolución/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Generar un código nuevo' }),
+    ).not.toBeInTheDocument();
   });
 });

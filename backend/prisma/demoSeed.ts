@@ -34,10 +34,26 @@ import {
   DEMO_RIDER_DELIVERIES,
   DEMO_RIDER_JOBS,
   type DemoDelivery,
+  type DemoItem,
   type DemoReservation,
   DEMO_CONVERSATION,
   DEMO_FAVORITES,
 } from './demoData.js';
+
+// Propietario y arrendatario del alquiler de DEV_RETURN_RESERVATION: solo para `devolucion-rider.spec.ts`
+// (US-10.05, #777). Cuentas propias para no cambiar nada de ana, bruno, los riders ni las cifras de otros specs.
+export const DEV_RETURN_USERS: readonly SeedUser[] = [
+  {
+    username: 'vuelta_dueno',
+    email: 'vuelta.dueno@rentit.test',
+    role: UserRole.user,
+  },
+  {
+    username: 'vuelta_inquilino',
+    email: 'vuelta.inquilino@rentit.test',
+    role: UserRole.user,
+  },
+];
 
 // Contraseña de las cuentas del seed de desarrollo: está en el repo, que es público.
 export const DEV_PASSWORD = 'Rentit2026';
@@ -144,13 +160,14 @@ export async function upsertUsers(
 export async function upsertDemoItems(
   prisma: PrismaClient,
   ownerIds: readonly string[],
+  items: readonly DemoItem[] = DEMO_ITEMS,
 ): Promise<number> {
   const categories = await prisma.category.findMany();
   const categoryIdByName = new Map(
     categories.map(({ id, name }) => [name, id]),
   );
 
-  for (const { owner, category, riderSlots, ...item } of DEMO_ITEMS) {
+  for (const { owner, category, riderSlots, ...item } of items) {
     const ownerId = ownerIds[owner];
     const categoryId = categoryIdByName.get(category);
 
@@ -182,7 +199,7 @@ export async function upsertDemoItems(
     }
   }
 
-  return DEMO_ITEMS.length;
+  return items.length;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -285,8 +302,9 @@ export async function upsertDemoReservations(
   prisma: PrismaClient,
   userIds: readonly string[],
   today = new Date(),
+  reservations: readonly DemoReservation[] = DEMO_RESERVATIONS,
 ): Promise<number> {
-  for (const reservation of DEMO_RESERVATIONS) {
+  for (const reservation of reservations) {
     const ownerId = userIds[reservation.item.owner];
     const renterId = userIds[reservation.renter];
     if (!ownerId || !renterId) {
@@ -309,7 +327,7 @@ export async function upsertDemoReservations(
     );
   }
 
-  return DEMO_RESERVATIONS.length;
+  return reservations.length;
 }
 
 // Una solicitud del catálogo con su entrega y su pago. Hay como mucho una por objeto y

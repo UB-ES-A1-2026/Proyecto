@@ -14,13 +14,16 @@ import { useLiveRefresh, type LiveStatus } from '../hooks/useLiveRefresh';
 import { ApiError } from '../services/apiClient';
 import {
   advanceDelivery,
+  advanceReturn,
   cancelReturnRider,
   confirmItemReceived,
   getDeliveryTracking,
+  renewReturnCode,
   requestNewDeliveryCode,
   requestReturnRider,
   returnItem,
   type DeliveryTracking,
+  type RiderStep,
 } from '../services/deliveryTrackingService';
 import type { StreamEvent } from '../services/eventStreamService';
 import { NO_STATE_PHOTOS_MESSAGE } from '../services/statePhotoService';
@@ -50,6 +53,7 @@ const NOT_FOUND_MESSAGE = 'No hemos encontrado esta entrega.';
 const OUTDATED_MESSAGE =
   'Este paso ya no está disponible: el estado ha cambiado. Te enseñamos el actual.';
 const CODE_FORMAT_MESSAGE = 'Escribe las 6 cifras del código de entrega.';
+// El código de la devolución usa el mismo aviso al renovarse (US-10.05, tarea #776).
 const NEW_CODE_MESSAGE = 'Hemos generado un código nuevo. El anterior ya no vale.';
 
 type LoadState =
@@ -328,6 +332,9 @@ export function DeliveryTrackingPage() {
   // Las fotos del estado son obligatorias (US-09.02, #464): sin ellas no se entrega ni se recoge.
   const waitingPhotos = !current.deliveryPhotosConfirmed;
   const riderWaiting = riderStep === 'picked_up' && waitingPhotos;
+  // Tarea #776 (US-10.05): el rider de la vuelta ve solo los pasos de la devolución (los de la ida
+  // ya están hechos) y el propietario, además, a quién se la lleva.
+  const isReturnRider = current.role === 'rider' && current.returnTrip?.mine === true;
   // Con el objeto en la taquilla, el arrendatario lo saca con el código (US-05.07, #591; tarea #660):
   // «Ya tengo el objeto» no sale. Generado con asistencia de IA – revisado por Max, 14/12/2026
   const lockerCode = lockerView(current) === 'code';
@@ -335,6 +342,7 @@ export function DeliveryTrackingPage() {
     formatDateRange(current.startDate, current.endDate),
     describeMode(current),
     ...(isRenter ? [] : [`Arrendatario: ${current.renter.username}`]),
+    ...(isReturnRider ? [`Propietario: ${current.owner.username}`] : []),
     `Alquiler: ${RESERVATION_STATUS_LABELS[current.reservationStatus]}`,
   ];
 
@@ -402,10 +410,13 @@ export function DeliveryTrackingPage() {
             tabIndex={-1}
             ref={(heading) => heading?.focus()}
           >
-            <Icon name="check_circle" /> Objeto entregado correctamente
+            <Icon name="check_circle" />{' '}
+            {isReturnRider ? 'Objeto devuelto correctamente' : 'Objeto entregado correctamente'}
           </h1>
           <p>
-            {current.item.title} · entregado a {current.renter.username}
+            {isReturnRider
+              ? `${current.item.title} · devuelto a ${current.owner.username}`
+              : `${current.item.title} · entregado a ${current.renter.username}`}
           </p>
           <Link to="/trabajos" className="button-primary tracking-action">
             Volver a mis trabajos
@@ -468,6 +479,26 @@ export function DeliveryTrackingPage() {
     );
   }
 
+  // Devolución con rider, lado del rider y del propietario (US-10.05, tarea #776). Generado con
+  // asistencia de IA – revisado por Max, 14/12/2026.
+  function advanceReturnStep(step: RiderStep, digits?: string) {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => advanceReturn(token, id, step, digits),
+      undefined,
+      step === 'delivered' ? () => setRiderDelivered(true) : undefined,
+    );
+  }
+
+  function renewReturn() {
+    if (!token) return Promise.resolve();
+    return runAction(
+      () => renewReturnCode(token, id),
+      NEW_CODE_MESSAGE,
+      () => setFocusSuccess((count) => count + 1),
+    );
+  }
+
   const dialogTexts = dialog ? RENTER_DIALOGS[dialog] : null;
   // Con la vuelta pedida, «He devuelto el objeto» va dentro de su bloque (y desaparece cuando un rider
   // la acepta); con la vuelta por pedir, pasa a secundario para que el principal sea «Pedir un rider».
@@ -506,7 +537,7 @@ export function DeliveryTrackingPage() {
           </p>
         )}
 
-        <StepList steps={steps} />
+        {!isReturnRider && <StepList steps={steps} />}
 
         {current.role !== 'rider' && (
           <StatePhotos tracking={current} returnOpen={returnOpen} onConfirmed={load} />
@@ -548,6 +579,10 @@ export function DeliveryTrackingPage() {
           onRequest={requestReturn}
           onCancel={cancelReturn}
           onReturned={() => setDialog('returned')}
+          onAdvance={advanceReturnStep}
+          onRenewCode={renewReturn}
+          codeError={codeError}
+          onCodeChange={() => setCodeError(null)}
         />
 
         {/* El código solo lo ve el arrendatario y solo hasta que el rider lo usa (#67). */}

@@ -1075,3 +1075,40 @@ export const DEMO_FAVORITES: DemoFavorites = {
     { owner: 0, title: 'Tienda de campaña para 4 personas', minutesAgo: 600 },
   ],
 };
+
+// Generado con asistencia de IA (Claude) – pendiente de revisar por Kai, 14/12/2026
+// Solo para `devolucion-rider.spec.ts` (US-10.05, #777): un alquiler en curso con rider y sin vuelta,
+// con usuarios y objeto propios, para que el spec pueda finalizarlo sin tocar la raclette de ana y
+// bruno (la usa `devolver-con-rider.spec.ts`) ni cambiar las listas y cifras de otros specs. El objeto
+// va pausado, así que no sale en búsquedas, mapa ni filtros. Solo lo siembra seed.ts, no el de la
+// demo. Índices: 0 = propietario y 1 = arrendatario. Repetir el seed lo deja otra vez en curso y sin vuelta.
+export const DEV_RETURN_ITEM: DemoItem = {
+  owner: 0,
+  category: 'Hogar y jardín',
+  title: 'Freidora de aire de 5 litros',
+  description:
+    'Freidora de aire con cesta antiadherente, solo para el e2e de la vuelta con rider.',
+  dailyPrice: 4,
+  deposit: 20,
+  neighborhood: 'Sants',
+  address: 'Carrer de Galileu, 40, 1º 1ª',
+  homeDelivery: false,
+  riderDelivery: true,
+  pickupPointDelivery: false,
+  status: 'paused',
+};
+
+export const DEV_RETURN_RESERVATION: DemoReservation = {
+  item: { owner: 0, title: DEV_RETURN_ITEM.title },
+  renter: 1,
+  delivery: {
+    mode: 'rider',
+    slot: null,
+    address: 'Carrer de Floridablanca, 77, 2º 3ª',
+    neighborhood: 'Sant Antoni',
+  },
+  startInDays: -1,
+  days: 3,
+  status: 'in_progress',
+  deliveryPhotos: true,
+};

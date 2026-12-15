@@ -25,6 +25,7 @@ const RIDER = {
 
 const TIENDA: AvailableJob = {
   id: 'j1',
+  leg: 'outbound',
   item: { id: 'i1', title: 'Tienda de campaña para 4 personas' },
   startDate: '2026-11-16',
   slot: 'asap',
@@ -34,6 +35,7 @@ const TIENDA: AvailableJob = {
 };
 const TALADRO: AvailableJob = {
   id: 'j2',
+  leg: 'outbound',
   item: { id: 'i2', title: 'Taladro percutor Bosch' },
   startDate: '2026-11-21',
   slot: '09:00-11:00',
@@ -43,6 +45,7 @@ const TALADRO: AvailableJob = {
 };
 const PROYECTOR: AvailableJob = {
   id: 'j3',
+  leg: 'outbound',
   item: { id: 'i3', title: 'Proyector Full HD' },
   startDate: '2026-11-17',
   slot: '17:00-19:00',
@@ -812,6 +815,155 @@ describe('Trabajos con datos incompletos', () => {
     expect(taladro).toHaveTextContent('Recogida Gràcia Entrega Eixample');
     expect(taladro).toHaveTextContent('Pendiente de entrega');
     expect(taladro).not.toHaveTextContent('null');
+  });
+});
+
+// Tarea #776 (US-10.05, #734): las devoluciones con rider en las tres pestañas. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
+describe('Devoluciones con rider (US-10.05, #734)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const RACLETTE: AvailableJob = {
+    id: 'r9',
+    leg: 'return',
+    item: { id: 'i9', title: 'Máquina de raclette para 6' },
+    startDate: '2026-11-16',
+    slot: 'asap',
+    fee: '5.00',
+    pickupNeighborhood: 'Gràcia',
+    deliveryNeighborhood: 'Eixample',
+  };
+
+  it('«Disponibles» enseña la etiqueta «Devolución» y la entrega sigue con «Entrega», sin direcciones', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [RACLETTE, TIENDA] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    renderRoute('/trabajos');
+
+    await screen.findByRole('heading', { level: 3, name: RACLETTE.item.title });
+    const devolucion = card(RACLETTE.item.title);
+    expect(within(devolucion).getByText('Devolución')).toBeVisible();
+    expect(devolucion).toHaveTextContent('Recogida Gràcia Entrega Eixample');
+    expect(devolucion).toHaveTextContent('Lo antes posible');
+    expect(devolucion).toHaveTextContent(/Tarifa 5,00\s€/);
+    expect(within(card(TIENDA.item.title)).queryByText('Devolución')).not.toBeInTheDocument();
+    expect(within(card(TIENDA.item.title)).getAllByText('Entrega')).toHaveLength(2);
+  });
+
+  it('aceptarla llama a «/vuelta/aceptar», la pasa a «Mis trabajos» con las direcciones y no toca la ida', async () => {
+    logIn();
+    const fetchMock = mockApi({
+      // La ida y la vuelta de la misma reserva: solo desaparece la que se acepta.
+      'GET /trabajos': Response.json({ jobs: [RACLETTE, { ...RACLETTE, leg: 'outbound' }] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'POST /trabajos/r9/vuelta/aceptar': Response.json({
+        job: {
+          ...mine(RACLETTE, 'Carrer de Verdi, 32, 1.º 2.ª', 'Carrer del Consell de Cent, 210'),
+          status: 'assigned',
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+
+    await screen.findAllByRole('button', { name: `Aceptar ${RACLETTE.item.title}` });
+    const returnCard = screen.getByText('Devolución').closest('li') as HTMLElement;
+    await user.click(within(returnCard).getByRole('button', { name: /^Aceptar/ }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Has aceptado «Máquina de raclette para 6».',
+    );
+    expect(screen.queryByText('Devolución')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Aceptar/ })).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/r9/aceptar'))).toBe(false);
+    await user.click(screen.getByRole('link', { name: 'Mis trabajos' }));
+    expect(await screen.findByText('Devolución')).toBeVisible();
+    expect(screen.getByText(/Carrer de Verdi, 32/)).toBeVisible();
+  });
+
+  it('si el arrendatario canceló (409) lo dice con el texto de la API y la quita de la lista', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': [Response.json({ jobs: [RACLETTE] }), Response.json({ jobs: [] })],
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'POST /trabajos/r9/vuelta/aceptar': Response.json(
+        { error: 'El arrendatario ya no necesita esta devolución.' },
+        { status: 409 },
+      ),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+
+    await user.click(await screen.findByRole('button', { name: `Aceptar ${RACLETTE.item.title}` }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Máquina de raclette para 6: El arrendatario ya no necesita esta devolución.',
+    );
+    expect(screen.queryByText('Devolución')).not.toBeInTheDocument();
+  });
+
+  it('si otro rider se adelantó en la devolución (409) sale «Ya asignado a otro rider.»', async () => {
+    logIn();
+    mockApi({
+      'GET /trabajos': [Response.json({ jobs: [RACLETTE] }), Response.json({ jobs: [] })],
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'POST /trabajos/r9/vuelta/aceptar': Response.json(
+        { error: 'Ya asignado a otro rider.' },
+        { status: 409 },
+      ),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+
+    await user.click(await screen.findByRole('button', { name: `Aceptar ${RACLETTE.item.title}` }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ya asignado a otro rider.');
+  });
+
+  it('«Hechas» enseña la ida y la vuelta de la misma reserva sin repetir claves', async () => {
+    logIn();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+      'GET /trabajos/hechos': Response.json({
+        jobs: [
+          done(RACLETTE, '2026-11-16T09:12:00.000Z'),
+          done({ ...RACLETTE, leg: 'outbound' }, '2026-11-14T10:00:00.000Z'),
+        ],
+      }),
+    });
+    renderRoute('/trabajos/hechas');
+
+    await screen.findByRole('link', { name: 'Hechas (2)' });
+    expect(
+      await screen.findAllByRole('heading', { level: 3, name: RACLETTE.item.title }),
+    ).toHaveLength(2);
+    expect(screen.getByText('Devolución')).toBeVisible();
+    expect(screen.getByText(/Devuelta a las/)).toBeVisible();
+    expect(screen.getByText(/Entregada a las/)).toBeVisible();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('en pantallas anchas, elegir la vuelta no elige también la ida de la misma reserva', async () => {
+    logIn();
+    wideScreen();
+    mockApi({
+      'GET /trabajos': Response.json({ jobs: [RACLETTE, { ...RACLETTE, leg: 'outbound' }] }),
+      'GET /trabajos/mios': Response.json({ jobs: [] }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/trabajos');
+
+    const picks = await screen.findAllByRole('button', { name: RACLETTE.item.title });
+    await user.click(picks[1]);
+
+    expect(picks[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(picks[0]).toHaveAttribute('aria-pressed', 'false');
+    const detail = screen.getByRole('region', { name: 'Trabajo elegido' });
+    expect(within(detail).queryByText('Devolución')).not.toBeInTheDocument();
   });
 });
 

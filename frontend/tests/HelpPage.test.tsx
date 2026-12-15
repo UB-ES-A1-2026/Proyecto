@@ -446,4 +446,23 @@ describe('página de ayuda (#89)', () => {
     ).toBeVisible();
     expect(section.getByText(/Si lo cancelas, no se cobra nada/)).toBeVisible();
   });
+
+  // US-10.05 (#734): el código de devolución del propietario y la parte del rider. Tarea #776.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('«Devolver el objeto con un rider» explica el código del propietario y «Generar un código nuevo»', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Devolver el objeto con un rider' }));
+    expect(section.getByText(/verás «Tu código de devolución»/)).toBeVisible();
+    expect(section.getByText(/pulsa «Generar un código nuevo»/)).toBeVisible();
+    expect(section.getByText(/el alquiler pasa a «Finalizada» y se cobra la tarifa/)).toBeVisible();
+  });
+
+  it('«Aceptar trabajos de entrega» explica la etiqueta «Devolución» y el código de devolución', () => {
+    renderRoute('/ayuda');
+
+    const section = within(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' }));
+    expect(section.getByText(/con la etiqueta «Devolución»/)).toBeVisible();
+    expect(section.getByText(/«Código de devolución» que te da el propietario/)).toBeVisible();
+  });
 });
