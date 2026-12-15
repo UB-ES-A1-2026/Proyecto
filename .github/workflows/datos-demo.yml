@@ -25,7 +25,8 @@ jobs:
     # Desde main, para que el esquema sea el mismo que el de la API desplegada.
     if: github.ref == 'refs/heads/main' && inputs.confirmacion == 'produccion'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Bug #869: el seed de la demo ya tarda más de 10 min. Generado con asistencia de IA – pendiente de revisar por Kai
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
