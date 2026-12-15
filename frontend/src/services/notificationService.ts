@@ -19,6 +19,10 @@ export type NotificationType =
   | 'delivery_not_chosen'
   | 'incident_resolved'
   | 'deposit_released'
+  // Tarea #779: avisos de la ampliación (US-04.06 y US-04.10). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  | 'extension_requested'
+  | 'extension_accepted'
+  | 'extension_rejected'
   // Tarea #765: avisos de la verificación de identidad (US-01.5 y US-11.06). Generado con asistencia
   // de IA – revisado por Max, 14/12/2026
   | 'verification_requested'

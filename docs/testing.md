@@ -9,6 +9,7 @@ Estrategia de pruebas, convenciones de los tests end-to-end y casos de prueba de
 > Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 20/10/2026.
 > Casos de prueba puestos al día con el flujo del Sprint 2 y casos de US-08.02 (#426): generado con asistencia de IA (Claude) – revisado por Alex Matos, 24/11/2026.
 > Casos de US-05.03 (#656): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+> Casos de US-04.06 (#780): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 
 ## 1. Estrategia
 
@@ -71,10 +72,14 @@ En el CI (#19, `.github/workflows/ci.yml`) se ejecutan **todos** los tests e2e, 
 - Para iniciar sesión se usan los usuarios del seed (`ana@rentit.test` / `Rentit2026`), así que antes hay que ejecutar `npm run db:seed` en `backend/`.
 - Lo que crea un test (por ejemplo, un usuario nuevo) lleva datos únicos en cada ejecución (`uniqueUser()`), para que se pueda repetir sin chocar con datos de ejecuciones anteriores.
 - Los tests se ejecutan **uno a uno** (`workers: 1` en `playwright.config.ts`). Van contra los servidores de desarrollo, y con varios navegadores a la vez la API tarda demasiado en responder y los tests fallan por timeout.
-- Ningún test depende de que otro se haya ejecutado antes.
+- Ningún test depende de que otro se haya ejecutado antes. Lo que sale en una lista compartida (un título del seed, un barrio, el total de objetos) lo cambian otros specs, así que el test crea sus propios datos con un nombre único o compara con lo que devuelve la API en ese momento. Lo que el seed reserva para un solo spec (la carpa, la trona, la cafetera) lo dice `backend/prisma/demoData.ts`.
+- Sin esperas de tiempo fijo en los tests unitarios (`setTimeout`): se espera a la condición con `vi.waitFor` o a la promesa que se resuelve cuando ocurre el evento (TR-11, #759). En los e2e, a las aserciones de Playwright, que ya reintentan.
+- Los e2e que cambian la BD (`cambia la BD`) llevan `retries: 0` porque no se pueden repetir sin volver a cargar el seed. Por eso `openCard` (en `abrir-incidencia.spec.ts` y `buen-estado.spec.ts`) espera a que llegue la respuesta de `GET /usuarios/me/reservas` y desaparezca el esqueleto de carga antes de pulsar, y pulsa **una sola vez**: no se repite ningún clic, porque repetirlo taparía un fallo real de la app (una recarga que remontase la tarjeta y le hiciese perder lo desplegado). Si un clic no abre lo esperado, el test falla.
+- Ventana de 48 h de la trona (`buen-estado.spec.ts › libera la fianza…`): el seed pone su `returnedAt` en `now - 12 h` (hora de ejecutar `db:seed`, no a medianoche), así que la ventana de 48 h dura 36 h más desde el seed y no depende de la medianoche UTC. Sí caduca si se repite el spec más de 36 h después de `db:seed`: falla con «Solo puedes marcarlo con el alquiler finalizado hace menos de 48 h…» y se arregla con `npm run db:seed` justo antes. En el CI el seed corre minutos antes del e2e.
 
 ### Cuando un test falla
 
+0. En el CI, descarga el artefacto `informe-playwright` de la ejecución y ábrelo con `npx playwright show-report <carpeta>`: lleva la traza de cada test que ha fallado, también de los que luego pasaron al reintentar (salen como «Test inestable» en el resumen del run).
 1. `npx playwright show-report`: muestra el paso que ha fallado, el error y una captura.
 2. `npx playwright test --ui`: permite ejecutar el test paso a paso y ver la página en cada momento.
 3. Comprobar a mano en el navegador si el fallo es de la aplicación o del test.
@@ -901,6 +906,25 @@ Antes de los tests, vecino1 y vecino3 publican cuatro objetos (dos en Sants, uno
 | CP-MAP-06 | (Error) Sin resultados | Vista «Mapa» | 1. Precio máximo `1` 2. «Lista» 3. Buscar un texto que no tiene nadie, en el mapa y en la lista | El mapa sale sin pins y con el mismo aviso que la lista: «No hay objetos que cumplan estos filtros.» con filtro y «No hemos encontrado ningún objeto para «…».» sin él | `buscar-mapa.spec.ts` · CP-MAP-06 |
 | CP-MAP-07 | (Error) El mapa no carga | La API del mapa responde `500` (simulado); después, no carga ninguna tesela | 1. Abrir el mapa 2. «Ver la lista» 3. «Mapa» sin teselas 4. «Lista» | En los dos casos sale «No se ha podido cargar el mapa.» y se puede seguir con la lista, con sus cuatro objetos | `buscar-mapa.spec.ts` · CP-MAP-07 |
 | CP-MAP-08 | (Móvil) | Pantalla de 390 × 844 | 1. Abrir el mapa 2. Pulsar el pin de Sants | Sin scroll horizontal; la página baja hasta «Sants · 2 objetos», que recibe el foco, con sus dos tarjetas | `buscar-mapa.spec.ts` · CP-MAP-08 |
+
+### US-04.06 Pedir más días de un alquiler en curso (#65) · S3-T104 (#780)
+
+<!-- Generado con asistencia de IA (Claude) – pendiente de revisar por Kai. -->
+
+Datos del seed: bruno tiene en curso el patinete de ana (10 €/día), desde ayer hasta mañana, y vecino3 tiene pagado el mismo patinete los días +4 y +5 contando desde hoy (el día de fin + 3 y + 4). Ningún otro e2e usa ese alquiler. No tiene referencia de pasarela, así que la ampliación se guarda sin bloqueo de tarjeta y el fallo del pago (CP-AMP-05) se simula. Los tests van en orden y el último cambia la BD (deja una ampliación pendiente): en local, `npm run db:seed` antes de repetir el spec. Responder a la ampliación es US-04.10 (#590) y no se prueba aquí. El bloque va sin reintentos (`retries: 0`) porque CP-AMP-07 cambia la BD.
+
+**Hueco conocido:** no se prueba el bloqueo real del importe en la pasarela (ni su `402`), porque el alquiler en curso del seed no tiene referencia de pasarela y crear uno propio en curso necesita subir las fotos de la entrega, y el CI no tiene S3. CP-AMP-05 simula el `402` en la interfaz.
+
+| ID | Criterio | Precondición | Pasos | Resultado esperado | Test e2e |
+|---|---|---|---|---|---|
+| CP-AMP-01 | 1. El botón en el alquiler en curso | Sesión de bruno; el patinete en curso y otros alquileres suyos (pagados, pendientes…) | 1. «Mis solicitudes» › «Enviadas» 2. Abrir el patinete 3. Abrir un alquiler pagado 4. Entrar como ana y mirar «Recibidas» | El patinete («En curso») tiene «Pedir más días» y `canRequestExtension: true`; el alquiler pagado no tiene botón y la API da `canRequestExtension: true` solo en los alquileres en curso; ana, como propietaria, no lo ve ni puede pedirlo | `pedir-mas-dias.spec.ts` · criterio 1 |
+| CP-AMP-02 | 2. Los días de más y el importe | Sesión de bruno; ventana «Pedir más días» abierta | 1. Elegir el día de fin + 2 2. Elegir el día de fin + 1 3. «Cancelar» | Antes de elegir, «Confirmar y pagar» está desactivado. Sale «2 días más × 10,00 € = 20,00 €» y después «1 día más × 10,00 € = 10,00 €», con el botón activado. Cancelar no pide nada | `pedir-mas-dias.spec.ts` · criterio 2 |
+| CP-AMP-03 | 3. (Error) Fecha no posterior | Sesión de bruno; ventana abierta | 1. Elegir la fecha de fin actual 2. Elegir hoy (dentro del alquiler) 3. Elegir el día de fin + 1 4. `POST /api/reservas/<id>/ampliacion` con la fecha de fin actual, la de inicio, sin `endDate` y con `2026-13-45` | La ventana dice «La nueva fecha de fin tiene que ser posterior a la actual.», sin importe y con el botón desactivado; con el día + 1 desaparece el error. La API responde `400` con `field: endDate` («Elige la nueva fecha de fin.» si falta o no es válida). No queda ninguna ampliación | `pedir-mas-dias.spec.ts` · criterio 3 |
+| CP-AMP-04 | 3. (Error) Fechas reservadas por otro | Sesión de bruno; vecino3 tiene pagados el día de fin + 3 y + 4 | 1. Abrir la ventana y mirar el día de fin + 3 2. Elegir el día de fin + 5 3. `POST` con el día + 3 y con el + 5 | El día + 3 sale desactivado. Con el + 5 (hay que pasar por los reservados): «El objeto no está disponible en esas fechas.» y el botón desactivado. La API responde `409` con `field: endDate`. No queda ninguna ampliación | `pedir-mas-dias.spec.ts` · criterio 3 |
+| CP-AMP-05 | 4. (Error) El pago falla | Sesión de bruno; ventana abierta; la API responde `402` (simulado) | 1. Elegir el día de fin + 1 2. «Confirmar y pagar» | «No se ha podido bloquear el importe. Inténtalo de nuevo.», la ventana sigue abierta con el botón activado para reintentar. El alquiler sigue sin ampliación y con el botón | `pedir-mas-dias.spec.ts` · criterio 4 (simulado) |
+| CP-AMP-06 | 5. (Error) Permisos y estado | Seed cargado; una cuenta nueva | 1. `POST /api/reservas/<patinete>/ampliacion` sin sesión 2. Como ana (propietaria) 3. Como la cuenta nueva 4. Como bruno, sobre su alquiler pagado 5. Como bruno, con un id que no existe | `401` sin sesión; `403` «Solo quien tiene alquilado el objeto puede pedir más días.» para ana y para la cuenta nueva; `409` «Solo se pueden pedir más días de un alquiler en curso.» en el pagado; `404` con el id inexistente. Ninguna deja una ampliación | `pedir-mas-dias.spec.ts` · criterio 5 |
+| CP-AMP-07 | 4. Confirmar: pendiente y aviso | Sesión de bruno; ana con sus avisos contados | 1. Abrir la ventana 2. Elegir el día de fin + 2 3. «Confirmar y pagar» 4. Recargar 5. Mirar la API y los avisos de ana | La ventana se cierra y la tarjeta dice «Ampliación pendiente hasta el …» (la fecha elegida) y «Hemos bloqueado 20,00 €», igual que el importe de la ventana; sin botón «Pedir más días» y sigue «En curso». La API devuelve `extension` `pending` con `extraDays: 2`, `amount: "20.00"`, `canRequestExtension: false` y la fecha de fin sin cambiar. ana tiene un aviso `extension_requested` más, de esa reserva, y ve la ampliación pendiente en «Recibidas» | `pedir-mas-dias.spec.ts` · criterio 4 (cambia la BD) |
+| CP-AMP-08 | (Error) Ya hay una pendiente | Después de CP-AMP-07 | 1. `POST` con otra fecha válida | `409` «Ya has pedido más días para este alquiler.»; la ampliación pendiente sigue siendo la primera (20,00 €) | `pedir-mas-dias.spec.ts` · error |
 
 ### US-05.10 Pedir un rider para devolver el objeto (#733) · S3-T92 (#774)
 

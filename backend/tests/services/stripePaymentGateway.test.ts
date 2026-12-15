@@ -399,6 +399,56 @@ describe('authorizeDeposit', () => {
     );
   });
 
+  // Tarea #778: bloqueo de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('la ampliación (US-04.06) se bloquea fuera de sesión con la tarjeta guardada y su propia clave', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_ext',
+      status: 'requires_capture',
+    });
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 2000, {
+        capture: false,
+        purpose: 'extension',
+        extensionId: 'ext-1',
+      }),
+    ).resolves.toEqual({ reference: 'pi_ext' });
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 2000,
+        currency: 'eur',
+        customer: 'cus_1',
+        payment_method: 'pm_1',
+        off_session: true,
+        confirm: true,
+        capture_method: 'manual',
+        metadata: { itemId: 'i', type: 'extension' },
+      }),
+      { idempotencyKey: 'extension_ext-1' },
+    );
+  });
+
+  it('si el bloqueo de la ampliación no queda retenido, lo cancela y es un rechazo', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_ext',
+      status: 'requires_payment_method',
+    });
+    client.paymentIntents.cancel.mockResolvedValue({});
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 2000, {
+        capture: false,
+        purpose: 'extension',
+        extensionId: 'ext-1',
+      }),
+    ).rejects.toThrow(PaymentDeclinedError);
+    expect(client.paymentIntents.cancel).toHaveBeenCalledWith('pi_ext');
+  });
+
   it('si el banco pide autenticación fuera de sesión, es un rechazo', async () => {
     const { client, gateway } = fakeClient();
     withRental(client);
