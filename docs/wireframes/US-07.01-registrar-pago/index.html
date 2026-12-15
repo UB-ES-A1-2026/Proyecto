@@ -38,8 +38,8 @@
         historia; si no, pasan al Sprint 3.
       </p>
       <p class="wf-meta">
-        Fianza: hasta 6 días de alquiler se bloquea el día antes de empezar y se libera al terminar; si dura más, se cobra
-        y se devuelve al terminar (un bloqueo con tarjeta caduca a los ~7 días).
+        Fianza: con 1 día de alquiler se bloquea el día antes de empezar y se libera al terminar; si dura más, se cobra y se
+        devuelve al terminar (un bloqueo con tarjeta caduca a los pocos días y la fianza se queda 48 h más, US-09.01).
       </p>
     </header>
 
@@ -106,7 +106,7 @@
             <div class="wf-columnas">
               <div class="wf-tarjeta">
                 <p class="wf-texto"><strong>Pago</strong> <span class="wf-marca">3</span></p>
-                <p class="wf-aviso">🔒 Bloquearemos 19,00&nbsp;€ en tu tarjeta. <strong>Solo se cobran si ana acepta</strong>; si la rechaza o no responde en 48 horas, se liberan. La fianza (50,00&nbsp;€) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla.</p>
+                <p class="wf-aviso">🔒 Bloquearemos 19,00&nbsp;€ en tu tarjeta. <strong>Solo se cobran si ana acepta</strong>; si la rechaza o no responde en 48 horas, se liberan. Como el alquiler dura más de 1 día, la fianza (50,00&nbsp;€) se cobra el día antes de empezar y se devuelve al terminar.</p>
                 <div class="wf-tarjeta">
                   <p class="wf-texto"><strong>Formulario de Stripe</strong> <span class="wf-marca">4</span></p>
                   <div class="wf-fila"><span class="wf-boton wf-secundario">Apple Pay</span><span class="wf-boton wf-secundario">Google Pay</span></div>
@@ -134,7 +134,7 @@
                 <p class="wf-ayuda">Entrega: Entrega por rider · Lo antes posible<br />A: Carrer Gran de Sant Andreu, 210 (Sant Andreu)</p>
                 <p class="wf-texto">Importe del alquiler (2 días): 16,00&nbsp;€<br />Entrega por rider: 3,00&nbsp;€</p>
                 <h3 class="wf-h1">Total: 19,00&nbsp;€</h3>
-                <p class="wf-ayuda">Fianza (se retiene, no se cobra): 50,00&nbsp;€<br />Total con fianza: 69,00&nbsp;€</p>
+                <p class="wf-ayuda">Fianza (se cobra y se devuelve al terminar): 50,00&nbsp;€<br />Total con fianza: 69,00&nbsp;€</p>
               </div>
             </div>
           </div>
@@ -150,7 +150,7 @@
               <p class="wf-ayuda">Desde: sábado, 5 de diciembre de 2026<br />Hasta: domingo, 6 de diciembre de 2026 · <span class="wf-enlace">Cambiar</span></p>
               <p class="wf-ayuda">Entrega: Entrega por rider · Lo antes posible</p>
               <p class="wf-texto">Importe del alquiler (2 días): 16,00&nbsp;€<br />Entrega por rider: 3,00&nbsp;€<br /><strong>Total: 19,00&nbsp;€</strong></p>
-              <p class="wf-ayuda">Fianza (se retiene, no se cobra): 50,00&nbsp;€ · Total con fianza: 69,00&nbsp;€</p>
+              <p class="wf-ayuda">Fianza (se cobra y se devuelve al terminar): 50,00&nbsp;€ · Total con fianza: 69,00&nbsp;€</p>
             </div>
             <p class="wf-texto"></p>
             <div class="wf-tarjeta">
@@ -235,7 +235,7 @@
                 <p class="wf-ayuda">Entrega: Entrega por rider · Lo antes posible<br />A: Carrer Gran de Sant Andreu, 210 (Sant Andreu)</p>
                 <p class="wf-texto">Importe del alquiler (2 días): 16,00&nbsp;€<br />Entrega por rider: 3,00&nbsp;€</p>
                 <h3 class="wf-h1">Total: 19,00&nbsp;€</h3>
-                <p class="wf-ayuda">Fianza (se retiene, no se cobra): 50,00&nbsp;€<br />Total con fianza: 69,00&nbsp;€</p>
+                <p class="wf-ayuda">Fianza (se cobra y se devuelve al terminar): 50,00&nbsp;€<br />Total con fianza: 69,00&nbsp;€</p>
               </div>
             </div>
           </div>
@@ -385,7 +385,7 @@
                 <p class="wf-ayuda">⚡ <strong>Reserva inmediata:</strong> sin esperar a que ana acepte. <span class="wf-marca">1</span></p>
                 <h3 class="wf-h1">Revisa tu reserva</h3>
                 <p class="wf-texto">Importe del alquiler (3 días): 18,00&nbsp;€<br /><strong>Total: 18,00&nbsp;€</strong></p>
-                <p class="wf-ayuda">Fianza (se retiene, no se cobra): 40,00&nbsp;€ · Total con fianza: 58,00&nbsp;€</p>
+                <p class="wf-ayuda">Fianza (se cobra y se devuelve al terminar): 40,00&nbsp;€ · Total con fianza: 58,00&nbsp;€</p>
                 <p class="wf-aviso">⚡ <strong>Reserva inmediata.</strong> Se cobran 18,00&nbsp;€ ahora y la reserva queda confirmada, sin esperar a ana. <span class="wf-marca">2</span></p>
                 <div class="wf-caja">Formulario de Stripe, como en la pantalla 2</div>
                 <p class="wf-texto"></p>
@@ -426,12 +426,12 @@
       </ol>
     </section>
 
-    <p class="wf-flecha">Variante del resumen: un alquiler de más de 6 días</p>
+    <p class="wf-flecha">Variante del resumen: un alquiler de 1 día</p>
 
-    <section class="wf-pantalla" data-captura="9-alquiler-largo">
-      <h2><span class="wf-paso">9</span>Alquiler de más de 6 días: la fianza se cobra y se devuelve <code>/objetos/:id/solicitar</code></h2>
+    <section class="wf-pantalla" data-captura="9-alquiler-de-1-dia">
+      <h2><span class="wf-paso">9</span>Alquiler de 1 día: la fianza se retiene, no se cobra <code>/objetos/:id/solicitar</code></h2>
       <div class="wf-dispositivos">
-        <div class="wf-escritorio" data-url="rentit.app/objetos/30c7…/solicitar?inicio=2026-12-14&amp;fin=2026-12-21">
+        <div class="wf-escritorio" data-url="rentit.app/objetos/30c7…/solicitar?inicio=2026-12-14&amp;fin=2026-12-14">
           <nav class="wf-nav">
             <span class="wf-logo">Rentit</span>
             <span class="wf-enlaces"><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
@@ -439,18 +439,18 @@
           <div class="wf-contenido">
             <div class="wf-centrado wf-tarjeta">
               <h3 class="wf-h1">Confirmar y pagar</h3>
-              <p class="wf-ayuda">Del 14 al 21 de diciembre de 2026</p>
-              <p class="wf-texto">Importe del alquiler (8 días): 32,00&nbsp;€<br /><strong>Total: 32,00&nbsp;€</strong></p>
-              <p class="wf-ayuda">Fianza (se cobra y se devuelve al terminar): 40,00&nbsp;€ <span class="wf-marca">1</span><br />Total con fianza: 72,00&nbsp;€</p>
-              <p class="wf-aviso">🔒 Bloquearemos 32,00&nbsp;€ en tu tarjeta. Solo se cobran si ana acepta; si la rechaza o no responde en 48 horas, se liberan. Como el alquiler dura más de 6 días, la fianza (40,00&nbsp;€) se cobra el día antes de empezar y se devuelve al terminar. <span class="wf-marca">2</span></p>
+              <p class="wf-ayuda">14 de diciembre de 2026</p>
+              <p class="wf-texto">Importe del alquiler (1 día): 4,00&nbsp;€<br /><strong>Total: 4,00&nbsp;€</strong></p>
+              <p class="wf-ayuda">Fianza (se retiene, no se cobra): 40,00&nbsp;€ <span class="wf-marca">1</span><br />Total con fianza: 44,00&nbsp;€</p>
+              <p class="wf-aviso">🔒 Bloquearemos 4,00&nbsp;€ en tu tarjeta. Solo se cobran si ana acepta; si la rechaza o no responde en 48 horas, se liberan. La fianza (40,00&nbsp;€) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla. <span class="wf-marca">2</span></p>
               <div class="wf-caja">Formulario de Stripe y «Confirmar y enviar solicitud», como en la pantalla 2</div>
             </div>
           </div>
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Hasta 6 días dice «Fianza (se retiene, no se cobra)»; desde 7, «se cobra y se devuelve al terminar».</li>
-        <li>Un bloqueo con tarjeta caduca a los ~7 días: en un alquiler largo no cubriría la fianza hasta el final.</li>
+        <li>Con 1 día dice «Fianza (se retiene, no se cobra)»; desde 2, «se cobra y se devuelve al terminar».</li>
+        <li>Un bloqueo con tarjeta caduca a los pocos días: en un alquiler de 2 días o más no llegaría a las 48 h de después (US-09.01).</li>
       </ol>
     </section>
 

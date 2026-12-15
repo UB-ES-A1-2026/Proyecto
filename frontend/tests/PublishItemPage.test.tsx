@@ -153,6 +153,37 @@ describe('publicar un objeto (US-02.01, #13)', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
   });
 
+  // Bug #742: Stripe no cobra menos de 0,50 € ni más de 999.999,99 €. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each([
+    [{ dailyPrice: '0,20' }, 'precio', 'Precio por día (€)'],
+    [{ dailyPrice: '1000000' }, 'precio', 'Precio por día (€)'],
+    [{ deposit: '0,30' }, 'fianza', 'Fianza (€)'],
+    [{ deposit: '1000000' }, 'fianza', 'Fianza (€)'],
+  ])('rechaza %j, fuera de los límites de Stripe, y no hace POST', async (values, name, label) => {
+    const user = userEvent.setup();
+    const { fetchMock } = mockApi();
+    renderPublishPage();
+    await fillValidForm(user, values);
+
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(screen.getByText(`El campo "${name}" no es correcto, revísalo.`)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+  });
+
+  it('explica los límites del precio y de la fianza bajo cada campo', () => {
+    mockApi();
+    renderPublishPage();
+
+    expect(screen.getByLabelText('Precio por día (€)')).toHaveAccessibleDescription(
+      'De 0,50 € a 999.999,99 €, con hasta 2 decimales',
+    );
+    expect(screen.getByLabelText('Fianza (€)')).toHaveAccessibleDescription(
+      'Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €',
+    );
+  });
+
   it('rechaza el nombre vacío y no hace POST', async () => {
     const user = userEvent.setup();
     const { fetchMock } = mockApi();
@@ -377,6 +408,60 @@ describe('publicar un objeto (US-02.01, #13)', () => {
     );
   });
 
+  // Bug #749: si falla una lista, el desplegable ofrece «Reintentar» y, al cargar, se puede elegir.
+  it('«Reintentar» vuelve a pedir las categorías y el desplegable se llena', async () => {
+    const user = userEvent.setup();
+    let categoriesCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/categorias')) {
+        categoriesCalls += 1;
+        return categoriesCalls === 1
+          ? Response.json({ error: 'caído' }, { status: 503 })
+          : Response.json(CATEGORIES);
+      }
+      if (url.endsWith('/barrios')) return Response.json(NEIGHBORHOODS);
+      return Response.json({});
+    });
+    renderPublishPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar las categorías.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    const categoria = screen.getByLabelText('Categoría');
+    expect(
+      await within(categoria).findByRole('option', { name: CATEGORIES[0]?.name }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('«Reintentar» vuelve a pedir los barrios y el desplegable se llena', async () => {
+    const user = userEvent.setup();
+    let neighborhoodsCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/categorias')) return Response.json(CATEGORIES);
+      if (url.endsWith('/barrios')) {
+        neighborhoodsCalls += 1;
+        return neighborhoodsCalls === 1
+          ? Response.json({ error: 'caído' }, { status: 503 })
+          : Response.json(NEIGHBORHOODS);
+      }
+      return Response.json({});
+    });
+    renderPublishPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se han podido cargar los barrios.');
+    await user.click(within(alert).getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await within(screen.getByLabelText('Barrio')).findByRole('option', { name: 'Sants' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   describe('apartado «Entrega» (US-05.01, #307)', () => {
     it('el barrio se elige de la lista de GET /api/barrios', async () => {
       mockApi();
@@ -482,6 +567,115 @@ describe('publicar un objeto (US-02.01, #13)', () => {
       const focused =
         target === 'Dirección' ? screen.getByLabelText('Dirección') : deliveryOption(target);
       expect(focused).toHaveFocus();
+    });
+  });
+
+  describe('franjas de «Entrega por rider» (US-02.05, #613)', () => {
+    const ALL_SLOTS = [
+      '09:00-11:00',
+      '11:00-13:00',
+      '13:00-15:00',
+      '15:00-17:00',
+      '17:00-19:00',
+      '19:00-21:00',
+    ];
+
+    function slotsGroup() {
+      return screen.queryByRole('group', { name: 'Franjas en que puedes entregar' });
+    }
+
+    function slot(name: string) {
+      return within(slotsGroup()!).getByRole('checkbox', { name });
+    }
+
+    it('salen al marcar «Entrega por rider», las seis marcadas, y se esconden al quitarla', async () => {
+      const user = userEvent.setup();
+      mockApi();
+      renderPublishPage();
+
+      expect(slotsGroup()).not.toBeInTheDocument();
+      await user.click(deliveryOption('Entrega por rider'));
+
+      const checkboxes = within(slotsGroup()!).getAllByRole('checkbox');
+      expect(checkboxes.map((box) => box.getAttribute('value'))).toEqual(ALL_SLOTS);
+      for (const box of checkboxes) expect(box).toBeChecked();
+
+      await user.click(slot('09:00-11:00'));
+      await user.click(deliveryOption('Entrega por rider'));
+      expect(slotsGroup()).not.toBeInTheDocument();
+
+      // Al volver a marcarla salen como las dejó.
+      await user.click(deliveryOption('Entrega por rider'));
+      expect(slot('09:00-11:00')).not.toBeChecked();
+      expect(slot('11:00-13:00')).toBeChecked();
+    });
+
+    it('envía las franjas que quedan marcadas, en el orden del día', async () => {
+      const user = userEvent.setup();
+      const { postBodies } = mockApi();
+      const { router } = renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+      for (const name of ALL_SLOTS.slice(0, 4)) await user.click(slot(name));
+      await user.click(slot('09:00-11:00'));
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/objetos/item-123'));
+      expect(postBodies[0]).toMatchObject({
+        riderDelivery: true,
+        riderSlots: ['09:00-11:00', '17:00-19:00', '19:00-21:00'],
+      });
+    });
+
+    it('sin rider no envía franjas', async () => {
+      const user = userEvent.setup();
+      const { postBodies } = mockApi();
+      const { router } = renderPublishPage();
+      await fillValidForm(user);
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/objetos/item-123'));
+      expect(postBodies[0]).not.toHaveProperty('riderSlots');
+    });
+
+    it('sin ninguna franja avisa, pone el foco en la primera y no hace POST', async () => {
+      const user = userEvent.setup();
+      const { fetchMock } = mockApi();
+      renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+      for (const name of ALL_SLOTS) await user.click(slot(name));
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      expect(screen.getByText('Elige al menos una franja de entrega.')).toBeInTheDocument();
+      expect(slot('09:00-11:00')).toHaveFocus();
+      expect(slot('09:00-11:00')).toHaveAttribute('aria-invalid', 'true');
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+
+      await user.click(slot('19:00-21:00'));
+      expect(screen.queryByText('Elige al menos una franja de entrega.')).not.toBeInTheDocument();
+    });
+
+    it('muestra en su sitio el error de la API con field riderSlots', async () => {
+      const user = userEvent.setup();
+      mockApi({
+        createStatus: 400,
+        createBody: { error: 'Elige al menos una franja de entrega.', field: 'riderSlots' },
+      });
+      renderPublishPage();
+      await fillValidForm(user);
+      await user.click(deliveryOption('Entrega por rider'));
+      await user.type(screen.getByLabelText('Dirección'), 'Carrer de Verdi, 12');
+
+      await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+      expect(await screen.findByText('Elige al menos una franja de entrega.')).toBeInTheDocument();
+      expect(slot('09:00-11:00')).toHaveFocus();
     });
   });
 });

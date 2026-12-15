@@ -91,11 +91,34 @@
   color: var(--color-text-muted);
 }
 
-/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
-.public-profile-header .public-profile-edit {
-  align-self: flex-start;
-  width: auto;
+/* «Editar perfil» y «Mis favoritos» (US-02.07), uno junto al otro.
+   Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026 */
+.public-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
   margin-top: var(--space-md);
+}
+
+/* Dos clases: styles.css se carga después de los @import y le ganaría el ancho del botón. */
+.public-profile-header .public-profile-edit,
+.public-profile-header .public-profile-favorites {
+  width: auto;
+}
+
+/* «Editar perfil» y «Mis pagos» (US-07.02, #657), en el perfil propio. Generado con asistencia de
+   IA (Claude) – pendiente de revisar por Kai. */
+.public-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  margin-top: var(--space-md);
+}
+
+.public-profile-header .public-profile-actions .public-profile-edit,
+.public-profile-header .public-profile-actions .public-profile-favorites {
+  margin-top: 0;
 }
 
 /* Lo que solo ve su dueño: aviso, correo, publicar y cerrar sesión */
@@ -266,8 +289,12 @@
     font-size: 1.75rem;
   }
 
-  .public-profile-header .public-profile-edit {
-    align-self: center;
+  .public-profile-actions {
+    justify-content: center;
+  }
+
+  .public-profile-actions {
+    justify-content: center;
   }
 
   .public-profile-skeleton-text {
@@ -286,4 +313,45 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* Verificación de identidad (US-01.5, #49): el motivo del rechazo encima de las acciones y la
+   ventana con la vista previa del documento. Wireframe: docs/wireframes/US-01.5-pedir-verificacion.
+   Tarea #765. Generado con asistencia de IA – revisado por Max, 14/12/2026 */
+.public-profile-verification-rejected {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin: var(--space-md) 0 0;
+  text-align: left;
+}
+
+.verify-identity-intro {
+  margin: 0 0 var(--space-md);
+}
+
+.verify-identity-preview {
+  margin: 0 0 var(--space-sm);
+}
+
+.verify-identity-preview img {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  max-height: 10rem;
+  object-fit: contain;
+  background-color: var(--color-surface);
+  border-radius: var(--radius);
+}
+
+.verify-identity-preview figcaption {
+  margin-top: var(--space-xs);
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.form-field .verify-identity-pick {
+  align-self: flex-start;
+  width: auto;
 }

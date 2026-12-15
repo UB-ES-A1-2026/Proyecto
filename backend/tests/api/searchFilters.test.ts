@@ -56,15 +56,20 @@ describe('GET /api/objetos con filtros (US-03.02, #117)', () => {
     expect(titles(response)).toEqual(['Justo']);
   });
 
-  it('filters by neighborhood text, ignoring case', async () => {
+  // US-03.08 (#631): el barrio se elige de la lista, así que se compara exacto y no «contiene».
+  it('filters by the exact neighborhood of the list', async () => {
     const ana = await createTestUser();
     await createTestItem(ana.id, {
       title: 'En Gràcia',
+      neighborhood: 'Gràcia',
+    });
+    await createTestItem(ana.id, {
+      title: 'En la Vila de Gràcia (escrito a mano)',
       neighborhood: 'Vila de Gràcia',
     });
     await createTestItem(ana.id, { title: 'En Sants', neighborhood: 'Sants' });
 
-    const response = await search({ neighborhood: 'gràcia' });
+    const response = await search({ neighborhood: 'Gràcia' });
 
     expect(titles(response)).toEqual(['En Gràcia']);
   });
@@ -100,7 +105,7 @@ describe('GET /api/objetos con filtros (US-03.02, #117)', () => {
       q: 'taladro bueno',
       categoryId: tools.id,
       maxPrice: '10',
-      neighborhood: 'gràcia',
+      neighborhood: 'Gràcia',
     });
 
     expect(titles(response)).toEqual(['Taladro bueno']);

@@ -20,6 +20,8 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string;
+  // Para cortar la petición (p. ej. con AbortSignal.timeout): al abortarse, falla como un corte de red.
+  signal?: AbortSignal;
 };
 
 function isErrorBody(value: unknown): value is { error: string; field?: string } {
@@ -43,6 +45,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method: options.method ?? 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
     });
   } catch {
     throw new ApiError(0, 'No se puede conectar con el servidor. Inténtalo más tarde.');
@@ -58,4 +61,29 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   return data as T;
+}
+
+// Tarea #762: descarga un archivo (p. ej. el recibo en PDF) como Blob, con el mismo manejo de errores
+// que apiRequest. Generado con asistencia de IA – revisado por Max, 14/12/2026
+export async function apiDownload(
+  path: string,
+  options: { token?: string; signal?: AbortSignal } = {},
+): Promise<Blob> {
+  const headers: Record<string, string> = {};
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { method: 'GET', headers, signal: options.signal });
+  } catch {
+    throw new ApiError(0, 'No se puede conectar con el servidor. Inténtalo más tarde.');
+  }
+
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => undefined);
+    if (isErrorBody(data)) throw new ApiError(response.status, data.error, data.field, data);
+    throw new ApiError(response.status, 'Ha ocurrido un error inesperado.');
+  }
+
+  return response.blob();
 }

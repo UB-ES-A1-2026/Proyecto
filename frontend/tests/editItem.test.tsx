@@ -149,6 +149,11 @@ describe('ventana de edición de un objeto (US-02.02, #109)', () => {
     ['Precio por día (€)', 'cinco', 'precio por día'],
     ['Precio por día (€)', '5,555', 'precio por día'],
     ['Fianza (€)', '-3', 'fianza'],
+    // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €).
+    ['Precio por día (€)', '0,49', 'precio por día'],
+    ['Precio por día (€)', '1000000', 'precio por día'],
+    ['Fianza (€)', '0,30', 'fianza'],
+    ['Fianza (€)', '1000000', 'fianza'],
   ])('si «%s» vale «%s» muestra el error y no llama a la API', async (label, value, field) => {
     const fetchMock = mockItemApi();
     const { user, dialog, save } = await openForm();
@@ -162,6 +167,19 @@ describe('ventana de edición de un objeto (US-02.02, #109)', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveFocus();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+  });
+
+  // Bug #742: Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('explica los límites del precio y de la fianza bajo cada campo', async () => {
+    mockItemApi();
+    const { dialog } = await openForm();
+
+    expect(within(dialog).getByLabelText('Precio por día (€)')).toHaveAccessibleDescription(
+      'De 0,50 € a 999.999,99 €, con hasta 2 decimales. Por ejemplo, 5,50.',
+    );
+    expect(within(dialog).getByLabelText('Fianza (€)')).toHaveAccessibleDescription(
+      '0 si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €.',
+    );
   });
 
   it('el error desaparece al corregir el campo', async () => {
@@ -489,5 +507,110 @@ describe('apartado «Entrega» al editar (US-05.01, #307)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'No se han podido cargar los barrios.',
     );
+  });
+});
+
+// Bug #749: si fallan los barrios, la ventana ofrece «Reintentar» en vez de quedarse sin salida.
+it('«Reintentar» vuelve a pedir los barrios y abre el formulario', async () => {
+  let neighborhoodsCalls = 0;
+  mockFetch((url) => {
+    if (url.endsWith('/usuarios/me/objetos')) return Response.json(LIST);
+    if (url.endsWith('/barrios')) {
+      neighborhoodsCalls += 1;
+      return neighborhoodsCalls === 1
+        ? Response.json({ error: 'caído' }, { status: 503 })
+        : Response.json(NEIGHBORHOODS);
+    }
+    return Response.json(ITEM);
+  });
+  const { user, dialog } = await openEditor();
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'No se han podido cargar los barrios.',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Reintentar' }));
+
+  expect(await within(dialog).findByDisplayValue('Taladro percutor')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Barrio')).toHaveDisplayValue('Gràcia');
+});
+
+describe('franjas de «Entrega por rider» al editar (US-02.05, #613)', () => {
+  const RIDER_ITEM = { ...ITEM, riderDelivery: true, riderSlots: ['17:00-19:00', '19:00-21:00'] };
+
+  const patchBody = (fetchMock: ReturnType<typeof mockFetch>) =>
+    JSON.parse(
+      String(fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]?.body),
+    ) as Record<string, unknown>;
+
+  const slots = (dialog: HTMLElement) =>
+    within(within(dialog).getByRole('group', { name: 'Franjas en que puedes entregar' }));
+
+  it('salen como estén guardadas', async () => {
+    mockItemApi({ onLoad: () => Response.json(RIDER_ITEM) });
+    const { dialog } = await openForm();
+
+    expect(slots(dialog).getByRole('checkbox', { name: '09:00-11:00' })).not.toBeChecked();
+    expect(slots(dialog).getByRole('checkbox', { name: '15:00-17:00' })).not.toBeChecked();
+    expect(slots(dialog).getByRole('checkbox', { name: '17:00-19:00' })).toBeChecked();
+    expect(slots(dialog).getByRole('checkbox', { name: '19:00-21:00' })).toBeChecked();
+  });
+
+  it('un objeto antiguo sin franjas las tiene todas marcadas y no las envía si no cambian', async () => {
+    const fetchMock = mockItemApi({
+      onLoad: () => Response.json({ ...ITEM, riderDelivery: true }),
+    });
+    const { user, dialog, save } = await openForm();
+
+    for (const box of slots(dialog).getAllByRole('checkbox')) expect(box).toBeChecked();
+    await user.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(patchBody(fetchMock)).not.toHaveProperty('riderSlots');
+  });
+
+  it('envía las franjas solo si cambian', async () => {
+    const fetchMock = mockItemApi({ onLoad: () => Response.json(RIDER_ITEM) });
+    const { user, dialog, save } = await openForm();
+
+    await user.click(slots(dialog).getByRole('checkbox', { name: '15:00-17:00' }));
+    await user.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(patchBody(fetchMock)).toMatchObject({
+      riderSlots: ['15:00-17:00', '17:00-19:00', '19:00-21:00'],
+    });
+  });
+
+  it('sin ninguna franja avisa, pone el foco en la primera y no guarda', async () => {
+    const fetchMock = mockItemApi({ onLoad: () => Response.json(RIDER_ITEM) });
+    const { user, dialog, save } = await openForm();
+
+    await user.click(slots(dialog).getByRole('checkbox', { name: '17:00-19:00' }));
+    await user.click(slots(dialog).getByRole('checkbox', { name: '19:00-21:00' }));
+    await user.click(save);
+
+    expect(within(dialog).getByText('Elige al menos una franja de entrega.')).toBeInTheDocument();
+    expect(slots(dialog).getByRole('checkbox', { name: '09:00-11:00' })).toHaveFocus();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+  });
+
+  it('al quitar «Entrega por rider» se esconden y no se envían', async () => {
+    const fetchMock = mockItemApi({ onLoad: () => Response.json(RIDER_ITEM) });
+    const { user, dialog, save } = await openForm();
+
+    await user.click(slots(dialog).getByRole('checkbox', { name: '17:00-19:00' }));
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Entrega' })).getByRole('checkbox', {
+        name: 'Entrega por rider',
+      }),
+    );
+    expect(
+      within(dialog).queryByRole('group', { name: 'Franjas en que puedes entregar' }),
+    ).not.toBeInTheDocument();
+    await user.click(save);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(patchBody(fetchMock)).toMatchObject({ riderDelivery: false });
+    expect(patchBody(fetchMock)).not.toHaveProperty('riderSlots');
   });
 });

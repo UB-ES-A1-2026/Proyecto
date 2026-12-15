@@ -137,20 +137,70 @@
   background-color: var(--color-primary);
 }
 
+/* En móvil, una tira con las tres primeras fotos (taladro, bici y cámara) bajo el texto. */
 .home-hero-art {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  max-width: 28rem;
+}
+
+.home-hero-tile:not(.home-hero-tile-strip) {
   display: none;
 }
 
 .home-hero-tile {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
+  overflow: hidden;
   color: var(--color-on-primary);
   background-color: color-mix(in srgb, var(--color-on-primary) 12%, transparent);
   border-radius: var(--radius-large);
   animation: home-float 3.6s ease-in-out infinite alternate;
   --icon-size: 2.5rem;
+}
+
+/* Foto real: cubre el cuadro; el degradado inferior da contraste al icono de categoría. */
+.home-hero-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-hero-tile:not(.is-fallback) {
+  box-shadow: var(--shadow-lg);
+}
+
+.home-hero-tile:not(.is-fallback)::after {
+  position: absolute;
+  inset: 45% 0 0;
+  content: '';
+  background-image: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-primary-hover) 80%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.home-hero-chip {
+  position: absolute;
+  bottom: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xs);
+  color: var(--color-on-primary);
+  background-color: color-mix(in srgb, var(--color-primary-hover) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-on-primary) 40%, transparent);
+  border-radius: 999px;
+  --icon-size: 1.125rem;
 }
 
 .home-hero-tile:nth-child(2) {
@@ -187,9 +237,12 @@
   }
 
   .home-hero-art {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-md);
+    max-width: none;
+  }
+
+  .home-hero-tile:not(.home-hero-tile-strip) {
+    display: flex;
   }
 }
 
@@ -425,6 +478,13 @@
   margin-top: 0.15em;
 }
 
+/* Con distancia (US-03.08), la categoría va en su propia línea, pegada a la del barrio y alineada
+   con su texto (el icono mide 1rem). */
+.item-card-meta.item-card-category {
+  margin-top: 0;
+  padding-left: calc(1rem + var(--space-xs));
+}
+
 .item-card-media.skeleton {
   border-radius: var(--radius-large) var(--radius-large) 0 0;
 }
@@ -523,16 +583,6 @@
   flex: 1 1 10rem;
 }
 
-.search-filters .filters-apply,
-.search-filters .filters-apply:hover:not(:disabled) {
-  color: var(--color-on-primary);
-  background-color: var(--color-primary);
-}
-
-.search-filters .filters-apply:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-}
-
 .search-filters .filters-actions .button-quiet {
   width: 100%;
 }
@@ -572,6 +622,122 @@
 
 .filter-chip:active {
   transform: scale(0.97);
+}
+
+/* Vista «Mapa» de la búsqueda (US-03.04, #659). Generado con asistencia de IA (Claude) – pendiente de
+   revisar por Kai. */
+.search-view-toggle,
+.search-map-neighborhoods .filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.search-view-toggle {
+  margin-top: calc(var(--space-sm) * -1);
+}
+
+.search-view-toggle .filter-chip,
+.search-map-neighborhoods .filter-chip {
+  border-color: var(--color-primary-soft);
+}
+
+.search-view-toggle .filter-chip[aria-pressed='true'],
+.search-map-neighborhoods .filter-chip[aria-pressed='true'] {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.search-map {
+  /* Leaflet usa z-index altos: así no tapa la cabecera fija ni los menús. */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  height: 26rem;
+  padding: 0;
+}
+
+.search-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.search-map-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.search-map-pin-wrapper {
+  background: none;
+  border: 0;
+}
+
+.search-map-pin {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 1rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+  border: 3px solid var(--color-on-primary);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.search-map-pin:hover,
+.search-map-pin.is-selected {
+  transform: scale(1.15);
+}
+
+.search-map-pin.is-selected {
+  background-color: var(--color-primary-hover);
+  outline: 3px solid var(--color-primary);
+}
+
+.search-map-heading {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--font-size-tagline);
+}
+
+.search-map-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.search-map-cards .search-map-heading {
+  margin: 0;
+  scroll-margin-top: calc(var(--header-height) + var(--space-md));
+}
+
+.search-map-more {
+  align-self: center;
+  width: auto;
+}
+
+.search-map-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+
+.search-map-error .button-secondary {
+  width: auto;
+}
+
+@media (max-width: 640px) {
+  .search-map {
+    height: 20rem;
+  }
 }
 
 /* En escritorio el panel es una columna fija: el botón de abrirlo sobra y «Limpiar filtros» está en él. */

@@ -16,7 +16,12 @@ import {
   type DeliveryRequest,
 } from '../services/deliveryService';
 import { isStripeEnabled } from '../services/stripeService';
-import { DELIVERY_ERROR_FIELDS, type DeliverySelection } from '../utils/deliveryDraft';
+import {
+  draftFromSelection,
+  isDeliveryErrorField,
+  type DeliveryErrors,
+  type DeliverySelection,
+} from '../utils/deliveryDraft';
 import {
   calculateTotalPrice,
   countRentalDays,
@@ -34,9 +39,10 @@ const LAST_MINUTE_DAYS = 3;
 
 const EMPTY_CARD: CardDetails = { number: '', expiry: '', cvc: '' };
 
-// Un bloqueo con tarjeta caduca a los ~7 días: hasta 6 días de alquiler la fianza se bloquea el día
-// antes de empezar; si dura más, se cobra y se devuelve al terminar (propuesta de US-07.01, #286).
-const MAX_DEPOSIT_HOLD_DAYS = 6;
+// Un bloqueo con tarjeta caduca a los pocos días (4 días y 18 horas en Visa, ADR 0003) y la fianza se
+// queda 48 h más después de devolver el objeto: con 1 día de alquiler se bloquea el día antes de
+// empezar; si dura más, se cobra y se devuelve al terminar (US-07.01, #286; límite de US-09.01, #456).
+const MAX_DEPOSIT_HOLD_DAYS = 1;
 // Stripe no puede retener menos de 0,50 €: con una fianza menor no hay pago de fianza (#72).
 const MIN_DEPOSIT_TO_HOLD = 0.5;
 
@@ -52,12 +58,16 @@ type RentalCheckoutProps = {
   onSessionExpired: () => void;
 };
 
-// Si el error es de las fechas o de la entrega, se ofrece volver a la ficha a cambiarlas.
-type CheckoutError = { message: string; change: 'dates' | 'delivery' | null };
+// Si el error es de las fechas o de la entrega, se ofrece volver a la ficha a cambiarlas. Con un
+// campo de la entrega (US-05.06, #587), la ficha abre el paso «Entrega» con el error en ese campo.
+type CheckoutError =
+  | { message: string; change: 'dates' | null }
+  | { message: string; change: 'delivery'; field: keyof DeliveryErrors };
 
-function changeFor(field: string | undefined): CheckoutError['change'] {
-  if (field === 'startDate' || field === 'endDate') return 'dates';
-  return DELIVERY_ERROR_FIELDS.some((deliveryField) => deliveryField === field) ? 'delivery' : null;
+function checkoutErrorFor(message: string, field: string | undefined): CheckoutError {
+  if (field === 'startDate' || field === 'endDate') return { message, change: 'dates' };
+  if (isDeliveryErrorField(field)) return { message, change: 'delivery', field };
+  return { message, change: null };
 }
 
 // Resumen y pago de la página «Confirmar y pagar» (US-07.01): antes estaban en el panel de la
@@ -164,7 +174,7 @@ export function RentalCheckout({
       // la entrega (US-05.01), se ofrece volver a la ficha a cambiarlas; si no (tarjeta rechazada, objeto propio, no
       // publicado, solicitud duplicada…), se queda aquí con el mensaje de la API para reintentar.
       if (requestError instanceof ApiError) {
-        setError({ message: requestError.message, change: changeFor(requestError.field) });
+        setError(checkoutErrorFor(requestError.message, requestError.field));
       } else {
         setError({ message: 'Ha ocurrido un error inesperado.', change: null });
       }
@@ -248,7 +258,7 @@ export function RentalCheckout({
             horas, se liberan.
             {deposit > 0 &&
               (depositCharged
-                ? ` Como el alquiler dura más de ${MAX_DEPOSIT_HOLD_DAYS} días, la fianza (${formatPrice(deposit)}) se cobra el día antes de empezar y se devuelve al terminar.`
+                ? ` Como el alquiler dura más de ${MAX_DEPOSIT_HOLD_DAYS} día, la fianza (${formatPrice(deposit)}) se cobra el día antes de empezar y se devuelve al terminar.`
                 : ` La fianza (${formatPrice(deposit)}) se bloquea el día antes de empezar y se libera al terminar, sin cobrarla.`)}
           </p>
         </div>
@@ -277,11 +287,24 @@ export function RentalCheckout({
               <Icon name="error" size="1.125rem" />
               <span>
                 {error.message}
-                {error.change && (
+                {error.change === 'dates' && (
                   <>
                     {' '}
-                    <Link to={datesPath}>
-                      {error.change === 'dates' ? 'Elegir otras fechas' : 'Cambiar la entrega'}
+                    <Link to={datesPath}>Elegir otras fechas</Link>
+                  </>
+                )}
+                {error.change === 'delivery' && (
+                  <>
+                    {' '}
+                    {/* US-05.06 (#587): vuelve al paso «Entrega» con lo elegido y el error en su campo. */}
+                    <Link
+                      to={datesPath}
+                      state={{
+                        deliveryDraft: draftFromSelection(delivery, error.field),
+                        deliveryErrors: { [error.field]: error.message },
+                      }}
+                    >
+                      Cambiar la entrega
                     </Link>
                   </>
                 )}

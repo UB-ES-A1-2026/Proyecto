@@ -8,7 +8,11 @@ import {
 } from '../repositories/itemEditRepository.js';
 import { assertValidDeliverySettings } from './itemDelivery.js';
 import { toItemDetail, type ItemDetail } from './itemDetail.js';
-import { listFirstPhotoUrls, listItemPhotos } from './photoService.js';
+import {
+  listFirstPhotoUrls,
+  listItemPhotos,
+  userPhotoUrl,
+} from './photoService.js';
 
 export const ITEM_NOT_FOUND_MESSAGE = 'No hemos encontrado este objeto.';
 export const NOT_OWNER_MESSAGE =
@@ -23,6 +27,8 @@ export interface MyItem {
   // Solo se devuelve en «Mis objetos», que ve únicamente su propietario (US-05.01, #281).
   address: string | null;
   status: ItemStatus;
+  // Franjas de «Entrega por rider» (US-02.05, #620), para rellenar la ventana de editar.
+  riderSlots: string[];
   // URL de la primera foto, o null si no tiene.
   photo: string | null;
   // Por qué lo retiró un admin (US-11.03); null si no lo ha retirado un admin.
@@ -42,6 +48,8 @@ export interface ItemChanges {
   homeDelivery?: boolean | undefined;
   riderDelivery?: boolean | undefined;
   pickupPointDelivery?: boolean | undefined;
+  // Franjas de «Entrega por rider» (US-02.05, #620); si no se envían, no cambian.
+  riderSlots?: string[] | undefined;
   // null borra la dirección.
   address?: string | null | undefined;
   // Opcional: permite corregir los barrios escritos a mano de los objetos antiguos.
@@ -91,6 +99,7 @@ export async function updateItem(
     changes.homeDelivery !== undefined ||
     changes.riderDelivery !== undefined ||
     changes.pickupPointDelivery !== undefined ||
+    changes.riderSlots !== undefined ||
     changes.address !== undefined;
   if (touchesDelivery) {
     assertValidDeliverySettings({
@@ -99,6 +108,7 @@ export async function updateItem(
       pickupPointDelivery:
         changes.pickupPointDelivery ?? item.pickupPointDelivery,
       address: changes.address === undefined ? item.address : changes.address,
+      riderSlots: changes.riderSlots ?? item.riderSlots,
     });
   }
 
@@ -110,5 +120,6 @@ export async function updateItem(
     updated,
     photos.map(({ id, url }) => ({ id, url })),
     true,
+    await userPhotoUrl(updated.owner.photoUrl),
   );
 }

@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude)
 import { useId, useState } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAdminData } from '../components/adminData';
 import { Icon } from '../components/Icon';
 import {
@@ -18,6 +19,8 @@ const dateFormatter = new Intl.DateTimeFormat('es-ES', {
 
 // Riders activos: las solicitudes que un admin ha aceptado (US-11.03).
 export function AdminActiveRidersPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Riders activos');
   const { applications, applicationsError } = useAdminData();
   const searchId = useId();
   const [text, setText] = useState('');

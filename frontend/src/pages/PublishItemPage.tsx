@@ -1,4 +1,6 @@
 // Apartado «Entrega» (barrio de la lista, modos y dirección; US-05.01, T27 #307): generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/11/2026
+// Bug #749 (desplegables con «Reintentar»): generado con asistencia de IA – revisado por Max, 14/12/2026
+// Franjas de «Entrega por rider» (US-02.05, #613): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026
 import {
   useEffect,
   useRef,
@@ -8,10 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon, type IconName } from '../components/Icon';
+import { ListLoadError } from '../components/ListLoadError';
+import { RiderSlotsField } from '../components/RiderSlotsField';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
-import { getCategories, type Category } from '../services/categoryService';
+import { useReferenceList } from '../hooks/useReferenceList';
+import { getCategories } from '../services/categoryService';
 import { ACCEPTED_PHOTO_TYPES, uploadItemPhoto } from '../services/photoService';
 import { getNeighborhoods } from '../services/neighborhoodService';
 import { createItem, type NewItem } from '../services/publishItemService';
@@ -20,12 +26,15 @@ import {
   ADDRESS_MAX,
   DELIVERY_HINT,
   DELIVERY_MODE_LABELS,
+  DELIVERY_SLOTS,
   NO_DELIVERY_MODE_ERROR,
+  NO_RIDER_SLOT_ERROR,
   PICKUP_ONLY_HINT,
   needsAddress,
   validateDelivery,
   type DeliveryModes,
 } from '../utils/delivery';
+import { isChargeable, isValidDeposit } from '../utils/paymentLimits';
 
 type Field =
   | 'title'
@@ -36,6 +45,7 @@ type Field =
   | 'neighborhood'
   | 'photos'
   | 'deliveryModes'
+  | 'riderSlots'
   | 'address';
 type FieldErrors = Partial<Record<Field, string>>;
 type SelectedPhoto = { id: number; file: File; previewUrl?: string };
@@ -50,6 +60,7 @@ const FIELD_ORDER: Field[] = [
   'deposit',
   'photos',
   'deliveryModes',
+  'riderSlots',
   'address',
 ];
 
@@ -62,6 +73,7 @@ const FIELD_NAMES: Record<Field, string> = {
   neighborhood: 'barrio',
   photos: 'fotografías',
   deliveryModes: 'modo de entrega',
+  riderSlots: 'franjas de entrega',
   address: 'dirección',
 };
 
@@ -74,18 +86,22 @@ const API_FIELDS: Record<string, Field> = {
   neighborhood: 'neighborhood',
   photos: 'photos',
   deliveryModes: 'deliveryModes',
+  riderSlots: 'riderSlots',
   address: 'address',
 };
 
 const PRICE_PATTERN = /^\d{1,8}([.,]\d{1,2})?$/;
 const ACCEPTED_TYPES = ACCEPTED_PHOTO_TYPES.split(',');
 const MAX_PHOTOS = 5;
+const CATEGORIES_ERROR = 'No se han podido cargar las categorías.';
+const NEIGHBORHOODS_ERROR = 'No se han podido cargar los barrios.';
 const GENERIC_ERROR = 'No hemos podido publicar el objeto. Inténtalo de nuevo más tarde.';
 const PHOTO_UPLOAD_ERROR = 'El anuncio se ha publicado, pero alguna foto no se ha podido subir.';
 
 function fieldError(field: Field): string {
   // Mismo texto que el backend para «sin ningún modo» (US-05.01, #307).
   if (field === 'deliveryModes') return NO_DELIVERY_MODE_ERROR;
+  if (field === 'riderSlots') return NO_RIDER_SLOT_ERROR;
   return `El campo "${FIELD_NAMES[field]}" no es correcto, revísalo.`;
 }
 
@@ -99,6 +115,7 @@ function validate(values: {
   photos: SelectedPhoto[];
   modes: DeliveryModes;
   address: string;
+  riderSlots: string[];
 }): FieldErrors {
   const errors: FieldErrors = {};
   const title = values.title.trim();
@@ -112,10 +129,15 @@ function validate(values: {
     errors.description = fieldError('description');
   }
   if (!values.categoryId) errors.categoryId = fieldError('categoryId');
-  if (!PRICE_PATTERN.test(dailyPrice) || Number(dailyPrice.replace(',', '.')) <= 0) {
+  // Bug #742: lo que Stripe puede cobrar o retener (de 0,50 € a 999.999,99 €), como la API.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (!PRICE_PATTERN.test(dailyPrice) || !isChargeable(Number(dailyPrice.replace(',', '.')))) {
     errors.dailyPrice = fieldError('dailyPrice');
   }
-  if (deposit !== '' && (!PRICE_PATTERN.test(deposit) || Number(deposit.replace(',', '.')) < 0)) {
+  if (
+    deposit !== '' &&
+    (!PRICE_PATTERN.test(deposit) || !isValidDeposit(Number(deposit.replace(',', '.'))))
+  ) {
     errors.deposit = fieldError('deposit');
   }
   if (!neighborhood || neighborhood.length > 100) {
@@ -127,7 +149,7 @@ function validate(values: {
   ) {
     errors.photos = fieldError('photos');
   }
-  return { ...errors, ...validateDelivery(values.modes, values.address) };
+  return { ...errors, ...validateDelivery(values.modes, values.address, values.riderSlots) };
 }
 
 function isField(field: string | undefined): field is Field {
@@ -161,6 +183,8 @@ function OptionCard({
 
 // Generado con asistencia de IA – revisado por Danyal, 03/11/2026
 export function PublishItemPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Publicar un objeto');
   const { session, clearSession } = useAuth();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
@@ -174,10 +198,15 @@ export function PublishItemPage() {
   const [status, setStatus] = useState<NewItem['status']>('published');
   const [homeDelivery, setHomeDelivery] = useState(false);
   const [riderDelivery, setRiderDelivery] = useState(false);
+  // Todas marcadas por defecto; si se desmarca el rider se esconden pero se guardan como estaban.
+  const [riderSlots, setRiderSlots] = useState<string[]>([...DELIVERY_SLOTS]);
   const [pickupPointDelivery, setPickupPointDelivery] = useState(false);
   const [address, setAddress] = useState('');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
+  // Bug #749: las dos listas se pueden volver a pedir sin recargar la página.
+  const categoriesList = useReferenceList(getCategories, CATEGORIES_ERROR);
+  const neighborhoodsList = useReferenceList(getNeighborhoods, NEIGHBORHOODS_ERROR);
+  const categories = categoriesList.items ?? [];
+  const neighborhoods = neighborhoodsList.items ?? [];
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [partialSuccessId, setPartialSuccessId] = useState<string | null>(null);
@@ -190,35 +219,13 @@ export function PublishItemPage() {
   const neighborhoodRef = useRef<HTMLSelectElement>(null);
   const photosRef = useRef<HTMLInputElement>(null);
   const deliveryRef = useRef<HTMLInputElement>(null);
+  const riderSlotsRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const modes: DeliveryModes = { homeDelivery, riderDelivery, pickupPointDelivery };
   const showAddress = needsAddress(modes);
   const submittingRef = useRef(false);
   const nextPhotoId = useRef(0);
   const activePreviewUrls = useRef(new Set<string>());
-
-  useEffect(() => {
-    let ignore = false;
-    getCategories()
-      .then((result) => {
-        if (!ignore) setCategories(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar las categorías.');
-      });
-    // El barrio se elige de la lista de la API (US-05.01, #307).
-    getNeighborhoods()
-      .then((result) => {
-        if (!ignore) setNeighborhoods(result);
-      })
-      .catch(() => {
-        if (!ignore) setFormError('No se han podido cargar los barrios.');
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   useEffect(
     () => () => {
@@ -265,6 +272,7 @@ export function PublishItemPage() {
       neighborhood: neighborhoodRef,
       photos: photosRef,
       deliveryModes: deliveryRef,
+      riderSlots: riderSlotsRef,
       address: addressRef,
     };
     refs[firstInvalid].current?.focus();
@@ -320,6 +328,7 @@ export function PublishItemPage() {
           photos,
           modes,
           address,
+          riderSlots,
         }),
       )
     ) {
@@ -340,6 +349,7 @@ export function PublishItemPage() {
       riderDelivery,
       pickupPointDelivery,
       ...(showAddress ? { address: address.trim() } : {}),
+      ...(riderDelivery ? { riderSlots } : {}),
       status,
     };
 
@@ -465,6 +475,9 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {categoriesList.error && (
+                  <ListLoadError message={categoriesList.error} onRetry={categoriesList.retry} />
+                )}
                 {errors.categoryId && (
                   <p id="publish-item-categoryId-error" className="field-error">
                     {errors.categoryId}
@@ -492,6 +505,12 @@ export function PublishItemPage() {
                     </option>
                   ))}
                 </select>
+                {neighborhoodsList.error && (
+                  <ListLoadError
+                    message={neighborhoodsList.error}
+                    onRetry={neighborhoodsList.retry}
+                  />
+                )}
                 {errors.neighborhood && (
                   <p id="publish-item-neighborhood-error" className="field-error">
                     {errors.neighborhood}
@@ -518,8 +537,11 @@ export function PublishItemPage() {
                     clearError('dailyPrice');
                   }}
                   aria-invalid={errors.dailyPrice ? true : undefined}
-                  aria-describedby={describedBy('dailyPrice')}
+                  aria-describedby={describedBy('dailyPrice', 'publish-item-dailyPrice-hint')}
                 />
+                <p id="publish-item-dailyPrice-hint" className="field-hint">
+                  De 0,50 € a 999.999,99 €, con hasta 2 decimales
+                </p>
                 {errors.dailyPrice && (
                   <p id="publish-item-dailyPrice-error" className="field-error">
                     {errors.dailyPrice}
@@ -543,7 +565,7 @@ export function PublishItemPage() {
                   aria-describedby={describedBy('deposit', 'publish-item-deposit-hint')}
                 />
                 <p id="publish-item-deposit-hint" className="field-hint">
-                  Déjalo vacío si no pides fianza
+                  Déjalo vacío si no pides fianza. Si la pides, de 0,50 € a 999.999,99 €
                 </p>
                 {errors.deposit && (
                   <p id="publish-item-deposit-error" className="field-error">
@@ -701,8 +723,21 @@ export function PublishItemPage() {
                   onChange={(event) => {
                     setRiderDelivery(event.target.checked);
                     clearError('deliveryModes');
+                    clearError('riderSlots');
                   }}
                 />
+                {riderDelivery && (
+                  <RiderSlotsField
+                    idPrefix="publish-item"
+                    slots={riderSlots}
+                    error={errors.riderSlots}
+                    firstRef={riderSlotsRef}
+                    onChange={(slots) => {
+                      setRiderSlots(slots);
+                      clearError('riderSlots');
+                    }}
+                  />
+                )}
                 <OptionCard
                   icon="pin_drop"
                   label={DELIVERY_MODE_LABELS.pickupPointDelivery}

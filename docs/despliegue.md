@@ -4,6 +4,7 @@ Cómo está montada la URL pública de Rentit (TR-04 · #85: tareas #96 y #97; s
 
 > Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 25/10/2026.
 > La sección «Preproducción (staging)» (US-12.03, #278 y #279): generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026.
+> Correo (`APP_URL`, `RESEND_API_KEY`, `MAIL_FROM`), límite de intentos, `trust proxy` y fotos de demo (tarea #760, TR-12): generado con asistencia de IA – revisado por Alex, 15/12/2026.
 > Estado de producción y de preproducción actualizado tras el primer despliegue (#427): generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 24/11/2026.
 
 **Estado (25/10/2026; producción actualizada el 24/11/2026):** configurado. Frontend en https://rentit-ub.vercel.app (proyecto `rentit` del *scope* `marcsanz-dev` en Vercel) y backend en https://rentit-api-gfkc.onrender.com (`rentit-api`, Frankfurt), con Supabase en Frankfurt. Los secretos `VERCEL_*` y `RENDER_DEPLOY_HOOK_URL` y la variable `API_URL` ya están en GitHub. Producción despliega lo que hay en `main`: ahora, la versión del Sprint 1 (etiqueta `sprint-1`, con el hotfix #270).
@@ -94,6 +95,11 @@ Es la misma guía de producción de más abajo, con otros nombres y en tus cuent
    | `DATABASE_URL` / `DIRECT_URL` | Los dos pooler de `rentit-staging` |
    | `CORS_ORIGINS` | La URL de Vercel de `rentit-staging`, sin barra final. **Es obligatoria: sin ella el backend no arranca** («Falta la variable de entorno CORS_ORIGINS»). Si aún no sabes la URL, pon `https://rentit-staging.vercel.app` (es una suposición: Vercel puede asignar otro dominio) y **corrígela con la URL real** en el paso P5.4 |
    | `BCRYPT_ROUNDS` | `10` |
+   | `AUTH_RATE_LIMIT_MAX`, `AUTH_SIGNUP_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | No se ponen (los de por defecto, como producción). Nunca `0` |
+   | `APP_URL` | La URL de Vercel de `rentit-staging`, **sin barra final** (la misma que `CORS_ORIGINS`). Sin ella los correos enlazan a `http://localhost:5173` |
+   | `RESEND_API_KEY` | Clave de Resend (`re_…`), **secreto**: solo en Render. Sin ella no se envía ningún correo (paso 8) |
+   | `MAIL_FROM` | El remitente. Si no se pone, `Rentit <onboarding@resend.dev>`, que solo entrega a la cuenta de Resend (paso 8) |
+   | `STRIPE_SECRET_KEY` | `sk_test_…`, secreto (paso 7) |
    | `S3_BUCKET` | `rentit-fotos-staging` |
    | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Los de `rentit-staging` (paso P1.3) |
    | `S3_FORCE_PATH_STYLE` | `true` |
@@ -179,9 +185,29 @@ Necesitas cuentas en Supabase, Render y Vercel (las tres gratis y sin tarjeta) y
    | `DIRECT_URL` | Session pooler de Supabase |
    | `CORS_ORIGINS` | La URL de producción de Vercel (paso 4). Es obligatoria: sin ella el backend no arranca, así que pon una provisional si aún no la sabes |
    | `CORS_PREVIEW_PATTERN` | Se rellena en el paso 4 |
+   | `APP_URL` | La URL de producción de Vercel (`https://rentit-ub.vercel.app`), **sin barra final**. Sin ella, los correos de producción enlazan a `http://localhost:5173` |
+   | `RESEND_API_KEY` | Clave de Resend (`re_…`), **secreto**: solo en Render. Sin ella no se envía ningún correo (paso 8) |
+   | `MAIL_FROM` | El remitente. Si no se pone, `Rentit <onboarding@resend.dev>`, que solo entrega a la cuenta de Resend (paso 8) |
    | `BCRYPT_ROUNDS` | `10` |
+   | `AUTH_RATE_LIMIT_MAX`, `AUTH_SIGNUP_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | No se ponen: 100, 100, 5 y 50 por defecto (ver abajo). **Nunca `0`**, que quita el límite |
 
-   `PORT` no se pone: lo da Render.
+   `PORT` no se pone: lo da Render. Las variables de S3 y de Stripe están en los pasos 6 y 7.
+
+   **Límite de intentos (bug #744).** El inicio de sesión, el registro y el alta de rider responden `429` («Demasiados intentos…»). En el inicio de sesión solo cuentan los intentos **fallidos**, en tres capas:
+
+   | Capa | Por defecto | Variable | Para qué |
+   |---|---|---|---|
+   | Por IP, con todas las cuentas | 100 cada 15 min | `AUTH_RATE_LIMIT_MAX` | Frena a quien prueba muchas cuentas desde una IP. Es alto a propósito (ver «IP compartida») |
+   | Por IP y correo | 5 cada 15 min | `AUTH_RATE_LIMIT_IP_EMAIL_MAX` | Frena pronto a quien ataca una cuenta desde su IP, sin afectar a la dueña, que entra desde otra IP |
+   | Por correo, desde todas las IP | 50 cada hora | `AUTH_RATE_LIMIT_EMAIL_MAX` | El freno contra la fuerza bruta repartida entre muchas IP contra una cuenta. Pasado el umbral, el `429` es **solo para las IP que ya han fallado con ese correo** en la hora |
+
+El registro y el alta de rider tienen su propio contador por IP, aparte del de inicio de sesión: **100 cada 15 min** (`AUTH_SIGNUP_RATE_LIMIT_MAX`), y cuenta todas las peticiones, también las que fallan por un error del formulario.
+
+   **IP compartida (NAT).** Los contadores por IP agrupan a todas las personas que salen por la misma IP pública: en la universidad (eduroam) toda la clase comparte una. Por eso los dos por IP son altos (100): con 20, una clase en una demo se bloqueaba entre sí. Las cuentas las protegen las otras dos capas, que no dependen de la IP compartida. Si en una demo se llega al límite, se puede subir sin tocar código con `AUTH_RATE_LIMIT_MAX` y `AUTH_SIGNUP_RATE_LIMIT_MAX` en las variables de Render. Después de desplegar, comprueba una vez que `req.ip` es la IP del cliente y no la del balanceador (log temporal), porque Render no documenta cuántos proxies pone delante.
+
+   **Por qué la tercera capa no bloquea a la dueña:** cuando un correo pasa de 50 fallos en la hora, cada IP atacante cae después de su primer fallo con ese correo, así que la fuerza bruta repartida entre muchas IP se frena. Una IP que no ha fallado nunca con ese correo (la conexión de la dueña) sigue pudiendo entrar con su contraseña. Si la dueña se equivoca una vez en esa hora, su IP también queda frenada hasta que acaba la ventana. Los contadores de las tres capas están en memoria: valen para una sola instancia (la de Render y la demo) y se vacían al desplegar. Un 0 quita una capa; `AUTH_RATE_LIMIT_MAX=0` las quita todas. El backend tiene `trust proxy` = 1 porque Render pone **exactamente un** proxy delante, que añade la IP real del cliente al final de `X-Forwarded-For`: con 1, la IP es esa última entrada y lo que el cliente escriba delante se ignora, así que no puede inventarse una IP distinta en cada intento para saltarse el límite (lo comprueba `backend/tests/api/authRateLimit.test.ts`). Nunca `true`, que se fiaría de todas las entradas. Sin proxy (en local y en los tests) no hay cabecera y se usa la IP de la conexión. Si algún día se pone otro proxy delante (por ejemplo, Cloudflare), hay que subir ese número en `backend/src/app.ts`. Los contadores están en memoria: se reinician al desplegar y valen para una sola instancia. En local y en los e2e del CI, `backend/.env.example` lo deja en `0` (sin límite), porque los tests inician sesión muchas veces desde la misma IP.
+
+   > **Limitación conocida (15/12/2026, bug #873):** la comprobación en preproducción ha dado que en Render hay **más de un** proxy delante: `req.ip` sale como una IP privada de un balanceador (`10.…`), distinta en cada petición. Los contadores **por IP** (las capas 1 y 2 del login y el límite del armario) casi no frenan; el que sí funciona es el **por correo** (capa 3), que no depende de la IP. La cabecera del cliente sigue sin usarse, así que nadie puede falsear su IP. No se cambia `trust proxy` antes de la demo para no abrir el falseo con prisas; el arreglo (log temporal de las cabeceras reales, el número de saltos correcto o la cabecera que pone Render, y tests) va en #873.
 4. *Settings → Deploy Hook* → copia la URL y guárdala en GitHub como **secreto** `RENDER_DEPLOY_HOOK_URL`.
 5. En GitHub, *Variables* (no secretos) → `API_URL` = `https://<servicio>.onrender.com/api`. El workflow la usa para comprobar que la API responde después de desplegar.
 
@@ -235,6 +261,19 @@ Los pagos usan Stripe con **claves de prueba**. Sin claves, el backend usa la pa
 5. Para probar en local, pon las dos claves en `backend/.env` y `frontend/.env` (copia de `.env.example`; los `.env` no se suben). Tarjetas de prueba: `4242 4242 4242 4242` (se acepta), `4000 0000 0000 0002` (se rechaza), `4000 0027 6000 3184` (pide verificación 3D Secure); cualquier fecha futura y cualquier CVC.
 6. Comprobación: solicita un alquiler con la `4242…` y mira en el *Dashboard* de Stripe (modo de prueba) un PaymentIntent «Sin capturar» (`requires_capture`).
 
+### 8. Correo con Resend (US-06.04 · [ADR 0007](adr/0007-correo-resend.md))
+Los correos de las reservas (solicitud aceptada, objeto recibido o entregado, objeto devuelto) se envían con Resend. Nunca se envía a direcciones de dominios reservados (`.test`, `.example`…), así que las cuentas `@demo.rentit.test` no reciben correo. Sin `RESEND_API_KEY` el backend arranca igual, pero **no envía nada** (solo escribe una línea en el log; en producción avisa). Se configura en **Render**, en `rentit-api-staging` y en `rentit-api`, cada uno con su valor y su clave:
+
+| Variable | Valor |
+|---|---|
+| `RESEND_API_KEY` | La clave de la API de Resend (*API Keys*, empieza por `re_`). **Secreto**: solo en Render, nunca en el repo ni en GitHub. Si no empieza por `re_`, el backend no arranca |
+| `MAIL_FROM` | El remitente, por ejemplo `Rentit <avisos@tu-dominio>`. Por defecto `Rentit <onboarding@resend.dev>` |
+| `APP_URL` | La URL de Vercel **de ese entorno**, sin barra final y sin ruta: `https://rentit-staging.vercel.app` en preproducción y `https://rentit-ub.vercel.app` en producción. Es la base del enlace «Ver solicitud». Si falta, los correos enlazan a `http://localhost:5173`; si lleva barra final o ruta, el backend no arranca |
+
+> **Aviso del dominio verificado.** Con `onboarding@resend.dev` (el remitente por defecto) y sin dominio verificado, **Resend solo entrega a la dirección de la cuenta propietaria**: el resto de usuarios no recibiría nada. Para escribir a cualquiera, alguien del equipo tiene que **verificar un dominio** en Resend (*Domains*, con registros DNS) y poner `MAIL_FROM` con una dirección de ese dominio. Mientras no esté verificado, en la demo hay que registrarse con la dirección de la cuenta de Resend. El plan gratuito tiene un límite diario de envíos: no repitas el seed de demo sin necesidad.
+
+Comprobación: en el panel de Resend (*Emails*) aparece el envío cuando se acepta una solicitud de una cuenta con una dirección real, y el enlace del correo abre la web del entorno, no `localhost`.
+
 ## Cuentas y accesos
 
 - Los proyectos de **Vercel** (*scope* `marcsanz-dev`), **Render** (`rentit-api`) y **Supabase** están en las cuentas personales de Marc, la persona de DevOps del Sprint 1. El plan Hobby de Vercel es de **una sola persona** (no se pueden invitar miembros).
@@ -274,7 +313,63 @@ La contraseña de todas es el secreto `DEMO_PASSWORD`, y también la de los veci
 
 **Cargar los datos:** después de cada release a `main` que cambie las tablas o el catálogo, *Actions → «Datos de demo» → Run workflow*, rama **`main`**, y escribe `produccion` en la confirmación. Se puede repetir sin miedo: actualiza las cuentas y los objetos en lugar de duplicarlos, y no toca nada de lo que hayan creado otros usuarios. En local se puede probar con `DEMO_PASSWORD=<12+ caracteres> npm run db:seed:demo`.
 
-Los objetos de la demo todavía no tienen fotos: llegarán con la subida de fotos (#106).
+### Fotos de la demo
+
+Los datos de demo se cargan **sin fotos** (las imágenes no están en el repo). Las fotos de los objetos y de las cuentas de la demo se suben después **por la API de la app**, con el mismo flujo que el navegador (pedir la URL de subida, `PUT` al bucket y confirmar), con `backend/scripts/subir-fotos-demo.mjs` (Node 22, sin dependencias). Hace falta el bucket de fotos configurado (paso 6) y los datos de demo cargados.
+
+```bash
+# 1. Comprobación (dry-run): dice qué subiría, no sube nada
+RENTIT_DEMO_PASSWORD=<contraseña de las cuentas de demo> \
+RENTIT_FOTOS_OBJETOS=<carpeta con las fotos de objetos> \
+RENTIT_FOTOS_PERFILES=<carpeta con las fotos de perfil> \
+  node backend/scripts/subir-fotos-demo.mjs
+
+# 2. Subida de verdad
+RENTIT_DEMO_PASSWORD=… RENTIT_FOTOS_OBJETOS=… RENTIT_FOTOS_PERFILES=… \
+  node backend/scripts/subir-fotos-demo.mjs --subir
+```
+
+| Entrada | Qué hace |
+|---|---|
+| `RENTIT_DEMO_PASSWORD` | **Obligatoria.** La contraseña de las cuentas de demo del entorno (`STAGING_DEMO_PASSWORD` en preproducción, `DEMO_PASSWORD` en producción). El script no la lleva: se pasa por entorno y no se escribe en el repo |
+| `RENTIT_ENTORNO` | Sin ponerla, el script apunta a **preproducción** (`rentit-api-staging.onrender.com`). Con `RENTIT_ENTORNO=produccion`, a la API de producción |
+| `RENTIT_FOTOS_OBJETOS` | Carpeta con las fotos de los objetos: un `.jpg` por foto, llamado `<cuenta> · <título del objeto>.jpg` (con `(1)`, `(2)` si hay varias). Sin ella, `final/objetos` junto al script |
+| `RENTIT_FOTOS_PERFILES` | Carpeta con las fotos de perfil: `<cuenta>.jpg` (por ejemplo, `laura.jpg`). Sin ella, `final/perfiles` junto al script |
+| *(sin opción)* | Dry-run: inicia sesión con cada cuenta de demo y dice lo que subiría |
+| `--subir` | Sube las fotos que faltan |
+| `--revisar` | No sube nada: lista cada cuenta con su rol, si es rider y sus reservas, para ver cómo ha quedado tras cargar los datos de demo |
+
+El script se salta los objetos y los perfiles que **ya tienen foto**, así que se puede repetir. Sale con error si alguna cuenta no entra o si falta un objeto en «Mis objetos» (por ejemplo, porque no se han cargado los datos de demo). Cuidado en producción: son las cuentas y los objetos reales de la demo, así que se prueba antes en preproducción.
+
+## Armario: la IP del cliente (US-05.07)
+
+<!-- Bug #873: resultado de la comprobación en preproducción. Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
+<!-- Tarea #772: comprobación post-despliegue de req.ip. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+El límite de intentos de la pantalla del armario (`POST /api/armarios/:pickupPointId/abrir`, tabla `intento_armario`) va **por IP y armario**: tras 5 códigos equivocados en 10 minutos, esa IP recibe 429 en ese armario. La IP es `req.ip`, que con `app.set('trust proxy', 1)` (`backend/src/app.ts`) es la última de `X-Forwarded-For`: la que añade el proxy de Render. Eso solo es cierto si entre el cliente y Express hay **un solo** proxy. Si Render pusiera otro salto delante, `req.ip` sería la de ese proxy, igual para todo el mundo, y los 5 fallos de una persona dejarían el armario bloqueado para todas.
+
+> **Resultado en preproducción (15/12/2026, bug #873):** caso de la tercera fila de la tabla de abajo. Dos intentos en el armario de Can Fabra dejaron `10.24.108.138` y `10.28.129.132` (IP privadas distintas en cada petición) y ninguno `203.0.113.7`: no se puede falsear la IP, pero hay más de un salto y el límite por IP y armario apenas frena. Mientras se arregla (#873), la defensa real del armario es la entropía del código (32⁸ combinaciones, 30 min de vida; ver ADR 0006). Limitación conocida para la entrega.
+
+**Después de desplegar en preproducción y en producción una versión con US-05.07** (y si Render cambia algo de su red), comprueba:
+
+1. Tu IP pública: `curl -s https://api64.ipify.org` (puede salir IPv6; con `https://api.ipify.org`, la IPv4).
+2. Un intento fallido en un armario que no se use en ese momento (cuenta como 1 fallo de tu IP y se borra a los 10 minutos):
+   ```bash
+   curl -s -X POST <API_URL>/armarios/a1c0a1e0-5b01-4d6a-9e10-0000000000a5/abrir \
+     -H 'Content-Type: application/json' -d '{"code":"AAAAAAAA"}'
+   ```
+   → `{"error":"Este código no es válido.","field":"code"}` (el id es el de «Biblioteca Ignasi Iglésias - Can Fabra»).
+3. Lo mismo con una IP falsa en la cabecera: añade `-H 'X-Forwarded-For: 203.0.113.7'`.
+4. En el *SQL Editor* de Supabase de ese entorno:
+   ```sql
+   SELECT ip, creado_en FROM intento_armario ORDER BY creado_en DESC LIMIT 5;
+   ```
+   Las dos filas nuevas tienen que llevar **tu IP del paso 1**, y ninguna `203.0.113.7`.
+
+| Resultado | Qué significa | Qué hacer |
+|---|---|---|
+| Tu IP en las dos filas | Correcto: un solo proxy y la cabecera del cliente no cuenta | Nada |
+| Una IP privada (`10.…`, `172.16-31.…`, `192.168.…`) o de Render, y desde otra red (los datos del móvil) sale la misma | Hay más de un salto: todos los clientes comparten IP y el límite por IP y armario se compartiría | Cambiar `trust proxy` al número de saltos en `backend/src/app.ts` (zona sensible: PR con aprobación). Nunca `true`: el cliente podría falsear su IP con la cabecera |
+| `203.0.113.7` en la fila del paso 3 | Se confía en la cabecera del cliente: cualquiera se salta el límite cambiando de IP falsa | Lo mismo: revisar `trust proxy` |
 
 ## Problemas conocidos
 
@@ -287,6 +382,9 @@ Los objetos de la demo todavía no tienen fotos: llegarán con la subida de foto
 | 404 al recargar una ruta | Falta `frontend/vercel.json` | Ya está en el repo; comprueba que Root Directory sea `frontend` |
 | Sale el formulario de tarjeta simulado en vez del de Stripe | Falta `VITE_STRIPE_PUBLISHABLE_KEY` en Vercel (se lee al compilar) | Ponerla y volver a desplegar (paso 7) |
 | El pago responde «La pasarela de pago no responde» | `STRIPE_SECRET_KEY` mal puesta en Render o Stripe caído | Revisar la clave (`sk_test_…`) y los logs de Render |
+| Los correos enlazan a `http://localhost:5173` | Falta `APP_URL` en Render | Ponerla (paso 8) y redesplegar |
+| No llega ningún correo | Falta `RESEND_API_KEY` en Render, o el dominio de `MAIL_FROM` no está verificado y el destino no es la cuenta de Resend | Revisar el paso 8 y el panel de Resend |
+| Todo el mundo recibe `429` («Demasiados intentos») | Los contadores por IP agrupan a toda la red compartida (la universidad), o `trust proxy` no ve la IP real | Subir `AUTH_RATE_LIMIT_MAX` y `AUTH_SIGNUP_RATE_LIMIT_MAX` en Render y comprobar `req.ip` (ver el paso 2) |
 | Supabase en pausa | Más de 7 días sin actividad (plan gratuito) | *Restore* en el panel de Supabase |
 | El workflow de `staging` tarda o falla en «Esperar a que la API de preproducción responda» | Render free también duerme `rentit-api-staging` y el primer arranque tarda | Se espera hasta unos 18 min en el peor caso; si sigue en rojo, mira los logs en Render y repite con *Re-run jobs* |
 | El job «Migraciones y datos de demo» no sale | Falta algún secreto `STAGING_*` del Environment `staging`, o el workflow se lanzó desde otra rama (el Environment solo admite `staging`) | Con un secreto o variable `STAGING_*` ausente el job «Render (preproducción)» o «Build (preproducción)» ya queda en rojo con el nombre que falta. Revisa la tabla de la sección de preproducción |

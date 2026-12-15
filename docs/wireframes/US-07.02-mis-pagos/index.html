@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-07.02 Ver el historial de mis pagos · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-07.02 Ver el historial de mis pagos</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>ver todos los pagos que he hecho</strong>, para <strong>llevar mis cuentas</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #73 · Tarea #657 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – pendiente de revisar por Kai
+      </p>
+      <p class="wf-meta">
+        Página nueva <code>/mis-pagos</code>, solo de lectura: no cobra, no devuelve ni cambia nada, y no enseña datos de la tarjeta. Se
+        llega desde «Mi perfil» (US-01.4, <a href="../US-01.4-perfil-publico/">wireframe</a>) y cada pago abre su solicitud en «Mis
+        solicitudes» (US-04.02, <a href="../US-04.02-mis-solicitudes/">wireframe</a>). El recibo en PDF de cada pago es de US-07.03 (#594, <a href="../US-07.03-recibo/">wireframe</a>).
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: «Mi perfil» <code>/usuarios/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/usuarios/8c1d…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace"><strong>Mi perfil</strong></span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <div class="wf-columnas wf-panel-izquierda">
+                <div class="wf-imagen"></div>
+                <div>
+                  <p class="wf-ayuda">Tu perfil · así lo ven los demás</p>
+                  <h3 class="wf-h1">ana</h3>
+                  <p class="wf-ayuda">Miembro desde 12 de octubre de 2026</p>
+                  <p class="wf-texto">★ Valoración media: 4,5 de 5 · 8 valoraciones</p>
+                  <div class="wf-fila">
+                    <span class="wf-boton wf-secundario">Editar perfil</span>
+                    <span class="wf-boton wf-secundario">Mis pagos <span class="wf-marca">1</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-caja">Objetos publicados (sin cambios)</div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Enlace nuevo, al lado de «Editar perfil», solo en el perfil propio y solo para quien alquila (un rider no lo ve, porque no
+          alquila). Lleva a <code>/mis-pagos</code>. Sin sesión, <code>/mis-pagos</code> manda a «Iniciar sesión» y vuelve después, como
+          «Mis solicitudes».
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en «Mis pagos»</p>
+
+    <section class="wf-pantalla" data-captura="2-mis-pagos">
+      <h2><span class="wf-paso">2</span>«Mis pagos» con pagos <code>/mis-pagos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">← Mi perfil</p>
+            <h3 class="wf-h1">Mis pagos</h3>
+            <p class="wf-texto">Lo que has pagado por tus alquileres, del más reciente al más antiguo. <span class="wf-marca">1</span></p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila">
+                <p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong> <span class="wf-marca">2</span><br />20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
+                <span class="wf-chip">Pagada</span>
+              </div>
+              <div class="wf-columnas wf-tres">
+                <p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />24,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />4,50 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>28,50 €</strong> <span class="wf-marca">3</span></p>
+              </div>
+              <p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong> <span class="wf-marca">4</span></p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila">
+                <p class="wf-texto"><strong><u>Tienda de campaña 4 plazas</u></strong><br />5–8 dic. 2026 · Pagado el 28 nov. 2026</p>
+                <span class="wf-chip">Cancelada</span>
+              </div>
+              <div class="wf-columnas wf-tres">
+                <p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />36,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>36,00 €</strong></p>
+              </div>
+              <p class="wf-texto">Fianza: 30,00 € · <strong>Liberada</strong></p>
+              <p class="wf-texto">Penalización: 18,00 € · Reembolso: 18,00 € <span class="wf-marca">5</span></p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <div class="wf-fila">
+                <p class="wf-texto"><strong><u>Carro de la compra plegable</u></strong><br />2–3 nov. 2026 · Pagado el 30 oct. 2026</p>
+                <span class="wf-chip">Finalizada</span>
+              </div>
+              <div class="wf-columnas wf-tres">
+                <p class="wf-texto"><span class="wf-ayuda">Alquiler</span><br />4,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Entrega</span><br />0,00 €</p>
+                <p class="wf-texto"><span class="wf-ayuda">Total</span><br /><strong>4,00 €</strong></p>
+              </div>
+              <p class="wf-texto">Sin fianza <span class="wf-marca">6</span></p>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">← Mi perfil</p>
+            <h3 class="wf-h1">Mis pagos</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong><u>Taladro percutor Bosch</u></strong></p>
+              <span class="wf-chip">Pagada</span>
+              <p class="wf-ayuda">20–22 dic. 2026 · Pagado el 10 dic. 2026</p>
+              <p class="wf-texto">Alquiler: 24,00 €<br />Entrega: 4,50 €<br /><strong>Total: 28,50 €</strong></p>
+              <p class="wf-texto">Fianza: 50,00 € · <strong>Retenida</strong></p>
+            </div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong><u>Tienda de campaña 4 plazas</u></strong></p>
+              <span class="wf-chip">Cancelada</span>
+              <p class="wf-ayuda">5–8 dic. 2026 · Pagado el 28 nov. 2026</p>
+              <div class="wf-lineas"><span></span></div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Solo los pagos de quien tiene la sesión, cuando ya se le ha cobrado: solicitudes aceptadas (pagadas, en curso o finalizadas) y las
+          canceladas después de pagar. No salen las pendientes de respuesta (el importe solo está bloqueado) ni las rechazadas, caducadas o
+          canceladas antes de aceptar, porque no se cobró nada. Tampoco lo que cobra como propietario. Orden: el pago más reciente primero.
+        </li>
+        <li>
+          Cada pago es una tarjeta que se puede pulsar entera; el nombre del objeto es el enlace (lo que lee el lector de pantalla). Lleva a
+          «Mis solicitudes» → «Enviadas» con esa solicitud abierta (<code>/mis-solicitudes?pestana=enviadas&amp;solicitud=&lt;id&gt;</code>).
+          La etiqueta es el estado de la solicitud, con el mismo texto que en «Mis solicitudes».
+        </li>
+        <li>
+          «Alquiler», «Entrega» y «Total» son lo que se le cobró: el total es alquiler + entrega. La fianza va aparte porque se retiene o se
+          cobra y después se devuelve. Importes en euros con dos decimales, como en el resto de la web. En el móvil, las tres cifras van una
+          debajo de otra.
+        </li>
+        <li>
+          Estado de la fianza con los mismos nombres que en «Mis solicitudes»: Pendiente, Retenida, Liberada, Ejecutada o Devuelta (la cobrada
+          de un alquiler largo también sale como «Retenida»).
+        </li>
+        <li>
+          Solo en las canceladas después de pagar: «Penalización» (lo que se quedó el propietario) y «Reembolso» (lo que se le devolvió). Si
+          la cancelación fue automática por no elegir otra entrega (US-05.05), penalización 0,00 € y reembolso del total.
+        </li>
+        <li>Si el objeto no tenía fianza, «Sin fianza» en lugar del importe y el estado. Si al elegir otra entrega (US-05.05) se le devolvió la tarifa del rider, una línea más: «Te devolvimos 4,50 € de la entrega por rider.».</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Si todavía no ha pagado ningún alquiler</p>
+
+    <section class="wf-pantalla" data-captura="3-sin-pagos">
+      <h2><span class="wf-paso">3</span>Sin pagos <code>/mis-pagos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-ayuda">← Mi perfil</p>
+            <h3 class="wf-h1">Mis pagos</h3>
+            <div class="wf-tarjeta wf-centrado">
+              <p class="wf-texto">Todavía no has hecho ningún pago. <span class="wf-marca">1</span></p>
+              <span class="wf-boton wf-secundario">Buscar objetos</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto exacto de la historia. «Buscar objetos» lleva a <code>/buscar</code>. También sale si solo tiene solicitudes pendientes, rechazadas o caducadas.</li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Mientras llegan los pagos, o si la petición falla</p>
+
+    <section class="wf-pantalla" data-captura="4-cargando-y-error">
+      <h2><span class="wf-paso">4</span>Cargando y error <code>/mis-pagos</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-pagos">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace">Mis solicitudes</span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis pagos</h3>
+            <p class="wf-ayuda">Cargando tus pagos… <span class="wf-marca">1</span></p>
+            <div class="wf-tarjeta"><div class="wf-lineas"><span></span><span></span><span></span></div></div>
+            <p class="wf-texto"></p>
+            <div class="wf-tarjeta wf-centrado"><p class="wf-texto">No hemos podido cargar tus pagos. Inténtalo de nuevo más tarde. <span class="wf-marca">2</span></p><span class="wf-boton wf-secundario">Reintentar</span></div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Mientras carga, tarjetas de relleno y el texto «Cargando tus pagos…» solo para el lector de pantalla.</li>
+        <li>
+          Si falla (sin conexión o error del servidor), este aviso en lugar de la lista, con «Reintentar» para volver a pedirlos, como en «Mensajes». Sin conexión dice «No se puede conectar con el servidor. Inténtalo más tarde.». Si la sesión ha caducado
+          (401), se cierra la sesión y va a «Iniciar sesión».
+        </li>
+      </ol>
+    </section>
+    <p class="wf-flecha">Clic en un pago (en el ejemplo, «Taladro percutor Bosch»)</p>
+
+    <section class="wf-pantalla" data-captura="5-destino">
+      <h2><span class="wf-paso">5</span>Destino: la solicitud en «Mis solicitudes» <code>/mis-solicitudes?pestana=enviadas&amp;solicitud=…</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=enviadas&amp;solicitud=a3b2…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces"><span class="wf-enlace">Inicio</span><span class="wf-enlace">Mis objetos</span><span class="wf-enlace"><strong>Mis solicitudes</strong></span><span class="wf-enlace">Mensajes</span><span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-columnas wf-panel-izquierda">
+              <div>
+                <div class="wf-chips"><span class="wf-chip wf-activo">Enviadas</span><span class="wf-chip">Recibidas</span></div>
+                <p class="wf-texto"></p>
+                <div class="wf-tarjeta"><strong>Taladro percutor Bosch</strong><br /><span class="wf-ayuda">Pagada</span></div>
+                <div class="wf-caja">Resto de solicitudes enviadas</div>
+              </div>
+              <div class="wf-tarjeta">
+                <p class="wf-texto"><strong>Taladro percutor Bosch</strong> <span class="wf-marca">1</span></p>
+                <div class="wf-lineas"><span></span><span></span><span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Se abre la solicitud de ese pago, igual que desde un aviso de la campana. Desde aquí, «Mis pagos» se vuelve a abrir desde «Mi perfil» o con «Atrás» del navegador.</li>
+      </ol>
+    </section>
+  </body>
+</html>

@@ -1,7 +1,10 @@
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { FavoriteError } from '../components/FavoriteButton';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useAuth } from '../context/useAuth';
-import { Icon, type IconName } from '../components/Icon';
+import { HeroMosaic } from '../components/HeroMosaic';
+import { Icon } from '../components/Icon';
 import { categoryIcon } from '../utils/categoryIcons';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
 import { RiderStatusCard } from '../components/RiderStatusCard';
@@ -13,15 +16,6 @@ import { RIDER_JOBS_PATH, isApprovedRider, isRiderSession } from '../utils/rider
 
 const NEWEST_ITEMS_COUNT = 8;
 const MAX_CATEGORIES = 12;
-
-const HERO_ICONS: IconName[] = [
-  'build',
-  'directions_bike',
-  'celebration',
-  'photo_camera',
-  'yard',
-  'devices',
-];
 
 const STEPS: { title: string; text: string }[] = [
   {
@@ -99,13 +93,7 @@ function PublicHome() {
             )}
           </div>
         </div>
-        <div className="home-hero-art" aria-hidden="true">
-          {HERO_ICONS.map((icon) => (
-            <span className="home-hero-tile" key={icon}>
-              <Icon name={icon} />
-            </span>
-          ))}
-        </div>
+        <HeroMosaic />
       </section>
 
       {categories === null ? (
@@ -164,11 +152,14 @@ function PublicHome() {
             <p>Todavía no hay objetos publicados.</p>
           </div>
         ) : (
-          <ul className="item-grid stagger">
-            {items.map((item) => (
-              <ItemCard item={item} headingLevel="h3" key={item.id} />
-            ))}
-          </ul>
+          <>
+            <FavoriteError />
+            <ul className="item-grid stagger">
+              {items.map((item) => (
+                <ItemCard item={item} headingLevel="h3" key={item.id} />
+              ))}
+            </ul>
+          </>
         )}
       </section>
 
@@ -230,6 +221,8 @@ function RiderHome() {
 // Un rider no ve la portada (US-10.03, T35 #315): el aceptado va a «Trabajos» y el pendiente o
 // rechazado ve el estado de su solicitud.
 export function HomePage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Inicio');
   const { session } = useAuth();
   if (isApprovedRider(session)) return <Navigate to={RIDER_JOBS_PATH} replace />;
   if (isRiderSession(session)) return <RiderHome />;

@@ -29,6 +29,8 @@ const jobSelect = {
       deliveryNeighborhood: true,
       deliveryAddress: true,
       riderId: true,
+      offeredAt: true,
+      deliveredAt: true,
     },
   },
 } satisfies Prisma.ReservationSelect;
@@ -51,7 +53,8 @@ export function findAvailableJobs(
       startDate: { gte: new Date(today) },
       renterId: { not: riderId },
       item: { ownerId: { not: riderId } },
-      delivery: { riderId: null, status: 'pending' },
+      // Con otra entrega ofrecida (US-05.04), el trabajo sale de la lista.
+      delivery: { riderId: null, status: 'pending', offeredAt: null },
     },
     select: jobSelect,
   });
@@ -65,13 +68,29 @@ const RIDER_VISIBLE_STATUSES: ReservationStatus[] = [
   'finished',
 ];
 
-// Los trabajos que ha aceptado el rider.
+// Los trabajos que ha aceptado el rider y aún no ha entregado. Los entregados salen en «Hechas»
+// (US-10.02, #604).
 export function findJobsOfRider(riderId: string): Promise<JobRecord[]> {
   return prisma.reservation.findMany({
     where: {
       status: { in: RIDER_VISIBLE_STATUSES },
-      delivery: { riderId },
+      delivery: { riderId, status: { not: 'delivered' } },
     },
+    select: jobSelect,
+  });
+}
+
+// Las entregas que el rider ya ha hecho (US-10.02, #604), de la más reciente a la más antigua.
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
+export function findDeliveredJobsOfRider(
+  riderId: string,
+): Promise<JobRecord[]> {
+  return prisma.reservation.findMany({
+    where: {
+      status: { in: RIDER_VISIBLE_STATUSES },
+      delivery: { riderId, status: 'delivered' },
+    },
+    orderBy: [{ delivery: { deliveredAt: 'desc' } }, { id: 'asc' }],
     select: jobSelect,
   });
 }
@@ -97,6 +116,8 @@ export async function claimJob(
     SET rider_id = ${riderId}::uuid, estado = 'asignada', asignada_en = ${now}
     WHERE reserva_id = ${reservationId}::uuid
       AND rider_id IS NULL
+      -- Si el propietario ya ha ofrecido otra entrega (US-05.04), nadie lo acepta.
+      AND oferta_en IS NULL
       AND estado = 'pendiente'
       AND EXISTS (
         SELECT 1

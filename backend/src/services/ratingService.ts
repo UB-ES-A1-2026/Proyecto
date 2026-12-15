@@ -1,5 +1,7 @@
 // Valorar un alquiler (US-08.01, #295). Contrato en el issue.
 // Generado con asistencia de IA (Claude) – revisado por Francesc Curto, 15/11/2026
+import { notify } from './notificationService.js';
+import { ratingReceived } from './reservationNotices.js';
 import type { RatingType } from '@prisma/client';
 import { AppError } from '../errors/appError.js';
 import {
@@ -66,6 +68,7 @@ export async function rateRental(
     throw new AppError(409, ALREADY_RATED_MESSAGE);
   }
 
+  await notify(ratingReceived(reservation, authorId));
   return rating;
 }
 

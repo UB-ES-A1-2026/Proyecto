@@ -47,7 +47,7 @@ export async function resizePhoto(file: File): Promise<Blob> {
   return jpeg;
 }
 
-type UploadPaths = {
+export type UploadPaths = {
   // Pide la URL temporal del bucket y, al final, confirma la foto subida.
   upload: string;
   confirm: string;
@@ -55,7 +55,9 @@ type UploadPaths = {
   field: string;
 };
 
-async function uploadPhoto<T>(
+// Tarea #765: exportada para la foto del documento de identidad (verificationService, US-01.5).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026
+export async function uploadPhoto<T>(
   file: File,
   token: string,
   paths: UploadPaths,
@@ -125,6 +127,37 @@ export function uploadProfilePhoto(
     file,
     token,
     { upload: '/usuarios/me/foto/subida', confirm: '/usuarios/me/foto', field: 'photo' },
+    resize,
+  );
+}
+
+// Foto del estado del objeto, antes de entregarlo (US-09.02, #464) o al devolverlo (US-09.03, #498):
+// mismo recorrido en tres pasos, en la carpeta de la reserva y de la fase. Devuelve la foto guardada,
+// aún sin confirmar.
+// Generado con asistencia de IA (Claude) – pendiente de revisión
+export type StatePhoto = {
+  id: string;
+  order: number;
+  // URL de lectura, o null si el almacenamiento no está configurado (en local).
+  url: string | null;
+  createdAt: string;
+};
+
+// La fase en la URL va en español, como en la API.
+export type PhotoPhaseSlug = 'entrega' | 'devolucion';
+
+export function uploadStatePhoto(
+  reservationId: string,
+  file: File,
+  token: string,
+  phase: PhotoPhaseSlug,
+  resize: (file: File) => Promise<Blob> = resizePhoto,
+): Promise<StatePhoto> {
+  const base = `/entregas/${encodeURIComponent(reservationId)}/fotos/${phase}`;
+  return uploadPhoto<StatePhoto>(
+    file,
+    token,
+    { upload: `${base}/subida`, confirm: base, field: 'photos' },
     resize,
   );
 }

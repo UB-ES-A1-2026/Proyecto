@@ -1,6 +1,9 @@
 // Generado con asistencia de IA (Claude)
+// Marcas de demanda y leyenda en rejilla (US-04.09, #541): generado con asistencia de IA (Claude) –
+// revisado por Alex Matos, 07/12/2026
 // Demanda de fechas y días reservados (US-04.07, #312): generado con asistencia de IA (Claude) –
 // revisado por Marc Sanz, 13/11/2026
+// Tarea #779: fin actual y error del calendario para «Pedir más días» (US-04.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   addDays,
@@ -30,12 +33,31 @@ type DateRangeCalendarProps = {
   onSelectDate: (date: string) => void;
   // Demanda del mes visible (US-04.07). Sin ella, el calendario es el de US-04.01.
   demand?: CalendarDemand | null;
+  // «Pedir más días» (US-04.06): la fecha de fin actual del alquiler, con borde discontinuo y en la
+  // leyenda, y el id del error de la fecha elegida (el calendario queda con aria-invalid).
+  currentEnd?: string;
+  errorId?: string;
 };
+
+const CURRENT_END_LABEL = 'Fin actual';
 
 // Solicitudes pendientes de otras personas por día y días ya reservados.
 export type CalendarDemand = { counts: Record<string, number>; booked: string[] };
 
 const LEGEND_LEVELS = [0, 1, 2, 3] as const;
+
+// Marca de la demanda sin depender del color (US-04.09, #541): un punto por nivel. La misma en
+// la leyenda y en el día; «Libre» no lleva ninguno. Es decorativa: el texto ya dice la demanda.
+function DemandDots({ level }: { level: number }) {
+  if (level < 1) return null;
+  return (
+    <span className="calendar-dots" data-level={level} aria-hidden="true">
+      {Array.from({ length: level }, (_, index) => (
+        <i key={index} className="calendar-dot" />
+      ))}
+    </span>
+  );
+}
 
 // Destino de cada tecla de navegación dentro de los días.
 const KEY_TARGETS: Record<string, (date: string) => string> = {
@@ -59,6 +81,8 @@ export function DateRangeCalendar({
   onMonthChange,
   onSelectDate,
   demand = null,
+  currentEnd,
+  errorId,
 }: DateRangeCalendarProps) {
   const monthLabelId = useId();
   const gridRef = useRef<HTMLTableElement>(null);
@@ -114,7 +138,13 @@ export function DateRangeCalendar({
   }
 
   return (
-    <div className="calendar" role="group" aria-label="Calendario">
+    <div
+      className="calendar"
+      role="group"
+      aria-label="Calendario"
+      aria-invalid={errorId ? true : undefined}
+      aria-describedby={errorId}
+    >
       <div className="calendar-header">
         <button
           type="button"
@@ -166,11 +196,13 @@ export function DateRangeCalendar({
                 const isBooked = bookedDays.has(date);
                 const pending = demand && !isBooked ? (demand.counts[date] ?? 0) : 0;
                 const level = date >= today ? demandLevel(pending) : 0;
+                const isCurrentEnd = date === currentEnd;
                 const demandText = isBooked
                   ? `, ${BOOKED_LABEL}`
                   : level > 0
                     ? `, ${formatDayDemand(pending)}`
                     : '';
+                const currentEndText = isCurrentEnd ? `, ${CURRENT_END_LABEL.toLowerCase()}` : '';
                 const cellClasses = [
                   'calendar-cell',
                   isInsideRange && 'is-in-range',
@@ -183,6 +215,7 @@ export function DateRangeCalendar({
                   date === today && 'is-today',
                   level > 0 && `has-demand-${level}`,
                   isBooked && 'is-booked',
+                  isCurrentEnd && 'is-current-end',
                 ];
                 return (
                   <td key={date} className={cellClasses.filter(Boolean).join(' ')}>
@@ -190,7 +223,7 @@ export function DateRangeCalendar({
                       type="button"
                       className={dayClasses.filter(Boolean).join(' ')}
                       data-date={date}
-                      aria-label={`${formatDayLabel(date)}${demandText}`}
+                      aria-label={`${formatDayLabel(date)}${demandText}${currentEndText}`}
                       aria-pressed={isStart || isEnd || (isInsideRange && date < endDate)}
                       aria-current={date === today ? 'date' : undefined}
                       disabled={date < today || isBooked}
@@ -211,6 +244,7 @@ export function DateRangeCalendar({
                       }}
                     >
                       {Number(date.slice(8))}
+                      <DemandDots level={level} />
                     </button>
                   </td>
                 );
@@ -229,7 +263,9 @@ export function DateRangeCalendar({
           <ul className="calendar-legend" aria-label="Leyenda de la demanda">
             {LEGEND_LEVELS.map((level) => (
               <li key={level}>
-                <span className={`calendar-swatch has-demand-${level}`} aria-hidden="true" />
+                <span className={`calendar-swatch has-demand-${level}`} aria-hidden="true">
+                  <DemandDots level={level} />
+                </span>
                 {DEMAND_LEVEL_LABELS[level]}
               </li>
             ))}
@@ -237,6 +273,12 @@ export function DateRangeCalendar({
               <span className="calendar-swatch is-booked" aria-hidden="true" />
               {BOOKED_LABEL}
             </li>
+            {currentEnd && (
+              <li>
+                <span className="calendar-swatch is-current-end" aria-hidden="true" />
+                {CURRENT_END_LABEL}
+              </li>
+            )}
           </ul>
         </>
       )}

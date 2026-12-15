@@ -607,6 +607,12 @@
   border-radius: var(--radius-small);
 }
 
+.reservation-pending-notice {
+  margin: 0 0 var(--space-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
 .reservation-list {
   display: grid;
   gap: var(--space-sm);
@@ -788,6 +794,12 @@
 .reservation-decision-message.is-reject {
   color: var(--color-text-muted);
   background-color: var(--color-surface);
+}
+
+/* Tarea #782: ampliación pendiente en «Recibidas» (US-04.10, #590). */
+.extension-decision-text,
+.extension-decision .field-hint {
+  margin: 0 0 var(--space-sm);
 }
 
 @media (max-width: 1000px) {

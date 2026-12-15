@@ -1,6 +1,8 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 18/10/2026
+// Bug #750 (con sesión, ir al inicio): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/apiClient';
@@ -47,6 +49,14 @@ function validate(email: string, password: string): FieldErrors {
   return errors;
 }
 
+// «Cerrar sesión» navega aquí antes de borrar la sesión (ver LogoutButton): en ese instante aún hay
+// sesión y no hay que llevar al inicio.
+function isLoggingOut(state: unknown): boolean {
+  return (
+    typeof state === 'object' && state !== null && 'loggedOut' in state && state.loggedOut === true
+  );
+}
+
 // Correo que llega ya puesto desde la confirmación de «Hazte rider» (US-10.03, #315).
 function getInitialEmail(state: unknown): string {
   if (typeof state === 'object' && state !== null && 'email' in state) {
@@ -57,14 +67,19 @@ function getInitialEmail(state: unknown): string {
 }
 
 export function LoginPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Iniciar sesión');
   const location = useLocation();
   const [email, setEmail] = useState(() => getInitialEmail(location.state));
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { saveSession } = useAuth();
+  const { session, saveSession } = useAuth();
   const navigate = useNavigate();
+  // Quien ya tenía sesión al abrir la página va al inicio; quien acaba de iniciarla aquí va a la
+  // página de origen (la que guarda `navigate`), así que el `Navigate` de abajo no debe pisarla.
+  const [justSignedIn, setJustSignedIn] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -90,10 +105,11 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const session = await login(email, password);
-      saveSession(session);
+      const newSession = await login(email, password);
+      setJustSignedIn(true);
+      saveSession(newSession);
       const target = getRedirectPath(location.state);
-      navigate(session.user.role === 'admin' && target === '/' ? '/admin' : target, {
+      navigate(newSession.user.role === 'admin' && target === '/' ? '/admin' : target, {
         replace: true,
       });
     } catch (error) {
@@ -107,6 +123,8 @@ export function LoginPage() {
       setSubmitting(false);
     }
   }
+
+  if (session && !justSignedIn && !isLoggingOut(location.state)) return <Navigate to="/" replace />;
 
   return (
     <section className="auth-card card">

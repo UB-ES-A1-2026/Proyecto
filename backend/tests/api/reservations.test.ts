@@ -261,6 +261,21 @@ describe('GET /api/reservas/disponibilidad', () => {
       expect(response.status).toBe(404);
     },
   );
+  it('returns 404 when the owner of the item is blocked (US-11.01)', async () => {
+    const { owner, item, token } = await setUp();
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { status: 'blocked' },
+    });
+
+    const response = await getAvailability(token, {
+      itemId: item.id,
+      startDate: daysFromToday(10),
+      endDate: daysFromToday(12),
+    });
+
+    expect(response.status).toBe(404);
+  });
 });
 
 describe('POST /api/reservas', () => {
@@ -278,7 +293,12 @@ describe('POST /api/reservas', () => {
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       id: expect.any(String),
-      item: { id: item.id, title: item.title },
+      // Tarea #778: precio por día (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      item: {
+        id: item.id,
+        title: item.title,
+        dailyPrice: item.dailyPrice.toFixed(2),
+      },
       startDate,
       endDate,
       totalPrice: '16.50',
@@ -414,6 +434,61 @@ describe('POST /api/reservas', () => {
     expect(await prisma.reservation.count()).toBe(0);
   });
 
+  // Bug #742: Stripe no cobra menos de 0,50 €; antes salía «La pasarela de pago no responde» (502).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('returns 400 on endDate when the total is under 0.50 € and authorizes nothing', async () => {
+    const { item, token } = await setUp(0.2);
+    vi.mocked(authorize).mockClear();
+
+    const response = await postReservation(token, {
+      itemId: item.id,
+      startDate: daysFromToday(1),
+      endDate: daysFromToday(2),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error:
+        'El importe mínimo que se puede pagar es de 0,50 €: elige más días.',
+      field: 'endDate',
+    });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(await prisma.reservation.count()).toBe(0);
+  });
+
+  it('accepts a total of exactly 0.50 €', async () => {
+    const { item, token } = await setUp(0.25);
+
+    const response = await postReservation(token, {
+      itemId: item.id,
+      startDate: daysFromToday(1),
+      endDate: daysFromToday(2),
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.totalPrice).toBe('0.50');
+  });
+
+  // Bug #742: lo máximo que Stripe cobra de una vez es 999.999,99 €.
+  it('returns 400 on endDate when the total is over the Stripe maximum and authorizes nothing', async () => {
+    const { item, token } = await setUp(400_000);
+    vi.mocked(authorize).mockClear();
+
+    const response = await postReservation(token, {
+      itemId: item.id,
+      startDate: daysFromToday(1),
+      endDate: daysFromToday(3),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: 'El periodo es demasiado largo: revisa la fecha de fin.',
+      field: 'endDate',
+    });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(await prisma.reservation.count()).toBe(0);
+  });
+
   it('returns 403 when renting your own item', async () => {
     const { item } = await setUp();
     const ownerToken = await loginAs('ana@rentit.test');
@@ -460,7 +535,22 @@ describe('POST /api/reservas', () => {
       expect(response.status).toBe(404);
     },
   );
+  it('returns 404 when the owner of the item is blocked (US-11.01)', async () => {
+    const { owner, item, token } = await setUp();
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { status: 'blocked' },
+    });
 
+    const response = await postReservation(token, {
+      itemId: item.id,
+      startDate: daysFromToday(1),
+      endDate: daysFromToday(2),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await prisma.reservation.count()).toBe(0);
+  });
   it.each(['accepted', 'paid', 'in_progress'] as const)(
     'returns 409 when the dates overlap a reservation that is %s',
     async (status) => {
@@ -746,6 +836,8 @@ describe('POST /api/reservas: bloqueo del pago', () => {
       where: { reservationId: response.body.id },
     });
     expect(payment.depositStatus).toBeNull();
+    // Bug #742: si no se retiene, tampoco sale en el desglose.
+    expect(response.body.deposit).toBe('0.00');
   });
 
   it('returns 400 without a payment token and creates nothing', async () => {

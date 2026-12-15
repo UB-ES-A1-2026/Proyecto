@@ -90,6 +90,14 @@ describe('GET /api/usuarios/me/objetos', () => {
         neighborhood: item.neighborhood,
         address: null,
         status: 'published',
+        riderSlots: [
+          '09:00-11:00',
+          '11:00-13:00',
+          '13:00-15:00',
+          '15:00-17:00',
+          '17:00-19:00',
+          '19:00-21:00',
+        ],
         photo: null,
         moderation: null,
       },
@@ -457,7 +465,7 @@ describe('PATCH /api/objetos/:id', () => {
       deposit: '40.00',
       neighborhood: item.neighborhood,
       status: 'published',
-      owner: { id: ana.id, username: 'ana' },
+      owner: { id: ana.id, username: 'ana', photo: null },
       photos: [],
     });
     expect(response.body.category).toEqual({
@@ -595,6 +603,11 @@ describe('PATCH /api/objetos/:id', () => {
     ['dailyPrice', 'precio', { dailyPrice: 'mucho' }],
     ['deposit', 'fianza', { deposit: -1 }],
     ['deposit', 'fianza', { deposit: undefined }],
+    // Bug #742: Stripe no cobra menos de 0,50 € ni más de 999.999,99 € de una vez.
+    ['dailyPrice', 'precio', { dailyPrice: 0.3 }],
+    ['dailyPrice', 'precio', { dailyPrice: 1_000_000 }],
+    ['deposit', 'fianza', { deposit: 0.49 }],
+    ['deposit', 'fianza', { deposit: 1_000_000 }],
   ])(
     'returns 400 for an invalid %s (%s, %j) and changes nothing',
     async (field, label, overrides) => {

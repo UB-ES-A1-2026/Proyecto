@@ -1,5 +1,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 03/11/2026
 import { Prisma, type ReservationStatus } from '@prisma/client';
+import { notify } from './notificationService.js';
+import { requestReceived } from './reservationNotices.js';
 import { AppError } from '../errors/appError.js';
 import { findPickupPointById } from '../repositories/pickupPointRepository.js';
 import {
@@ -12,7 +14,12 @@ import {
   type ReservationDeliveryData,
 } from '../repositories/reservationRepository.js';
 import { quoteRiderFee } from './deliveryFee.js';
-import { ASAP_SLOT, availableSlots } from './deliverySlots.js';
+import {
+  ASAP_SLOT,
+  availableSlots,
+  DELIVERY_SLOTS,
+  isAsapAvailable,
+} from './deliverySlots.js';
 import {
   authorize,
   getAuthorization,
@@ -28,6 +35,7 @@ import { selectableModes } from './itemDelivery.js';
 import { assertNotRiderAccount } from './riderService.js';
 import { toReservationDetail, type ReservationDetail } from './reservation.js';
 import { generateDeliveryCode } from './deliveryCode.js';
+import { MAX_CHARGE_EUROS, MIN_CHARGE_EUROS } from './paymentLimits.js';
 
 export const ITEM_NOT_FOUND_MESSAGE = 'No hemos encontrado este objeto.';
 export const OWN_ITEM_MESSAGE = 'No puedes alquilar tu propio objeto.';
@@ -52,11 +60,17 @@ export const PAYMENT_NOT_FOUND_MESSAGE =
 export const PAYMENT_ALREADY_USED_MESSAGE =
   'Este pago ya se ha usado en otra solicitud.';
 export const INVALID_SLOT_MESSAGE = 'Elige una hora de entrega.';
+// Una franja que el propietario no acepta (US-05.06, #621).
+export const SLOT_NOT_ACCEPTED_MESSAGE =
+  'Esa hora de entrega no está disponible.';
 export const MODE_NOT_OFFERED_MESSAGE =
   'Este objeto no ofrece ese modo de entrega.';
 export const INVALID_PICKUP_POINT_MESSAGE = 'Elige un punto de recogida.';
 export const RENTAL_TOO_LONG_MESSAGE =
   'El periodo es demasiado largo: revisa la fecha de fin.';
+// Bug #742: Stripe no cobra menos de 0,50 € (objetos publicados antes de validar el precio).
+export const TOTAL_TOO_LOW_MESSAGE =
+  'El importe mínimo que se puede pagar es de 0,50 €: elige más días.';
 
 // Estas reservas ocupan las fechas. Las pendientes no: varias personas pueden solicitar las
 // mismas fechas y decide el propietario (contrato en #120).
@@ -66,8 +80,8 @@ export const OCCUPYING_STATUSES: readonly ReservationStatus[] = [
   'in_progress',
 ];
 
-// Máximo que cabe en precio_total, DECIMAL(10,2).
-const MAX_TOTAL_PRICE = 99_999_999.99;
+// Máximo que cabe en precio_total, DECIMAL(10,2). Tarea #778: exportado para la ampliación (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export const MAX_TOTAL_PRICE = 99_999_999.99;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // Cuentan el primer y el último día: del 4 al 6 son 3 días.
@@ -110,7 +124,7 @@ export async function checkAvailability(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -140,6 +154,7 @@ async function resolveDelivery(
     homeDelivery: boolean;
     riderDelivery: boolean;
     pickupPointDelivery: boolean;
+    riderSlots: string[];
   },
   delivery: ReservationDeliveryInput,
   startDate: string,
@@ -165,8 +180,19 @@ async function resolveDelivery(
       return { mode: 'pickup_point', pickupPointId: delivery.pickupPointId };
     }
     case 'rider': {
-      const slots = availableSlots(startDate === todayInSpain(now), now);
-      if (delivery.slot !== ASAP_SLOT && !slots.includes(delivery.slot)) {
+      const startsToday = startDate === todayInSpain(now);
+      // Solo las franjas que acepta el propietario (US-05.06, #621). «Lo antes posible» se
+      // rechaza si empieza hoy y la franja en curso no es suya; para otro día se sigue aceptando,
+      // como en US-05.01 (el front ya no lo ofrece: `asap` de las opciones de entrega).
+      if (delivery.slot === ASAP_SLOT) {
+        if (startsToday && !isAsapAvailable(true, item.riderSlots, now)) {
+          throw new AppError(400, SLOT_NOT_ACCEPTED_MESSAGE, 'slot');
+        }
+      } else if (!DELIVERY_SLOTS.includes(delivery.slot)) {
+        throw new AppError(400, INVALID_SLOT_MESSAGE, 'slot');
+      } else if (!item.riderSlots.includes(delivery.slot)) {
+        throw new AppError(400, SLOT_NOT_ACCEPTED_MESSAGE, 'slot');
+      } else if (!availableSlots(startsToday, now).includes(delivery.slot)) {
         throw new AppError(400, INVALID_SLOT_MESSAGE, 'slot');
       }
       return {
@@ -184,8 +210,6 @@ async function resolveDelivery(
 
 // El propietario tiene 48 h para responder (#72); después la solicitud caduca (T10).
 const RESPONSE_WINDOW_MS = 48 * 60 * 60 * 1000;
-// Mínimo que Stripe puede retener: por debajo, el pago no tiene fianza.
-const MIN_DEPOSIT_TO_HOLD = 0.5;
 
 function conflictError(
   outcome: 'not_published' | 'duplicate' | 'overlapping',
@@ -224,7 +248,7 @@ export async function createReservation(
 
   const item = await findItemForReservation(input.itemId);
 
-  if (!item || item.status !== 'published') {
+  if (!item || item.status !== 'published' || item.owner.status === 'blocked') {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -242,9 +266,18 @@ export async function createReservation(
   const startDate = toUtcDate(input.startDate);
   const endDate = toUtcDate(input.endDate);
   const totalPrice = item.dailyPrice.times(countRentalDays(startDate, endDate));
+  // Se bloquea el total: alquiler + entrega (la tarifa del rider; 0 con los otros modos).
+  const deliveryAmount = new Prisma.Decimal(delivery.fee ?? 0);
+  const amountToAuthorize = totalPrice.plus(deliveryAmount);
 
-  if (totalPrice.greaterThan(MAX_TOTAL_PRICE)) {
+  // Bug #742: lo que Stripe puede cobrar de una vez (de 0,50 € a 999.999,99 €, que también cabe en
+  // precio_total). Antes de bloquear nada; si no, salía «La pasarela de pago no responde» (502).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  if (amountToAuthorize.greaterThan(MAX_CHARGE_EUROS)) {
     throw new AppError(400, RENTAL_TOO_LONG_MESSAGE, 'endDate');
+  }
+  if (amountToAuthorize.lessThan(MIN_CHARGE_EUROS)) {
+    throw new AppError(400, TOTAL_TOO_LOW_MESSAGE, 'endDate');
   }
 
   const reservationData = {
@@ -263,9 +296,7 @@ export async function createReservation(
     throw conflictError(conflict);
   }
 
-  // Se bloquea el total: alquiler + entrega (la tarifa del rider; 0 con los otros modos).
-  const deliveryAmount = new Prisma.Decimal(delivery.fee ?? 0);
-  const amountCents = toCents(totalPrice.plus(deliveryAmount));
+  const amountCents = toCents(amountToAuthorize);
   const metadata = {
     itemId: input.itemId,
     renterId,
@@ -304,7 +335,7 @@ export async function createReservation(
         rentalAmount: totalPrice,
         deliveryAmount,
         depositAmount: item.deposit,
-        depositStatus: item.deposit.gte(MIN_DEPOSIT_TO_HOLD) ? 'pending' : null,
+        depositStatus: item.deposit.gte(MIN_CHARGE_EUROS) ? 'pending' : null,
         rentalReference: reference,
       },
       OCCUPYING_STATUSES,
@@ -326,6 +357,7 @@ export async function createReservation(
     throw conflictError(result.outcome);
   }
 
+  await notify(requestReceived(result.reservation));
   return toReservationDetail(result.reservation, 'renter');
 }
 

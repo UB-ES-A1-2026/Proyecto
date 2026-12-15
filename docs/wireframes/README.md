@@ -90,6 +90,20 @@ Comparados el 04/11/2026, con el rediseño de la web (#258). Cada wireframe de l
 
 Las demás historias con wireframe no tienen marco en la maqueta: siguen la paleta de la guía de estilo cuando se programan.
 
+## Historias con pantalla que no tienen carpeta propia
+
+<!-- Tarea #760 (TR-12). Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
+Algunas historias cambian una pantalla que ya tiene wireframe en lugar de crear una nueva. En vez de duplicarlo, se actualizó el existente. Dónde está cada una:
+
+| Historia | Dónde está su wireframe |
+|---|---|
+| US-04.03 · Aceptar una solicitud (#62) | [US-04.04-rechazar-solicitud](US-04.04-rechazar-solicitud/): un solo wireframe, «US-04.03 Aceptar y US-04.04 Rechazar una solicitud» (pantalla 2, el detalle con «Aceptar» y «Rechazar») |
+| US-04.08 · Ver primero las solicitudes que tengo que responder (#534) | [US-04.02-mis-solicitudes](US-04.02-mis-solicitudes/): no hay pantalla nueva, solo cambia el orden de «Recibidas» (pendientes primero, por la que caduca antes), explicado en las notas de ese wireframe |
+| US-04.09 · Leer la demanda del calendario sin depender del color (#536) | [US-04.07-demanda-calendario](US-04.07-demanda-calendario/): la marca de uno, dos o tres puntos y la leyenda en rejilla están dibujadas en el calendario de ese wireframe, en ordenador y en móvil |
+| US-11.05 · Usar el panel de admin desde el móvil (#535) | [US-11.01-panel-admin](US-11.01-panel-admin/): pantalla 11, «Panel en el móvil: todas las secciones a la vista» |
+
+US-11.06 (aprobar o rechazar verificaciones) tiene su carpeta, `US-11.06-verificaciones/`, que llega a `develop` con su historia.
+
 ## Ejemplo
 
 [`US-01.1-registro/`](US-01.1-registro/): el registro del Sprint 0, dibujado después a partir de lo que se implementó, para que se vea el resultado. Va de la página inicial sin sesión (punto de entrada) al formulario, sus errores y la página inicial con la sesión iniciada (destino).

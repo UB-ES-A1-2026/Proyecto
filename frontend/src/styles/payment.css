@@ -173,6 +173,43 @@
   text-align: center;
 }
 
+/* Carga (mejora #756): con las mismas medidas que la página, para que no salte al llegar los datos. */
+.confirm-skeleton-back {
+  display: block;
+  width: 8rem;
+  height: 1.25rem;
+  margin-bottom: var(--space-sm);
+}
+
+.confirm-skeleton-title {
+  display: block;
+  width: 14rem;
+  max-width: 100%;
+  height: 2.25rem;
+  margin-bottom: var(--space-lg);
+}
+
+.confirm-skeleton-field {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin-top: var(--space-md);
+}
+
+.confirm-skeleton-button {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin-top: var(--space-lg);
+}
+
+.confirm-skeleton-item {
+  display: block;
+  width: 100%;
+  height: 3.5rem;
+  margin-top: var(--space-md);
+}
+
 @media (max-width: 900px) {
   .checkout {
     grid-template-areas:

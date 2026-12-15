@@ -2,8 +2,9 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/appError.js';
 import { isKnownNeighborhood } from '../services/neighborhoods.js';
-import { parseAddress } from '../services/itemDelivery.js';
+import { parseAddress, parseRiderSlots } from '../services/itemDelivery.js';
 import * as itemEditService from '../services/itemEditService.js';
+import { isChargeable, isValidDeposit } from '../services/paymentLimits.js';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,7 +45,12 @@ function readAmount(
         ? value.trim()
         : '';
   if (!AMOUNT_PATTERN.test(text)) invalid(field, label);
-  if (!allowZero && Number(text) === 0) invalid(field, label);
+  // Bug #742: lo que Stripe puede cobrar o retener: el precio, de 0,50 € a 999.999,99 €, y la
+  // fianza, 0 o igual. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  const amount = Number(text);
+  if (!(allowZero ? isValidDeposit(amount) : isChargeable(amount))) {
+    invalid(field, label);
+  }
   return text;
 }
 
@@ -92,6 +98,8 @@ function readChanges(body: unknown): itemEditService.ItemChanges {
       'pickupPointDelivery',
       'punto de recogida',
     ),
+    // Sin enviar, no cambian (US-02.05, #620).
+    riderSlots: parseRiderSlots(fields.riderSlots),
     // undefined no cambia la dirección; vacía, con solo espacios o null la borra.
     address:
       fields.address === undefined ? undefined : parseAddress(fields.address),

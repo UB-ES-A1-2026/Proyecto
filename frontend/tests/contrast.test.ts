@@ -59,6 +59,26 @@ describe('contraste de la paleta (WCAG AA)', () => {
   });
 });
 
+describe('marcas de la demanda (US-04.09, #541)', () => {
+  // Los puntos toman el color del texto del día: su contraste (≥ 4,5:1, mayor que el 3:1 de los
+  // elementos gráficos) es el de los pares de arriba, también en un día elegido.
+  it('los puntos usan currentcolor, no un color propio', () => {
+    const calendar = readFileSync('src/styles/calendar.css', 'utf8');
+    const dotRule = calendar.slice(calendar.indexOf('.calendar-dot {'));
+
+    expect(dotRule.slice(0, dotRule.indexOf('}'))).toContain('background-color: currentcolor');
+  });
+
+  it.each([
+    ['color-text', 'color-accent-soft'],
+    ['color-text', 'color-demand-medium'],
+    ['color-text', 'color-accent'],
+    ['color-on-primary', 'color-primary'],
+  ])('puntos --%s sobre --%s: al menos 3:1', (foreground, background) => {
+    expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('los colores están en un solo sitio', () => {
   it('fuera del bloque :root no hay colores escritos a mano', () => {
     const outsideRoot = [styles.slice(styles.indexOf('}', styles.indexOf(':root')) + 1), ...zones];
@@ -73,4 +93,19 @@ describe('nombre de la cabecera (texto grande, #158)', () => {
   it('--color-accent sobre --color-primary', () => {
     expect(contrast('color-accent', 'color-primary')).toBeGreaterThanOrEqual(3);
   });
+});
+
+describe('campos con error (#527)', () => {
+  // Vitest no calcula estilos: se comprueba que la regla del borde de error cubre cada tipo de campo.
+  const errorRule = /([^{}]*aria-invalid[^{}]*)\{([^}]*)\}/.exec(
+    styles.slice(styles.indexOf('.form-field textarea {')),
+  );
+
+  it.each(['input', 'textarea', 'select'])(
+    'el %s con aria-invalid lleva el borde de error',
+    (tag) => {
+      expect(errorRule?.[1]).toContain(`.form-field ${tag}[aria-invalid='true']`);
+      expect(errorRule?.[2]).toContain('border-color: var(--color-error)');
+    },
+  );
 });

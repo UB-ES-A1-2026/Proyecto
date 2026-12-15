@@ -11,7 +11,13 @@
 @import './styles/rating.css';
 @import './styles/admin.css';
 @import './styles/cancel.css';
+@import './styles/incident.css';
+@import './styles/good-condition.css';
 @import './styles/jobs.css';
+@import './styles/delivery-offer.css';
+@import './styles/delivery-choice.css';
+@import './styles/chat.css';
+@import './styles/favorites.css';
 
 @font-face {
   font-family: 'Inter';
@@ -54,6 +60,8 @@
 
   /* Sombras */
   --shadow-lg: 0 16px 40px rgb(20 48 44 / 0.16);
+  /* Botones que flotan sobre una foto, como el corazón de favoritos (US-02.06). */
+  --shadow-sm: 0 1px 3px rgb(20 48 44 / 0.18);
 
   /* Tipografía */
   --font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -148,6 +156,32 @@ img {
   outline-color: var(--color-focus-on-dark);
 }
 
+/* «Saltar al contenido» (mejora #755): fuera de la pantalla hasta recibir el foco con Tab. */
+.skip-link {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 1000;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  color: var(--color-on-primary);
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+}
+
+/* El contenido recibe el foco por código (tabIndex -1), no es un control: sin aro. */
+#main:focus {
+  outline: none;
+}
+
 /* Iconos de Material Symbols (components/Icon.tsx): toman el color del texto. */
 .icon {
   display: inline-block;
@@ -232,14 +266,20 @@ img {
   padding: var(--space-sm);
 }
 
+/* Iconos de lucide-react (#711): decorativos, junto al texto. */
+.nav-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
 .nav-link[aria-current='page'] {
   font-weight: var(--font-weight-medium);
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
-/* En escritorio el menú es solo texto; los iconos y «Inicio» son para la barra del móvil. */
+/* En escritorio, cada enlace lleva su icono junto al texto; «Inicio» es solo para la barra del móvil. */
 @media (min-width: 761px) {
-  .app-nav .icon,
   .nav-home {
     display: none;
   }
@@ -254,6 +294,31 @@ img {
 
   .app-logo {
     margin-right: var(--space-md);
+  }
+
+  .app-nav .nav-link:not(.nav-profile) {
+    white-space: nowrap;
+  }
+
+  /* En ventanas estrechas, el menú se compacta para no desbordar. */
+  @media (max-width: 1000px) {
+    .app-nav .nav-link:not(.nav-profile) {
+      gap: 0.3rem;
+      padding-inline: 0.45rem;
+      font-size: 0.875rem;
+    }
+
+    .app-logo {
+      margin-right: var(--space-xs);
+    }
+  }
+
+  /* Hasta unos 900 px, con siete enlaces (el admin) no cabe todo con iconos: se quedan los textos,
+     para que «Mi perfil» siga siendo un círculo (#751). */
+  @media (max-width: 900px) {
+    .app-nav .nav-link:not(.nav-profile) .nav-icon {
+      display: none;
+    }
   }
 
   .app-nav {
@@ -272,6 +337,7 @@ img {
   /* «Mi perfil», un icono redondo; el texto queda para el lector de pantalla y la barra del móvil. */
   .app-nav .nav-profile {
     order: 4;
+    flex: none;
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
@@ -280,9 +346,9 @@ img {
     border-radius: 50%;
   }
 
-  .app-nav .nav-profile .icon {
-    display: inline-block;
-    --icon-size: 1.375rem;
+  .app-nav .nav-profile .nav-icon {
+    width: 1.375rem;
+    height: 1.375rem;
   }
 
   .app-nav .nav-profile[aria-current='page'] {
@@ -326,15 +392,32 @@ img {
     justify-content: center;
     padding: var(--space-xs) 0.15rem;
     font-size: 0.6875rem;
+    line-height: 1.1;
     color: var(--color-text-muted);
     text-align: center;
     border-radius: 0;
     transition: color var(--duration-fast) var(--ease-out);
     -webkit-tap-highlight-color: transparent;
-    --icon-size: 1.5rem;
   }
 
-  .app-nav .nav-link .icon {
+  /* Etiquetas cortas para que quepan en una línea (#751): el nombre completo va en el aria-label. */
+  .app-nav .nav-text[data-short] {
+    font-size: 0;
+  }
+
+  .app-nav .nav-text[data-short]::after {
+    font-size: 0.6875rem;
+    content: attr(data-short);
+  }
+
+  /* El admin tiene un enlace más («Panel»): «Mis favoritos» queda en su perfil (#751). */
+  .app-nav .nav-admin-hidden {
+    display: none;
+  }
+
+  .app-nav .nav-link .nav-icon {
+    width: 1.5rem;
+    height: 1.5rem;
     transition: transform var(--duration-fast) var(--ease-out);
   }
 
@@ -343,7 +426,7 @@ img {
     background: none;
   }
 
-  .app-nav .nav-link:active .icon {
+  .app-nav .nav-link:active .nav-icon {
     transform: scale(0.88);
   }
 
@@ -473,6 +556,7 @@ img {
 
 .form-field input[aria-invalid='true'],
 .form-field textarea[aria-invalid='true'],
+.form-field select[aria-invalid='true'],
 .publish-item-field textarea[aria-invalid='true'] {
   border-color: var(--color-error);
 }
@@ -710,6 +794,36 @@ img {
 
 .empty-state .icon {
   color: var(--color-border);
+}
+
+/* Vista de error al cargar una página (bug #748): motivo, «Reintentar» y enlace de vuelta. */
+.load-error {
+  display: grid;
+  gap: var(--space-md);
+  justify-items: start;
+}
+
+.load-error .page-title {
+  margin: 0;
+}
+
+.load-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.load-error-actions .button-secondary {
+  width: auto;
+}
+
+.load-error-back {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
 }
 
 .skeleton {

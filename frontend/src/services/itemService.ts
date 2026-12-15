@@ -26,9 +26,16 @@ export type ItemDetail = {
   pickupPointDelivery: boolean;
   // Solo llega cuando lo pide su propietario (US-05.01, #281).
   address?: string | null;
+  // Franjas en que acepta entregas por rider (US-02.05, #613). Contrato propuesto en #54; si no
+  // llega (objeto antiguo o backend sin la historia), las acepta todas.
+  riderSlots?: string[];
   owner: {
     id: string;
     username: string;
+    // URL de su foto de perfil, o null si no tiene (US-03.05): sale junto a su nombre.
+    photo: string | null;
+    // Tarea #768: insignia «Verificado» junto a «Publicado por» (US-11.06, #586). Generado con asistencia de IA – revisado por Max, 14/12/2026
+    verified: boolean;
   };
   createdAt: string;
 };
@@ -71,6 +78,7 @@ export type ItemChanges = {
   riderDelivery?: boolean;
   pickupPointDelivery?: boolean;
   address?: string;
+  riderSlots?: string[];
 };
 
 export function getMyItems(token: string): Promise<MyItem[]> {

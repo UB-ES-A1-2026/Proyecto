@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { EditItemDialog } from '../components/EditItemDialog';
 import { Icon } from '../components/Icon';
+import { LoadError } from '../components/LoadError';
 import { WithdrawItemDialog } from '../components/WithdrawItemDialog';
 import { useAuth } from '../context/useAuth';
 import { WITHDRAW_REASONS } from '../services/adminItemService';
@@ -60,10 +62,16 @@ function countByFilter(items: MyItem[], filter: Filter): number {
 // Pantalla «Mis objetos» (#109): lista los objetos del usuario y los edita en una ventana.
 // También lo pausa o reanuda (#113) y retira un anuncio (#111).
 export function MyItemsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis objetos');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [items, setItems] = useState<MyItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bug #748: «Reintentar» y encabezado si no carga.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  // Cada «Reintentar» vuelve a pedir la lista.
+  const [attempt, setAttempt] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<MyItem | null>(null);
@@ -99,7 +107,7 @@ export function MyItemsPage() {
     return () => {
       ignore = true;
     };
-  }, [token, clearSession]);
+  }, [token, clearSession, attempt]);
 
   function openEditor(id: string) {
     setMessage(null);
@@ -253,10 +261,13 @@ export function MyItemsPage() {
         </p>
       )}
       {error ? (
-        <p role="alert" className="form-error manage-notice">
-          <Icon name="error" />
-          {error}
-        </p>
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((current) => current + 1);
+          }}
+        />
       ) : !items ? (
         <>
           <p className="manage-visually-hidden">Cargando tus objetos…</p>

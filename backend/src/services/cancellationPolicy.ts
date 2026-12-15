@@ -4,6 +4,7 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 17/11/2026
 import { Prisma } from '@prisma/client';
 import type {
+  DeliveryStatus,
   DepositStatus,
   PaymentStatus,
   ReservationStatus,
@@ -24,9 +25,25 @@ const CANCELLABLE_STATUSES: Record<CancelRole, readonly ReservationStatus[]> = {
   owner: ['accepted', 'paid'],
 };
 
+// Bug #739: con el objeto ya en manos del rider (recogido o en camino) no se cancela. Solo antes de
+// que lo recoja: entrega pendiente o asignada.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+const DELIVERY_UNDERWAY_STATUSES: readonly DeliveryStatus[] = [
+  'picked_up',
+  'on_the_way',
+];
+
+export function isDeliveryUnderway(
+  status: DeliveryStatus | null | undefined,
+): boolean {
+  return status != null && DELIVERY_UNDERWAY_STATUSES.includes(status);
+}
+
 // Lo que hace falta leer de la reserva para decidir.
 export interface CancellationSnapshot {
   status: ReservationStatus;
+  // Estado de la entrega; null o ausente si la reserva no tiene (anteriores a US-05.01).
+  deliveryStatus?: DeliveryStatus | null;
   startDate: Date;
   totalPrice: Prisma.Decimal;
   payment: {
@@ -103,7 +120,10 @@ export function planCancellation(
   reservation: CancellationSnapshot,
   now: Date = new Date(),
 ): CancellationPlan | null {
-  if (!canCancel(role, reservation.status)) {
+  if (
+    !canCancel(role, reservation.status) ||
+    isDeliveryUnderway(reservation.deliveryStatus)
+  ) {
     return null;
   }
 

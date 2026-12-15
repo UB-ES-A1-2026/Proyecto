@@ -16,7 +16,12 @@ import {
 const TRANSACTION_TIMEOUT_MS = 20_000;
 
 export type AcceptOutcome =
-  | { outcome: 'accepted'; releaseReferences: string[] }
+  | {
+      outcome: 'accepted';
+      releaseReferences: string[];
+      // Las que se han cerrado por solaparse: su arrendatario recibe un aviso (US-06.03).
+      rejected: { id: string; renterId: string }[];
+    }
   | { outcome: 'expired'; releaseReferences: string[] }
   | { outcome: 'not_pending' }
   | { outcome: 'overlapping' };
@@ -111,9 +116,12 @@ export function acceptIfAvailable(
         return { outcome: 'not_pending' };
       }
       if (current.payment) {
+        // Bug #743: la fecha del cobro, que enseña «Mis pagos» (antes usaba la de la solicitud). Si
+        // el cobro de abajo falla, se deshace con todo lo demás.
+        // Generado con asistencia de IA – revisado por Alex, 14/12/2026
         await transaction.payment.update({
           where: { reservationId: id },
-          data: { status: 'paid' },
+          data: { status: 'paid', paidAt: new Date() },
         });
       }
 
@@ -126,11 +134,16 @@ export function acceptIfAvailable(
           startDate: { lte: endDate },
           endDate: { gte: startDate },
         },
-        select: { id: true, payment: { select: { rentalReference: true } } },
+        select: {
+          id: true,
+          renterId: true,
+          payment: { select: { rentalReference: true } },
+        },
         // Mismo orden que al caducar al consultar: así dos transacciones no se bloquean en cruz.
         orderBy: { id: 'asc' },
       });
       const releaseReferences: (string | null)[] = [];
+      const closed: { id: string; renterId: string }[] = [];
       for (const competitor of competitors) {
         const rejected = await transaction.reservation.updateMany({
           where: { id: competitor.id, status: 'pending' },
@@ -142,6 +155,7 @@ export function acceptIfAvailable(
             data: { status: 'released' },
           });
           releaseReferences.push(competitor.payment?.rentalReference ?? null);
+          closed.push({ id: competitor.id, renterId: competitor.renterId });
         }
       }
 
@@ -156,6 +170,7 @@ export function acceptIfAvailable(
       return {
         outcome: 'accepted',
         releaseReferences: nonNullReferences(releaseReferences),
+        rejected: closed,
       };
     },
     { timeout: TRANSACTION_TIMEOUT_MS },

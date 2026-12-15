@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-03.06 Ver fotos de objetos reales en la portada · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      .hero { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; align-items: center; }
+      .mosaico { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .tira { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+      .t { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--gris-claro); background: var(--relleno); }
+      .foto { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--gris); background: linear-gradient(to top right, transparent calc(50% - 1px), var(--gris-claro) 50%, transparent calc(50% + 1px)); }
+      .chip { position: absolute; left: 6px; bottom: 6px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--tinta); color: #fff; font-size: 10px; }
+      .t.fb { background: var(--relleno); border-style: dashed; display: flex; align-items: center; justify-content: center; }
+      .ico { font-size: 12px; color: var(--tinta); }
+      .t .wf-marca { position: absolute; top: 4px; right: 4px; }
+    </style>
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-03.06 Ver fotos de objetos reales en la portada</h1>
+      <p class="wf-historia">
+        Como <strong>visitante</strong>, quiero <strong>ver fotos de objetos reales en la portada</strong>
+        para <strong>entender de un vistazo qué se puede alquilar a mis vecinos</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #532 · Tarea #537 · Wireframe de baja fidelidad · Generado con asistencia de IA (Claude) – revisado por Alex Matos, 07/12/2026
+      </p>
+      <p class="wf-meta">
+        Dónde ocurre: la cabecera de la portada (<code>/</code>). Las seis fotos del proyecto se generaron con IA (Higgsfield) y viven en
+        <code>frontend/src/assets/hero/</code>. En el dibujo, «foto» es el hueco de cada imagen y el círculo oscuro de la esquina es el icono de su categoría.
+      </p>
+    </header>
+
+    <section class="wf-pantalla" data-captura="1-escritorio">
+      <h2><span class="wf-paso">1</span>Portada en ordenador: mosaico de seis fotos <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-enlace">Iniciar sesión</span><span class="wf-enlace">Crear cuenta</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="hero">
+              <div><h3 class="wf-h1">Lo que necesitas, a la vuelta de la esquina</h3>
+<p class="wf-texto">Alquila objetos a tus vecinos.</p>
+<div class="wf-input">¿Qué quieres alquilar?</div>
+<p class="wf-texto"><span class="wf-boton wf-secundario">Iniciar sesión</span> <span class="wf-boton wf-secundario">Crear cuenta</span></p></div>
+              <div class="mosaico"><div class="t"><span class="foto">Taladro</span><span class="chip">●</span><span class="wf-marca">1</span></div><div class="t"><span class="foto">Bici</span><span class="chip">●</span><span class="wf-marca">2</span></div><div class="t"><span class="foto">Guirnalda</span><span class="chip">●</span></div><div class="t"><span class="foto">Cámara</span><span class="chip">●</span></div><div class="t"><span class="foto">Cortasetos</span><span class="chip">●</span></div><div class="t"><span class="foto">Proyector</span><span class="chip">●</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Seis fotos cuadradas con las esquinas redondeadas, en el mismo orden que las categorías: taladro, bici, guirnalda, cámara, cortasetos con planta y proyector. Cada una lleva en la esquina el icono de su categoría sobre un degradado oscuro para que se lea.</li>
+        <li>Las fotos flotan despacio. Con «reducir movimiento» activado en el sistema, no se mueven.</li>
+        <li>El mosaico es decorativo: no se pulsa, no lleva a ningún sitio y los lectores de pantalla lo ignoran (<code>alt=""</code> y <code>aria-hidden</code>).</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Se abre la portada en el móvil (menos de 900 px)</p>
+
+    <section class="wf-pantalla" data-captura="2-movil">
+      <h2><span class="wf-paso">2</span>Portada en móvil: tira de tres fotos <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-icono-ayuda" title="Ayuda">?</span></nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Lo que necesitas, a la vuelta de la esquina</h3>
+<p class="wf-texto">Alquila objetos a tus vecinos.</p>
+<div class="wf-input">¿Qué quieres alquilar?</div>
+<p class="wf-texto"><span class="wf-boton wf-secundario">Iniciar sesión</span> <span class="wf-boton wf-secundario">Crear cuenta</span></p>
+            <div class="tira"><div class="t"><span class="foto">Taladro</span><span class="chip">●</span><span class="wf-marca">4</span></div><div class="t"><span class="foto">Bici</span><span class="chip">●</span></div><div class="t"><span class="foto">Cámara</span><span class="chip">●</span></div></div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Hoy el mosaico se oculta en el móvil. Ahora se ve una fila de tres fotos (taladro, bici y cámara), debajo del titular y del buscador, sin desbordar la pantalla a 360 px.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Una foto no se carga</p>
+
+    <section class="wf-pantalla" data-captura="3-sin-foto">
+      <h2><span class="wf-paso">3</span>Si una foto falla: vuelve el cuadro con su icono <code>/</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-enlace">Iniciar sesión</span><span class="wf-enlace">Crear cuenta</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="hero">
+              <div><h3 class="wf-h1">Lo que necesitas, a la vuelta de la esquina</h3>
+<p class="wf-texto">Alquila objetos a tus vecinos.</p>
+<div class="wf-input">¿Qué quieres alquilar?</div>
+<p class="wf-texto"><span class="wf-boton wf-secundario">Iniciar sesión</span> <span class="wf-boton wf-secundario">Crear cuenta</span></p></div>
+              <div class="mosaico"><div class="t"><span class="foto">Taladro</span><span class="chip">●</span></div><div class="t"><span class="foto">Bici</span><span class="chip">●</span></div><div class="t fb"><span class="ico">● icono</span><span class="wf-marca">3</span></div><div class="t"><span class="foto">Cámara</span><span class="chip">●</span></div><div class="t"><span class="foto">Cortasetos</span><span class="chip">●</span></div><div class="t"><span class="foto">Proyector</span><span class="chip">●</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Si una imagen no carga, se oculta y se ve el cuadro translúcido de siempre con el icono de la categoría en grande, sin hueco roto ni icono de imagen rota. El resto de fotos no cambia.</li>
+      </ol>
+    </section>
+  </body>
+</html>

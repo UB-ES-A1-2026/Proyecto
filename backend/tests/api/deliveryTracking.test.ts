@@ -5,7 +5,8 @@ import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestItem } from '../helpers/items.js';
-import { createTestReservation } from '../helpers/reservations.js';
+import { createTestReservation, dayInSpain } from '../helpers/reservations.js';
+import { confirmDeliveryPhotos } from '../helpers/statePhotos.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 import { publish } from '../../src/services/realtimeService.js';
 
@@ -36,7 +37,11 @@ async function loginAs(email: string): Promise<string> {
 
 // ana es la propietaria, bruno el arrendatario y rita la rider. La reserva está pagada y, con
 // rider, rita ya ha aceptado el trabajo (eso lo hará US-10.01).
-async function setUp(mode: DeliveryMode = 'rider') {
+// Con `photos: false`, el propietario aún no ha confirmado las fotos de la entrega (US-09.02).
+async function setUp(
+  mode: DeliveryMode = 'rider',
+  { photos = true }: { photos?: boolean } = {},
+) {
   const owner = await createTestUser();
   const renter = await createTestUser({
     username: 'bruno',
@@ -53,8 +58,11 @@ async function setUp(mode: DeliveryMode = 'rider') {
   });
   // Los puntos de recogida los crea la migración.
   const point = await prisma.pickupPoint.findFirstOrThrow();
+  // Empieza hoy: el objeto solo se entrega desde la fecha de inicio (bug #737).
   const reservation = await createTestReservation(item.id, renter.id, {
     status: 'paid',
+    startDate: dayInSpain(0),
+    endDate: dayInSpain(2),
   });
   const withRider = mode === 'rider';
   await prisma.reservation.update({
@@ -75,6 +83,8 @@ async function setUp(mode: DeliveryMode = 'rider') {
       },
     },
   });
+
+  if (photos) await confirmDeliveryPhotos(reservation.id, owner.id);
 
   return {
     reservation,
@@ -106,8 +116,8 @@ describe('GET /api/entregas/:id', () => {
       reservationId: reservation.id,
       role: 'renter',
       item: { id: item.id, title: item.title },
-      startDate: '2026-12-01',
-      endDate: '2026-12-03',
+      startDate: dayInSpain(0),
+      endDate: dayInSpain(2),
       slot: 'asap',
       renter: { id: renter.id, username: 'bruno' },
       owner: { id: owner.id, username: 'ana' },
@@ -124,6 +134,12 @@ describe('GET /api/entregas/:id', () => {
       returnedAt: null,
       rider: { id: rider.id, username: 'rita' },
       deliveryCode: CODE,
+      deliveryPhotosConfirmed: true,
+      // Sin armario: solo en punto de recogida (US-05.03, #646).
+      locker: null,
+      // Tarea #770: sin devolución con rider, que solo se pide con el alquiler en curso (US-05.10).
+      returnRequest: null,
+      returnTrip: null,
     });
   });
 
@@ -188,6 +204,63 @@ describe('GET /api/entregas/:id', () => {
     },
   );
 
+  // Bug #735: la dirección del propietario solo con la reserva pagada, como en «Mis solicitudes»,
+  // y el estado de la reserva siempre uno de los que conoce el frontend.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it.each(['pending', 'accepted', 'rejected', 'expired'] as const)(
+    'returns 409 without the address while the reservation is %s',
+    async (status) => {
+      const { reservation, renterToken, ownerToken } = await setUp('home');
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status },
+      });
+
+      for (const token of [renterToken, ownerToken]) {
+        const response = await track(reservation.id, token);
+
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual({
+          error: 'La entrega empieza cuando la reserva está pagada.',
+        });
+      }
+    },
+  );
+
+  it.each(['in_progress', 'finished'] as const)(
+    'still tells the renter the address with the reservation %s',
+    async (status) => {
+      const { reservation, renterToken } = await setUp('home');
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status },
+      });
+
+      const response = await track(reservation.id, renterToken);
+
+      expect(response.status).toBe(200);
+      expect(response.body.reservationStatus).toBe(status);
+      expect(response.body.pickupAddress).toBe('Carrer de Prova, 1');
+    },
+  );
+
+  it.each(['home', 'pickup_point'] as const)(
+    'with a cancelled reservation and %s delivery, the renter no longer sees the address',
+    async (mode) => {
+      const { reservation, renterToken } = await setUp(mode);
+      await prisma.reservation.update({
+        where: { id: reservation.id },
+        data: { status: 'cancelled' },
+      });
+
+      const response = await track(reservation.id, renterToken);
+
+      expect(response.status).toBe(200);
+      expect(response.body.reservationStatus).toBe('cancelled');
+      expect(response.body.pickupAddress).toBeNull();
+    },
+  );
+
   it('returns 401 without a session', async () => {
     const { reservation } = await setUp();
 
@@ -222,7 +295,7 @@ describe('GET /api/entregas/:id', () => {
     const old = await createTestReservation(
       reservation.itemId,
       reservation.renterId,
-      { startDate: '2026-12-20', endDate: '2026-12-21' },
+      { startDate: dayInSpain(20), endDate: dayInSpain(21) },
     );
 
     const response = await track(old.id, renterToken);
@@ -384,6 +457,72 @@ async function onTheWay(id: string, riderToken: string) {
 function deliver(id: string, code: unknown, token: string) {
   return advance(id, { status: 'delivered', code }, token);
 }
+
+describe('fotos del estado obligatorias antes de entregar (US-09.02, #454)', () => {
+  it('tells the three of them whether the delivery photos are confirmed', async () => {
+    const { reservation, renterToken, ownerToken, riderToken } = await setUp(
+      'rider',
+      { photos: false },
+    );
+
+    for (const token of [renterToken, ownerToken, riderToken]) {
+      const response = await track(reservation.id, token);
+      expect(response.status).toBe(200);
+      expect(response.body.deliveryPhotosConfirmed).toBe(false);
+    }
+  });
+
+  it('returns 409 when the rider picks it up before the owner confirms the photos', async () => {
+    const { reservation, riderToken } = await setUp('rider', { photos: false });
+
+    const response = await advance(
+      reservation.id,
+      { status: 'picked_up' },
+      riderToken,
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: 'El propietario todavía no ha subido las fotos del estado.',
+    });
+    const delivery = await prisma.delivery.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(delivery.status).toBe('assigned');
+  });
+
+  it.each(['home', 'pickup_point'] as const)(
+    'with %s delivery, «Ya tengo el objeto» returns 409 until the photos are confirmed',
+    async (mode) => {
+      const { reservation, renterToken, owner } = await setUp(mode, {
+        photos: false,
+      });
+      // Una foto subida pero sin confirmar no basta.
+      await prisma.statePhoto.create({
+        data: {
+          reservationId: reservation.id,
+          uploadedById: owner.id,
+          phase: 'delivery',
+          key: `reservas/${reservation.id}/entrega/sin-confirmar.jpg`,
+          order: 1,
+        },
+      });
+
+      const response = await request(app)
+        .post(`/api/entregas/${reservation.id}/recibida`)
+        .set('Authorization', `Bearer ${renterToken}`);
+
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({
+        error: 'El propietario todavía no ha subido las fotos del estado.',
+      });
+      const saved = await prisma.reservation.findUniqueOrThrow({
+        where: { id: reservation.id },
+      });
+      expect(saved.status).toBe('paid');
+    },
+  );
+});
 
 describe('POST /api/entregas/:id/estado con el código de entrega', () => {
   it('with the right code marks it delivered and the reservation in progress', async () => {
@@ -618,6 +757,13 @@ describe('POST /api/entregas/:id/devuelta («He devuelto el objeto»)', () => {
   });
 });
 
+// Solo los avisos del seguimiento: desde US-06.03 (#71) también sale «notificacion.nueva».
+function deliveryEvents() {
+  return vi
+    .mocked(publish)
+    .mock.calls.filter(([, type]) => type === 'entrega.estado');
+}
+
 describe('aviso en tiempo real al cambiar el estado', () => {
   beforeEach(() => {
     vi.mocked(publish).mockClear();
@@ -633,7 +779,7 @@ describe('aviso en tiempo real al cambiar el estado', () => {
     const owner = await prisma.item.findUniqueOrThrow({
       where: { id: reservation.itemId },
     });
-    expect(vi.mocked(publish)).toHaveBeenCalledTimes(1);
+    expect(deliveryEvents()).toHaveLength(1);
     expect(vi.mocked(publish)).toHaveBeenCalledWith(
       [renterId, owner.ownerId, rider.id],
       'entrega.estado',
@@ -660,12 +806,10 @@ describe('aviso en tiempo real al cambiar el estado', () => {
     await received(reservation.id, renterToken);
     await returned(reservation.id, renterToken);
 
-    const statuses = vi
-      .mocked(publish)
-      .mock.calls.map(([userIds, , data]) => [
-        userIds.length,
-        (data as { status: string }).status,
-      ]);
+    const statuses = deliveryEvents().map(([userIds, , data]) => [
+      userIds.length,
+      (data as { status: string }).status,
+    ]);
     expect(statuses).toEqual([
       [2, 'delivered'],
       [2, 'finished'],

@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-05.08 Devolver el objeto en el armario · wireframe</title>
+    <link rel="stylesheet" href="../wireframe.css" />
+  </head>
+  <body>
+    <header class="wf-doc">
+      <h1>US-05.08 Devolver el objeto en el armario</h1>
+      <p class="wf-historia">
+        Como <strong>arrendatario</strong>, quiero <strong>devolver el objeto dejándolo en el armario</strong>, para
+        <strong>no tener que quedar con el propietario</strong>.
+      </p>
+      <p class="wf-meta">
+        Issue #592 · Tarea #647 · Dónde ocurre: «Entrega de {objeto}» (<code>/entregas/:id</code>, US-05.02) del
+        arrendatario, en una reserva «En curso» con «Punto de recogida» · Wireframe de baja fidelidad
+      </p>
+      <p class="wf-meta">
+        Es el viaje de vuelta de #68 (US-05.03): el mismo bloque «Armario del punto de recogida», el mismo punto que se
+        eligió al solicitar, las mismas 4 taquillas y las mismas 2 horas. Aquí lo usa el arrendatario y el propietario lo
+        saca. Recuperarlo con el código QR es #593 (US-05.09); hasta que exista, el propietario pulsa «Ya lo he recogido»,
+        como en una reserva cancelada de #68.
+      </p>
+      <p class="wf-meta">
+        API: los mismos endpoints de #68 con <code>tramo = vuelta</code> (<code>POST /api/entregas/:id/taquilla</code>,
+        <code>POST …/taquilla/depositada</code>, <code>DELETE …/taquilla</code>) y <code>POST …/taquilla/recogida</code>
+        para el propietario, que además finaliza el alquiler. <code>locker</code> añade <code>leg</code>. Generado con
+        asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
+      </p>
+    </header>
+
+    <!-- 1 · Punto de entrada -->
+    <section class="wf-pantalla" data-captura="1-entrada">
+      <h2><span class="wf-paso">1</span>Punto de entrada: una solicitud enviada, en curso y en punto de recogida <code>/mis-solicitudes</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mis-solicitudes?pestana=enviadas">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <h3 class="wf-h1">Mis solicitudes</h3>
+            <div class="wf-chips"><span class="wf-chip wf-activo">Enviadas</span><span class="wf-chip">Recibidas</span></div>
+            <div class="wf-tarjeta">
+              <div class="wf-fila"><strong>Bicicleta de montaña talla M</strong><span class="wf-chip">En curso</span><span>▴</span></div>
+              <p class="wf-ayuda">15–17 dic. 2026</p>
+              <p class="wf-texto">Propietario: ana</p>
+              <p class="wf-texto">Punto de recogida: Biblioteca Jaume Fuster · Plaça de Lesseps, 20-22</p>
+              <span class="wf-boton wf-secundario">Ver entrega</span><span class="wf-marca">1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Cabecera → «Mis solicitudes» → «Enviadas» → la reserva → «Ver entrega», como ya funciona (US-05.02: sale en
+          «Pagada», «En curso» y «Finalizada»). Esta pantalla no cambia.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ver entrega»</p>
+
+    <!-- 2 · Entrega del arrendatario con el botón -->
+    <section class="wf-pantalla" data-captura="2-devolver-en-el-armario">
+      <h2><span class="wf-paso">2</span>El arrendatario, con el alquiler en curso <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: ana · Alquiler: <strong>En curso</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la entrega</h4>
+              <p class="wf-ayuda">Confirmadas por ana el 14 dic. 2026, 10:16 <span class="wf-marca">1</span></p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida <span class="wf-marca">2</span></h4>
+              <p class="wf-texto">
+                Devuelve el objeto en una taquilla de Biblioteca Jaume Fuster y ana lo recogerá cuando quiera.
+                <span class="wf-marca">4</span>
+              </p>
+              <span class="wf-boton">Devolver en el armario</span><span class="wf-marca">3</span>
+            </div>
+            <p class="wf-ayuda">● Actualizado al momento</p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Alquiler: <strong>En curso</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida</h4>
+              <p class="wf-texto">Devuelve el objeto en una taquilla de Biblioteca Jaume Fuster y ana lo recogerá cuando quiera.</p>
+              <span class="wf-boton wf-ancho">Devolver en el armario</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          <strong>Sin fotos antes de dejarlo:</strong> hoy «He devuelto el objeto» no pide ninguna. Las fotos de la
+          devolución (US-09.03, fase «devolucion») las sube el propietario después de «Finalizada», en las 48 h. Así que
+          devolver en el armario tampoco las pide: las sube él cuando ya lo tiene (pantalla 9).
+        </li>
+        <li>
+          El mismo bloque que ve el propietario en #68, ahora para el arrendatario: modo «Punto de recogida», alquiler «En
+          curso» y sin taquilla (<code>locker: null</code>). Con rider o domicilio no sale. Lleva el nombre del punto
+          porque el arrendatario ya lo conoce (es donde lo recogió). Texto propuesto (sin «Si no quieres quedar…», porque
+          aquí es la única forma de devolverlo); la historia solo fija el botón.
+        </li>
+        <li>
+          Llama a <code>POST /api/entregas/:id/taquilla</code> sin confirmación, como en #68: pedirla no compromete a
+          nada. Mientras tanto dice «Buscando taquilla…» y está desactivado.
+        </li>
+        <li>
+          <strong>Decisión de Kai (13/12):</strong> en un punto de recogida solo se devuelve en el armario: «Devolver en
+          el armario» sustituye a «He devuelto el objeto», como dice la historia. Con rider o a domicilio no cambia nada.
+          Si aun así llega <code>POST /api/entregas/:id/devuelta</code> (otra pestaña), la API responde 409 «En un punto
+          de recogida, el objeto se devuelve en el armario.».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Devolver en el armario»</p>
+
+    <!-- 3 · Taquilla asignada -->
+    <section class="wf-pantalla" data-captura="3-taquilla-asignada">
+      <h2><span class="wf-paso">3</span>La app le asigna una taquilla libre <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: ana · Alquiler: <strong>En curso</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30 <span class="wf-marca">1</span></p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida</h4>
+              <p class="wf-texto">
+                <strong>Deja Bicicleta de montaña talla M en la taquilla 2 de Biblioteca Jaume Fuster.</strong>
+                <span class="wf-marca">2</span>
+              </p>
+              <p class="wf-texto">Plaça de Lesseps, 20-22 · Gràcia</p>
+              <p class="wf-ayuda">Te la guardamos hasta las 19:00. Si no la usas, se libera sola. <span class="wf-marca">3</span></p>
+              <div class="wf-fila">
+                <span class="wf-boton">Ya lo he dejado</span><span class="wf-marca">4</span>
+                <span class="wf-boton wf-secundario">Ya no lo dejaré en el armario</span><span class="wf-marca">5</span>
+              </div>
+            </div>
+            <p class="wf-ayuda">● Actualizado al momento</p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida</h4>
+              <p class="wf-texto"><strong>Deja Bicicleta de montaña talla M en la taquilla 2 de Biblioteca Jaume Fuster.</strong></p>
+              <p class="wf-texto">Plaça de Lesseps, 20-22 · Gràcia</p>
+              <p class="wf-ayuda">Te la guardamos hasta las 19:00. Si no la usas, se libera sola.</p>
+              <span class="wf-boton wf-ancho">Ya lo he dejado</span>
+              <p class="wf-texto"></p>
+              <span class="wf-boton wf-secundario wf-ancho">Ya no lo dejaré en el armario</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Pedir la taquilla no cambia nada: el alquiler sigue «En curso». El propietario todavía no ve la taquilla (como
+          en #68, solo se avisa cuando el objeto ya está dentro).
+        </li>
+        <li>
+          Texto de la historia, con <code>locker.number</code> y <code>locker.pickupPoint.name</code>. La app elige la
+          taquilla libre de número más bajo del mismo punto (puede no ser la de la ida: aquí la 2). Si vuelve a pulsar o
+          recarga, le sale la misma.
+        </li>
+        <li>
+          Igual que en #68: se guarda <strong>2 horas</strong> (<code>locker.expiresAt</code>). Si no pulsa «Ya lo he
+          dejado» a tiempo, se libera sola y la pantalla vuelve a la 2.
+        </li>
+        <li>Abre la ventana de confirmación (pantalla 4).</li>
+        <li>
+          Como en #68: <code>DELETE /api/entregas/:id/taquilla</code>, sin confirmación. Vuelve a la pantalla 2 con
+          «Hemos liberado la taquilla 2.».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ya lo he dejado»</p>
+
+    <!-- 4 · Confirmación -->
+    <section class="wf-pantalla" data-captura="4-confirmar">
+      <h2><span class="wf-paso">4</span>Confirmar que lo ha dejado <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Ya lo he dejado <span class="wf-marca">1</span></h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto">
+                  <span class="wf-icono-ayuda">!</span> <strong>¿Has dejado el objeto en la taquilla 2? No se puede deshacer</strong>
+                  <span class="wf-marca">2</span>
+                  <br />ana recibirá un aviso para recogerlo en Biblioteca Jaume Fuster. El alquiler seguirá «En curso»
+                  hasta que lo recoja.
+                </p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-ancho">Sí, ya lo he dejado</span><span class="wf-marca">3</span>
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span><span class="wf-marca">4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto"><strong>¿Has dejado el objeto en la taquilla 2? No se puede deshacer</strong></p>
+                <p class="wf-texto">ana recibirá un aviso para recogerlo en Biblioteca Jaume Fuster. El alquiler seguirá «En curso» hasta que lo recoja.</p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-ancho">Sí, ya lo he dejado</span>
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>La misma ventana que en #68 y que «Ya tengo el objeto». «×», Esc o un clic fuera la cierran como «Cancelar».</li>
+        <li>
+          Paso 3 del flujo: «pulsa “Ya lo he dejado” y lo confirma». Texto propuesto. La segunda frase explica la
+          decisión de la historia: la reserva no pasa a «Finalizada» al dejarlo, sino cuando el propietario lo recoge.
+        </li>
+        <li>
+          Llama a <code>POST …/taquilla/depositada</code>. Mientras tanto dice «Guardando…». Si la API lo rechaza, se
+          cierra y se enseña el error (pantalla 6).
+        </li>
+        <li>Cierra la ventana sin llamar a la API: la taquilla sigue guardada hasta su hora.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Sí, ya lo he dejado»</p>
+
+    <!-- 5 · Destino del arrendatario -->
+    <section class="wf-pantalla" data-captura="5-devuelto-en-el-armario">
+      <h2><span class="wf-paso">5</span>Destino del arrendatario: «Devuelto en el armario · esperando a ana» <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: ana · Alquiler: <strong>En curso</strong> <span class="wf-marca">1</span></p>
+            <div class="wf-tarjeta">
+              <p class="wf-aviso">✔ Listo. Hemos avisado a ana para que lo recoja. <span class="wf-marca">2</span></p>
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>✔ En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● Devuelto en el armario · esperando a ana</strong> · 17/12/2026, 17:05 <span class="wf-marca">3</span></p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <p class="wf-texto">Taquilla 2 de Biblioteca Jaume Fuster, Plaça de Lesseps, 20-22 <span class="wf-marca">4</span></p>
+            <p class="wf-ayuda">● Actualizado al momento <span class="wf-marca">5</span></p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Alquiler: <strong>En curso</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-aviso">✔ Listo. Hemos avisado a ana para que lo recoja.</p>
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>✔ En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● Devuelto en el armario · esperando a ana</strong> · 17/12/2026, 17:05</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <p class="wf-texto">Taquilla 2 de Biblioteca Jaume Fuster, Plaça de Lesseps, 20-22</p>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          El alquiler sigue «En curso» y la API no cambia de estado (decisión de la historia): pasa a «Finalizada» cuando
+          el propietario lo saca (pantalla 8). Ya no sale ningún botón.
+        </li>
+        <li>Aviso de éxito, solo justo después de confirmar. El mismo texto que en #68.</li>
+        <li>
+          Texto de la historia: «Devuelto en el armario · esperando a {propietario}». Es un paso más de la lista, con la
+          hora de <code>locker.depositedAt</code>, entre «En curso» y «Finalizada». Al sacarlo el propietario, la API
+          devuelve <code>locker: null</code>, el paso deja de salir y el alquiler queda «Finalizada».
+        </li>
+        <li>Debajo, dónde lo ha dejado, por si tiene que volver (sale de <code>locker</code>).</li>
+        <li>El propietario lo ve sin recargar: la API manda <code>entrega.estado</code> por el canal en tiempo real.</li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Errores al pedir la taquilla o al confirmar</p>
+
+    <!-- 6 · Errores -->
+    <section class="wf-pantalla" data-captura="6-errores">
+      <h2><span class="wf-paso">6</span>Errores: sin taquillas libres y taquilla caducada <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Propietario: ana · Alquiler: <strong>En curso</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida</h4>
+              <p class="wf-texto">
+                Devuelve el objeto en una taquilla de Biblioteca Jaume Fuster y ana lo recogerá cuando quiera.
+              </p>
+              <p class="wf-error">No quedan taquillas libres en Biblioteca Jaume Fuster. Inténtalo más tarde. <span class="wf-marca">1</span></p>
+              <span class="wf-boton">Devolver en el armario</span><span class="wf-marca">2</span>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Armario del punto de recogida</h4>
+              <p class="wf-error">Ya no tienes ninguna taquilla guardada: han pasado 2 horas. Pide otra. <span class="wf-marca">3</span></p>
+              <span class="wf-boton wf-ancho">Devolver en el armario</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>Texto de la historia (409 de la API). No se asigna nada y la pantalla no cambia.</li>
+        <li>Sigue activo para volver a intentarlo más tarde.</li>
+        <li>
+          El mismo texto que en #68: sale si pulsa «Sí, ya lo he dejado» después de las 2 horas; la pantalla se recarga y
+          vuelve al botón. Los demás 409 enseñan «Este paso ya no está disponible: el estado ha cambiado. Te enseñamos el
+          actual.», como en US-05.02. «Solo el arrendatario de esa reserva»: el propietario y el rider no ven el bloque, y
+          si la reserva no es tuya sale «No hemos encontrado esta entrega.».
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Mientras tanto, al propietario le llega el aviso</p>
+
+    <!-- 7 · Lo que ve el propietario -->
+    <section class="wf-pantalla" data-captura="7-propietario">
+      <h2><span class="wf-paso">7</span>Lo que ve el propietario: el aviso y su «Ver entrega» <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana · 1</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-columnas wf-iguales">
+              <div class="wf-ventana">
+                <div class="wf-ventana-cuerpo">
+                  <h4>Notificaciones</h4>
+                  <h4>Nuevas</h4>
+                  <div class="wf-tarjeta">
+                    <p class="wf-texto"><strong>● bruno ha dejado Bicicleta de montaña talla M en el armario de Biblioteca Jaume Fuster</strong> <span class="wf-marca">1</span></p>
+                    <p class="wf-ayuda">17/12/2026, 17:05</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span> <span class="wf-marca">2</span></p>
+                <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+                <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Arrendatario: bruno · Alquiler: <strong>En curso</strong></p>
+                <div class="wf-tarjeta">
+                  <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+                  <p class="wf-texto"><strong>✔ En curso</strong> · 15/12/2026, 10:30</p>
+                  <p class="wf-texto"><strong>● Devuelto en el armario · taquilla 2</strong> · 17/12/2026, 17:05 <span class="wf-marca">3</span></p>
+                  <p class="wf-texto">○ Finalizada</p>
+                </div>
+                <div class="wf-tarjeta">
+                  <h4>Recoger del armario <span class="wf-marca">4</span></h4>
+                  <p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 2 de Biblioteca Jaume Fuster.</strong></p>
+                  <p class="wf-texto">Plaça de Lesseps, 20-22 · Gràcia</p>
+                  <div class="wf-caja">Aquí irá tu código para abrir la taquilla (#593 US-05.09) <span class="wf-marca">5</span></div>
+                  <p class="wf-texto"></p>
+                  <span class="wf-boton">Ya lo he recogido</span><span class="wf-marca">6</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>✔ En curso</strong> · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>● Devuelto en el armario · taquilla 2</strong> · 17/12/2026, 17:05</p>
+              <p class="wf-texto">○ Finalizada</p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Recoger del armario</h4>
+              <p class="wf-texto"><strong>Bicicleta de montaña talla M está en la taquilla 2 de Biblioteca Jaume Fuster.</strong></p>
+              <p class="wf-texto">Plaça de Lesseps, 20-22 · Gràcia</p>
+              <span class="wf-boton wf-ancho">Ya lo he recogido</span>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Texto de la historia: «{arrendatario} ha dejado {objeto} en el armario de {punto}». Tipo
+          <code>delivery_status</code> (ya existe): al pulsarla va a <code>/entregas/:id</code>. Sin código (ADR 0006).
+          Solo al propietario. <strong>Decisión de Kai (13/12):</strong> también le llega el correo de siempre de la
+          devolución, «{arrendatario} ha devuelto tu {objeto}» (US-06.04), con el enlace a «Recibidas».
+        </li>
+        <li>
+          También llega por «Mis solicitudes» → «Recibidas» → «Ver entrega» (la reserva sigue «En curso», que ya lleva
+          el botón).
+        </li>
+        <li>
+          El mismo paso que ve el arrendatario (pantalla 5), pero con el número de taquilla en lugar de «esperando a…»,
+          que no tiene sentido para él.
+        </li>
+        <li>
+          El mismo bloque «Recoger del armario» de la reserva cancelada de #68 (pantalla 9), ahora con el alquiler «En
+          curso» y <code>locker.leg = return</code> con <code>depositedAt</code>. Antes de que el arrendatario lo deje, el
+          propietario no ve nada (<code>locker: null</code>).
+        </li>
+        <li>Fuera de esta historia: el QR y el código de 8 caracteres son de #593. Esta caja no se programa ahora.</li>
+        <li>
+          <strong>Decisión de Kai (13/12):</strong> mientras #593 no exista, el propietario saca el objeto
+          con «Ya lo he recogido», como en la reserva cancelada de #68. Hace lo mismo que hoy «He devuelto el objeto»:
+          el alquiler pasa a «Finalizada». #593 cambiará este botón por el código.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Ya lo he recogido»</p>
+
+    <!-- 8 · El propietario confirma -->
+    <section class="wf-pantalla" data-captura="8-propietario-confirma">
+      <h2><span class="wf-paso">8</span>El propietario confirma que lo ha sacado <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-nav">
+                <h3 class="wf-h1">Ya lo he recogido</h3>
+                <span class="wf-boton wf-secundario">×</span>
+              </div>
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto">
+                  <span class="wf-icono-ayuda">!</span> <strong>¿Has recogido el objeto de la taquilla 2? No se puede deshacer</strong>
+                  <span class="wf-marca">1</span>
+                  <br />El alquiler de «Bicicleta de montaña talla M» pasará a «Finalizada» y tendrás 48 h para revisar
+                  cómo ha vuelto.
+                </p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-ancho">Sí, ya lo he recogido</span><span class="wf-marca">2</span>
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-ventana">
+              <div class="wf-ventana-cuerpo">
+                <p class="wf-texto"><strong>¿Has recogido el objeto de la taquilla 2? No se puede deshacer</strong></p>
+                <p class="wf-texto">El alquiler de «Bicicleta de montaña talla M» pasará a «Finalizada» y tendrás 48 h para revisar cómo ha vuelto.</p>
+              </div>
+              <div class="wf-ventana-botones">
+                <span class="wf-boton wf-ancho">Sí, ya lo he recogido</span>
+                <span class="wf-boton wf-secundario wf-ancho">Cancelar</span>
+              </div>
+            </div>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          La misma pregunta que en la reserva cancelada de #68; cambia la segunda frase porque aquí sí cambia el
+          alquiler. Las 48 h son las de «Abrir incidencia» (US-09.01), «Ha vuelto en buen estado» (US-09.05) y las fotos
+          de la devolución (US-09.03): empiezan ahora, cuando ya tiene el objeto (decisión de la historia).
+        </li>
+        <li>
+          Llama a <code>POST …/taquilla/recogida</code>, el mismo endpoint de #68. Mientras tanto dice «Guardando…». Un
+          409 (ya recogido en otra pestaña) enseña «Este paso ya no está disponible…» y recarga.
+        </li>
+      </ol>
+    </section>
+
+    <p class="wf-flecha">Clic en «Sí, ya lo he recogido»: el alquiler pasa a «Finalizada»</p>
+
+    <!-- 9 · Destino: finalizada -->
+    <section class="wf-pantalla" data-captura="9-finalizada">
+      <h2><span class="wf-paso">9</span>Destino: el alquiler finalizado, para el propietario y para el arrendatario <code>/entregas/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/entregas/5e2a…">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-chip">Campana</span>
+              <span class="wf-icono-ayuda" title="Ayuda">?</span>
+              <span class="wf-enlace">Mi perfil</span></span>
+          </nav>
+          <div class="wf-contenido">
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Arrendatario: bruno · Alquiler: <strong>Finalizada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-aviso">✔ Listo. El alquiler ha finalizado y la taquilla 2 ya está libre. <span class="wf-marca">1</span></p>
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto">✔ En curso · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>✔ Finalizada</strong> · 18/12/2026, 09:40 <span class="wf-marca">2</span></p>
+            </div>
+            <div class="wf-tarjeta">
+              <h4>Fotos de la devolución <span class="wf-marca">3</span></h4>
+              <p class="wf-texto">Sube de 1 a 5 fotos de cómo ha vuelto el objeto, por si hay que demostrar un daño. Son opcionales. Tienes hasta el 20/12/2026, 09:40.</p>
+              <div class="wf-fila">
+                <span class="wf-boton wf-secundario">Subir fotos</span>
+                <span class="wf-boton">Confirmar fotos</span>
+              </div>
+            </div>
+            <p class="wf-texto">Alquiler finalizado.</p>
+          </div>
+        </div>
+        <div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlaces"><span class="wf-chip">Campana · 1</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span></nav>
+          <div class="wf-contenido">
+            <div class="wf-tarjeta">
+              <p class="wf-texto"><strong>● ana ya ha recogido Bicicleta de montaña talla M</strong> <span class="wf-marca">4</span></p>
+              <p class="wf-ayuda">18/12/2026, 09:40</p>
+            </div>
+            <p class="wf-texto"></p>
+            <p class="wf-texto"><span class="wf-enlace">← Mis solicitudes</span></p>
+            <h3 class="wf-h1">Entrega de Bicicleta de montaña talla M</h3>
+            <p class="wf-ayuda">15–17 dic. 2026 · Punto de recogida · Alquiler: <strong>Finalizada</strong></p>
+            <div class="wf-tarjeta">
+              <p class="wf-texto">✔ Entregada · 15/12/2026, 10:30</p>
+              <p class="wf-texto">✔ En curso · 15/12/2026, 10:30</p>
+              <p class="wf-texto"><strong>✔ Finalizada</strong> · 18/12/2026, 09:40</p>
+            </div>
+            <p class="wf-texto">Alquiler finalizado.</p>
+          </div>
+          <div class="wf-barra-inferior"><span>Inicio</span><span>Mis objetos</span><span>Mis solicitudes</span><span>Mi perfil</span></div>
+        </div>
+      </div>
+      <ol class="wf-notas">
+        <li>
+          Escritorio: el propietario, justo después de confirmar. La API devuelve <code>locker: null</code> y el bloque
+          del armario desaparece. Aviso de éxito propuesto.
+        </li>
+        <li>
+          Lo mismo que hoy tras «He devuelto el objeto»: alquiler «Finalizada» con la hora en que lo sacó
+          (<code>returnedAt</code>), y ya se puede valorar (US-08.01 y US-08.02). El paso «Devuelto en el armario» deja
+          de salir.
+        </li>
+        <li>
+          Las fotos de la devolución de US-09.03, sin cambios: las sube el propietario, son opcionales y tiene 48 h desde
+          ahora. Con ellas, «Abrir incidencia» y «Ha vuelto en buen estado», también sin cambios.
+        </li>
+        <li>
+          Móvil: el arrendatario. Le llega «{propietario} ya ha recogido {objeto}» (texto de #593), tipo
+          <code>delivery_status</code>, y su entrega queda «Finalizada» sin recargar (<code>entrega.estado</code>).
+        </li>
+      </ol>
+    </section>
+  </body>
+</html>

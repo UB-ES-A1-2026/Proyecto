@@ -2,6 +2,7 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/appError.js';
 import * as itemSearchService from '../services/itemSearchService.js';
+import { isKnownNeighborhood } from '../services/neighborhoods.js';
 
 const MAX_TEXT_LENGTH = 100;
 const UUID_PATTERN =
@@ -83,19 +84,84 @@ function readNeighborhood(value: unknown): string | undefined {
   return text;
 }
 
-// GET /api/objetos?q=&categoryId=&maxPrice=&neighborhood=&page= (US-03.01 #114, US-03.02 #117).
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// «Distancia» (US-03.08, #631): 1, 3 o 5 km.
+const DISTANCES_KM = [1, 3, 5];
+export const NO_NEIGHBORHOOD_FOR_DISTANCE_MESSAGE =
+  'Elige un barrio para filtrar por distancia.';
+
+function readMaxDistanceKm(value: unknown): number | undefined {
+  const text = readQueryValue(value);
+  if (!text) return undefined;
+  const km = Number(text);
+  if (!/^\d$/.test(text) || !DISTANCES_KM.includes(km)) {
+    throw new AppError(
+      400,
+      'El campo "distancia" no es correcto, revísalo.',
+      'maxDistanceKm',
+    );
+  }
+  return km;
+}
+
+// Con distancia hace falta un barrio de la lista para saber desde dónde se mide. Sin distancia,
+// un barrio que no es de la lista solo da 0 objetos (enlaces antiguos con texto libre).
+function assertDistanceHasNeighborhood(
+  neighborhood: string | undefined,
+  maxDistanceKm: number | undefined,
+): void {
+  if (maxDistanceKm === undefined) return;
+  if (!neighborhood) {
+    throw new AppError(
+      400,
+      NO_NEIGHBORHOOD_FOR_DISTANCE_MESSAGE,
+      'neighborhood',
+    );
+  }
+  if (!isKnownNeighborhood(neighborhood)) {
+    throw new AppError(
+      400,
+      'El campo "barrio" no es correcto, revísalo.',
+      'neighborhood',
+    );
+  }
+}
+
+// Los filtros de la búsqueda, con sus validaciones: los comparten la lista y el mapa (US-03.04).
+function readCriteria(query: Record<string, unknown>) {
+  return {
+    text: readText(query.q),
+    categoryId: readCategoryId(query.categoryId),
+    maxPrice: readMaxPrice(query.maxPrice),
+    neighborhood: readNeighborhood(query.neighborhood),
+  };
+}
+
+// GET /api/objetos?q=&categoryId=&maxPrice=&neighborhood=&maxDistanceKm=&page= (US-03.01 #114, US-03.02 #117).
 // Público. Los criterios se combinan con AND. Sin ninguno devuelve todos los objetos
 // publicados, que es lo que necesita «Limpiar filtros».
 export const searchItems: RequestHandler = async (request, response) => {
   const criteria = {
-    text: readText(request.query.q),
-    categoryId: readCategoryId(request.query.categoryId),
-    maxPrice: readMaxPrice(request.query.maxPrice),
-    neighborhood: readNeighborhood(request.query.neighborhood),
+    ...readCriteria(request.query),
+    maxDistanceKm: readMaxDistanceKm(request.query.maxDistanceKm),
   };
+  assertDistanceHasNeighborhood(criteria.neighborhood, criteria.maxDistanceKm);
   const page = readPage(request.query.page);
 
   const result = await itemSearchService.searchItems(criteria, page);
 
   response.status(200).json(result);
+};
+
+// Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
+// GET /api/objetos/mapa?q=&categoryId=&maxPrice=&neighborhood=&maxDistanceKm= (US-03.04, #667).
+// Público, con los mismos filtros y errores que la lista y sin `page`: cuenta todos los que encajan.
+export const getSearchMap: RequestHandler = async (request, response) => {
+  const criteria = {
+    ...readCriteria(request.query),
+    maxDistanceKm: readMaxDistanceKm(request.query.maxDistanceKm),
+  };
+  assertDistanceHasNeighborhood(criteria.neighborhood, criteria.maxDistanceKm);
+
+  response.status(200).json(await itemSearchService.getSearchMap(criteria));
 };

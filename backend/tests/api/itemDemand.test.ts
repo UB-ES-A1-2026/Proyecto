@@ -8,7 +8,7 @@ import { createTestReservation } from '../helpers/reservations.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 
 const NOT_FOUND = { error: 'No hemos encontrado este objeto.' };
-const DECEMBER = { from: '2026-12-01', to: '2026-12-31' };
+const DECEMBER = { from: '2036-12-01', to: '2036-12-31' };
 
 beforeEach(async () => {
   await resetDb();
@@ -52,12 +52,12 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     const { ana, bruno, carla } = await createUsers();
     const item = await createTestItem(ana.id);
     await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-12-04',
-      endDate: '2026-12-06',
+      startDate: '2036-12-04',
+      endDate: '2036-12-06',
     });
     await createTestReservation(item.id, carla.id, {
-      startDate: '2026-12-05',
-      endDate: '2026-12-05',
+      startDate: '2036-12-05',
+      endDate: '2036-12-05',
     });
 
     const response = await getDemand(
@@ -69,9 +69,9 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       days: [
-        { date: '2026-12-04', pendingRequests: 1 },
-        { date: '2026-12-05', pendingRequests: 2 },
-        { date: '2026-12-06', pendingRequests: 1 },
+        { date: '2036-12-04', pendingRequests: 1 },
+        { date: '2036-12-05', pendingRequests: 2 },
+        { date: '2036-12-06', pendingRequests: 1 },
       ],
       pendingRequests: 2,
       bookedDays: [],
@@ -96,7 +96,7 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     expect(response.body).toEqual({
       days: [],
       pendingRequests: 0,
-      bookedDays: ['2026-12-01', '2026-12-02', '2026-12-03'],
+      bookedDays: ['2036-12-01', '2036-12-02', '2036-12-03'],
     });
     expect(JSON.stringify(response.body)).not.toContain(bruno.id);
   });
@@ -113,9 +113,9 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       days: [
-        { date: '2026-12-01', pendingRequests: 1 },
-        { date: '2026-12-02', pendingRequests: 1 },
-        { date: '2026-12-03', pendingRequests: 1 },
+        { date: '2036-12-01', pendingRequests: 1 },
+        { date: '2036-12-02', pendingRequests: 1 },
+        { date: '2036-12-03', pendingRequests: 1 },
       ],
       pendingRequests: 1,
       bookedDays: [],
@@ -127,19 +127,19 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     const { ana, bruno } = await createUsers();
     const item = await createTestItem(ana.id);
     await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-11-29',
-      endDate: '2026-12-02',
+      startDate: '2036-11-29',
+      endDate: '2036-12-02',
     });
 
     const response = await getDemand(
       item.id,
-      { from: '2026-12-01', to: '2026-12-01' },
+      { from: '2036-12-01', to: '2036-12-01' },
       await loginAs('ana@rentit.test'),
     );
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      days: [{ date: '2026-12-01', pendingRequests: 1 }],
+      days: [{ date: '2036-12-01', pendingRequests: 1 }],
       pendingRequests: 1,
       bookedDays: [],
     });
@@ -149,8 +149,8 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     const { ana, bruno } = await createUsers();
     const item = await createTestItem(ana.id);
     await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-12-30',
-      endDate: '2027-01-02',
+      startDate: '2036-12-30',
+      endDate: '2037-01-02',
     });
 
     const response = await getDemand(
@@ -162,8 +162,8 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       days: [
-        { date: '2026-12-30', pendingRequests: 1 },
-        { date: '2026-12-31', pendingRequests: 1 },
+        { date: '2036-12-30', pendingRequests: 1 },
+        { date: '2036-12-31', pendingRequests: 1 },
       ],
       pendingRequests: 1,
       bookedDays: [],
@@ -175,24 +175,24 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     const { ana, bruno, carla, dani } = await createUsers();
     const item = await createTestItem(ana.id);
     await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-11-30',
-      endDate: '2026-12-01',
+      startDate: '2036-11-30',
+      endDate: '2036-12-01',
       status: 'paid',
     });
     await createTestReservation(item.id, carla.id, {
-      startDate: '2026-12-10',
-      endDate: '2026-12-10',
+      startDate: '2036-12-10',
+      endDate: '2036-12-10',
       status: 'in_progress',
     });
     await createTestReservation(item.id, dani.id, {
-      startDate: '2026-12-31',
-      endDate: '2027-01-02',
+      startDate: '2036-12-31',
+      endDate: '2037-01-02',
       status: 'accepted',
     });
     // Ni las pendientes ni las rechazadas, canceladas o finalizadas ocupan días.
     await createTestReservation(item.id, dani.id, {
-      startDate: '2026-12-20',
-      endDate: '2026-12-20',
+      startDate: '2036-12-20',
+      endDate: '2036-12-20',
       status: 'finished',
     });
 
@@ -204,9 +204,9 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.bookedDays).toEqual([
-      '2026-12-01',
-      '2026-12-10',
-      '2026-12-31',
+      '2036-12-01',
+      '2036-12-10',
+      '2036-12-31',
     ]);
   });
 
@@ -214,18 +214,18 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
     const { ana, bruno, carla, dani } = await createUsers();
     const item = await createTestItem(ana.id);
     await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-12-05',
-      endDate: '2026-12-06',
+      startDate: '2036-12-05',
+      endDate: '2036-12-06',
       status: 'accepted',
     });
     // carla pide del 4 al 6: solo cuenta el 4. dani pide el 5 y el 6, ya reservados: no cuenta.
     await createTestReservation(item.id, carla.id, {
-      startDate: '2026-12-04',
-      endDate: '2026-12-06',
+      startDate: '2036-12-04',
+      endDate: '2036-12-06',
     });
     await createTestReservation(item.id, dani.id, {
-      startDate: '2026-12-05',
-      endDate: '2026-12-06',
+      startDate: '2036-12-05',
+      endDate: '2036-12-06',
     });
 
     const response = await getDemand(
@@ -236,9 +236,9 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      days: [{ date: '2026-12-04', pendingRequests: 1 }],
+      days: [{ date: '2036-12-04', pendingRequests: 1 }],
       pendingRequests: 1,
-      bookedDays: ['2026-12-05', '2026-12-06'],
+      bookedDays: ['2036-12-05', '2036-12-06'],
     });
   });
 
@@ -285,7 +285,7 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
 
     const token = await loginAs('ana@rentit.test');
 
-    const noFrom = await getDemand(item.id, { to: '2026-12-31' }, token);
+    const noFrom = await getDemand(item.id, { to: '2036-12-31' }, token);
     const badTo = await getDemand(
       item.id,
       { from: '2026-02-01', to: '2026-02-30' },
@@ -306,7 +306,7 @@ describe('GET /api/objetos/:id/demanda (US-04.07, #311)', () => {
 
     const reversed = await getDemand(
       item.id,
-      { from: '2026-12-10', to: '2026-12-01' },
+      { from: '2036-12-10', to: '2036-12-01' },
       token,
     );
     const tooLong = await getDemand(

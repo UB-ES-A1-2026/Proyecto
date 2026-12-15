@@ -4,6 +4,35 @@
     <meta charset="utf-8" />
     <title>US-06.01 Enviar un mensaje · wireframe</title>
     <link rel="stylesheet" href="../wireframe.css" />
+    <style>
+      /* Conversación en burbujas (opción B elegida por el product owner, 07/12/2026). Solo piezas
+         propias de esta historia, con los grises del wireframe. */
+      .wf-chat { display: flex; flex-direction: column; max-width: 560px; height: 520px; margin: 0 auto; border: 1.5px solid var(--gris-claro); border-radius: 10px; overflow: hidden; background: var(--pantalla); }
+      .wf-movil .wf-chat { height: 470px; border: 0; border-radius: 0; }
+      .wf-chat-cab { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--gris-claro); }
+      .wf-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--relleno); border: 1.5px solid var(--gris); font-weight: bold; }
+      .wf-chat-cab b, .wf-ctx b { display: block; font-size: 14px; }
+      .wf-chat-cab small, .wf-ctx small { color: var(--gris); font-size: 12px; }
+      .wf-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 14px 0; padding: 8px 10px; border: 1.5px solid var(--gris-claro); border-radius: 8px; background: var(--relleno); font-size: 13px; }
+      .wf-ctx .wf-imagen { flex: none; width: 40px; min-height: 40px; height: 40px; }
+      .wf-ctx > div { flex: 1; min-width: 120px; }
+      .wf-ctx .wf-chip { margin-left: auto; }
+      .wf-movil .wf-ctx .wf-enlace { flex-basis: 100%; padding-left: 50px; }
+      .wf-ctx .wf-enlace { font-size: 12px; white-space: nowrap; }
+      .wf-mensajes { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 12px 14px; overflow: hidden; background: var(--papel); }
+      .wf-dia { align-self: center; padding: 2px 10px; border: 1px solid var(--gris-claro); border-radius: 999px; background: var(--pantalla); color: var(--gris); font-size: 11px; }
+      .wf-burbuja { max-width: 74%; padding: 7px 11px; border-radius: 14px; font-size: 13.5px; line-height: 1.35; }
+      .wf-burbuja small { display: block; margin-top: 2px; text-align: right; font-size: 10.5px; opacity: 0.75; }
+      .wf-burbuja.wf-otra { align-self: flex-start; border: 1.5px solid var(--gris-claro); border-bottom-left-radius: 3px; background: var(--pantalla); }
+      .wf-burbuja.wf-mia { align-self: flex-end; border-bottom-right-radius: 3px; background: var(--tinta); color: var(--pantalla); }
+      .wf-burbuja.wf-fallida { border: 2px dashed var(--tinta); background: var(--pantalla); color: var(--tinta); }
+      .wf-vacio-chat { margin: auto; text-align: center; color: var(--gris); font-size: 13.5px; }
+      .wf-redactor { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--gris-claro); background: var(--pantalla); }
+      .wf-redactor .wf-input { flex: 1; min-height: 38px; border-radius: 999px; }
+      .wf-redactor .wf-boton { border-radius: 999px; }
+      .wf-redactor .wf-input.wf-con-error { border-color: var(--tinta); }
+      .wf-error-chat { margin: 0; padding: 0 14px 8px; background: var(--pantalla); }
+    </style>
   </head>
   <body>
     <header class="wf-doc">
@@ -54,7 +83,7 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 1: abre la conversación con el propietario. Sin sesión, lleva al login y después vuelve.</li>
+        <li>Criterio 1: abre la conversación con el propietario y lleva a ella. Sin sesión, lleva al login y después vuelve a la ficha. No aparece para el propietario del objeto ni en cuentas de rider.</li>
       </ol>
     </section>
 
@@ -105,14 +134,13 @@
         </div>
       </div>
       <ol class="wf-notas">
-        <li>Criterio 1: abre la conversación con la otra persona de la reserva.</li>
+        <li>Criterio 1: abre la conversación con la otra persona de la reserva (las dos partes). Es la misma conversación que desde la ficha: hay una por objeto y persona interesada.</li>
       </ol>
     </section>
 
-    <p class="wf-flecha">Clic en «Enviar mensaje» (desde la ficha o desde la reserva)</p>
-
+        <p class="wf-flecha">Clic en «Enviar mensaje» (desde la ficha o desde la reserva)</p>
     <section class="wf-pantalla" data-captura="3-conversacion">
-      <h2><span class="wf-paso">3</span>Conversación <code>/mensajes/:id</code></h2>
+      <h2><span class="wf-paso">3</span>Conversación <code>/mensajes/:id</code> (escritorio y móvil)</h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
           <nav class="wf-nav">
@@ -122,33 +150,34 @@
               <span class="wf-enlace">Mis solicitudes</span>
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">Conversación con ana</h3>
-            <p class="wf-texto">Taladro percutor Bosch</p>
-            <div class="wf-tarjeta">
-              <p class="wf-texto"><strong>ana</strong> · 1 dic. 2026, 18:02 <span class="wf-marca">1</span><br />¿A qué hora te iría bien recogerlo?</p>
-              <p class="wf-texto"><strong>bruno</strong> · 1 dic. 2026, 18:10<br />Sobre las cinco de la tarde.</p>
-            </div>
-            <p class="wf-texto"></p>
-            <div class="wf-campo">
-              <label>Mensaje <span class="wf-marca">2</span></label>
-              <div class="wf-input">¿Incluye las brocas?</div>
-            </div>
-            <span class="wf-boton">Enviar</span><span class="wf-marca">3</span>
-          </div>
+          <div class="wf-contenido"><div class="wf-chat"><div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div><span class="wf-marca">1</span></div><div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>8–10 dic. 2026 · 18,00 €</small></div><span class="wf-chip">Aceptada</span><span class="wf-enlace">Ver solicitud</span><span class="wf-marca">2</span></div><div class="wf-mensajes"><span class="wf-dia">1 dic.</span><div class="wf-burbuja wf-otra">¿A qué hora te iría bien recogerlo?<small>18:02</small></div><div class="wf-burbuja wf-mia">Sobre las cinco de la tarde.<small>18:10</small></div><div class="wf-burbuja wf-mia">¿Incluye las brocas?<small>18:12</small></div></div><div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span><span class="wf-marca">3</span></div></div></div>
+        </div><div class="wf-movil">
+          <nav class="wf-nav"><span class="wf-logo">Rentit</span><span class="wf-enlace">Menú</span></nav>
+          <div class="wf-chat"><div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div></div><div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>8–10 dic. 2026 · 18,00 €</small></div><span class="wf-chip">Aceptada</span><span class="wf-enlace">Ver solicitud</span></div><div class="wf-mensajes"><span class="wf-dia">1 dic.</span><div class="wf-burbuja wf-otra">¿A qué hora te iría bien recogerlo?<small>18:02</small></div><div class="wf-burbuja wf-mia">Sobre las cinco de la tarde.<small>18:10</small></div><div class="wf-burbuja wf-mia">¿Incluye las brocas?<small>18:12</small></div></div><div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span></div></div>
         </div>
       </div>
-      <ol class="wf-notas">
-        <li>Criterios 2 y 5: muestra los mensajes enviados y recibidos, cada uno con su autor y su fecha de envío.</li>
-        <li>Criterio 3: campo donde se escribe el mensaje.</li>
-        <li>Con el campo vacío, «Enviar» no hace nada.</li>
-      </ol>
+      <ol class="wf-notas"><li>Cabecera: inicial, nombre y rol de la otra persona («Propietaria» o «Interesado»).</li><li>Tarjeta fija arriba con el objeto (foto y título), que lleva a la ficha. Si la conversación tiene una reserva entre las dos personas, añade sus fechas, el importe y el estado, y «Ver solicitud» lleva a «Mis solicitudes». Si no, enseña el precio por día y «Ver objeto».</li><li>Mis mensajes a la derecha y oscuros; los de la otra persona a la izquierda, claros y con borde. Hora dentro de cada burbuja y un separador por día. Criterios 2 y 5: autor y fecha de envío en todos. Compone con «Enter» (envía) o «Mayús + Enter» (salto de línea); con el campo vacío, «Enviar» no hace nada. Máximo 1000 caracteres.</li></ol>
     </section>
-
+    <p class="wf-flecha">Si la conversación aún no tiene mensajes</p>
+    <section class="wf-pantalla" data-captura="4-conversacion-vacia">
+      <h2><span class="wf-paso">4</span>Conversación vacía <code>/mensajes/:id</code></h2>
+      <div class="wf-dispositivos">
+        <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
+          <nav class="wf-nav">
+            <span class="wf-logo">Rentit</span>
+            <span class="wf-enlaces">
+              <span class="wf-enlace">Mis objetos</span>
+              <span class="wf-enlace">Mis solicitudes</span>
+              <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
+          </nav>
+          <div class="wf-contenido"><div class="wf-chat"><div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div></div><div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>6,00 € / día</small></div><span class="wf-enlace">Ver objeto</span></div><div class="wf-mensajes"><p class="wf-vacio-chat">Aún no hay mensajes.<br>Escribe el primero para saludar a ana. <span class="wf-marca">1</span></p></div><div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span></div></div></div>
+        </div>
+      </div>
+      <ol class="wf-notas"><li>Desde la ficha, la conversación nace vacía. El campo recibe el foco para poder escribir al momento.</li></ol>
+    </section>
     <p class="wf-flecha">Si al pulsar «Enviar» falla el envío</p>
-
-    <section class="wf-pantalla" data-captura="4-error-envio">
-      <h2><span class="wf-paso">4</span>Error: no se ha enviado el mensaje <code>/mensajes/:id</code></h2>
+    <section class="wf-pantalla" data-captura="5-error-envio">
+      <h2><span class="wf-paso">5</span>Error: no se ha enviado el mensaje <code>/mensajes/:id</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
           <nav class="wf-nav">
@@ -158,31 +187,14 @@
               <span class="wf-enlace">Mis solicitudes</span>
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">Conversación con ana</h3>
-            <p class="wf-texto">Taladro percutor Bosch</p>
-            <div class="wf-tarjeta">
-              <div class="wf-lineas"><span></span><span></span></div>
-            </div>
-            <p class="wf-texto"></p>
-            <div class="wf-campo">
-              <label>Mensaje</label>
-              <div class="wf-input wf-con-error">¿Incluye las brocas?</div>
-              <p class="wf-error">No hemos podido enviar el mensaje. Inténtalo de nuevo. <span class="wf-marca">1</span></p>
-            </div>
-            <span class="wf-boton">Enviar</span>
-          </div>
+          <div class="wf-contenido"><div class="wf-chat"><div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div></div><div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>8–10 dic. 2026 · 18,00 €</small></div><span class="wf-chip">Aceptada</span><span class="wf-enlace">Ver solicitud</span></div><div class="wf-mensajes"><span class="wf-dia">1 dic.</span><div class="wf-burbuja wf-otra">¿A qué hora te iría bien recogerlo?<small>18:02</small></div><div class="wf-burbuja wf-mia">Sobre las cinco de la tarde.<small>18:10</small></div><div class="wf-burbuja wf-mia wf-fallida">¿Incluye las brocas?<small>Sin enviar</small></div></div><p class="wf-error wf-error-chat">No hemos podido enviar el mensaje. Inténtalo de nuevo. <span class="wf-marca">1</span></p><div class="wf-redactor"><div class="wf-input wf-con-error">¿Incluye las brocas?</div><span class="wf-boton">Enviar</span></div></div></div>
         </div>
       </div>
-      <ol class="wf-notas">
-        <li>Texto propuesto. El texto escrito se conserva para volver a enviarlo.</li>
-      </ol>
+      <ol class="wf-notas"><li>Texto propuesto. El mensaje queda marcado como «Sin enviar» (borde discontinuo) y el texto escrito se conserva en el campo para volver a enviarlo.</li></ol>
     </section>
-
     <p class="wf-flecha">Si quien abre la conversación no participa en ella</p>
-
-    <section class="wf-pantalla" data-captura="5-sin-acceso">
-      <h2><span class="wf-paso">5</span>Conversación ajena <code>/mensajes/:id</code></h2>
+    <section class="wf-pantalla" data-captura="6-sin-acceso">
+      <h2><span class="wf-paso">6</span>Conversación ajena o que no existe <code>/mensajes/:id</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
           <nav class="wf-nav">
@@ -192,21 +204,14 @@
               <span class="wf-enlace">Mis solicitudes</span>
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">No hemos encontrado esta conversación</h3>
-            <p class="wf-texto">No se muestra ningún mensaje. <span class="wf-marca">1</span></p>
-          </div>
+          <div class="wf-contenido"><h3 class="wf-h1">No hemos encontrado esta conversación</h3><p class="wf-texto">No se muestra ningún mensaje. <span class="wf-marca">1</span></p><span class="wf-boton wf-secundario">Volver al inicio</span></div>
         </div>
       </div>
-      <ol class="wf-notas">
-        <li>Criterio 6: los mensajes solo los consultan quienes participan. Título propuesto, el mismo que en US-06.02.</li>
-      </ol>
+      <ol class="wf-notas"><li>Criterio 6: los mensajes solo los consultan quienes participan; la API responde 404 y la pantalla no dice si existe. Título propuesto, el mismo que en US-06.02.</li></ol>
     </section>
-
     <p class="wf-flecha">Clic en «Enviar» y el envío funciona (desde la pantalla 3)</p>
-
-    <section class="wf-pantalla" data-captura="6-destino">
-      <h2><span class="wf-paso">6</span>Destino: el mensaje aparece al final <code>/mensajes/:id</code></h2>
+    <section class="wf-pantalla" data-captura="7-destino">
+      <h2><span class="wf-paso">7</span>Destino: el mensaje aparece al final <code>/mensajes/:id</code></h2>
       <div class="wf-dispositivos">
         <div class="wf-escritorio" data-url="rentit.app/mensajes/:id">
           <nav class="wf-nav">
@@ -216,26 +221,10 @@
               <span class="wf-enlace">Mis solicitudes</span>
               <span class="wf-enlace">Mi perfil</span><span class="wf-icono-ayuda" title="Ayuda">?</span></span>
           </nav>
-          <div class="wf-contenido">
-            <h3 class="wf-h1">Conversación con ana</h3>
-            <p class="wf-texto">Taladro percutor Bosch</p>
-            <div class="wf-tarjeta">
-              <p class="wf-texto"><strong>ana</strong> · 1 dic. 2026, 18:02<br />¿A qué hora te iría bien recogerlo?</p>
-              <p class="wf-texto"><strong>bruno</strong> · 1 dic. 2026, 18:10<br />Sobre las cinco de la tarde.</p>
-              <p class="wf-texto"><strong>bruno</strong> · 1 dic. 2026, 18:12 <span class="wf-marca">1</span><br />¿Incluye las brocas?</p>
-            </div>
-            <p class="wf-texto"></p>
-            <div class="wf-campo">
-              <label>Mensaje</label>
-              <div class="wf-input"></div>
-            </div>
-            <span class="wf-boton">Enviar</span>
-          </div>
+          <div class="wf-contenido"><div class="wf-chat"><div class="wf-chat-cab"><span class="wf-avatar">A</span><div><b>ana</b><small>Propietaria</small></div></div><div class="wf-ctx"><span class="wf-imagen"></span><div><b>Taladro percutor Bosch</b><small>8–10 dic. 2026 · 18,00 €</small></div><span class="wf-chip">Aceptada</span><span class="wf-enlace">Ver solicitud</span></div><div class="wf-mensajes"><span class="wf-dia">1 dic.</span><div class="wf-burbuja wf-otra">¿A qué hora te iría bien recogerlo?<small>18:02</small></div><div class="wf-burbuja wf-mia">Sobre las cinco de la tarde.<small>18:10</small></div><div class="wf-burbuja wf-mia">¿Incluye las brocas? <span class="wf-marca">1</span><small>18:12</small></div></div><div class="wf-redactor"><div class="wf-input">Escribe un mensaje…</div><span class="wf-boton">Enviar</span><span class="wf-marca">2</span></div></div></div>
         </div>
       </div>
-      <ol class="wf-notas">
-        <li>Criterio 4: sigue en la conversación y su mensaje aparece al final. La otra persona lo ve al abrirla.</li>
-      </ol>
+      <ol class="wf-notas"><li>Criterio 4: sigue en la conversación y su mensaje aparece al final, con su hora. La vista baja sola hasta él.</li><li>El campo se vacía y conserva el foco. Los mensajes de la otra persona aparecen sin recargar (tiempo real); si estabas leyendo mensajes antiguos, en lugar de saltar aparece el aviso «Mensajes nuevos».</li></ol>
     </section>
   </body>
 </html>

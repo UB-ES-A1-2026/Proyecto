@@ -2,7 +2,7 @@
 import { AppError } from '../errors/appError.js';
 import { findItemDetailById } from '../repositories/itemDetailRepository.js';
 import { toItemDetail, type ItemDetail } from './itemDetail.js';
-import { listItemPhotos } from './photoService.js';
+import { listItemPhotos, userPhotoUrl } from './photoService.js';
 
 export const ITEM_NOT_FOUND_MESSAGE = 'No hemos encontrado este objeto.';
 
@@ -15,7 +15,12 @@ export async function getItemDetail(
 ): Promise<ItemDetail> {
   const item = await findItemDetailById(itemId);
 
-  if (!item || (item.status !== 'published' && item.ownerId !== viewerId)) {
+  // El objeto de un usuario bloqueado deja de verse (US-11.01): 404, como si no existiera.
+  if (
+    !item ||
+    item.owner.status === 'blocked' ||
+    (item.status !== 'published' && item.ownerId !== viewerId)
+  ) {
     throw new AppError(404, ITEM_NOT_FOUND_MESSAGE);
   }
 
@@ -26,5 +31,6 @@ export async function getItemDetail(
     photos.map(({ id, url }) => ({ id, url })),
     // La dirección exacta solo la ve el propietario (US-05.01, #281).
     item.ownerId === viewerId,
+    await userPhotoUrl(item.owner.photoUrl),
   );
 }

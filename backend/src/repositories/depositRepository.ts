@@ -48,3 +48,39 @@ export async function findDepositReference(
   });
   return payment?.depositReference ?? null;
 }
+
+// Reservas del usuario (como arrendatario o propietario) devueltas antes de `returnedBefore` cuya
+// fianza sigue sin liberar y sin incidencia abierta (US-09.01, #456).
+export async function findReturnedDepositsToRelease(
+  userId: string,
+  returnedBefore: Date,
+): Promise<string[]> {
+  const reservations = await prisma.reservation.findMany({
+    where: {
+      status: 'finished',
+      OR: [{ renterId: userId }, { item: { ownerId: userId } }],
+      delivery: { returnedAt: { not: null, lte: returnedBefore } },
+      payment: { depositStatus: { in: ['pending', 'held', 'collected'] } },
+      NOT: { incident: { status: 'open' } },
+    },
+    select: { id: true },
+  });
+  return reservations.map(({ id }) => id);
+}
+
+// El pago de una reserva con lo necesario para retener su fianza antes de entregar el objeto (bug
+// #737). null si la reserva no tiene pago.
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export function findDepositForHandover(reservationId: string) {
+  return prisma.payment.findUnique({
+    where: { reservationId },
+    select: {
+      id: true,
+      depositStatus: true,
+      depositReference: true,
+      depositAmount: true,
+      rentalReference: true,
+      reservation: { select: { startDate: true, endDate: true } },
+    },
+  });
+}

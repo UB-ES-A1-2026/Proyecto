@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 21/11/2026
 // Trabajos del rider (US-10.01, #292): un test por cada caso del contrato.
+// Tarea #775: los trabajos llevan `leg` (US-10.05, #734). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 import type { DeliveryMode, DeliveryStatus } from '@prisma/client';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -200,6 +201,8 @@ describe('GET /api/trabajos', () => {
       jobs: [
         {
           id: job.id,
+          // Tarea #775 (US-10.05): la ida.
+          leg: 'outbound',
           item: { id: item.id, title: 'Taladro percutor Bosch' },
           startDate: day(2),
           slot: '09:00-11:00',
@@ -285,6 +288,13 @@ describe('GET /api/trabajos', () => {
   });
 });
 
+// Solo los avisos del seguimiento: desde US-06.03 (#71) también sale «notificacion.nueva».
+function deliveryEvents() {
+  return vi
+    .mocked(publish)
+    .mock.calls.filter(([, type]) => type === 'entrega.estado');
+}
+
 describe('POST /api/trabajos/:id/aceptar', () => {
   it('asigna el trabajo al rider y lo devuelve con las direcciones', async () => {
     const { owner, renter, item, rita, ritaToken } = await setUp();
@@ -300,6 +310,8 @@ describe('POST /api/trabajos/:id/aceptar', () => {
     expect(response.body).toEqual({
       job: {
         id: job.id,
+        // Tarea #775 (US-10.05): la ida.
+        leg: 'outbound',
         item: { id: item.id, title: 'Taladro percutor Bosch' },
         startDate: day(2),
         slot: 'asap',
@@ -373,7 +385,7 @@ describe('POST /api/trabajos/:id/aceptar', () => {
       where: { reservationId: job.id },
     });
     expect(delivery.riderId).toBe(winner);
-    expect(publish).toHaveBeenCalledTimes(1);
+    expect(deliveryEvents()).toHaveLength(1);
   });
 
   it('aceptar otra vez un trabajo propio no falla ni cambia la hora', async () => {
@@ -470,7 +482,7 @@ describe('GET /api/trabajos/mios', () => {
       slot: null,
       riderId: rita.id,
       status: 'in_progress',
-      deliveryStatus: 'delivered',
+      deliveryStatus: 'picked_up',
     });
     await createJob(item.id, renter.id, { riderId: roger.id });
     await createJob(item.id, renter.id);
@@ -484,6 +496,8 @@ describe('GET /api/trabajos/mios', () => {
     ]);
     expect(response.body.jobs[0]).toEqual({
       id: sooner.id,
+      // Tarea #775 (US-10.05): la ida.
+      leg: 'outbound',
       item: { id: item.id, title: 'Taladro percutor Bosch' },
       startDate: day(1),
       slot: 'asap',
@@ -492,7 +506,7 @@ describe('GET /api/trabajos/mios', () => {
       pickupAddress: 'Carrer de Verdi, 12, 2.º 1.ª',
       deliveryNeighborhood: 'Eixample',
       deliveryAddress: 'Carrer de Mallorca, 120, 3.º',
-      status: 'delivered',
+      status: 'picked_up',
     });
     expect(response.body.jobs[1].status).toBe('assigned');
   });

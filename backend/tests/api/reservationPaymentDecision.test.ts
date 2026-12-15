@@ -2,7 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/app.js';
 import { prisma } from '../../src/repositories/prisma.js';
-import { capture, release } from '../../src/services/paymentGateway.js';
+import { capture, releaseOrRefund } from '../../src/services/paymentGateway.js';
 import { EXPIRED_MESSAGE } from '../../src/services/reservationExpiry.js';
 import {
   CAPTURE_FAILED_MESSAGE,
@@ -14,7 +14,8 @@ import { createTestItem } from '../helpers/items.js';
 import { createTestUser, TEST_PASSWORD } from '../helpers/users.js';
 
 // Cobrar al aceptar, liberar al rechazar y caducar al consultar (US-07.01, #72 y #343).
-// La pasarela simulada de verdad, pero espiada.
+// La pasarela simulada de verdad, pero espiada. Bug #846: rechazar y caducar sueltan con
+// releaseOrRefund (devuelve el importe si ya estaba cobrado). Revisado por Marc Sanz, 15/12/2026.
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 17/11/2026
 vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
   const actual =
@@ -24,7 +25,7 @@ vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
   return {
     ...actual,
     capture: vi.fn(actual.capture),
-    release: vi.fn(actual.release),
+    releaseOrRefund: vi.fn(actual.releaseOrRefund),
   };
 });
 
@@ -39,7 +40,7 @@ function daysFromToday(days: number): string {
 beforeEach(async () => {
   await resetDb();
   vi.mocked(capture).mockClear();
-  vi.mocked(release).mockClear();
+  vi.mocked(releaseOrRefund).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -139,6 +140,43 @@ describe('POST /api/reservas/:id/aceptar con pago', () => {
     });
   });
 
+  // Bug #743: «Mis pagos» enseñaba la fecha de la solicitud; la del cobro se guarda al aceptar.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('guarda la fecha del cobro en el pago al aceptar', async () => {
+    const { item, renter, ownerToken } = await setUp();
+    const reservation = await pending(item.id, renter.id, {
+      reference: 'simulado_a',
+    });
+    const before = new Date();
+
+    await decide('aceptar', reservation.id, ownerToken);
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(payment.paidAt).toBeInstanceOf(Date);
+    expect(payment.paidAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(payment.paidAt!.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(payment.paidAt!.getTime()).toBeGreaterThan(
+      payment.createdAt.getTime(),
+    );
+  });
+
+  it('si el cobro falla no guarda la fecha del cobro', async () => {
+    const { item, renter, ownerToken } = await setUp();
+    const reservation = await pending(item.id, renter.id, {
+      reference: 'simulado_a',
+    });
+    vi.mocked(capture).mockRejectedValueOnce(new Error('Stripe caído'));
+
+    await decide('aceptar', reservation.id, ownerToken);
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { reservationId: reservation.id },
+    });
+    expect(payment.paidAt).toBeNull();
+  });
+
   it('con un pago de demo (sin referencia) paga sin llamar a la pasarela', async () => {
     const { item, renter, ownerToken } = await setUp();
     const reservation = await pending(item.id, renter.id, { reference: null });
@@ -196,7 +234,7 @@ describe('POST /api/reservas/:id/aceptar con pago', () => {
       status: 'pending',
       payment: 'authorized',
     });
-    expect(vi.mocked(release)).not.toHaveBeenCalled();
+    expect(vi.mocked(releaseOrRefund)).not.toHaveBeenCalled();
   });
 
   it('rechaza las otras pendientes con fechas solapadas, libera su pago y suelta su bloqueo', async () => {
@@ -245,7 +283,7 @@ describe('POST /api/reservas/:id/aceptar con pago', () => {
       status: 'pending',
       payment: 'authorized',
     });
-    expect(vi.mocked(release).mock.calls).toEqual([['simulado_b']]);
+    expect(vi.mocked(releaseOrRefund).mock.calls).toEqual([['simulado_b']]);
   });
 
   it('si soltar un bloqueo falla, la aceptación sigue adelante', async () => {
@@ -260,7 +298,7 @@ describe('POST /api/reservas/:id/aceptar con pago', () => {
     const overlapping = await pending(item.id, carla.id, {
       reference: 'simulado_b',
     });
-    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    vi.mocked(releaseOrRefund).mockRejectedValueOnce(new Error('Stripe caído'));
 
     const response = await decide('aceptar', accepted.id, ownerToken);
 
@@ -282,7 +320,7 @@ describe('POST /api/reservas/:id/aceptar vencida', () => {
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: EXPIRED_MESSAGE });
     expect(vi.mocked(capture)).not.toHaveBeenCalled();
-    expect(vi.mocked(release).mock.calls).toEqual([['simulado_a']]);
+    expect(vi.mocked(releaseOrRefund).mock.calls).toEqual([['simulado_a']]);
     expect(await state(reservation.id)).toEqual({
       status: 'expired',
       payment: 'released',
@@ -301,7 +339,7 @@ describe('POST /api/reservas/:id/aceptar vencida', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error).toBe(EXPIRED_MESSAGE);
-    expect(vi.mocked(release).mock.calls).toEqual([['simulado_a']]);
+    expect(vi.mocked(releaseOrRefund).mock.calls).toEqual([['simulado_a']]);
     expect(await state(reservation.id)).toEqual({
       status: 'expired',
       payment: 'released',
@@ -329,13 +367,13 @@ describe('POST /api/reservas/:id/aceptar vencida', () => {
       expiresInMs: -1000,
     });
     await decide('aceptar', reservation.id, ownerToken);
-    vi.mocked(release).mockClear();
+    vi.mocked(releaseOrRefund).mockClear();
 
     const again = await decide('aceptar', reservation.id, ownerToken);
 
     expect(again.status).toBe(409);
     expect(again.body.error).toBe('Esta solicitud ya no está pendiente.');
-    expect(vi.mocked(release)).not.toHaveBeenCalled();
+    expect(vi.mocked(releaseOrRefund)).not.toHaveBeenCalled();
     expect(vi.mocked(capture)).not.toHaveBeenCalled();
   });
 });
@@ -351,7 +389,7 @@ describe('POST /api/reservas/:id/rechazar con pago', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('rejected');
-    expect(vi.mocked(release).mock.calls).toEqual([['simulado_a']]);
+    expect(vi.mocked(releaseOrRefund).mock.calls).toEqual([['simulado_a']]);
     expect(await state(reservation.id)).toEqual({
       status: 'rejected',
       payment: 'released',
@@ -365,7 +403,7 @@ describe('POST /api/reservas/:id/rechazar con pago', () => {
     const response = await decide('rechazar', reservation.id, ownerToken);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(release)).not.toHaveBeenCalled();
+    expect(vi.mocked(releaseOrRefund)).not.toHaveBeenCalled();
     expect(await state(reservation.id)).toEqual({
       status: 'rejected',
       payment: 'released',
@@ -377,7 +415,7 @@ describe('POST /api/reservas/:id/rechazar con pago', () => {
     const reservation = await pending(item.id, renter.id, {
       reference: 'simulado_a',
     });
-    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    vi.mocked(releaseOrRefund).mockRejectedValueOnce(new Error('Stripe caído'));
 
     const response = await decide('rechazar', reservation.id, ownerToken);
 
@@ -433,19 +471,19 @@ describe('caducar al consultar GET /api/usuarios/me/reservas', () => {
     expect((await state(valid.id)).payment).toBe('authorized');
     expect(
       vi
-        .mocked(release)
+        .mocked(releaseOrRefund)
         .mock.calls.map(([ref]) => ref)
         .sort(),
     ).toEqual(['simulado_a', 'simulado_b']);
 
     // Ya caducadas: pedirlas otra vez no vuelve a soltar nada.
-    vi.mocked(release).mockClear();
+    vi.mocked(releaseOrRefund).mockClear();
     const sent = await request(app)
       .get('/api/usuarios/me/reservas')
       .set('Authorization', `Bearer ${renterToken}`);
     expect(sent.body.sent[0].status).toBe('expired');
     expect(sent.body.sent[0].expiresAt).toBeNull();
-    expect(vi.mocked(release)).not.toHaveBeenCalled();
+    expect(vi.mocked(releaseOrRefund)).not.toHaveBeenCalled();
   });
 
   it('solo toca las solicitudes del usuario que consulta', async () => {
@@ -469,7 +507,7 @@ describe('caducar al consultar GET /api/usuarios/me/reservas', () => {
       status: 'pending',
       payment: 'authorized',
     });
-    expect(vi.mocked(release)).not.toHaveBeenCalled();
+    expect(vi.mocked(releaseOrRefund)).not.toHaveBeenCalled();
   });
 
   it('si soltar el bloqueo falla, la lista se devuelve igual', async () => {
@@ -478,7 +516,7 @@ describe('caducar al consultar GET /api/usuarios/me/reservas', () => {
       reference: 'simulado_a',
       expiresInMs: -1000,
     });
-    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    vi.mocked(releaseOrRefund).mockRejectedValueOnce(new Error('Stripe caído'));
 
     const response = await request(app)
       .get('/api/usuarios/me/reservas')

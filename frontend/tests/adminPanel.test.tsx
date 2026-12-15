@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RiderApplication } from '../src/services/adminRiderService';
+import type { AdminSummary } from '../src/services/adminSummaryService';
 import type { SearchItem } from '../src/services/searchService';
 import { renderRoute } from './renderRoute';
 
@@ -40,6 +41,7 @@ function item(id: string, title: string): SearchItem {
     neighborhood: 'Sants',
     category: { id: 'c1', name: 'Herramientas' },
     photo: null,
+    distanceKm: null,
   };
 }
 
@@ -62,9 +64,17 @@ const APPLICATIONS = [
   }),
 ];
 
-function mockApi(items: SearchItem[] = [item('i1', 'Taladro'), item('i2', 'Escalera')]) {
+const SUMMARY: AdminSummary = { rentals: 9, rentalsInProgress: 2, rentalVolume: '1284.50' };
+
+function mockApi(
+  items: SearchItem[] = [item('i1', 'Taladro'), item('i2', 'Escalera')],
+  summary: AdminSummary | Response = SUMMARY,
+) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
+    if (url.includes('/admin/resumen')) {
+      return summary instanceof Response ? summary : Response.json(summary);
+    }
     if (url.includes('/admin/riders')) return Response.json(APPLICATIONS);
     if (url.includes('/categorias')) return Response.json([{ id: 'c1', name: 'Herramientas' }]);
     if (url.includes('/objetos')) {
@@ -89,9 +99,12 @@ describe('panel de administración (US-11.03)', () => {
     const menu = within(screen.getByRole('navigation', { name: 'Administración' }));
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/admin',
+      '/admin/usuarios',
       '/admin/objetos',
+      '/admin/incidencias',
       '/admin/riders',
       '/admin/solicitudes',
+      '/admin/verificaciones', // Tarea #768. Generado con asistencia de IA – revisado por Max, 14/12/2026
     ]);
     expect(screen.queryByRole('navigation', { name: 'Principal' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver la web' })).toHaveAttribute('href', '/');
@@ -256,6 +269,57 @@ describe('panel de administración (US-11.03)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  // Bug #752: al retirar el único objeto de la última página, el listado vuelve a la anterior.
+  it('al retirar el único objeto de la última página vuelve a la página anterior', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    let withdrawn = false;
+    const firstPage = Array.from({ length: 20 }, (_, index) =>
+      item(`p${index + 1}`, `Objeto ${index + 1}`),
+    );
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/admin/objetos/i21/retirar') && init?.method === 'POST') {
+        withdrawn = true;
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/categorias')) return Response.json([]);
+      if (url.includes('/objetos')) {
+        const page = Number(new URL(url).searchParams.get('page') ?? '1');
+        if (withdrawn) {
+          const items = page === 1 ? firstPage : [];
+          return Response.json({ items, page, pageSize: 20, total: 20 });
+        }
+        const items = page === 1 ? firstPage : [item('i21', 'Escalera')];
+        return Response.json({ items, page, pageSize: 20, total: 21 });
+      }
+      return Response.json([]);
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/objetos');
+
+    await screen.findByText('Página 1 de 2');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    const list = await screen.findByRole('table', { name: 'Objetos publicados' });
+    await user.click(await within(list).findByRole('button', { name: 'Retirar Escalera' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Retirar anuncio' }));
+    await user.click(dialog.getByRole('radio', { name: /Posible estafa/ }));
+    await user.click(dialog.getByRole('button', { name: 'Retirar anuncio' }));
+
+    expect(
+      await within(await screen.findByRole('table', { name: 'Objetos publicados' })).findByText(
+        'Objeto 1',
+        { selector: '.admin-cell-title' },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No hay objetos publicados/)).not.toBeInTheDocument();
+    const lastRequest = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/objetos?'))
+      .at(-1);
+    expect(new URL(String(lastRequest)).searchParams.get('page')).toBe('1');
+  });
+
   it('«Otro motivo» pide detalles y «Cancelar» no retira nada', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
     const fetchMock = mockApi();
@@ -275,5 +339,187 @@ describe('panel de administración (US-11.03)', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/retirar'))).toBe(false);
+  });
+});
+
+// Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 13/12/2026
+describe('alquileres y volumen en el resumen (US-11.02, #635)', () => {
+  it('enseña alquileres, alquileres en curso y volumen, sin enlace', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    const fetchMock = mockApi();
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    // El volumen va con el formato de los precios de la web (es-ES, euros con dos decimales).
+    expect(await main.findByText(/^1284,50\s€$/)).toBeInTheDocument();
+    const rentals = main.getByText('Alquileres').closest('.admin-metric');
+    expect(rentals).toHaveTextContent('9');
+    expect(rentals).toHaveTextContent('Desde el inicio');
+    const inProgress = main.getByText('Alquileres en curso').closest('.admin-metric');
+    expect(inProgress).toHaveTextContent('2');
+    expect(inProgress).toHaveTextContent('Ahora mismo');
+    const volume = main.getByText('Volumen alquilado').closest('.admin-metric');
+    expect(volume).toHaveTextContent('Sin entregas ni fianzas');
+    // Las tres nuevas no llevan a ninguna sección; las de siempre siguen siendo enlaces.
+    for (const card of [rentals, inProgress, volume]) expect(card?.tagName).toBe('DIV');
+    expect(main.queryByRole('link', { name: /Alquileres|Volumen alquilado/ })).toBeNull();
+    expect(main.getByRole('link', { name: /Objetos publicados/ })).toBeInTheDocument();
+
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/admin/resumen'));
+    expect(new Headers(call?.[1]?.headers).get('Authorization')).toBe('Bearer token-de-admin');
+  });
+
+  it('sin alquileres, las cifras salen a cero', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, { rentals: 0, rentalsInProgress: 0, rentalVolume: '0.00' });
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByText(/^0,00\s€$/)).toBeInTheDocument();
+    expect(main.getByText('Alquileres').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres0Desde el inicio$/,
+    );
+    expect(main.getByText('Alquileres en curso').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres en curso0Ahora mismo$/,
+    );
+  });
+
+  it('mientras carga, las tres cifras nuevas son barras de relleno', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi();
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    const cards = ['Alquileres', 'Alquileres en curso', 'Volumen alquilado'].map((label) =>
+      main.getByText(label).closest('.admin-metric'),
+    );
+    for (const card of cards) {
+      expect(card?.querySelector('.admin-metric-skeleton')).not.toBeNull();
+      expect(card?.querySelector('.admin-metric-value')).toBeNull();
+      expect(card).toHaveAttribute('aria-busy', 'true');
+    }
+    expect(await main.findByText(/^1284,50\s€$/)).toBeInTheDocument();
+    for (const card of cards) {
+      expect(card?.querySelector('.admin-metric-skeleton')).toBeNull();
+      expect(card).toHaveAttribute('aria-busy', 'false');
+    }
+  });
+
+  it('si la petición falla, muestra «—» y el resto del resumen sigue funcionando', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, Response.json({ error: 'Error interno' }, { status: 500 }));
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    await main.findByText('No se ha podido calcular');
+    expect(main.getByText('Alquileres').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres—No se han podido contar$/,
+    );
+    expect(main.getByText('Alquileres en curso').closest('.admin-metric')).toHaveTextContent(
+      /^Alquileres en curso—No se han podido contar$/,
+    );
+    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent(
+      /^Volumen alquilado—No se ha podido calcular$/,
+    );
+    await waitFor(() =>
+      expect(main.getByRole('link', { name: /Objetos publicados/ })).toHaveTextContent('2'),
+    );
+    // La sesión sigue abierta: solo un 401 la cierra.
+    expect(localStorage.getItem('rentit.session')).not.toBeNull();
+  });
+
+  // Bug #746: si falla /admin/riders, las cifras de riders no se quedan cargando para siempre.
+  // Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('si fallan los riders, sus cifras muestran «—» y el panel lo dice, sin quedarse cargando (bug #746)', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    const base = mockApi();
+    base.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/admin/resumen')) return Response.json(SUMMARY);
+      if (url.includes('/admin/riders')) {
+        return Response.json({ error: 'Error interno' }, { status: 500 });
+      }
+      if (url.includes('/objetos')) {
+        return Response.json({ items: [], page: 1, pageSize: 20, total: 0 });
+      }
+      return Response.json({ status: 'ok' });
+    });
+
+    renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    const panel = within(
+      (await main.findByRole('heading', { name: 'Solicitudes por revisar' })).closest(
+        'section',
+      ) as HTMLElement,
+    );
+    expect(
+      await panel.findByText(
+        'No hemos podido cargar las solicitudes. Inténtalo de nuevo más tarde.',
+      ),
+    ).toBeInTheDocument();
+    for (const label of ['Riders activos', 'Solicitudes pendientes']) {
+      const card = main.getByText(label).closest('.admin-metric');
+      expect(card).toHaveTextContent(new RegExp(`^${label}—No se han podido contar$`));
+      expect(card).toHaveAttribute('aria-busy', 'false');
+      expect(card).toHaveAttribute('data-highlight', 'false');
+    }
+    expect(panel.queryByText('No hay solicitudes pendientes.')).not.toBeInTheDocument();
+  });
+
+  it('un 403 deja «—» y no cierra la sesión', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(
+      undefined,
+      Response.json({ error: 'Solo un admin puede ver el resumen del panel.' }, { status: 403 }),
+    );
+
+    const { router } = renderRoute('/admin');
+
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByText('No se ha podido calcular')).toBeInTheDocument();
+    expect(main.getByText('Volumen alquilado').closest('.admin-metric')).toHaveTextContent('—');
+    expect(localStorage.getItem('rentit.session')).not.toBeNull();
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
+  it('con la sesión caducada o la cuenta bloqueada (401) se cierra la sesión', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi(undefined, Response.json({ error: 'Sesión caducada' }, { status: 401 }));
+
+    renderRoute('/admin');
+
+    await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
+  });
+
+  it('las seis cifras salen en orden y solo las de siempre son enlaces', async () => {
+    localStorage.setItem('rentit.session', JSON.stringify(ADMIN));
+    mockApi();
+
+    renderRoute('/admin');
+
+    const main = screen.getByRole('main');
+    await within(main).findByText(/^1284,50\s€$/);
+    const cards = [...main.querySelectorAll('.admin-metric')];
+    expect(cards.map((card) => card.querySelector('.admin-metric-label')?.textContent)).toEqual([
+      'Objetos publicados',
+      'Riders activos',
+      'Solicitudes pendientes',
+      'Alquileres',
+      'Alquileres en curso',
+      'Volumen alquilado',
+    ]);
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+      '/admin/objetos',
+      '/admin/riders',
+      '/admin/solicitudes',
+      null,
+      null,
+      null,
+    ]);
   });
 });

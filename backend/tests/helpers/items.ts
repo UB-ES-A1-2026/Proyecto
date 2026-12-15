@@ -19,6 +19,8 @@ export async function createTestItem(
     homeDelivery: boolean;
     riderDelivery: boolean;
     pickupPointDelivery: boolean;
+    // Sin indicar, las seis por defecto de la BD (US-02.05, #620).
+    riderSlots: string[];
     status: 'published' | 'paused' | 'withdrawn';
     categoryId: string;
   }> = {},
@@ -47,6 +49,7 @@ export async function createTestItem(
       homeDelivery: overrides.homeDelivery ?? false,
       riderDelivery: overrides.riderDelivery ?? false,
       pickupPointDelivery: overrides.pickupPointDelivery ?? false,
+      ...(overrides.riderSlots ? { riderSlots: overrides.riderSlots } : {}),
       status: overrides.status ?? 'published',
     },
   });

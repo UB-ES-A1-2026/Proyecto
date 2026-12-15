@@ -184,6 +184,36 @@ describe('capture, release y refund', () => {
     await expect(gateway.capture('pi_1')).rejects.toThrow();
   });
 
+  // Tarea #781: un PaymentIntent reembolsado sigue en succeeded; no cuenta como cobrado. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('capture NO cuenta como éxito un PaymentIntent succeeded ya reembolsado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.capture.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      latest_charge: { amount_refunded: 2000 },
+    });
+
+    await expect(gateway.capture('pi_1')).rejects.toThrow();
+    expect(client.paymentIntents.retrieve).toHaveBeenCalledWith('pi_1', {
+      expand: ['latest_charge'],
+    });
+  });
+
+  it('releaseOrRefund funciona aunque se llame sin el objeto como this', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      amount: 2000,
+      amount_received: 2000,
+    });
+    const { releaseOrRefund } = gateway;
+
+    await releaseOrRefund('pi_1');
+
+    expect(client.refunds.create).toHaveBeenCalled();
+  });
+
   it('release cancela el PaymentIntent', async () => {
     const { client, gateway } = fakeClient();
     client.paymentIntents.cancel.mockResolvedValue({});
@@ -205,6 +235,52 @@ describe('capture, release y refund', () => {
     client.paymentIntents.retrieve.mockResolvedValue({ status: 'succeeded' });
 
     await expect(gateway.release('pi_1')).rejects.toThrow();
+  });
+
+  // Tarea #781: el bloqueo de la ampliación (US-04.10). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('releaseOrRefund cancela el PaymentIntent si sigue bloqueado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockResolvedValue({});
+
+    await gateway.releaseOrRefund('pi_1');
+
+    expect(client.paymentIntents.cancel).toHaveBeenCalledWith('pi_1');
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('releaseOrRefund sobre un PaymentIntent ya canceled cuenta como éxito', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cancelado'));
+    client.paymentIntents.retrieve.mockResolvedValue({ status: 'canceled' });
+
+    await expect(gateway.releaseOrRefund('pi_1')).resolves.toBeUndefined();
+    expect(client.refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('releaseOrRefund reembolsa entero un PaymentIntent ya cobrado (cobró y falló el commit)', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('ya cobrado'));
+    client.paymentIntents.retrieve.mockResolvedValue({
+      status: 'succeeded',
+      amount: 2000,
+      amount_received: 2000,
+    });
+
+    await gateway.releaseOrRefund('pi_1');
+
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      { payment_intent: 'pi_1' },
+      { idempotencyKey: 'refund_pi_1_full' },
+    );
+  });
+
+  it('releaseOrRefund falla si el PaymentIntent no está ni cancelado ni cobrado', async () => {
+    const { client, gateway } = fakeClient();
+    client.paymentIntents.cancel.mockRejectedValue(new Error('procesando'));
+    client.paymentIntents.retrieve.mockResolvedValue({ status: 'processing' });
+
+    await expect(gateway.releaseOrRefund('pi_1')).rejects.toThrow();
+    expect(client.refunds.create).not.toHaveBeenCalled();
   });
 
   it('refund devuelve todo o solo la parte indicada, en céntimos, con clave de idempotencia determinista', async () => {
@@ -240,6 +316,62 @@ describe('capture, release y refund', () => {
     expect(client.refunds.list).toHaveBeenCalledWith(
       expect.objectContaining({ payment_intent: 'pi_1' }),
     );
+  });
+
+  it('la tarifa del rider (kind) lleva su metadata y su clave de idempotencia', async () => {
+    const { client, gateway } = fakeClient();
+
+    await gateway.refund('pi_1', 500, 'delivery_fee');
+
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      {
+        payment_intent: 'pi_1',
+        amount: 500,
+        metadata: { kind: 'delivery_fee' },
+      },
+      { idempotencyKey: 'refund_' + 'pi_1_500_delivery_fee' },
+    );
+  });
+
+  it('dos reembolsos parciales del mismo importe y distinto tipo no se confunden', async () => {
+    const { client, gateway } = fakeClient();
+    // Ya se devolvió la tarifa (500, delivery_fee): el reembolso del alquiler de 500 sigue haciéndose…
+    client.refunds.list.mockResolvedValue({
+      data: [
+        {
+          amount: 500,
+          status: 'succeeded',
+          metadata: { kind: 'delivery_fee' },
+        },
+      ],
+    });
+    await gateway.refund('pi_1', 500);
+    expect(client.refunds.create).toHaveBeenCalledWith(
+      { payment_intent: 'pi_1', amount: 500 },
+      { idempotencyKey: 'refund_' + 'pi_1_500' },
+    );
+
+    // …y al revés: uno normal de 500 no cuenta como la tarifa.
+    client.refunds.create.mockClear();
+    client.refunds.list.mockResolvedValue({
+      data: [{ amount: 500, status: 'succeeded', metadata: {} }],
+    });
+    await gateway.refund('pi_1', 500, 'delivery_fee');
+    expect(client.refunds.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('reintentar el mismo tipo sigue deduplicado', async () => {
+    const { client, gateway } = fakeClient();
+    client.refunds.list.mockResolvedValue({
+      data: [
+        { amount: 500, status: 'pending', metadata: { kind: 'delivery_fee' } },
+      ],
+    });
+
+    await expect(
+      gateway.refund('pi_1', 500, 'delivery_fee'),
+    ).resolves.toBeUndefined();
+    expect(client.refunds.create).not.toHaveBeenCalled();
   });
 
   it('un reembolso fallido o de otro importe no impide devolver', async () => {
@@ -322,6 +454,100 @@ describe('authorizeDeposit', () => {
       expect.objectContaining({ capture_method: 'automatic' }),
       expect.anything(),
     );
+  });
+
+  it('el cobro por incidencia usa su propia clave de idempotencia (US-11.04)', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_dep',
+      status: 'succeeded',
+    });
+
+    await gateway.authorizeDeposit('pi_rent', 3000, {
+      capture: true,
+      purpose: 'incident',
+    });
+
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ capture_method: 'automatic' }),
+      { idempotencyKey: 'deposit_incident_pi_rent' },
+    );
+  });
+
+  // Tarea #775: la tarifa de la devolución con rider (US-10.05). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('el cobro de la tarifa de la devolución usa su propia clave y su tipo (US-10.05)', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_fee',
+      status: 'succeeded',
+    });
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 500, {
+        capture: true,
+        purpose: 'return_fee',
+      }),
+    ).resolves.toEqual({ reference: 'pi_fee' });
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 500,
+        capture_method: 'automatic',
+        metadata: expect.objectContaining({ type: 'return_fee' }),
+      }),
+      { idempotencyKey: 'return_fee_pi_rent' },
+    );
+  });
+
+  // Tarea #778: bloqueo de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('la ampliación (US-04.06) se bloquea fuera de sesión con la tarjeta guardada y su propia clave', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_ext',
+      status: 'requires_capture',
+    });
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 2000, {
+        capture: false,
+        purpose: 'extension',
+        extensionId: 'ext-1',
+      }),
+    ).resolves.toEqual({ reference: 'pi_ext' });
+    expect(client.paymentIntents.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 2000,
+        currency: 'eur',
+        customer: 'cus_1',
+        payment_method: 'pm_1',
+        off_session: true,
+        confirm: true,
+        capture_method: 'manual',
+        metadata: { itemId: 'i', type: 'extension' },
+      }),
+      { idempotencyKey: 'extension_ext-1' },
+    );
+  });
+
+  it('si el bloqueo de la ampliación no queda retenido, lo cancela y es un rechazo', async () => {
+    const { client, gateway } = fakeClient();
+    withRental(client);
+    client.paymentIntents.create.mockResolvedValue({
+      id: 'pi_ext',
+      status: 'requires_payment_method',
+    });
+    client.paymentIntents.cancel.mockResolvedValue({});
+
+    await expect(
+      gateway.authorizeDeposit('pi_rent', 2000, {
+        capture: false,
+        purpose: 'extension',
+        extensionId: 'ext-1',
+      }),
+    ).rejects.toThrow(PaymentDeclinedError);
+    expect(client.paymentIntents.cancel).toHaveBeenCalledWith('pi_ext');
   });
 
   it('si el banco pide autenticación fuera de sesión, es un rechazo', async () => {

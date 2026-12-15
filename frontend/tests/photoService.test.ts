@@ -5,6 +5,7 @@ import {
   resizePhoto,
   uploadItemPhoto,
   uploadProfilePhoto,
+  uploadStatePhoto,
 } from '../src/services/photoService';
 
 // Subida de fotos (#106): orden de las tres peticiones y errores. El redimensionado con <canvas>
@@ -139,5 +140,57 @@ describe('resizePhoto', () => {
       status: 400,
       message: 'Solo se pueden subir fotos JPG, PNG o WebP.',
     });
+  });
+});
+
+describe('uploadStatePhoto (US-09.02, #464)', () => {
+  it('hace el mismo recorrido en tres pasos contra las fotos de la entrega de la reserva', async () => {
+    const saved = {
+      id: 'p1',
+      order: 1,
+      url: 'https://bucket.test/ver',
+      createdAt: '2026-12-08T09:15:00.000Z',
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            key: 'reservas/r1/entrega/abc.webp',
+            uploadUrl: 'https://bucket.test/subir',
+            expiresIn: 300,
+          },
+          { status: 201 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(Response.json(saved, { status: 201 }));
+
+    await expect(uploadStatePhoto('r1', file, 'tok', 'entrega', resize)).resolves.toEqual(saved);
+
+    const [request, put, confirm] = fetchMock.mock.calls;
+    expect(request[0]).toBe('http://localhost:3000/api/entregas/r1/fotos/entrega/subida');
+    expect(request[1]?.body).toBe('{"contentType":"image/webp","size":1234}');
+    expect(put[0]).toBe('https://bucket.test/subir');
+    expect(confirm[0]).toBe('http://localhost:3000/api/entregas/r1/fotos/entrega');
+    expect(confirm[1]?.body).toBe('{"key":"reservas/r1/entrega/abc.webp"}');
+  });
+});
+
+describe('uploadStatePhoto en la devolución (US-09.03, #498)', () => {
+  it('sube la foto a la fase «devolucion»', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ key: 'k', uploadUrl: 'https://bucket.test/subir', expiresIn: 300 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(Response.json({ id: 'p1' }));
+
+    await uploadStatePhoto('r1', file, 'tok', 'devolucion', resize);
+
+    const [request, , confirm] = fetchMock.mock.calls;
+    expect(request[0]).toBe('http://localhost:3000/api/entregas/r1/fotos/devolucion/subida');
+    expect(confirm[0]).toBe('http://localhost:3000/api/entregas/r1/fotos/devolucion');
   });
 });

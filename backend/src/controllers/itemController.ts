@@ -2,9 +2,11 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/appError.js';
 import * as itemService from '../services/itemService.js';
-import { parseAddress } from '../services/itemDelivery.js';
+import { DELIVERY_SLOTS } from '../services/deliverySlots.js';
+import { parseAddress, parseRiderSlots } from '../services/itemDelivery.js';
 import { invalidFieldMessage } from '../services/itemService.js';
 import { isKnownNeighborhood } from '../services/neighborhoods.js';
+import { isChargeable, isValidDeposit } from '../services/paymentLimits.js';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +43,12 @@ function readAmount(
         ? value.trim()
         : '';
   if (!AMOUNT_PATTERN.test(text)) invalid(field, label);
-  if (!allowZero && Number(text) === 0) invalid(field, label);
+  // Bug #742: lo que Stripe puede cobrar o retener: el precio, de 0,50 € a 999.999,99 €, y la
+  // fianza, 0 o igual. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  const amount = Number(text);
+  if (!(allowZero ? isValidDeposit(amount) : isChargeable(amount))) {
+    invalid(field, label);
+  }
   return text;
 }
 
@@ -110,6 +117,9 @@ function readPublishBody(body: unknown): itemService.PublishItemInput {
     'punto de recogida',
   );
 
+  // Sin enviar, todas (US-02.05, #620).
+  const riderSlots = parseRiderSlots(fields.riderSlots) ?? [...DELIVERY_SLOTS];
+
   // «Disponibilidad» del criterio 1: publicado ya o pausado (contrato de #14).
   const status = fields.status ?? 'published';
   if (status !== 'published' && status !== 'paused') {
@@ -127,6 +137,7 @@ function readPublishBody(body: unknown): itemService.PublishItemInput {
     homeDelivery,
     riderDelivery,
     pickupPointDelivery,
+    riderSlots,
     status,
   };
 }

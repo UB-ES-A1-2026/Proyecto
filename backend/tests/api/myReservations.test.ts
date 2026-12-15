@@ -63,8 +63,8 @@ describe('GET /api/usuarios/me/reservas', () => {
   it('returns the reservations the user has made in sent, with the agreed shape', async () => {
     const { ana, bruno, item } = await setUp();
     const reservation = await createTestReservation(item.id, bruno.id, {
-      startDate: '2026-12-04',
-      endDate: '2026-12-06',
+      startDate: '2036-12-04',
+      endDate: '2036-12-06',
       totalPrice: 15,
     });
     const token = await loginAs('bruno@rentit.test');
@@ -76,9 +76,14 @@ describe('GET /api/usuarios/me/reservas', () => {
       sent: [
         {
           id: reservation.id,
-          item: { id: item.id, title: item.title },
-          startDate: '2026-12-04',
-          endDate: '2026-12-06',
+          // Tarea #778: precio por día (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+          item: {
+            id: item.id,
+            title: item.title,
+            dailyPrice: item.dailyPrice.toFixed(2),
+          },
+          startDate: '2036-12-04',
+          endDate: '2036-12-06',
           totalPrice: '15.00',
           deposit: '30.00',
           deliveryAmount: '0.00',
@@ -91,7 +96,18 @@ describe('GET /api/usuarios/me/reservas', () => {
           createdAt: reservation.createdAt.toISOString(),
           myRating: null,
           receivedRating: null,
+          deliveryOffer: null,
+          canChooseDelivery: false,
+          // Tarea #778: sin ampliación ni «Pedir más días». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+          extension: null,
+          canRequestExtension: false,
           cancellation: null,
+          // US-09.01 (#456): sin incidencia, el arrendatario no la puede abrir y sin pago no hay
+          // fianza.
+          incident: null,
+          canOpenIncident: false,
+          canMarkGoodCondition: false,
+          depositStatus: null,
         },
       ],
       received: [],
