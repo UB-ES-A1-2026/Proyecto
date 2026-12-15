@@ -67,8 +67,35 @@ const OBJETOS_S3 = {
     'Trona de viaje plegable',
   ],
 };
-for (const [cuenta, titulos] of Object.entries(OBJETOS_S3)) {
-  for (const t of titulos) OBJETOS[cuenta][t] = [t];
+// Tarea #885 (TR-13): los 7 objetos que seguían sin foto y los 8 nuevos de DEMO_LIVE_ITEMS.
+// Fichero = título exacto, como los del Sprint 3. Generado con asistencia de IA – revisado por Alex, 15/12/2026
+const OBJETOS_TR13 = {
+  laura: [
+    'Saco de dormir de plumas',
+    'Máquina de raclette para 6',
+    'Mochila de trekking de 40 litros',
+    'Lijadora orbital eléctrica',
+    'Kayak hinchable para dos',
+  ],
+  jordi: [
+    'Guitarra acústica con funda',
+    'Cámara deportiva sumergible',
+    'Hornillo de camping de gas',
+  ],
+  marta: [
+    'Patinete eléctrico plegable',
+    'Cámara réflex Canon EOS',
+    'Juego de mesa y sillas plegables',
+    'Consola Nintendo Switch con dos mandos',
+    'Cuna de viaje plegable',
+    'Robot de cocina multifunción',
+    'Equipo de karaoke con dos micrófonos',
+  ],
+};
+for (const lista of [OBJETOS_S3, OBJETOS_TR13]) {
+  for (const [cuenta, titulos] of Object.entries(lista)) {
+    for (const t of titulos) OBJETOS[cuenta][t] = [t];
+  }
 }
 const CUENTAS = [
   'laura',
