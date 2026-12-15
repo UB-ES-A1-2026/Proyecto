@@ -6,6 +6,7 @@
 // Mejora #754: «Disponibles» y «Mis trabajos» se ponen al día solos. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useMatch } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon, type IconName } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
@@ -153,6 +154,8 @@ function loadErrorMessage(error: unknown): string {
 }
 
 export function RiderJobsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Trabajos');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const showingMine = useMatch(MINE_PATH) !== null;

@@ -1,4 +1,6 @@
 // Generado con asistencia de IA (Claude)
+// Mejora #755: «Saltar al contenido», <main id="main"> y foco al cambiar de sección. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
@@ -8,6 +10,8 @@ import { ApiError } from '../services/apiClient';
 import type { AdminData } from './adminData';
 import { Icon, type IconName } from './Icon';
 import { LogoutButton } from './LogoutButton';
+import { MAIN_ID, SkipLink } from './SkipLink';
+import { useFocusContentOnNavigation } from '../hooks/useFocusContentOnNavigation';
 
 const SECTIONS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/admin', label: 'Resumen', icon: 'dashboard', end: true },
@@ -23,6 +27,7 @@ export function AdminLayout() {
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const { pathname } = useLocation();
+  useFocusContentOnNavigation(pathname);
   const [applications, setApplications] = useState<RiderApplication[] | null>(null);
   const [applicationsError, setApplicationsError] = useState<string | null>(null);
 
@@ -148,6 +153,7 @@ export function AdminLayout() {
 
   return (
     <div className="admin-shell">
+      <SkipLink />
       <aside className="admin-sidebar">
         <Link to="/admin" className="admin-brand">
           <img src="/favicon.svg" alt="" width={32} height={32} />
@@ -198,7 +204,7 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <main className="admin-main">
+      <main id={MAIN_ID} tabIndex={-1} className="admin-main">
         {/* Cambiar de sección reinicia la animación de entrada. */}
         <div key={pathname} className="page-enter">
           <Outlet context={data} />

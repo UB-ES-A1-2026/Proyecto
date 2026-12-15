@@ -3,6 +3,8 @@
 // También la vuelta (US-05.08, #647; wireframe validado por Kai el 13/12, contrato en #592): con el
 // alquiler en curso, quien alquila lo devuelve en el armario y el propietario lo saca, y eso lo
 // finaliza. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Y, para el arrendatario con el objeto dentro, el código para abrir la taquilla (US-05.07, tarea #660).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
 import {
@@ -22,6 +24,7 @@ import {
   NO_LOCKERS_PATTERN,
 } from '../utils/deliveryTracking';
 import { Icon } from './Icon';
+import { LockerCodePanel } from './LockerCodePanel';
 import { Modal } from './Modal';
 
 const UNEXPECTED_MESSAGE = 'Ha ocurrido un error inesperado.';
@@ -103,6 +106,17 @@ export function LockerPanel({
 
   const view = lockerView(tracking);
   if (!view) return null;
+  if (view === 'code') {
+    return (
+      <LockerCodePanel
+        tracking={tracking}
+        token={token}
+        onStart={onStart}
+        onReload={onReload}
+        onUnauthorized={onUnauthorized}
+      />
+    );
+  }
 
   const { reservationId, item, renter, owner } = tracking;
   const expired = view === 'assigned' && isLockerExpired(locker, now);

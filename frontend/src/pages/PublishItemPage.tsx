@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Icon, type IconName } from '../components/Icon';
 import { ListLoadError } from '../components/ListLoadError';
 import { RiderSlotsField } from '../components/RiderSlotsField';
@@ -182,6 +183,8 @@ function OptionCard({
 
 // Generado con asistencia de IA – revisado por Danyal, 03/11/2026
 export function PublishItemPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Publicar un objeto');
   const { session, clearSession } = useAuth();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');

@@ -1,3 +1,4 @@
+// Mejora #758: «No tienes solicitudes.». Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderRoute } from './renderRoute';
@@ -35,7 +36,7 @@ describe('rutas', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Mis solicitudes' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText('No tienes solicitudes abiertas')).toBeInTheDocument();
+    expect(await screen.findByText('No tienes solicitudes.')).toBeInTheDocument();
   });
 
   it('sin sesión redirige mis solicitudes al login', () => {

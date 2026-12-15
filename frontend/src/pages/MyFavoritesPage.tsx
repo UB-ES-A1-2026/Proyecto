@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FavoriteError, HeartButton } from '../components/FavoriteButton';
 import { Icon } from '../components/Icon';
 import { ItemCard, ItemGridSkeleton } from '../components/ItemCard';
@@ -23,6 +24,8 @@ type LoadState =
   | { status: 'success'; items: FavoriteItem[] };
 
 export function MyFavoritesPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis favoritos');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const { remove } = useFavorites();

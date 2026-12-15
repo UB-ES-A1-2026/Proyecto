@@ -3,10 +3,12 @@ import type {
   DeliveryLocker,
   DeliveryStatus,
   DeliveryTracking,
+  ReturnTrip,
   RiderStep,
   TrackingReservationStatus,
   TrackingStep,
 } from '../services/deliveryTrackingService';
+import { formatPrice } from './rental';
 
 // Textos y lista de estados del seguimiento (US-05.02, #67), según el wireframe validado.
 
@@ -237,9 +239,10 @@ export const LOCKER_EXPIRED_MESSAGE =
 export const NO_LOCKERS_PATTERN = /^No quedan taquillas libres en .+\. Inténtalo más tarde\.$/;
 
 // Qué enseña el bloque: pedir una taquilla, la taquilla guardada, recogerlo (reserva cancelada con el
-// objeto dentro, o devuelto en el armario) o, a quien lo ha devuelto, dónde está ('returned'). null:
-// nada (con el objeto dentro, ya lo dice la lista de pasos).
-export type LockerView = 'request' | 'assigned' | 'collect' | 'returned';
+// objeto dentro, o devuelto en el armario), a quien lo ha devuelto, dónde está ('returned') o, al
+// arrendatario con el objeto dentro en la ida, el código para abrirla ('code', US-05.07). null: nada
+// (con el objeto dentro, al propietario ya se lo dice la lista de pasos).
+export type LockerView = 'request' | 'assigned' | 'collect' | 'returned' | 'code';
 
 // En curso, el armario es el de la vuelta (US-05.08, #647): lo usa quien alquila y lo saca el propietario.
 // Finalizada con la taquilla de la vuelta aún activa, también: el alquiler acaba al dejarlo y el
@@ -285,9 +288,87 @@ export function lockerView(tracking: DeliveryTracking): LockerView | null {
     }
     return tracking.role === 'owner' && locker?.depositedAt ? 'collect' : null;
   }
+  // Recoger con el código QR (US-05.07, #591; tarea #660): sustituye a «Ya tengo el objeto».
+  if (
+    tracking.role === 'renter' &&
+    reservationStatus === 'paid' &&
+    locker?.leg === 'outbound' &&
+    locker.depositedAt
+  ) {
+    return 'code';
+  }
   if (tracking.role !== 'owner') return null;
   if (reservationStatus === 'cancelled') return locker?.depositedAt ? 'collect' : null;
   if (reservationStatus !== 'paid' || deliveryStatus !== 'pending') return null;
   if (!locker) return 'request';
   return locker.depositedAt ? null : 'assigned';
+}
+
+// Devolución con rider (US-05.10, #733), según el wireframe aprobado el 14/12. Tarea #771. Generado con
+// asistencia de IA – revisado por Max, 14/12/2026.
+export const RETURN_STEP_LABELS: Record<DeliveryStatus, string> = {
+  pending: 'Buscando rider',
+  assigned: 'Asignada',
+  picked_up: 'Recogida',
+  on_the_way: 'En camino',
+  delivered: 'Devuelta',
+};
+
+const RETURN_STEPS: DeliveryStatus[] = ['assigned', 'picked_up', 'on_the_way', 'delivered'];
+
+// Los pasos de la vuelta: «Buscando rider» solo mientras nadie la ha aceptado (como en la ida) y sin
+// hora (la API la manda con la de la petición, pero el wireframe no la enseña); los demás con la suya. «Devuelta» es el último: va con ✔.
+export function buildReturnSteps(trip: Pick<ReturnTrip, 'status' | 'steps'>): StepView[] {
+  const steps: DeliveryStatus[] =
+    trip.status === 'pending' ? ['pending', ...RETURN_STEPS] : [...RETURN_STEPS];
+  const currentIndex = steps.indexOf(trip.status);
+  return steps.map((step, index) => {
+    let state: StepState = 'todo';
+    if (index < currentIndex) state = 'done';
+    else if (index === currentIndex) state = step === 'delivered' ? 'done' : 'current';
+    const at =
+      state === 'todo' || step === 'pending'
+        ? null
+        : (trip.steps.find((entry) => entry.status === step)?.at ?? null);
+    return { step, label: RETURN_STEP_LABELS[step], state, at };
+  });
+}
+
+// «5.00» → «5,00 €».
+export function formatFee(fee: string): string {
+  return formatPrice(Number(fee));
+}
+
+export const RETURN_REQUESTED_MESSAGE = 'Hemos pedido un rider. Te avisaremos cuando lo acepte.';
+export const RETURN_CANCELLED_MESSAGE = 'Hemos cancelado el rider de la devolución.';
+
+// Los 409 de pedir, cancelar y «He devuelto el objeto» (contrato de #733 y API de #770, que añade el de
+// cancelar sin petición, p. ej. ya cancelada desde otra pestaña): se enseña el texto de la API y se
+// recarga el seguimiento.
+export const RETURN_TRIP_CONFLICTS = [
+  'Solo puedes pedir un rider para devolverlo con el alquiler en curso y entrega por rider.',
+  'Ya has pedido un rider para devolver el objeto.',
+  'Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto.',
+  'No has pedido ningún rider para devolver el objeto.',
+];
+
+// Código del armario (US-05.07, #591). Tarea #660: generado con asistencia de IA – revisado por Max,
+// 14/12/2026.
+export const LOCKER_NOT_IN_MESSAGE = 'El objeto todavía no está en el armario.';
+
+// Lo que escribe o pega la persona, sin espacios ni guiones y en mayúsculas: «k7pm q2xd» → «K7PMQ2XD».
+export function compactLockerCode(code: string): string {
+  return code.replace(/[\s-]/g, '').toUpperCase();
+}
+
+// «K7PMQ2XD» → «K7PM-Q2XD», como lo enseña la app. Si no son 8 caracteres, se deja como está.
+export function formatLockerCode(code: string): string {
+  const compact = compactLockerCode(code);
+  return compact.length === 8 ? `${compact.slice(0, 4)}-${compact.slice(4)}` : code;
+}
+
+// La pantalla del armario de ese punto con el código ya escrito: es lo que lleva el QR.
+export function lockerKioskPath(pickupPointId: string, code: string): string {
+  const query = new URLSearchParams({ codigo: compactLockerCode(code) });
+  return `/armario/${encodeURIComponent(pickupPointId)}?${query.toString()}`;
 }

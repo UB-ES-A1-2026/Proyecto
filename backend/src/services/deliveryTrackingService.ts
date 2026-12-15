@@ -19,6 +19,7 @@ import {
 import { findActiveLockerUse } from '../repositories/lockerRepository.js';
 import { hasConfirmedStatePhotos } from '../repositories/statePhotoRepository.js';
 import { generateDeliveryCode, MAX_CODE_ATTEMPTS } from './deliveryCode.js';
+import { quoteRiderFee } from './deliveryFee.js';
 import { secureDepositBeforeHandover } from './depositService.js';
 import { sendReservationEmail } from './emailService.js';
 import { toLockerView, type LockerView } from './lockerView.js';
@@ -51,6 +52,14 @@ export const ALREADY_DELIVERED_MESSAGE =
 // US-09.02 (#454): el objeto no sale de manos del propietario sin las fotos de su estado.
 export const NO_STATE_PHOTOS_MESSAGE =
   'El propietario todavía no ha subido las fotos del estado.';
+// Tarea #770 (US-05.10, #733): «He devuelto el objeto» con un rider de vuelta ya aceptado. También
+// al cancelar la petición (riderReturnService).
+export const RETURN_RIDER_ACCEPTED_MESSAGE =
+  'Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto.';
+
+// US-05.07 (#591): con el objeto dentro del armario, se saca con el código, no con «Ya tengo el objeto».
+export const IN_LOCKER_MESSAGE =
+  'El objeto está en el armario: ábrelo con tu código.';
 
 // Bug #737: el objeto no se entrega antes del inicio, y la fianza se retiene antes de entregarlo.
 // Generado con asistencia de IA – revisado por Alex, 14/12/2026
@@ -102,6 +111,8 @@ const RIDER_STEPS: readonly DeliveryStatus[] = [
   'delivered',
 ];
 const DIRECT_STEPS: readonly DeliveryStatus[] = ['pending', 'delivered'];
+// Tarea #770: la vuelta con rider sí enseña «pending» («Buscando rider»), con la hora de la petición.
+const RETURN_STEPS: readonly DeliveryStatus[] = ['pending', ...RIDER_STEPS];
 
 // Bug #735: el seguimiento solo existe con la reserva pagada o después, y cancelada (para sacar el
 // objeto del armario). Son los estados que conoce el frontend (TrackingReservationStatus).
@@ -120,6 +131,22 @@ const ADDRESS_VISIBLE_STATUSES: readonly ReservationStatus[] = [
 ];
 
 export type Viewer = 'renter' | 'owner' | 'rider';
+
+// Tarea #770 (US-05.10, #733): lo que necesita el bloque «Devolver con un rider».
+// Generado con asistencia de IA – revisado por Alex, 14/12/2026
+export type ReturnRequest = { fee: string; pickupAddress: string };
+
+// La devolución con rider ya pedida. `mine`: quien mira es su rider (US-10.05). `code`: solo al
+// propietario, hasta que se entrega.
+export type ReturnTrip = {
+  status: DeliveryStatus;
+  steps: { status: DeliveryStatus; at: Date | null }[];
+  fee: string;
+  requestedAt: Date;
+  rider: { id: string; username: string } | null;
+  mine: boolean;
+  code: string | null;
+};
 
 export type DeliveryTracking = {
   reservationId: string;
@@ -148,12 +175,17 @@ export type DeliveryTracking = {
   // la guarda hasta que se saca el objeto; el arrendatario, solo con el objeto dentro y la reserva
   // sin cancelar; el rider, nunca. null en el resto de casos.
   locker: LockerView | null;
+  // Tarea #770: solo al arrendatario, con el alquiler en curso, entrega por rider y sin vuelta
+  // pedida. Nunca viene a la vez que returnTrip.
+  returnRequest: ReturnRequest | null;
+  returnTrip: ReturnTrip | null;
 };
 
 type TrackedReservation = NonNullable<
   Awaited<ReturnType<typeof findReservationForTracking>>
 >;
 type TrackedDelivery = NonNullable<TrackedReservation['delivery']>;
+type TrackedReturn = NonNullable<TrackedReservation['riderReturn']>;
 
 // Hora en que la entrega llegó a cada estado. «pending» no tiene: es el estado inicial.
 function stepTime(delivery: TrackedDelivery, status: DeliveryStatus) {
@@ -184,7 +216,75 @@ export async function loadTracking(userId: string, reservationId: string) {
     viewer = 'rider';
   else throw new AppError(403, NOT_PARTICIPANT_MESSAGE);
 
-  return { reservation, delivery, mode: reservation.deliveryMode, viewer };
+  return {
+    reservation,
+    delivery,
+    mode: reservation.deliveryMode,
+    viewer,
+    userId,
+  };
+}
+
+type Loaded = Awaited<ReturnType<typeof loadTracking>>;
+
+// Tarea #770 (US-05.10): dónde recoge el rider la vuelta y cuánto cuesta. Es donde dejó la ida y la
+// tarifa de la ida (con quoteRiderFee si no se guardó). null si no se puede pedir: sin rider en la
+// ida, con el alquiler que no está en curso o sin la dirección de la ida.
+export function returnQuote(loaded: Loaded): {
+  pickupAddress: string;
+  pickupNeighborhood: string;
+  fee: string;
+} | null {
+  const { reservation, delivery, mode } = loaded;
+  const { deliveryAddress, deliveryNeighborhood } = delivery;
+  if (
+    mode !== 'rider' ||
+    reservation.status !== 'in_progress' ||
+    !deliveryAddress ||
+    !deliveryNeighborhood
+  ) {
+    return null;
+  }
+  return {
+    pickupAddress: deliveryAddress,
+    pickupNeighborhood: deliveryNeighborhood,
+    fee:
+      delivery.fee?.toFixed(2) ??
+      quoteRiderFee(reservation.item.neighborhood, deliveryNeighborhood).fee,
+  };
+}
+
+function returnStepTime(riderReturn: TrackedReturn, status: DeliveryStatus) {
+  return {
+    pending: riderReturn.requestedAt,
+    assigned: riderReturn.assignedAt,
+    picked_up: riderReturn.pickedUpAt,
+    on_the_way: riderReturn.onTheWayAt,
+    delivered: riderReturn.deliveredAt,
+  }[status];
+}
+
+function toReturnTrip(
+  riderReturn: TrackedReturn,
+  viewer: Viewer,
+  userId: string,
+): ReturnTrip {
+  return {
+    status: riderReturn.status,
+    steps: RETURN_STEPS.map((status) => ({
+      status,
+      at: returnStepTime(riderReturn, status),
+    })),
+    fee: riderReturn.fee.toFixed(2),
+    requestedAt: riderReturn.requestedAt,
+    rider: riderReturn.rider,
+    mine: riderReturn.riderId !== null && riderReturn.riderId === userId,
+    // El rider se lo pide al propietario al entregarle el objeto (US-10.05).
+    code:
+      viewer === 'owner' && riderReturn.status !== 'delivered'
+        ? riderReturn.code
+        : null,
+  };
 }
 
 // «AAAA-MM-DD»: las fechas de la reserva son DATE.
@@ -193,15 +293,11 @@ function toIsoDate(date: Date): string {
 }
 
 function toTracking(
-  {
-    reservation,
-    delivery,
-    mode,
-    viewer,
-  }: Awaited<ReturnType<typeof loadTracking>>,
+  loaded: Loaded,
   deliveryPhotosConfirmed: boolean,
   locker: LockerView | null,
 ): DeliveryTracking {
+  const { reservation, delivery, mode, viewer, userId } = loaded;
   const steps = mode === 'rider' ? RIDER_STEPS : DIRECT_STEPS;
   const isRenter = viewer === 'renter';
   // El código solo lo ve el arrendatario, con rider y mientras no se haya usado.
@@ -237,7 +333,17 @@ function toTracking(
     deliveryCode: showsCode ? delivery.deliveryCode : null,
     deliveryPhotosConfirmed,
     locker,
+    returnRequest:
+      isRenter && !reservation.riderReturn ? returnRequestOf(loaded) : null,
+    returnTrip: reservation.riderReturn
+      ? toReturnTrip(reservation.riderReturn, viewer, userId)
+      : null,
   };
+}
+
+function returnRequestOf(loaded: Loaded): ReturnRequest | null {
+  const quote = returnQuote(loaded);
+  return quote && { fee: quote.fee, pickupAddress: quote.pickupAddress };
 }
 
 // GET /api/entregas/:id
@@ -370,6 +476,13 @@ export async function confirmReceived(
   if (reservation.status !== 'paid') {
     throw new AppError(409, NOT_PAID_MESSAGE);
   }
+  // Con la taquilla solo guardada, sigue igual: «Ya tengo el objeto» la libera (#646).
+  if (
+    mode === 'pickup_point' &&
+    (await findActiveLockerUse(delivery.id))?.depositedAt
+  ) {
+    throw new AppError(409, IN_LOCKER_MESSAGE);
+  }
   if (delivery.status === 'pending') {
     await assertStatePhotosConfirmed(reservationId);
     // Bug #737: no antes del inicio y con la fianza retenida.
@@ -405,10 +518,19 @@ export async function confirmReturned(
   if (mode === 'pickup_point') {
     throw new AppError(409, RETURN_IN_LOCKER_MESSAGE);
   }
-  if (
-    reservation.status !== 'in_progress' ||
-    !(await markReturned(reservationId, now))
-  ) {
+  if (reservation.status !== 'in_progress') {
+    throw new AppError(409, NOT_IN_PROGRESS_MESSAGE);
+  }
+  // Tarea #770 (US-05.10): con un rider de vuelta aceptado, lo marca él al entregar. Si aún nadie
+  // la ha aceptado, markReturned borra la petición en la misma transacción.
+  if (reservation.riderReturn?.riderId) {
+    throw new AppError(409, RETURN_RIDER_ACCEPTED_MESSAGE);
+  }
+  const result = await markReturned(reservationId, now);
+  if (result === 'rider_accepted') {
+    throw new AppError(409, RETURN_RIDER_ACCEPTED_MESSAGE);
+  }
+  if (result !== 'returned') {
     throw new AppError(409, NOT_IN_PROGRESS_MESSAGE);
   }
 
