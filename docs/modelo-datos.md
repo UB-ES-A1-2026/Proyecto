@@ -1025,7 +1025,7 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 | `id` | UUID | |
 | `taquilla_id` | UUID → `taquilla` | Restrict: es historial |
 | `entrega_id` | UUID → `entrega` | Restrict |
-| `tramo` | `tramo_taquilla` | `ida`: del propietario al arrendatario (esta historia y #591). `vuelta`: #592 y #593 |
+| `tramo` | `tramo_taquilla` | `ida`: del propietario al arrendatario (esta historia y #591). `vuelta`: #592 y #593. En Prisma el enum `LockerLeg` es `outbound` (`ida`) e `inbound` (`vuelta`); la API lo llama `return` (ver «`locker.leg`» más abajo) |
 | `asignada_en` | TIMESTAMP | Cuándo se guardó |
 | `caduca_en` | TIMESTAMP | `asignada_en` + 2 h. Sin dejar nada antes, la taquilla deja de contar |
 | `depositada_en` | TIMESTAMP? | «Ya lo he dejado» |
@@ -1098,7 +1098,7 @@ No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mi
 - **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
 - **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
 - **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
-- **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
+- **`locker.leg`** (`outbound` | `return`). **Ojo con los nombres:** en la BD y en Prisma el tramo de vuelta es `inbound` (`vuelta` en la columna `tramo`), pero la API lo expone como `return` (`lockerView.ts` traduce `inbound` → `return`); por eso `leg` vale `outbound` o `return` en las respuestas y `outbound` o `inbound` en el código del backend que lee `uso_taquilla`. En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
   - 403 «Solo el arrendatario puede devolver el objeto en el armario.» (pedir, dejar o soltar con el alquiler en curso);
