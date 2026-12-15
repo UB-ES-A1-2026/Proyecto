@@ -1110,7 +1110,7 @@ No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mi
 
 - **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
 - **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
-- **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
+- **`recogida` en la vuelta:** desde US-05.09 (tarea #679), con el objeto dentro responde **409 «El objeto está en el armario: ábrelo con tu código.»** y no cambia nada: el propietario lo saca con el código del armario (ver «Código del armario en la vuelta»). Hasta entonces, con la reserva `finished` solo ponía `retirada_en` y, con la reserva aún `in_progress` (objetos dejados antes del bug #738), además la finalizaba. <!-- Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
 - **`locker.leg`** (`outbound` | `return`). En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
@@ -1162,6 +1162,36 @@ La migración `crea_intento_armario` añade la tabla **`intento_armario`** (`Loc
 | 409 | El objeto está en el armario: ábrelo con tu código. | `recibida` con el objeto dentro |
 
 **Datos de demo:** la «Mochila de trekking de 40 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Centre Cívic Cotxeres de Sants y ya dentro de la taquilla 1, sin código. Repetir el seed la vuelve a dejar dentro.
+
+### Código del armario en la vuelta (Sprint 3 · US-05.09 · #593 · tarea #679)
+
+<!-- Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+**Sin migración ni endpoints nuevos:** las mismas columnas `codigo_hash` y `codigo_caduca_en` de `uso_taquilla` con `tramo = vuelta`, y los endpoints de US-05.07. Sigue el contrato de Kai en #593, con un cambio por el bug #738 (abajo). El armario no distingue ida y vuelta: lo dice el uso al que pertenece el código.
+
+| Decisión | Por qué |
+|---|---|
+| **Abrir en la vuelta no finaliza el alquiler** (cambio sobre el contrato de #593) | Desde el bug #738 el alquiler ya pasa a `finished` al dejar el objeto en la taquilla, con `devuelta_en` = hora del depósito. Abrir solo pone `retirada_en` y borra el código: no cambia la reserva ni `devuelta_en`, así que las 48 h de revisión y la fianza siguen contando desde el depósito. |
+| Un objeto dejado antes del arreglo (reserva aún `in_progress`) sí finaliza al abrir | En la misma transacción, reserva `finished` y `devuelta_en` = ahora, como hacía la recogida de US-05.08. `withdrawReturnAndFinish` desaparece: lo hace `withdrawReturnWithCode`. |
+| El código de la vuelta se puede pedir con la reserva `finished` (y `in_progress`) | Es el estado normal mientras el objeto sigue dentro desde el #738. Con la reserva `paid` sigue siendo la ida (solo el arrendatario). |
+| Mismas defensas que la ida | Hash bcrypt; límite de intentos por IP y armario en `intento_armario` con `pg_advisory_xact_lock`; caducidad de 30 min; el `UPDATE` de la retirada solo encuentra el uso si sigue dentro, sin retirar, sin caducar, del tramo `vuelta` y con el **mismo hash** que se ha comprobado (un código sustituido o ya usado no abre). Si llegan varias peticiones a la vez, solo una abre y sale un solo aviso. |
+| Sin correo al abrir | La recogida de la vuelta tampoco lo mandaba; el correo `returned` ya sale al dejarlo. |
+
+**API:**
+
+- `POST /api/entregas/:id/taquilla/codigo` con la reserva `finished` o `in_progress`: solo el **propietario** y con el objeto devuelto dentro (uso de la vuelta con `depositada_en`). Misma respuesta que en la ida.
+- `POST /api/armarios/:pickupPointId/abrir` con un código de la vuelta: retira el objeto (taquilla libre y sin código), avisa al arrendatario «{propietario} ya ha recogido {objeto}» (`estado_entrega`) y publica `entrega.estado` con `status: "finished"`. Misma respuesta `{ lockerNumber, pickupPoint: { name } }`.
+- `POST /api/entregas/:id/taquilla/recogida` con el objeto en la taquilla de la vuelta: 409 (ver US-05.08). En la ida cancelada (#68) sigue igual.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | Solo el propietario puede ver el código del armario. | `taquilla/codigo` en la vuelta, pedido por el arrendatario o el rider |
+| 409 | El objeto todavía no está en el armario. | `taquilla/codigo` en curso sin taquilla o sin `depositada_en` |
+| 409 | La entrega no puede pasar a ese estado: los estados van en orden. | `taquilla/codigo` con la reserva `finished` y nada dentro (ya sacado o devuelto sin armario) |
+| 409 | El objeto está en el armario: ábrelo con tu código. | `recogida` con el objeto dentro de la taquilla de la vuelta |
+
+El resto (400, 404 y 429 del armario), como en US-05.07.
+
+**Datos de demo:** el «Saco de dormir de plumas» de ana (laura en la demo), alquilado por bruno (jordi) con entrega en la Biblioteca Poblenou - Manuel Arranz: `finished` al dejarlo hace una hora en la taquilla 1 (uso de la vuelta, sin código), con `devuelta_en` = depósito y la fianza cobrada. Es el único alquiler con taquilla en ese punto. Repetir el seed lo vuelve a dejar dentro y sin código.
 
 ## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
 

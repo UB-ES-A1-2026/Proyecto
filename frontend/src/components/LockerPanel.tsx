@@ -4,6 +4,8 @@
 // alquiler en curso, quien alquila lo devuelve en el armario y el propietario lo saca, y eso lo
 // finaliza. Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 // Y, para el arrendatario con el objeto dentro, el código para abrir la taquilla (US-05.07, tarea #660).
+// Tarea #661 (US-05.09): en la vuelta, el propietario también saca el objeto con el código; «Ya lo
+// he recogido» solo queda en la ida cancelada.
 // Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../services/apiClient';
@@ -148,9 +150,7 @@ export function LockerPanel({
       } else {
         onUpdated(
           await collectFromLocker(token, reservationId),
-          returning
-            ? `Listo. La taquilla ${number} ya está libre.`
-            : `Listo. La taquilla ${number} ya está libre.`,
+          `Listo. La taquilla ${number} ya está libre.`,
         );
       }
     } catch (requestError) {
@@ -218,8 +218,7 @@ export function LockerPanel({
         {title('Recoger del armario')}
         <p>
           <strong>
-            {item.title} {returning ? 'está' : 'sigue'} en la taquilla {locker.number} de{' '}
-            {locker.pickupPoint.name}.
+            {item.title} sigue en la taquilla {locker.number} de {locker.pickupPoint.name}.
           </strong>
         </p>
         <p className="tracking-locker-address">
@@ -244,11 +243,7 @@ export function LockerPanel({
           >
             <ConfirmBody
               question={`¿Has recogido el objeto de la taquilla ${locker.number}? No se puede deshacer`}
-              text={
-                returning
-                  ? `El alquiler de «${item.title}» ya está finalizado desde que ${renter.username} lo dejó, y las 48 h para revisar cómo ha vuelto cuentan desde entonces. La taquilla quedará libre.`
-                  : 'La taquilla quedará libre para otra persona.'
-              }
+              text="La taquilla quedará libre para otra persona."
               confirm="Sí, ya lo he recogido"
               busy={busy !== null}
               onConfirm={() => void run('collect')}

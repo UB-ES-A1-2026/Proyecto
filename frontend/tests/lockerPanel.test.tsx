@@ -11,7 +11,6 @@ import {
   LOCKER,
   lockerTracking,
   RETURN_LOCKER,
-  RETURNED_LOCKER,
   returnTracking,
   returnedTracking,
   sseResponse,
@@ -977,18 +976,14 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
     expect(screen.queryByRole('button', { name: 'He devuelto el objeto' })).not.toBeInTheDocument();
   });
 
-  // Bug #738: el alquiler ya acabó al dejarlo; recogerlo solo deja la taquilla libre.
-  it('el propietario, con el alquiler ya finalizado, lo saca con «Ya lo he recogido» y la taquilla queda libre', async () => {
-    const user = userEvent.setup();
-    const owner = returnedTracking({ role: 'owner', pickupAddress: null });
-    const fetchMock = mockApi(owner, {
-      collect: json(
-        returnTracking({ role: 'owner', pickupAddress: null, reservationStatus: 'finished' }),
-      ),
-    });
+  // Bug #738 y tarea #661: con el objeto dentro, el propietario lo saca con el código (ver
+  // lockerCodePanel.test.tsx), sin «Ya lo he recogido». Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('el propietario, con el objeto devuelto dentro, ve «Mostrar el código» y no «Ya lo he recogido»', async () => {
+    mockApi(returnedTracking({ role: 'owner', pickupAddress: null }));
 
     renderRoute('/entregas/r1');
     const section = await lockerSection('Recoger del armario');
+
     expect(stepTexts()[2]).toMatch(/^✔Devuelto en el armario · taquilla 2 \(hecho\)/);
     expect(screen.getByText(/Alquiler: Finalizada/)).toBeVisible();
     expect(
@@ -996,72 +991,8 @@ describe('Devolver el objeto en el armario (US-05.08, #647)', () => {
         'Bicicleta de montaña talla M está en la taquilla 2 de Biblioteca Jaume Fuster.',
       ),
     ).toBeVisible();
-    await user.click(section.getByRole('button', { name: 'Ya lo he recogido' }));
-
-    const dialog = within(screen.getByRole('dialog', { name: 'Ya lo he recogido' }));
-    expect(
-      dialog.getByText('¿Has recogido el objeto de la taquilla 2? No se puede deshacer'),
-    ).toBeVisible();
-    expect(
-      dialog.getByText(
-        'El alquiler de «Bicicleta de montaña talla M» ya está finalizado desde que bruno lo dejó, y las 48 h para revisar cómo ha vuelto cuentan desde entonces. La taquilla quedará libre.',
-      ),
-    ).toBeVisible();
-    await user.click(dialog.getByRole('button', { name: 'Sí, ya lo he recogido' }));
-
-    expect(await screen.findByText('Listo. La taquilla 2 ya está libre.')).toBeVisible();
-    expect(calls(fetchMock, 'POST', '/entregas/r1/taquilla/recogida')).toHaveLength(1);
-    expect(screen.getByText('Alquiler finalizado.')).toBeVisible();
-    expect(screen.getByText(/Alquiler: Finalizada/)).toBeVisible();
-    expect(screen.queryByRole('region', { name: 'Recoger del armario' })).not.toBeInTheDocument();
-  });
-
-  it('tras «Ya lo he recogido», con la respuesta de la API salen «Finalizada» y las fotos de la devolución sin recargar', async () => {
-    const user = userEvent.setup();
-    const returnedAt = '2026-12-14T09:58:00.000Z';
-    const owner = returnTracking({ role: 'owner', pickupAddress: null, locker: RETURNED_LOCKER });
-    const finished = returnTracking({
-      role: 'owner',
-      pickupAddress: null,
-      reservationStatus: 'finished',
-      history: [...owner.history, { status: 'finished', at: returnedAt }],
-    });
-    const fetchMock = mockApi(owner, { collect: json(finished) });
-
-    renderRoute('/entregas/r1');
-    const section = await lockerSection('Recoger del armario');
-    expect(
-      screen.queryByRole('region', { name: 'Fotos de la devolución' }),
-    ).not.toBeInTheDocument();
-    const gets = trackingGets(fetchMock).length;
-    await user.click(section.getByRole('button', { name: 'Ya lo he recogido' }));
-    await user.click(screen.getByRole('button', { name: 'Sí, ya lo he recogido' }));
-
-    // Las fotos simuladas no se pueden subir (`canEdit: false`): basta con que salga la región.
-    expect(await screen.findByRole('region', { name: 'Fotos de la devolución' })).toBeVisible();
-    expect(stepTexts()).toEqual([
-      expect.stringMatching(/^✔Entregada \(hecho\)/),
-      expect.stringMatching(/^✔En curso \(hecho\)/),
-      expect.stringMatching(/^✔Finalizada \(hecho\) · 14\/12\/2026, \d{2}:58$/),
-    ]);
-    expect(trackingGets(fetchMock)).toHaveLength(gets);
-  });
-
-  it('si ya lo había recogido en otra pestaña, avisa y recarga', async () => {
-    const user = userEvent.setup();
-    const owner = returnTracking({ role: 'owner', pickupAddress: null, locker: RETURNED_LOCKER });
-    const fetchMock = mockApi(owner, {
-      collect: error(409, 'La entrega no puede pasar a ese estado: los estados van en orden.'),
-    });
-
-    renderRoute('/entregas/r1');
-    const section = await lockerSection('Recoger del armario');
-    const gets = trackingGets(fetchMock).length;
-    await user.click(section.getByRole('button', { name: 'Ya lo he recogido' }));
-    await user.click(screen.getByRole('button', { name: 'Sí, ya lo he recogido' }));
-
-    expect(await screen.findByText(OUTDATED)).toBeVisible();
-    await waitFor(() => expect(trackingGets(fetchMock).length).toBeGreaterThan(gets));
+    expect(section.getByRole('button', { name: 'Mostrar el código' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Ya lo he recogido' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1107,8 +1038,6 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
     return { promise, resolve };
   }
 
-  const ownerReturned = () => returnedTracking({ role: 'owner', pickupAddress: null });
-
   it('al pedir la taquilla, el foco va al título del bloque', async () => {
     const user = userEvent.setup();
     mockApi(returnTracking(), { request: json(returnTracking({ locker: RETURN_LOCKER })) });
@@ -1140,15 +1069,6 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
       action: 'release' as const,
       after: () => returnTracking(),
       message: 'Hemos liberado la taquilla 2.',
-    },
-    {
-      name: '«Ya lo he recogido»',
-      initial: ownerReturned,
-      clicks: ['Ya lo he recogido', 'Sí, ya lo he recogido'],
-      action: 'collect' as const,
-      after: () =>
-        returnTracking({ role: 'owner', pickupAddress: null, reservationStatus: 'finished' }),
-      message: 'Listo. La taquilla 2 ya está libre.',
     },
   ])(
     'tras $name, el foco va al aviso de éxito (role=status)',
@@ -1187,13 +1107,6 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
       clicks: ['Ya no lo dejaré en el armario'],
       method: 'DELETE',
       path: '/entregas/r1/taquilla',
-    },
-    {
-      action: 'collect',
-      initial: ownerReturned,
-      clicks: ['Ya lo he recogido', 'Sí, ya lo he recogido'],
-      method: 'POST',
-      path: '/entregas/r1/taquilla/recogida',
     },
   ] as const)(
     '$action en la vuelta manda el token ($method $path)',
@@ -1246,32 +1159,6 @@ describe('Devolver en el armario: foco, doble clic y token (US-05.08, #647)', ()
     pending.resolve(Response.json(apiTracking(returnTracking({ locker: RETURN_LOCKER }))));
     expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeEnabled();
     expect(calls(fetchMock, 'POST', '/taquilla')).toHaveLength(1);
-  });
-
-  it('doble clic en «Sí, ya lo he recogido»: «Guardando…», sin poder cerrar y un solo POST', async () => {
-    const user = userEvent.setup();
-    const pending = deferred();
-    const fetchMock = mockApi(ownerReturned(), { collect: () => pending.promise });
-
-    renderRoute('/entregas/r1');
-    const section = await lockerSection('Recoger del armario');
-    await user.click(section.getByRole('button', { name: 'Ya lo he recogido' }));
-    await user.dblClick(screen.getByRole('button', { name: 'Sí, ya lo he recogido' }));
-
-    const dialog = within(screen.getByRole('dialog', { name: 'Ya lo he recogido' }));
-    expect(dialog.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
-    expect(dialog.getByRole('button', { name: 'Cerrar ventana' })).toBeDisabled();
-    expect(calls(fetchMock, 'POST', '/taquilla/recogida')).toHaveLength(1);
-
-    pending.resolve(
-      Response.json(
-        apiTracking(
-          returnTracking({ role: 'owner', pickupAddress: null, reservationStatus: 'finished' }),
-        ),
-      ),
-    );
-    expect(await screen.findByText('Listo. La taquilla 2 ya está libre.')).toBeVisible();
-    expect(calls(fetchMock, 'POST', '/taquilla/recogida')).toHaveLength(1);
   });
 
   it('un error de la vuelta queda enlazado a los botones del bloque', async () => {
