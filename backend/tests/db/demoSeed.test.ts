@@ -731,10 +731,10 @@ describe('solicitudes de la demo', () => {
     expect(rental.renterId).toBe(userIds[1]);
     expect(rental.status).toBe('finished');
     expect(rental.incident).toBeNull();
-    // Entregada y devuelta el día antes de cargar el seed: dentro de las 48 h.
+    // Entregada y devuelta 12 h antes de cargar el seed (relativo a `now`): dentro de las 48 h.
     expect(rental.delivery).toMatchObject({
       status: 'delivered',
-      returnedAt: new Date(TODAY.getTime() - 24 * 60 * 60 * 1000),
+      returnedAt: new Date(TODAY.getTime() - 12 * 60 * 60 * 1000),
     });
     expect(rental.payment).toMatchObject({
       status: 'paid',

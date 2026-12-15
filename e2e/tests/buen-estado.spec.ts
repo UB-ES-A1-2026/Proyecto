@@ -79,10 +79,26 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .first();
 }
 
+// Tarea #759: se espera a que la lista de «Mis solicitudes» haya llegado y pintado (la respuesta de
+// la API y el fin del esqueleto) antes de pulsar, y se pulsa una sola vez. No se reintenta el clic:
+// si la tarjeta se remontara tras otra recarga y perdiera lo desplegado, el test tiene que fallar, no
+// taparlo (Max, revisión de #840). Con la app en local la lista se pide una sola vez y la tarjeta no
+// se remonta. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
+  const listLoaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname.endsWith('/usuarios/me/reservas') &&
+      response.ok(),
+  );
   await page.goto('/mis-solicitudes');
+  await listLoaded;
+  await expect(page.getByText('Cargando tus solicitudes…')).toHaveCount(0);
   const reservation = card(page, section, title);
-  await reservation.locator('.reservation-card-toggle').click();
+  const toggle = reservation.locator('.reservation-card-toggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   return reservation;
 }
 
@@ -366,8 +382,8 @@ test.describe('US-09.05 Marcar que el objeto ha vuelto en buen estado', () => {
 
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', TRONA);
-      await received.getByRole('button', { name: 'Ha vuelto en buen estado' }).click();
       const dialog = page.getByRole('dialog', { name: '¿Ha vuelto en buen estado?' });
+      await received.getByRole('button', { name: 'Ha vuelto en buen estado' }).click();
       await expect(dialog).toBeVisible();
       await dialog
         .getByRole('button', { name: 'Ha vuelto en buen estado', exact: true })
