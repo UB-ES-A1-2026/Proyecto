@@ -501,6 +501,7 @@ describe('GET /api/usuarios/me/pagos con ampliaciones', () => {
     const { payment: later } = await paidReservation(item.id, bruno.id, {
       startDate: '2036-12-20',
       createdAt: new Date('2036-11-20T10:00:00.000Z'),
+      paidAt: new Date('2036-11-20T10:00:00.000Z'),
     });
 
     const response = await getPayments(brunoToken);

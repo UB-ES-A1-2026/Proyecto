@@ -69,6 +69,7 @@ function payment(
             refundAmount: new Prisma.Decimal(overrides.cancellation.refund),
           }
         : null,
+      extensions: [],
     },
   } as ReceiptPayment;
 }

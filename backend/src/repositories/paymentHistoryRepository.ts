@@ -116,6 +116,14 @@ export function findPaymentForReceipt(paymentId: string) {
           cancellation: {
             select: { penaltyAmount: true, refundAmount: true },
           },
+          // Las fechas originales del recibo (como «Mis pagos»): la de fin de antes de la primera
+          // ampliación aceptada (US-04.10, #590). Generado con asistencia de IA – pendiente de revisar por Kai.
+          extensions: {
+            where: { status: 'accepted' },
+            orderBy: { previousEndDate: 'asc' },
+            take: 1,
+            select: { previousEndDate: true },
+          },
         },
       },
     },
