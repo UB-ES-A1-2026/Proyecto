@@ -10,6 +10,7 @@ Estrategia de pruebas, convenciones de los tests end-to-end y casos de prueba de
 > Casos de prueba puestos al día con el flujo del Sprint 2 y casos de US-08.02 (#426): generado con asistencia de IA (Claude) – revisado por Alex Matos, 24/11/2026.
 > Casos de US-05.03 (#656): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 > Casos de US-04.06 (#780): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+> Tabla de cobertura, tiempo de los e2e y sección «Pendiente» puestos al día el 15/12/2026 (#862): generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
 
 ## 1. Estrategia
 
@@ -42,7 +43,7 @@ Los comandos completos están en el [README](../README.md#tests). Resumen:
 
 `npm run test:smoke` ejecuta solo los tests marcados con `@smoke`, en Chromium. Sirve para comprobar rápido que todo arranca.
 
-En el CI (#19, `.github/workflows/ci.yml`) se ejecutan **todos** los tests e2e, no solo el smoke: tardan menos de un minuto. Van contra una BD temporal del CI con el seed, el backend compilado y el build del frontend.
+En el CI (#19, `.github/workflows/ci.yml`) se ejecutan **todos** los tests e2e, no solo el smoke: tardan unos 14 minutos (13-15 en las últimas ejecuciones verdes de `develop`, 15/12/2026). Van contra una BD temporal del CI con el seed, el backend compilado y el build del frontend.
 
 ## 3. Tests end-to-end: convenciones
 
@@ -1013,6 +1014,10 @@ Qué porcentaje del código ejecutan los tests unitarios y de API (diapositiva 8
 |---|---|---|---|---|---|
 | 5/11/2026 | backend | 92,7 % | 92,7 % | 95,8 % | 93,8 % |
 | 5/11/2026 | frontend | 95,7 % | 93,6 % | 96,2 % | 89,7 % |
+| 15/12/2026 | backend | 97,3 % | 97,3 % | 99,2 % | 94,6 % |
+| 15/12/2026 | frontend | 97,4 % | 95,3 % | 97,8 % | 92,5 % |
+
+La última fila de cada parte es la medida del job «Backend» y «Frontend» de la última ejecución verde del CI de `develop` (15/12/2026, commit `20b5554`). Los mínimos de `vitest.config.ts` siguen en el valor del 5/11 menos 2 puntos: están por debajo de lo medido y no se han subido.
 
 ### Bugs encontrados por tests
 
@@ -1042,6 +1047,12 @@ En local: `node .github/scripts/bugs.mjs informe` (con `gh` autenticado).
 
 ## 6. Pendiente
 
-Nada por ahora (24/11/2026):
-- **Smoke test en el CI:** ya se ejecuta. El job «Smoke test (preproducción)» de `.github/workflows/deploy-backend.yml` lanza `npm run test:smoke` contra preproducción después de cada despliegue de `staging` (US-12.03, T5 #280).
-- **E2E del perfil:** ya existe. `perfil-publico.spec.ts` prueba editar la bio y la foto (CP-PER-06 a CP-PER-09).
+Estado a 15/12/2026, día de la demo final. Se prueba todo lo que el CI puede probar; estos huecos se quedan solo con tests de frontend, tests del backend o prueba manual, porque el CI no tiene S3 ni la pasarela real:
+
+- **El `402` real de la ampliación (US-04.06):** no se prueba el bloqueo real del importe en la pasarela. El alquiler en curso del seed no tiene referencia de pasarela y crear uno propio necesita subir las fotos de la entrega, que exigen S3. El caso CP-AMP-05 simula el `402`.
+- **La foto firmada de las verificaciones (US-11.06):** ver la foto firmada del documento (CP-AVE-09b) solo funciona con bucket y un fichero subido de verdad; sin S3 no se prueba en el CI.
+- **Volver a pedir la verificación tras el rechazo (US-11.06):** el paso de pedirla otra vez (CP-AVE-05b, paso 4) sube una foto y necesita S3; solo se comprueba con S3.
+
+Ya no están pendientes (smoke test en preproducción desde 24/11/2026, e2e del perfil):
+- **Smoke test en el CI:** el job «Smoke test (preproducción)» de `.github/workflows/deploy-backend.yml` lanza `npm run test:smoke` contra preproducción después de cada despliegue de `staging` (US-12.03, T5 #280).
+- **E2E del perfil:** `perfil-publico.spec.ts` prueba editar la bio y la foto (CP-PER-06 a CP-PER-09).

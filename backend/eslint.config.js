@@ -7,6 +7,18 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
+  // Tarea #760: scripts de Node sueltos (backend/scripts/*.mjs), sin tipos ni TypeScript.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+      },
+    },
+  },
   {
     files: ['**/*.ts'],
     rules: {
