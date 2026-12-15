@@ -28,3 +28,25 @@
 .reservation-deposit {
   margin: var(--space-md) 0 0;
 }
+
+/*
+ * Tarea #779: «Pedir más días» (US-04.06, #65), junto a «Abrir incidencia». Generado con asistencia
+ * de IA – revisado por Max, 14/12/2026.
+ */
+.request-extension {
+  margin-top: var(--space-md);
+}
+
+.request-extension > .button-secondary {
+  width: auto;
+}
+
+.extension-intro,
+.extension-new-end {
+  margin: 0 0 var(--space-sm);
+}
+
+.extension-amount {
+  margin: var(--space-sm) 0 0;
+  font-variant-numeric: tabular-nums;
+}

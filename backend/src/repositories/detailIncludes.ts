@@ -29,6 +29,8 @@ export const reservationDetailInclude = {
       id: true,
       title: true,
       deposit: true,
+      // Tarea #778: para «{N} días más × {precio}» (US-04.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+      dailyPrice: true,
       // Solo para decidir si el arrendatario la puede ver (services/deliveryView.ts).
       address: true,
       owner: { select: { id: true, username: true } },

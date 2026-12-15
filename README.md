@@ -686,7 +686,13 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (#19) se ejec
 | **Frontend** | `npm ci`, lint, tests y build |
 | **E2E** | Si los dos anteriores pasan: BD temporal con migraciones y seed, backend compilado, build del frontend y todos los tests de Playwright en Chromium |
 
-Si el PR está en rojo, abre el job que falla en la pestaña *Checks* del PR. Si fallan los e2e, el informe de Playwright queda como artefacto (`informe-playwright`) en la ejecución.
+Si el PR está en rojo, abre el job que falla en la pestaña *Checks* del PR. El informe de Playwright queda siempre como artefacto (`informe-playwright`) en la ejecución, también cuando todo pasa, con la traza de cada test que falla.
+
+Cosas que conviene saber del CI (TR-11, #759):
+
+- Un push nuevo a un PR cancela la ejecución anterior de ese PR; un push a `develop`, `staging` o `main` **no** cancela la anterior, para que cada commit tenga su resultado.
+- Los e2e se reintentan hasta 2 veces (`retries: 2`). Si un test solo pasa en el reintento, el run sale en verde pero con un aviso amarillo «Test inestable» y una tabla en el resumen del job: hay que arreglarlo, no ignorarlo.
+- Chromium se guarda en caché por la versión de `@playwright/test`; al subirla, el primer run lo vuelve a descargar.
 
 - Por defecto apuntan al frontend en `http://localhost:5173` y a la API en `http://localhost:3000/api`. Para otro entorno: `BASE_URL=<url del frontend> API_URL=<url de la API> npx playwright test`.
 - El test de registro con datos válidos crea un usuario nuevo en cada ejecución; para dejar la BD limpia, usa `npm run db:reset` en `backend/`.

@@ -1,4 +1,5 @@
 // Generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 02/11/2026
+import type { Prisma } from '@prisma/client';
 import { reservationDetailInclude } from './detailIncludes.js';
 import { prisma } from './prisma.js';
 
@@ -20,6 +21,24 @@ const PAYMENT = {
   select: { deliveryAmount: true, depositStatus: true },
 } as const;
 
+// Tarea #778: la última ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// La última ampliación del alquiler (US-04.06, #65), en cualquier estado, sin la referencia del
+// bloqueo. Con una pendiente, es esa: como mucho hay una y es la más nueva.
+const LATEST_EXTENSION = {
+  orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+  take: 1,
+  select: {
+    id: true,
+    previousEndDate: true,
+    newEndDate: true,
+    amount: true,
+    status: true,
+    expiresAt: true,
+    createdAt: true,
+    respondedAt: true,
+  },
+} satisfies Prisma.Reservation$extensionsArgs;
+
 // Una solicitud recibida por un objeto del usuario, con lo mismo que la lista (US-09.05, #477).
 export function findReceivedReservation(ownerId: string, id: string) {
   return prisma.reservation.findFirst({
@@ -29,6 +48,7 @@ export function findReceivedReservation(ownerId: string, id: string) {
       ratings: RATINGS,
       incident: INCIDENT,
       payment: PAYMENT,
+      extensions: LATEST_EXTENSION,
     },
   });
 }
@@ -43,6 +63,7 @@ export function findReservationsByRenter(renterId: string) {
       ratings: RATINGS,
       incident: INCIDENT,
       payment: PAYMENT,
+      extensions: LATEST_EXTENSION,
     },
   });
 }
@@ -57,6 +78,7 @@ export function findReservationsByItemOwner(ownerId: string) {
       ratings: RATINGS,
       incident: INCIDENT,
       payment: PAYMENT,
+      extensions: LATEST_EXTENSION,
     },
   });
 }
@@ -70,6 +92,7 @@ export function findMyReservation(id: string) {
       ratings: RATINGS,
       incident: INCIDENT,
       payment: PAYMENT,
+      extensions: LATEST_EXTENSION,
     },
   });
 }
