@@ -114,6 +114,8 @@ describe('GET /api/usuarios/me/pagos', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
       {
+        // Tarea #781: los pagos del alquiler llevan kind «rental» (US-04.10).
+        kind: 'rental',
         id: payment.id,
         reservationId: reservation.id,
         item: { id: item.id, title: 'Taladro percutor Bosch' },
@@ -311,5 +313,223 @@ describe('GET /api/usuarios/me/pagos', () => {
     expect(body).not.toMatch(/reference/i);
     expect(await prisma.payment.findMany()).toEqual(before.payments);
     expect(await prisma.reservation.findMany()).toEqual(before.reservations);
+  });
+});
+
+// Tarea #781: «Mis pagos» con ampliaciones. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// US-04.10 (#590): una ampliación aceptada (cobrada) es un pago aparte, kind «extension».
+describe('GET /api/usuarios/me/pagos con ampliaciones', () => {
+  // Alquiler en curso del 2036-12-01 al 2036-12-03 (pagado el 1/11), ampliado después.
+  async function rentalInProgress(itemId: string, renterId: string) {
+    const reservation = await createTestReservation(itemId, renterId, {
+      status: 'in_progress',
+      startDate: '2036-12-01',
+      endDate: '2036-12-03',
+      totalPrice: 24,
+    });
+    const payment = await prisma.payment.create({
+      data: {
+        reservationId: reservation.id,
+        rentalAmount: '24.00',
+        depositAmount: '0.00',
+        status: 'paid',
+        rentalReference: `pi_alquiler_${reservation.id}`,
+        createdAt: new Date('2036-11-01T10:00:00.000Z'),
+      },
+    });
+    return { reservation, payment };
+  }
+
+  function extension(
+    reservationId: string,
+    data: {
+      from: string;
+      to: string;
+      amount: string;
+      status: 'pending' | 'accepted' | 'rejected' | 'expired';
+      respondedAt?: Date | null;
+    },
+  ) {
+    return prisma.rentalExtension.create({
+      data: {
+        reservationId,
+        previousEndDate: new Date(`${data.from}T00:00:00.000Z`),
+        newEndDate: new Date(`${data.to}T00:00:00.000Z`),
+        amount: data.amount,
+        status: data.status,
+        paymentReference: `pi_ampliacion_${data.from}_${data.to}_${reservationId}`,
+        expiresAt: new Date('2036-12-05T00:00:00.000Z'),
+        createdAt: new Date('2036-12-02T09:00:00.000Z'),
+        respondedAt: data.respondedAt ?? null,
+      },
+    });
+  }
+
+  it('la aceptada sale aparte con sus días de más, cobrada al responder, y el alquiler conserva sus fechas originales', async () => {
+    const { bruno, item, brunoToken } = await setUp();
+    const { reservation, payment } = await rentalInProgress(item.id, bruno.id);
+    const respondedAt = new Date('2036-12-02T10:05:00.000Z');
+    const accepted = await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-05',
+      amount: '16.00',
+      status: 'accepted',
+      respondedAt,
+    });
+    // Aceptar mueve la fecha de fin de la reserva y suma el importe.
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { endDate: new Date('2036-12-05T00:00:00.000Z'), totalPrice: 40 },
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      {
+        kind: 'extension',
+        id: accepted.id,
+        reservationId: reservation.id,
+        item: { id: item.id, title: 'Taladro percutor Bosch' },
+        startDate: '2036-12-04',
+        endDate: '2036-12-05',
+        paidAt: respondedAt.toISOString(),
+        reservationStatus: 'in_progress',
+        rentalAmount: '16.00',
+        deliveryAmount: '0.00',
+        totalAmount: '16.00',
+        deposit: null,
+        deliveryRefundAmount: null,
+        cancellation: null,
+      },
+      expect.objectContaining({
+        kind: 'rental',
+        id: payment.id,
+        startDate: '2036-12-01',
+        endDate: '2036-12-03',
+        totalAmount: '24.00',
+      }),
+    ]);
+    expect(JSON.stringify(response.body)).not.toContain('pi_ampliacion_');
+  });
+
+  it('con dos ampliaciones aceptadas, el alquiler acaba en la fecha anterior a la primera', async () => {
+    const { bruno, item, brunoToken } = await setUp();
+    const { reservation, payment } = await rentalInProgress(item.id, bruno.id);
+    await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-04',
+      amount: '8.00',
+      status: 'accepted',
+      respondedAt: new Date('2036-12-02T10:00:00.000Z'),
+    });
+    await extension(reservation.id, {
+      from: '2036-12-04',
+      to: '2036-12-06',
+      amount: '16.00',
+      status: 'accepted',
+      respondedAt: new Date('2036-12-04T10:00:00.000Z'),
+    });
+    await prisma.reservation.update({
+      where: { id: reservation.id },
+      data: { endDate: new Date('2036-12-06T00:00:00.000Z') },
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(
+      response.body.map(
+        (entry: {
+          kind: string;
+          id: string;
+          startDate: string;
+          endDate: string;
+        }) => [entry.kind, entry.startDate, entry.endDate],
+      ),
+    ).toEqual([
+      ['extension', '2036-12-05', '2036-12-06'],
+      ['extension', '2036-12-04', '2036-12-04'],
+      ['rental', '2036-12-01', '2036-12-03'],
+    ]);
+    expect(response.body[2].id).toBe(payment.id);
+  });
+
+  it('las pendientes, rechazadas y caducadas no salen (no se ha cobrado nada)', async () => {
+    const { bruno, item, brunoToken } = await setUp();
+    const { reservation, payment } = await rentalInProgress(item.id, bruno.id);
+    await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-04',
+      amount: '8.00',
+      status: 'rejected',
+      respondedAt: new Date('2036-12-02T10:00:00.000Z'),
+    });
+    await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-05',
+      amount: '16.00',
+      status: 'expired',
+      respondedAt: new Date('2036-12-03T10:00:00.000Z'),
+    });
+    await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-06',
+      amount: '24.00',
+      status: 'pending',
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(response.body).toEqual([
+      expect.objectContaining({ kind: 'rental', id: payment.id }),
+    ]);
+  });
+
+  it('se mezclan con los pagos por fecha de cobro, de la más reciente a la más antigua', async () => {
+    const { bruno, item, brunoToken } = await setUp();
+    const { reservation, payment: first } = await rentalInProgress(
+      item.id,
+      bruno.id,
+    );
+    const accepted = await extension(reservation.id, {
+      from: '2036-12-03',
+      to: '2036-12-04',
+      amount: '8.00',
+      status: 'accepted',
+      respondedAt: new Date('2036-11-10T10:00:00.000Z'),
+    });
+    const { payment: later } = await paidReservation(item.id, bruno.id, {
+      startDate: '2036-12-20',
+      createdAt: new Date('2036-11-20T10:00:00.000Z'),
+      paidAt: new Date('2036-11-20T10:00:00.000Z'),
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(response.body.map(({ id }: { id: string }) => id)).toEqual([
+      later.id,
+      accepted.id,
+      first.id,
+    ]);
+  });
+
+  it('no salen las ampliaciones de los alquileres de otros ni las de mis objetos', async () => {
+    const { ana, bruno, brunoToken } = await setUp();
+    const brunosItem = await createTestItem(bruno.id, { title: 'Proyector' });
+    const { reservation: anasRental } = await rentalInProgress(
+      brunosItem.id,
+      ana.id,
+    );
+    await extension(anasRental.id, {
+      from: '2036-12-03',
+      to: '2036-12-04',
+      amount: '8.00',
+      status: 'accepted',
+      respondedAt: new Date('2036-12-02T10:00:00.000Z'),
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(response.body).toEqual([]);
   });
 });

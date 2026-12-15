@@ -1,7 +1,11 @@
 // Tarea #779: servicio de «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/services/apiClient';
-import { requestExtension } from '../src/services/rentalExtensionService';
+import {
+  acceptExtension,
+  rejectExtension,
+  requestExtension,
+} from '../src/services/rentalExtensionService';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -51,5 +55,51 @@ describe('requestExtension', () => {
     const request = requestExtension('t', 'r1', '2026-12-16');
     await expect(request).rejects.toBeInstanceOf(ApiError);
     await expect(request).rejects.toMatchObject({ status, message: error, field });
+  });
+});
+
+// Tarea #782: responder a la ampliación (US-04.10, #590). Generado con asistencia de IA – revisado por Max, 14/12/2026
+describe('acceptExtension y rejectExtension', () => {
+  it.each([
+    ['acceptExtension', acceptExtension, 'aceptar'],
+    ['rejectExtension', rejectExtension, 'rechazar'],
+  ] as const)(
+    '%s hace POST sin cuerpo con el token y devuelve la reserva',
+    async (_n, call, path) => {
+      const updated = { id: 'r1', extension: { status: 'accepted' } };
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(updated));
+
+      await expect(call('token-de-prueba', 'r1')).resolves.toEqual(updated);
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe(`http://localhost:3000/api/reservas/r1/ampliacion/${path}`);
+      expect(init?.method).toBe('POST');
+      expect(init?.body).toBeUndefined();
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token-de-prueba');
+    },
+  );
+
+  it('codifica el id en la ruta', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
+
+    await acceptExtension('t', 'a/b');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://localhost:3000/api/reservas/a%2Fb/ampliacion/aceptar',
+    );
+  });
+
+  it('propaga el error de la API con su campo', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json(
+        { error: 'El objeto no está disponible en esas fechas.', field: 'endDate' },
+        { status: 409 },
+      ),
+    );
+
+    await expect(acceptExtension('t', 'r1')).rejects.toMatchObject({
+      status: 409,
+      field: 'endDate',
+    });
   });
 });

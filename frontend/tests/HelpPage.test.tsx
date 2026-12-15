@@ -401,6 +401,21 @@ describe('página de ayuda (#89)', () => {
     expect(within(section).getAllByRole('listitem')).toHaveLength(4);
   });
 
+  // Tarea #782: generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('«Responder a una ampliación del alquiler» explica dónde, las dos acciones y la caducidad', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Responder a una ampliación del alquiler' });
+    expect(section).toHaveTextContent('abre en «Recibidas» el alquiler «En curso»');
+    expect(section).toHaveTextContent('«Aceptar ampliación»');
+    expect(section).toHaveTextContent('«Rechazar ampliación»');
+    expect(section).toHaveTextContent('«Sí, aceptar»');
+    expect(section).toHaveTextContent('la fecha de fin cambia para los dos');
+    expect(section).toHaveTextContent('48 horas');
+    expect(section).toHaveTextContent('«Mis pagos»');
+    expect(within(section).getAllByRole('listitem')).toHaveLength(4);
+  });
+
   it('los pasos enlazan a las pantallas que nombran', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/ayuda');

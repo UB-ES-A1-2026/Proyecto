@@ -1,5 +1,6 @@
 // «Mis pagos» (US-07.02, #657): wireframe docs/wireframes/US-07.02-mis-pagos y contrato de #73.
 // Generado con asistencia de IA (Claude) – pendiente de revisar por Kai.
+// Tarea #782: entradas «Ampliación» (US-04.10, #590). Generado con asistencia de IA – revisado por Max, 14/12/2026
 // Tarea #762 (US-07.03, #594): botón «Descargar recibo» en cada pago. Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -74,11 +75,12 @@ function PaymentCard({
   const style = statusStyles[payment.reservationStatus] ?? UNKNOWN_STATUS_STYLE;
   const { deposit, cancellation } = payment;
   const paidDay = spainDayFormatter.format(new Date(payment.paidAt));
+  // Una ampliación cobrada: solo «Días de más» y «Total»; ni entrega, ni fianza ni cancelación.
+  const isExtension = payment.kind === 'extension';
   const [downloading, setDownloading] = useState(false);
   const [receiptError, setReceiptError] = useState(false);
-  // Los pagos extra de una ampliación (futuro US-04.10, `kind: 'extension'`) no llevan botón;
-  // el campo aún no existe en la API, así que sin él se muestra siempre.
-  const hasReceipt = (payment as { kind?: string }).kind !== 'extension';
+  // Las ampliaciones (`kind: 'extension'`) no llevan recibo: su id no es el de un pago.
+  const hasReceipt = !isExtension;
 
   async function downloadReceipt() {
     if (!token || downloading) return;
@@ -108,9 +110,12 @@ function PaymentCard({
             {payment.item.title}
           </Link>
         </h2>
-        <span className={`badge ${style.badge}`}>
-          <Icon name={style.icon} />
-          {status}
+        <span className="payment-card-badges">
+          {isExtension && <span className="badge delivery-chip is-accent">Ampliación</span>}
+          <span className={`badge ${style.badge}`}>
+            <Icon name={style.icon} />
+            {status}
+          </span>
         </span>
       </div>
       <p className="payment-card-meta">
@@ -122,28 +127,32 @@ function PaymentCard({
       </p>
       <dl className="payment-amounts">
         <div>
-          <dt>Alquiler</dt>
+          <dt>{isExtension ? 'Días de más' : 'Alquiler'}</dt>
           <dd>{money(payment.rentalAmount)}</dd>
         </div>
-        <div>
-          <dt>Entrega</dt>
-          <dd>{money(payment.deliveryAmount)}</dd>
-        </div>
+        {!isExtension && (
+          <div>
+            <dt>Entrega</dt>
+            <dd>{money(payment.deliveryAmount)}</dd>
+          </div>
+        )}
         <div className="payment-amounts-total">
           <dt>Total</dt>
           <dd>{money(payment.totalAmount)}</dd>
         </div>
       </dl>
-      <p className="payment-card-line">
-        {deposit ? (
-          <>
-            Fianza: {money(deposit.amount)} ·{' '}
-            <strong>{DEPOSIT_STATUS_LABELS[deposit.status] ?? deposit.status}</strong>
-          </>
-        ) : (
-          'Sin fianza'
-        )}
-      </p>
+      {!isExtension && (
+        <p className="payment-card-line">
+          {deposit ? (
+            <>
+              Fianza: {money(deposit.amount)} ·{' '}
+              <strong>{DEPOSIT_STATUS_LABELS[deposit.status] ?? deposit.status}</strong>
+            </>
+          ) : (
+            'Sin fianza'
+          )}
+        </p>
+      )}
       {payment.deliveryRefundAmount && (
         <p className="payment-card-line">
           Te devolvimos {money(payment.deliveryRefundAmount)} de la entrega por rider.

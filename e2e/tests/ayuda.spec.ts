@@ -42,6 +42,8 @@ const DELIVERED_FLOWS = [
   "Editar un objeto",
   "Pausar o reanudar un objeto",
   "Retirar un objeto",
+  // Tarea #783: US-04.10. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  "Responder a una ampliación del alquiler",
 ];
 
 // Criterio 1

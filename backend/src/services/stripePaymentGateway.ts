@@ -75,7 +75,8 @@ function stringOrNull(
 }
 
 export function createStripePaymentGateway(client: Stripe): PaymentGateway {
-  return {
+  // Tarea #781: la pasarela se nombra para que releaseOrRefund no dependa del this con que se llame. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  const gateway: PaymentGateway = {
     async authorize(amountCents, confirmationTokenId, metadata) {
       try {
         // Un cliente por solicitud (sin cambios en la BD): guarda la tarjeta para la fianza.
@@ -135,15 +136,21 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
     },
 
     // Cobrar un PaymentIntent que ya está cobrado cuenta como éxito: el commit de la BD pudo fallar
-    // después de llamar a Stripe y el reintento vuelve a llamar.
+    // después de llamar a Stripe y el reintento vuelve a llamar. Excepción (tarea #781): uno
+    // reembolsado sigue en succeeded, pero su dinero ya se devolvió y no cuenta como cobrado.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
     async capture(reference) {
       try {
         await client.paymentIntents.capture(reference);
       } catch (error) {
         const intent = await client.paymentIntents
-          .retrieve(reference)
+          .retrieve(reference, { expand: ['latest_charge'] })
           .catch(() => null);
-        if (intent?.status === 'succeeded') {
+        const charge =
+          typeof intent?.latest_charge === 'object'
+            ? intent.latest_charge
+            : null;
+        if (intent?.status === 'succeeded' && !charge?.amount_refunded) {
           return;
         }
         throw translateError(error);
@@ -159,6 +166,27 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
           .retrieve(reference)
           .catch(() => null);
         if (intent?.status === 'canceled') {
+          return;
+        }
+        throw translateError(error);
+      }
+    },
+
+    // Tarea #781: soltar o reembolsar la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    // Ya cancelado cuenta como éxito, como en release; ya cobrado (cobró y falló el commit al
+    // aceptar) se reembolsa entero, con la clave determinista de refund.
+    async releaseOrRefund(reference) {
+      try {
+        await client.paymentIntents.cancel(reference);
+      } catch (error) {
+        const intent = await client.paymentIntents
+          .retrieve(reference)
+          .catch(() => null);
+        if (intent?.status === 'canceled') {
+          return;
+        }
+        if (intent?.status === 'succeeded') {
+          await gateway.refund(reference);
           return;
         }
         throw translateError(error);
@@ -276,4 +304,5 @@ export function createStripePaymentGateway(client: Stripe): PaymentGateway {
       }
     },
   };
+  return gateway;
 }

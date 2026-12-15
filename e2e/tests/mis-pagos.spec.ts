@@ -33,6 +33,7 @@ const DEPOSIT: Record<string, string> = {
 };
 
 type Payment = {
+  kind: 'rental' | 'extension';
   reservationId: string;
   item: { title: string };
   paidAt: string;
@@ -69,9 +70,16 @@ function cards(page: Page): Locator {
   return page.locator('.payment-card');
 }
 
-// La tarjeta de un pago, por la solicitud a la que lleva: dos pagos pueden ser del mismo objeto
+// La tarjeta de un pago, por la solicitud a la que lleva: dos pagos pueden ser del mismo objeto.
+// Tarea #783: el alquiler y su ampliación cobrada (US-04.10) llevan a la misma solicitud; la
+// ampliación es la que tiene el chip «Ampliación». Generado con asistencia de IA – revisado por Alex, 14/12/2026
 function card(page: Page, payment: Payment): Locator {
-  return cards(page).filter({ has: page.locator(`a[href$="solicitud=${payment.reservationId}"]`) });
+  const sameRequest = cards(page).filter({
+    has: page.locator(`a[href$="solicitud=${payment.reservationId}"]`),
+  });
+  return payment.kind === 'extension'
+    ? sameRequest.filter({ has: page.locator('.badge', { hasText: 'Ampliación' }) })
+    : sameRequest.filter({ hasNot: page.locator('.badge', { hasText: 'Ampliación' }) });
 }
 
 async function openPayments(page: Page) {
@@ -126,6 +134,14 @@ test.describe('US-07.02 Ver el historial de mis pagos', () => {
       await expect(item).toContainText(STATUS[payment.reservationStatus]);
       await expect(item).toContainText(/\d{1,2}.*\d{4}.*Pagado el \d{1,2} \S+ \d{4}/);
       await expect(item.locator('time')).toHaveAttribute('datetime', payment.paidAt);
+      if (payment.kind === 'extension') {
+        // Una ampliación cobrada: solo «Días de más» y «Total», sin entrega ni fianza
+        await expect(item).toContainText(`Días de más${money(payment.rentalAmount)}`);
+        await expect(item).not.toContainText('Entrega');
+        await expect(item).not.toContainText('Fianza');
+        await expect(item).toContainText(`Total${money(payment.totalAmount)}`);
+        continue;
+      }
       await expect(item).toContainText(`Alquiler${money(payment.rentalAmount)}`);
       await expect(item).toContainText(`Entrega${money(payment.deliveryAmount)}`);
       await expect(item).toContainText(`Total${money(payment.totalAmount)}`);

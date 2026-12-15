@@ -41,6 +41,11 @@ export interface PaymentGateway {
   getAuthorization(paymentIntentId: string): Promise<AuthorizationInfo>;
   capture(reference: string): Promise<void>;
   release(reference: string): Promise<void>;
+  // Tarea #781: soltar el bloqueo de una ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Como release, pero si el PaymentIntent ya está cobrado lo reembolsa entero. Para la ampliación
+  // (US-04.10): el cobro va dentro de la transacción de aceptar y, si cobra y falla el commit, sigue
+  // pendiente con el dinero cobrado; rechazarla o caducarla tiene que devolverlo.
+  releaseOrRefund(reference: string): Promise<void>;
   // `kind` distingue un reembolso parcial de otro con el mismo importe en el mismo PaymentIntent
   // (p. ej. la tarifa del rider de US-05.05): entra en la clave de idempotencia y en la búsqueda
   // de un reembolso ya hecho.

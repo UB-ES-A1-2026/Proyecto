@@ -411,6 +411,18 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'El importe se bloquea en la tarjeta con la que pagaste el alquiler, sin volver a escribirla, y solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza no cambia. Solo puedes tener una ampliación pendiente a la vez y no puedes pedirla si ya ha pasado la fecha de fin. Si tu tarjeta pide confirmar el pago con tu banco (como la de prueba de 3D Secure), no se podrá bloquear: usa la 4242 4242 4242 4242.',
   },
+  // Tarea #782: «Responder a una ampliación» (US-04.10, #590). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  {
+    id: 'responder-ampliacion',
+    title: 'Responder a una ampliación del alquiler',
+    steps: [
+      'Si quien te alquila un objeto pide más días, te llega un aviso en la campana. En «Mis solicitudes», abre en «Recibidas» el alquiler «En curso» con «Ampliación pendiente».',
+      'Verás «… pide quedárselo hasta el … · … más» y el plazo para responder. Pulsa «Aceptar ampliación» o «Rechazar ampliación».',
+      'Confirma en la ventana con «Sí, aceptar» o «Sí, rechazar».',
+      'Si aceptas, se cobra el importe y la fecha de fin cambia para los dos. Si rechazas, se libera el importe y la fecha no cambia. En los dos casos avisamos al arrendatario.',
+    ],
+    note: 'Si no respondes en 48 horas o el alquiler termina antes, la ampliación caduca y se libera. Si no se puede cobrar, sigue pendiente y puedes reintentarlo o rechazarla. Si otra reserva ocupa esos días, solo podrás rechazarla. Una ampliación cobrada sale en «Mis pagos» del arrendatario como «Ampliación».',
+  },
   {
     id: 'cancelar',
     title: 'Cancelar una reserva',

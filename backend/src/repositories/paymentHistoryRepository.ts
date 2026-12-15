@@ -37,6 +37,14 @@ export function findPaymentsOfRenter(renterId: string) {
           cancellation: {
             select: { penaltyAmount: true, refundAmount: true },
           },
+          // Tarea #781: la fecha de fin original del alquiler es la anterior a su primera ampliación
+          // aceptada (US-04.10, #590).
+          extensions: {
+            where: { status: 'accepted' },
+            orderBy: { previousEndDate: 'asc' },
+            take: 1,
+            select: { previousEndDate: true },
+          },
         },
       },
     },
@@ -46,6 +54,30 @@ export function findPaymentsOfRenter(renterId: string) {
 export type RenterPayment = Awaited<
   ReturnType<typeof findPaymentsOfRenter>
 >[number];
+
+// Tarea #781: ampliaciones cobradas en «Mis pagos». Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Las ampliaciones aceptadas (cobradas) de las reservas en que es arrendatario (US-04.10, #590). Nunca
+// la referencia del cobro.
+export function findAcceptedExtensionsOfRenter(renterId: string) {
+  return prisma.rentalExtension.findMany({
+    where: { status: 'accepted', reservation: { renterId } },
+    select: {
+      id: true,
+      previousEndDate: true,
+      newEndDate: true,
+      amount: true,
+      respondedAt: true,
+      createdAt: true,
+      reservation: {
+        select: {
+          id: true,
+          status: true,
+          item: { select: { id: true, title: true } },
+        },
+      },
+    },
+  });
+}
 
 // Tarea #761: el pago de un recibo (US-07.03, #594). Generado con asistencia de IA – revisado por Alex, 14/12/2026
 // Va por pago.id, nunca por «el pago de la reserva» (US-04.10 creará pagos extra de la misma
@@ -84,11 +116,23 @@ export function findPaymentForReceipt(paymentId: string) {
           cancellation: {
             select: { penaltyAmount: true, refundAmount: true },
           },
+          // Las fechas originales del recibo (como «Mis pagos»): la de fin de antes de la primera
+          // ampliación aceptada (US-04.10, #590). Generado con asistencia de IA – pendiente de revisar por Kai.
+          extensions: {
+            where: { status: 'accepted' },
+            orderBy: { previousEndDate: 'asc' },
+            take: 1,
+            select: { previousEndDate: true },
+          },
         },
       },
     },
   });
 }
+
+export type RenterExtensionPayment = Awaited<
+  ReturnType<typeof findAcceptedExtensionsOfRenter>
+>[number];
 
 export type ReceiptPayment = NonNullable<
   Awaited<ReturnType<typeof findPaymentForReceipt>>

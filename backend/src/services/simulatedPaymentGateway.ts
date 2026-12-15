@@ -59,6 +59,10 @@ export const simulatedPaymentGateway: PaymentGateway = {
   async release(reference) {
     pendingAuthorizations.delete(reference);
   },
+  // Tarea #781: en la simulada nunca hay nada cobrado de verdad: es soltar. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  async releaseOrRefund(reference) {
+    pendingAuthorizations.delete(reference);
+  },
   async refund() {},
 
   // Tarea #778: la ampliación lleva su propio prefijo. Generado con asistencia de IA – revisado por Alex, 14/12/2026

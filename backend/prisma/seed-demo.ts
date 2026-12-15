@@ -14,6 +14,7 @@ import {
   upsertDemoItems,
   upsertDemoModerations,
   upsertDemoNotifications,
+  upsertDemoExtensions,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
@@ -47,6 +48,10 @@ async function main(): Promise<void> {
   const reservations = await upsertDemoReservations(prisma, ownerIds);
   // Avisos de la campana de esas solicitudes, leídos y sin leer (US-06.03, #71).
   await upsertDemoNotifications(prisma, ownerIds);
+  // Tarea #781: ampliaciones por responder. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Tres ampliaciones pendientes que el segundo usuario ha pedido al tercero (US-04.10, #590), con el aviso de la cámara sin
+  // leer. Van después de los avisos, que borran los de esas reservas.
+  await upsertDemoExtensions(prisma, ownerIds);
   // El segundo usuario de la demo pregunta al primero por el taladro (US-06.01).
   await upsertDemoConversation(prisma, ownerIds);
   // El segundo usuario de la demo ha guardado tres objetos en favoritos (US-02.06).

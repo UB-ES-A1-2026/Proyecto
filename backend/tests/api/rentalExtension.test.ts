@@ -12,6 +12,7 @@ import {
   PaymentDeclinedError,
   PaymentGatewayError,
   release,
+  releaseOrRefund,
 } from '../../src/services/paymentGateway.js';
 import { todayInSpain } from '../../src/services/reservationService.js';
 import { resetDb } from '../helpers/db.js';
@@ -28,6 +29,8 @@ vi.mock('../../src/services/paymentGateway.js', async (importOriginal) => {
     ...actual,
     authorizeExtension: vi.fn(actual.authorizeExtension),
     release: vi.fn(actual.release),
+    // Tarea #781: el bloqueo de la ampliación se suelta o se reembolsa. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    releaseOrRefund: vi.fn(actual.releaseOrRefund),
   };
 });
 
@@ -155,6 +158,7 @@ beforeEach(async () => {
   await resetDb();
   vi.mocked(authorizeExtension).mockClear();
   vi.mocked(release).mockClear();
+  vi.mocked(releaseOrRefund).mockClear();
   vi.mocked(rentalExtensionRepository.findReservationForExtension).mockClear();
   vi.mocked(rentalExtensionRepository.insertExtensionIfAllowed).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -436,7 +440,7 @@ describe('POST /api/reservas/:id/ampliacion', () => {
     });
     expect(stored.status).toBe('expired');
     expect(stored.respondedAt).not.toBeNull();
-    expect(release).toHaveBeenCalledWith('simulado_ampliacion_vieja');
+    expect(releaseOrRefund).toHaveBeenCalledWith('simulado_ampliacion_vieja');
     expect(response.body.extension.newEndDate).toBe(day(3));
   });
 
@@ -777,7 +781,7 @@ describe('GET /api/usuarios/me/reservas con ampliaciones', () => {
     });
     expect(card.extension.respondedAt).not.toBeNull();
     expect(card.canRequestExtension).toBe(true);
-    expect(release).toHaveBeenCalledWith(extension.paymentReference);
+    expect(releaseOrRefund).toHaveBeenCalledWith(extension.paymentReference);
   });
 
   it('al leer el propietario, caduca la pendiente de un alquiler cuya fecha de fin ya ha pasado', async () => {
@@ -795,7 +799,7 @@ describe('GET /api/usuarios/me/reservas con ampliaciones', () => {
       .body.received;
 
     expect(card.extension.status).toBe('expired');
-    expect(release).toHaveBeenCalledWith(extension.paymentReference);
+    expect(releaseOrRefund).toHaveBeenCalledWith(extension.paymentReference);
   });
 
   it('al leer, caduca la pendiente de una reserva ya devuelta', async () => {
@@ -810,7 +814,7 @@ describe('GET /api/usuarios/me/reservas con ampliaciones', () => {
 
     expect(card.extension.status).toBe('expired');
     expect(card.canRequestExtension).toBe(false);
-    expect(release).toHaveBeenCalledWith(extension.paymentReference);
+    expect(releaseOrRefund).toHaveBeenCalledWith(extension.paymentReference);
   });
 
   it('no toca las pendientes que no han vencido ni las de otras personas', async () => {
@@ -825,13 +829,13 @@ describe('GET /api/usuarios/me/reservas con ampliaciones', () => {
     const [card] = (await getMyReservations(brunoToken)).body.sent;
 
     expect(card.extension.status).toBe('pending');
-    expect(release).not.toHaveBeenCalled();
+    expect(releaseOrRefund).not.toHaveBeenCalled();
   });
 
   it('si la pasarela no suelta el bloqueo al caducar, la lectura no falla', async () => {
     const { reservation, brunoToken } = await setUp();
     await pendingExtension(reservation.id, day(1), new Date(Date.now() - 1000));
-    vi.mocked(release).mockRejectedValueOnce(new Error('Stripe caído'));
+    vi.mocked(releaseOrRefund).mockRejectedValueOnce(new Error('Stripe caído'));
 
     const response = await getMyReservations(brunoToken);
 
