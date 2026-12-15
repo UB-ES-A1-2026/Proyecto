@@ -28,6 +28,8 @@ erDiagram
   RESERVA ||--o| ENTREGA : "se entrega con"
   USUARIO |o--o{ ENTREGA : "reparte (rider)"
   PUNTO_RECOGIDA |o--o{ ENTREGA : "se usa en"
+  RESERVA ||--o| DEVOLUCION_RIDER : "se devuelve con (US-05.10)"
+  USUARIO |o--o{ DEVOLUCION_RIDER : "la lleva (rider)"
   RESERVA ||--o{ FOTO_ESTADO : "check-in / check-out"
   RESERVA ||--o{ VALORACION : "se valora en"
   USUARIO ||--o{ VALORACION : "escribe"
@@ -147,6 +149,7 @@ erDiagram
     enum estado_fianza "pendiente | retenida | liberada | ejecutada | cobrada | devuelta, null sin fianza"
     texto referencia_alquiler UK
     texto referencia_fianza UK
+    fecha_hora pagado_en "null hasta cobrarlo (bug #743)"
     fecha_hora creado_en
     fecha_hora actualizado_en
   }
@@ -188,6 +191,23 @@ erDiagram
     fecha_hora oferta_en "cuando se ofrecio; null = sin oferta"
     fecha_hora aviso_sin_rider_en "cuando se aviso al propietario"
     fecha_hora creada_en
+  }
+  DEVOLUCION_RIDER {
+    id id PK
+    id reserva_id FK,UK
+    texto direccion_recogida "la direccion_destino de la ida"
+    texto barrio_recogida "el barrio_destino de la ida"
+    decimal tarifa "la de la ida, > 0"
+    enum estado "pendiente | asignada | recogida | en_camino | entregada"
+    id rider_id FK "null justo mientras es pendiente"
+    texto codigo "6 cifras, solo lo ve el propietario"
+    entero intentos_codigo "0 a 5"
+    fecha_hora solicitada_en
+    fecha_hora asignada_en
+    fecha_hora recogida_en
+    fecha_hora en_camino_en
+    fecha_hora entregada_en
+    texto referencia_cobro UK "PaymentIntent de la tarifa (US-10.05)"
   }
   FOTO_ESTADO {
     id id PK
@@ -359,7 +379,7 @@ Se crea en la migración `crea_pago` como parte de US-07.01 (#72, tarea T9), con
 | Momento | `reserva.estado` | `pago.estado` | Quién |
 |---|---|---|---|
 | Solicitar (`POST /api/reservas`) | `pendiente`, con `caduca_en` = ahora + 48 h | `autorizado` (importe bloqueado) | T9 (#284) |
-| Aceptar | `pagada` | `pagado` (se cobra) | Alex |
+| Aceptar | `pagada` | `pagado` (se cobra y se guarda `pagado_en`, bug #743) | Alex |
 | Rechazar o cancelar antes de aceptar | `rechazada` o `cancelada` | `liberado` | Alex (#343 y #308) |
 | Pasan 48 h sin respuesta (se comprueba al consultar) | `caducada` | `liberado` | T10 (#285) |
 | Cancelar después de pagar | `cancelada` | `reembolsado` (todo o en parte; ver `cancelacion`) | T28 (#308) |
@@ -374,6 +394,7 @@ Lo que no se ve en el diagrama:
 | `estado_fianza` empieza en `pendiente`, o es `null` | La fianza se retiene (alquiler de 1 día) o se cobra (más largo) el día antes de empezar (T10; el límite era de 6 días hasta US-09.01, ver el ADR 0003). Si es menor de 0,50 €, el mínimo que Stripe puede retener, no hay fianza y el estado es `null`. Un `CHECK` lo garantiza. 48 h después de «He devuelto el objeto» y sin incidencia abierta (US-09.01), la retenida pasa a `liberada` y la cobrada a `devuelta`, en la misma transacción que la llamada a Stripe (#402); una `ejecutada` no se toca. |
 | Dos referencias, `referencia_alquiler` y `referencia_fianza`, **únicas** | En Stripe el alquiler y la fianza son dos PaymentIntent distintos, y hacen falta los dos para liberar o reembolsar. Que sean únicas permite encontrar el pago desde un webhook. En los datos de demo valen `null`: son pagos **sin pasarela**, y la T10 no debe llamar a Stripe con ellos: al aceptar o rechazar una solicitud de demo, el pago pasa a «pagado» o «liberado» sin llamar a la pasarela (#343). |
 | `CHECK` en la BD: `importe_alquiler > 0` y los demás `>= 0` | El backend también lo valida, pero así la BD nunca guarda datos imposibles. |
+| `pagado_en`: cuándo se cobró (bug #743, migración `pago_pagado_en`) | `creado_en` es cuándo se solicitó y se bloqueó el importe; el cobro llega al aceptar, hasta 48 h después. Se guarda en la misma transacción que pasa el pago a `pagado` y se deshace si el cobro falla. Es `null` mientras está `autorizado` o si se `libera` sin cobrar; un `reembolsado` conserva la de su cobro. Los cobrados antes de la columna se rellenaron con la fecha del aviso «solicitud aceptada» al arrendatario (se crea justo después de cobrar) o, si no lo hay, con `creado_en`, y nunca antes de `creado_en`. |
 | Una reserva con pago **no se puede borrar** | El pago es el historial de lo que se bloqueó y se cobró. |
 | Las reservas `aceptada` del flujo antiguo **no se tocan** | No tienen pago; cualquiera de las dos partes puede cancelarlas. |
 
@@ -605,6 +626,8 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 | El propietario ofrece otra entrega (US-05.04) | Arrendatario | «{propietario} te ofrece otra entrega para {objeto}» (`otra_entrega_ofrecida`) |
 | El arrendatario elige la otra entrega (US-05.05) | Propietario | «{arrendatario} ha elegido {recogida en tu domicilio / el punto de recogida {punto}} para {objeto}.» (`entrega_elegida`) |
 | Cancelación automática por no elegir la otra entrega (US-05.05) | Los dos | Arrendatario: «Se ha cancelado tu solicitud de {objeto} porque no elegiste la entrega.» y, si había pago, « Te hemos devuelto todo.»; propietario: «Se ha cancelado la solicitud de {objeto} porque {arrendatario} no ha elegido la entrega.» (`entrega_sin_elegir`) |
+| Pedir un rider para devolver el objeto (US-05.10) | Propietario | «{arrendatario} ha pedido un rider para devolverte {objeto}» (`estado_entrega`) |
+| «Ya no necesito rider» (US-05.10) | Propietario | «{arrendatario} ya no necesita rider para devolver {objeto}» (`estado_entrega`) |
 | «Ha vuelto en buen estado» (US-09.05) | Arrendatario | «{propietario} ha confirmado que {objeto} ha vuelto en buen estado. Tu fianza está liberada.» o, si estaba cobrada, «… Te hemos devuelto la fianza.» |
 | Pedir la verificación de identidad (US-01.5) | Todos los admins activos | «{usuario} ha pedido verificar su identidad» (`verificacion_pedida`, lleva a `/admin/verificaciones`) |
 | Un admin aprueba o rechaza la verificación (US-11.06) | Quien la pidió | `verificacion_aprobada` / `verificacion_rechazada`, con el motivo; llevan a `/perfil` |
@@ -981,15 +1004,15 @@ No añade tablas ni columnas: usa `objeto.barrio` y los centros de los barrios d
 
 ## Historial de pagos (Sprint 3 · US-07.02 · #73 · tarea #666)
 
-No toca el esquema: lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73.
+Lee `pago`, `reserva`, `cancelacion` y `entrega`. Contrato de Kai en #73. El bug #743 añadió `pago.pagado_en` (ver la tabla `pago`).
 
-`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del pago más reciente al más antiguo (`pago.creado_en` desc y `id` para desempatar), o `[]`:
+`GET /api/usuarios/me/pagos` (con sesión; solo da el 401 de `requireAuth`) devuelve un array sin paginar, del cobro más reciente al más antiguo (`pago.pagado_en` desc; después `creado_en` desc e `id` para desempatar), o `[]`:
 
 | Campo | De dónde sale |
 |---|---|
 | `id`, `reservationId`, `item { id, title }` | El pago, su reserva y el objeto |
 | `startDate`, `endDate` | `reserva.fecha_inicio` y `fecha_fin`, `YYYY-MM-DD` |
-| `paidAt` | `pago.creado_en`: no hay columna de cuándo se cobró y no hace falta |
+| `paidAt` | `pago.pagado_en`, cuándo se cobró al aceptar (bug #743: antes era `creado_en`, la fecha de la solicitud) |
 | `reservationStatus` | `reserva.estado`, con los valores de «Mis solicitudes» |
 | `rentalAmount`, `deliveryAmount`, `totalAmount` | `importe_alquiler`, `importe_entrega` y su suma con `Decimal`, como texto con 2 decimales |
 | `deposit` | `{ amount: importe_fianza, status: estado_fianza }`, o `null` sin fianza |
@@ -1029,6 +1052,8 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 | `retirada_en` | TIMESTAMP? | Se sacó el objeto: «Ya tengo el objeto» o «Recoger del armario» |
 | `liberada_en` | TIMESTAMP? | Se soltó sin dejar nada: a mano, al cancelar, al recibir sin usarla o al caducar (con la hora de `caduca_en`) |
 | `activa` | BOOLEAN? | `true` mientras el uso no ha acabado; NULL cuando hay `retirada_en` o `liberada_en` |
+| `codigo_hash` | TEXT? | Hash bcrypt del código para abrir la taquilla (US-05.07, #591). NULL sin código o ya usado |
+| `codigo_caduca_en` | TIMESTAMP? | Hasta cuándo vale el código: 30 min desde que se pide. Va junto a `codigo_hash` (CHECK) |
 
 | Decisión | Por qué |
 |---|---|
@@ -1046,7 +1071,7 @@ La migración `crea_taquilla_y_uso_taquilla` añade dos tablas y el enum `tramo_
 - `DELETE /api/entregas/:id/taquilla`: la suelta antes de dejar nada.
 - `POST /api/entregas/:id/taquilla/recogida`: el propietario saca el objeto de una reserva cancelada.
 
-Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { name, address }, assignedAt, expiresAt, depositedAt } | null`.
+Campo nuevo en `DeliveryTracking`: `locker: { number, pickupPoint: { id, name, address }, assignedAt, expiresAt, depositedAt } | null` (`id` desde US-05.07, para la URL del QR).
 
 - El propietario lo recibe desde que la guarda hasta que se saca el objeto.
 - El arrendatario lo recibe solo con el objeto dentro y la reserva sin cancelar.
@@ -1101,6 +1126,49 @@ No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mi
 - **Riesgo resuelto con el bug #738:** antes, mientras el objeto estaba en el armario la reserva seguía en curso y la fianza retenida, y si el propietario no lo sacaba el alquiler no acababa nunca (la retención de la tarjeta caducaba). Ahora la cuenta de 48 h empieza al dejarlo, como con «He devuelto el objeto».
 
 **Datos de demo:** la «Hamaca de playa plegable» de bruno (jordi en la demo), en curso desde ayer con ana (laura) y entrega en el Mercat de la Barceloneta. Es el único alquiler en ese punto. Repetir el seed borra sus taquillas y la deja otra vez en curso.
+
+### Código del armario (Sprint 3 · US-05.07 · #591 · tarea #668)
+
+La migración `anade_codigo_a_uso_taquilla` añade `codigo_hash` y `codigo_caduca_en` a `uso_taquilla`. Sigue el contrato del comentario de Kai en #591.
+
+| Decisión | Por qué |
+|---|---|
+| Dos columnas en `uso_taquilla` y no la tabla `codigo_entrega` del ADR 0006 | Cada uso tiene una sola retirada, y `retirada_en` ya dice que el código se ha usado. |
+| El código se guarda con bcrypt (`BCRYPT_ROUNDS`), no con HMAC | No hace falta un secreto nuevo en Render. El armario solo compara los códigos vigentes de sus 4 taquillas, así que el coste no se nota. |
+| 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, con `node:crypto` | Sin 0, O, 1 ni I, que se confunden al escribirlo. Se enseña como `XXXX-XXXX`; al abrir da igual mayúsculas, guion o espacios. |
+| Se genera al pulsar «Mostrar el código», vale 30 min y el nuevo sustituye al anterior | En la BD solo queda el hash: el código en claro sale solo en esa respuesta, nunca en logs, avisos ni correos. |
+| Abrir es una transacción con `UPDATE … WHERE retirada_en IS NULL` | Si llegan dos peticiones con el mismo código, solo una abre. |
+| Límite de intentos en la BD (tabla `intento_armario`, `lockerAttempts.ts`) | Tras 5 fallos (cualquier 400) desde la misma IP en el mismo armario en 10 minutos, el siguiente intento da 429 hasta que el más antiguo sale de la ventana. Solo por IP y armario: no hay límite global del armario, que cualquiera podría gastar para dejar sin abrir a los demás. Al estar en la BD no se pierde al reiniciar el servidor ni depende de una sola instancia. Sin dependencias nuevas. La IP real llega con `app.set('trust proxy', 1)` (comprobación en [despliegue.md](despliegue.md#armario-la-ip-del-cliente-us-0507)). |
+
+<!-- Tarea #772: tabla intento_armario. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+La migración `crea_intento_armario` añade la tabla **`intento_armario`** (`LockerAttempt`), con los intentos de abrir un armario con un código:
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | UUID | |
+| `punto_recogida_id` | UUID → `punto_recogida` | Cascade: los intentos no son historial |
+| `ip` | VARCHAR(64) | `req.ip` de quien escribe el código en la pantalla del armario |
+| `creado_en` | TIMESTAMP | Cuándo se intentó |
+
+Índice `(punto_recogida_id, creado_en)`. Cada petición a `POST /api/armarios/:pickupPointId/abrir` apunta su fila **antes** de comprobar el código, dentro de una transacción con un cerrojo de la BD por IP y punto (`pg_advisory_xact_lock`): así, peticiones a la vez cuentan una detrás de otra y nunca pasan más de 5. Si la IP ya tiene 5 filas en los últimos 10 minutos, no apunta nada y responde 429 sin mirar el código. Si acierta, borra su fila: lo que queda son los fallos. Las filas de más de 10 minutos se borran al apuntar (las de esa IP y punto siempre; las de todos, de vez en cuando), así que la tabla no crece.
+
+**API:**
+
+- `POST /api/entregas/:id/taquilla/codigo` (sesión, sin cuerpo): en la ida (reserva pagada), solo el arrendatario y con el objeto dentro. `200` con `{ code: "K7PM-Q2XD", expiresAt, locker: { number, pickupPoint: { id, name, address } } }`.
+- `GET /api/armarios` (público): `[{ id, name, address }]`, los puntos de recogida por nombre.
+- `POST /api/armarios/:pickupPointId/abrir` (público) con `{ code }`: si coincide con un código vigente de ese punto, retira el objeto y hace lo mismo que «Ya tengo el objeto» (entrega `entregada`, reserva `in_progress`, aviso y correo `received` al propietario y `entrega.estado`). `200` con `{ lockerNumber, pickupPoint: { name } }`, sin datos de la reserva ni de las personas.
+- `POST /api/entregas/:id/recibida` con el objeto dentro de la taquilla: `409`. Con la taquilla solo guardada, sigue igual (la libera).
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 400 | Este código no es válido. (`field: "code"`) | Formato incorrecto, de otro punto, ya usado, caducado, sustituido o de una reserva que ya no está pagada. Siempre igual, para no dar pistas |
+| 404 | Este armario no existe. | `pickupPointId` que no es un punto de recogida |
+| 429 | Demasiados intentos. Espera 10 minutos y vuelve a probar. | Tras 5 fallos desde la misma IP en ese armario en 10 minutos (el 6.º intento ya es 429); mientras dura no se mira el código |
+| 403 | Solo el arrendatario puede ver el código del armario. | `taquilla/codigo` pedido por el propietario o el rider |
+| 409 | El objeto todavía no está en el armario. | `taquilla/codigo` sin taquilla o sin `depositada_en` |
+| 409 | El objeto está en el armario: ábrelo con tu código. | `recibida` con el objeto dentro |
+
+**Datos de demo:** la «Mochila de trekking de 40 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Centre Cívic Cotxeres de Sants y ya dentro de la taquilla 1, sin código. Repetir el seed la vuelve a dejar dentro.
 
 ## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
 
@@ -1162,6 +1230,57 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 
 **Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
 
+## Devolución con rider (Sprint 3 · US-05.10 · #733 · tarea #770)
+
+<!-- Tarea #770. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+
+La migración `crea_devolucion_rider` añade la tabla `devolucion_rider` (`RiderReturn`): el viaje de vuelta cuando el arrendatario pide un rider para devolver el objeto. 0..1 por reserva. Esta historia la pide y la cancela; aceptarla, avanzar sus pasos, el código y el cobro son de US-10.05 (#734), que usa la misma tabla sin migración propia. Por qué una tabla nueva y no una segunda fila de `entrega`: [ADR 0009](adr/0009-devolucion-con-rider.md).
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | |
+| `reserva_id` | `uuid` | sí | FK → `reserva` (Restrict), único | Una sola vuelta por reserva |
+| `direccion_recogida`, `barrio_recogida` | `varchar(200)`, `varchar(100)` | sí | | Dónde la recoge el rider: se copian de `entrega.direccion_destino` y `barrio_destino` (la casa del arrendatario) |
+| `tarifa` | `decimal(10,2)` | sí | CHECK `> 0` | La de la ida (`entrega.tarifa`, o `quoteRiderFee` si no se guardó). Se cobra al entregar (US-10.05) |
+| `estado` | enum `estado_entrega` | sí | por defecto `pendiente` | El mismo enum que la ida: `pendiente` es «Buscando rider» |
+| `rider_id` | `uuid` | no | FK → `usuario` (Restrict), índice; CHECK `(rider_id IS NULL) = (estado = 'pendiente')` | Quién la ha aceptado |
+| `codigo` | `char(6)` | sí | CHECK 6 cifras | Lo ve solo el propietario y se lo da al rider al recibir el objeto (US-10.05) |
+| `intentos_codigo` | `smallint` | sí | 0 a 5 | Como en `entrega` |
+| `solicitada_en` | `timestamp` | sí | por defecto ahora | Hora de «Buscando rider» |
+| `asignada_en` | `timestamp` | no | CHECK `(rider_id IS NULL) = (asignada_en IS NULL)` | Se guarda con el rider |
+| `recogida_en`, `en_camino_en` | `timestamp` | no | | Hora de cada paso |
+| `entregada_en` | `timestamp` | no | CHECK `(estado = 'entregada') = (entregada_en IS NOT NULL)` | Al entregarla, la reserva se finaliza y se escribe `entrega.devuelta_en` (US-10.05) |
+| `referencia_cobro` | `varchar(255)` | no | único | PaymentIntent de la tarifa (US-10.05); null si es de demo o el cobro falló |
+
+| Decisión | Por qué |
+|---|---|
+| Tabla nueva y no una segunda fila de `entrega` | `Reservation.delivery` dejaría de ser uno: ~130 referencias en 25 ficheros, las escrituras por `reservationId` y los CHECK de `entrega` cambiarían. Sigue el precedente de US-05.08 (la vuelta aparte). ADR 0009. |
+| Cancelar = borrar | `DELETE … WHERE rider_id IS NULL AND estado = 'pendiente'`. No queda historial útil y el `UNIQUE` deja volver a pedirlo. Si un rider la acepta a la vez, el bloqueo de la fila ordena las dos y la que llega tarde recibe 409. |
+| `entrega.devuelta_en` sigue siendo la fuente de verdad | La fianza a 48 h, las incidencias y las fotos de la devolución no cambian: la vuelta con rider escribe ese mismo campo al terminar. |
+| Pedirla lee la reserva con `FOR SHARE` | Si a la vez el arrendatario pulsa «He devuelto el objeto», uno espera al otro y nunca queda una petición en un alquiler finalizado. |
+| No se cobra nada al pedirla | Se cobra al entregar (US-10.05), así que cancelar no obliga a reembolsar. |
+| El enum `tipo_notificacion` no cambia | Los avisos son `estado_entrega`, que ya lleva a `/entregas/:id`. |
+
+**API** (`:id` es el de la reserva; contrato completo en #733):
+
+- `GET /api/entregas/:id` añade:
+  - `returnRequest: { fee, pickupAddress } | null`: solo al arrendatario, con la reserva en curso, entrega por rider y sin vuelta pedida.
+  - `returnTrip: { status, steps: [{ status, at }], fee, requestedAt, rider: { id, username } | null, mine, code } | null`: a los tres. `steps` va de `pending` a `delivered`; `mine` es `true` si quien mira es el rider de la vuelta; `code`, solo al propietario y hasta entregarse. Nunca vienen los dos a la vez.
+- `POST /api/entregas/:id/vuelta` (arrendatario): crea la petición con un código nuevo. **201** con el seguimiento.
+- `DELETE /api/entregas/:id/vuelta` (arrendatario): la cancela si ningún rider la ha aceptado. **200** con el seguimiento.
+- `POST /api/entregas/:id/devuelta` («He devuelto el objeto») cambia: con la vuelta pendiente la borra en la misma transacción que finaliza el alquiler; con un rider ya asignado, 409 y no cambia nada.
+- Tiempo real: `entrega.estado` con `{ reservationId, status: "pending" | "cancelled", at, leg: "return" }` al pedir y al cancelar, al arrendatario, al propietario y al rider de la ida.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | El de los permisos de `/entregas/:id` | Pedir o cancelar sin ser el arrendatario |
+| 409 | Solo puedes pedir un rider para devolverlo con el alquiler en curso y entrega por rider. | Reserva que no está en curso o entrega que no es por rider |
+| 409 | Ya has pedido un rider para devolver el objeto. | Segunda petición (también con doble clic) |
+| 409 | Un rider ya ha aceptado la devolución: la marcará él al entregar el objeto. | Cancelar o «He devuelto el objeto» con rider asignado |
+| 409 | No has pedido ningún rider para devolver el objeto. | Cancelar sin petición |
+
+**Datos de demo:** la «Máquina de raclette para 6» de ana (laura en la demo), alquilada por bruno (jordi) con rider: en curso desde ayer, con la ida que dani (pau en la demo) entregó a las 10:00 UTC y las fotos de la entrega confirmadas (`deliverDemoRiderRentals`). **No se siembra ninguna vuelta**: una pendiente saldría en «Disponibles» de todos los riders. Repetir el seed borra la que se haya pedido al probar y deja la raclette otra vez en curso.
+
 ## Qué tablas entran en cada sprint
 
 | Sprint | Tablas nuevas | Historias |
@@ -1169,4 +1288,4 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `verificacion_identidad` (US-01.5 y US-11.06); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-01.5, US-11.06 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07), `verificacion_identidad` (US-01.5 y US-11.06), `devolucion_rider` (US-05.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |

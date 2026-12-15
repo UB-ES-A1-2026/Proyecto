@@ -28,6 +28,7 @@ import {
   upsertDemoRiders,
   upsertUsers,
   assignDemoRider,
+  deliverDemoRiderRentals,
   upsertDemoRiderJobs,
   upsertDemoRiderDeliveries,
   upsertDemoConversation,
@@ -65,6 +66,8 @@ const DEMO_PASSWORD = 'una-contraseña-larga';
 const CARPA = 'Carpa plegable 3x3 para fiestas';
 const HAMACA = 'Hamaca de playa plegable';
 const CAFETERA = 'Cafetera italiana para 6 tazas';
+// Tarea #770: en curso con la ida hecha por dani, para pedir un rider de vuelta (US-05.10).
+const RACLETTE = 'Máquina de raclette para 6';
 
 async function seedDemo(password = DEMO_PASSWORD) {
   const ownerIds = await upsertUsers(prisma, DEMO_USERS, password, 4);
@@ -279,6 +282,23 @@ describe('solicitudes de la demo', () => {
     }
   });
 
+  // Bug #743: «Mis pagos» enseña la fecha del cobro; en la demo también la tienen los cobrados.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('los pagos cobrados llevan la fecha del cobro y los bloqueados no', async () => {
+    await seedWithReservations();
+
+    const payments = await prisma.payment.findMany();
+    expect(payments.some(({ status }) => status === 'authorized')).toBe(true);
+    expect(payments.some(({ status }) => status === 'paid')).toBe(true);
+    for (const payment of payments) {
+      if (payment.status === 'authorized') {
+        expect(payment.paidAt).toBeNull();
+      } else {
+        expect(payment.paidAt).toBeInstanceOf(Date);
+      }
+    }
+  });
+
   it('nadie solicita su propio objeto y hay pendientes en las dos direcciones', async () => {
     const userIds = await seedWithReservations();
 
@@ -389,10 +409,11 @@ describe('solicitudes de la demo', () => {
   it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
     const userIds = await seedWithReservations();
 
-    // Hay tres en curso: la carpa (US-09.01), la hamaca (US-05.08) y la cafetera (US-09.04).
+    // Hay cuatro en curso: la carpa (US-09.01), la hamaca (US-05.08), la cafetera (US-09.04) y la
+    // raclette (US-05.10, tarea #770).
     expect(
       await prisma.reservation.count({ where: { status: 'in_progress' } }),
-    ).toBe(3);
+    ).toBe(4);
     const rental = await prisma.reservation.findFirstOrThrow({
       where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, delivery: true, payment: true, incident: true },
@@ -589,6 +610,65 @@ describe('solicitudes de la demo', () => {
     expect(again.status).toBe('in_progress');
     expect(again.incident).toBeNull();
     expect(canRenterOpenIncident(again)).toBe(true);
+  });
+
+  it('deja la mochila pagada dentro de la taquilla 1 de Cotxeres de Sants, sin código (US-05.07)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: 'Mochila de trekking de 40 litros' } },
+      include: { item: true, delivery: { include: { pickupPoint: true } } },
+    });
+    expect(rental).toMatchObject({ status: 'paid', renterId: userIds[1] });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.delivery).toMatchObject({
+      status: 'pending',
+      pickupPoint: { name: 'Centre Cívic Cotxeres de Sants' },
+    });
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: rental.delivery!.id },
+      include: { locker: true },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'outbound',
+      active: true,
+      depositedAt: expect.any(Date),
+      withdrawnAt: null,
+      codeHash: null,
+      locker: { number: 1 },
+    });
+    // Es el único alquiler en ese punto.
+    expect(
+      await prisma.delivery.count({
+        where: { pickupPointId: rental.delivery!.pickupPointId },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vuelve a dejar la mochila dentro y sin código', async () => {
+    const userIds = await seedWithReservations();
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: {
+        reservation: { item: { title: 'Mochila de trekking de 40 litros' } },
+      },
+    });
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { withdrawnAt: TODAY, active: null },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: delivery.id },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      active: true,
+      withdrawnAt: null,
+      codeHash: null,
+    });
   });
 
   it('repetir el seed borra la incidencia del alquiler en curso y lo deja otra vez en curso', async () => {
@@ -881,6 +961,102 @@ describe('solicitudes de la demo', () => {
     expect(
       await prisma.delivery.count({ where: { riderId: { not: null } } }),
     ).toBe(1);
+  });
+
+  // Tarea #770 (US-05.10, #733). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('deja la raclette de ana en curso, con la ida que dani entregó ayer y sin pedir rider de vuelta', async () => {
+    const userIds = await seedWithReservations();
+    await createTestAdmin({ email: DEV_ADMIN_EMAIL });
+    await upsertDemoRiders(prisma, DEMO_PASSWORD, 4);
+
+    expect(
+      await deliverDemoRiderRentals(prisma, userIds, 'dani@rentit.test', TODAY),
+    ).toBe(1);
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: RACLETTE } },
+      include: {
+        item: true,
+        delivery: { include: { rider: true } },
+        statePhotos: true,
+        payment: true,
+        riderReturn: true,
+      },
+    });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.renterId).toBe(userIds[1]);
+    expect(rental.status).toBe('in_progress');
+    expect(rental.deliveryMode).toBe('rider');
+    // Empezó ayer y dani la entregó a las 10:00 UTC, como las entregas hechas de US-10.02.
+    const yesterday = new Date('2026-11-02T00:00:00.000Z');
+    expect(rental.startDate).toEqual(yesterday);
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: null,
+      deliveryNeighborhood: 'Poblenou',
+      rider: { username: 'dani' },
+      deliveredAt: new Date('2026-11-02T10:00:00.000Z'),
+    });
+    // La tarifa de la vuelta será la de la ida: 5 € de Gràcia a Poblenou.
+    expect(rental.delivery?.fee?.toFixed(2)).toBe('5.00');
+    expect(rental.delivery?.assignedAt).not.toBeNull();
+    expect(rental.delivery?.pickedUpAt).not.toBeNull();
+    expect(rental.delivery?.onTheWayAt).not.toBeNull();
+    expect(
+      rental.statePhotos.filter(({ phase }) => phase === 'delivery'),
+    ).not.toHaveLength(0);
+    expect(rental.payment?.status).toBe('paid');
+    // Sin vuelta pendiente: saldría en «Disponibles» de todos los riders.
+    expect(rental.riderReturn).toBeNull();
+  });
+
+  it('repetir el seed borra el rider de vuelta pedido al probar y deja la raclette otra vez en curso', async () => {
+    const userIds = await seedWithReservations();
+    await createTestAdmin({ email: DEV_ADMIN_EMAIL });
+    await upsertDemoRiders(prisma, DEMO_PASSWORD, 4);
+    await deliverDemoRiderRentals(prisma, userIds, 'dani@rentit.test', TODAY);
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: RACLETTE } },
+    });
+    const oscar = await prisma.user.findUniqueOrThrow({
+      where: { email: 'oscar@rentit.test' },
+    });
+    await prisma.riderReturn.create({
+      data: {
+        reservationId: rental.id,
+        pickupAddress: 'Carrer de Pallars, 120, 3º 1ª',
+        pickupNeighborhood: 'Poblenou',
+        fee: '5.00',
+        code: '123456',
+        status: 'assigned',
+        riderId: oscar.id,
+        assignedAt: TODAY,
+      },
+    });
+    await prisma.reservation.update({
+      where: { id: rental.id },
+      data: { status: 'finished' },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+    await deliverDemoRiderRentals(prisma, userIds, 'dani@rentit.test', TODAY);
+
+    expect(await prisma.riderReturn.count()).toBe(0);
+    expect(
+      await prisma.reservation.findUniqueOrThrow({ where: { id: rental.id } }),
+    ).toMatchObject({ status: 'in_progress' });
+    // dani solo es el rider de la hidrolimpiadora si se asigna (assignDemoRider) y de la raclette.
+    expect(
+      await prisma.delivery.count({ where: { riderId: { not: null } } }),
+    ).toBe(1);
+  });
+
+  it('falla con un mensaje claro si el rider de la ida de la raclette no existe', async () => {
+    const userIds = await seedWithReservations();
+
+    await expect(
+      deliverDemoRiderRentals(prisma, userIds, 'nadie@rentit.test', TODAY),
+    ).rejects.toThrow('crea antes los riders');
   });
 
   it('falla con un mensaje claro si el rider de la demo no existe', async () => {
@@ -1486,6 +1662,16 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
   });
 
   // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 02/12/2026
+  // Solo el aviso de la máquina de coser. La hidrolimpiadora empieza hoy (bug #737) y aquí no lleva
+  // a dani, que solo lo asigna el seed completo (assignDemoRider): también saldría su aviso.
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  function coserNotice(title: string) {
+    return {
+      type: 'delivery_no_rider' as const,
+      message: { contains: title },
+    };
+  }
+
   it('empiezan mañana sin rider: el propietario recibe el aviso de «sin rider» (US-05.04, #479)', async () => {
     const { ownerIds } = await seedJobs();
     const coser = DEMO_RIDER_JOBS[0]!;
@@ -1496,7 +1682,7 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     await notifyOwnersWithoutRider(owner, TODAY);
 
     const notices = await prisma.notification.findMany({
-      where: { userId: owner, type: 'delivery_no_rider' },
+      where: { userId: owner, ...coserNotice(coser.item.title) },
     });
     expect(notices.map(({ message }) => message)).toEqual([
       `Ningún rider ha aceptado la entrega de ${coser.item.title}`,
@@ -1525,13 +1711,13 @@ describe('trabajos de rider de la demo (US-10.01, #292)', () => {
     });
     expect(
       await prisma.notification.count({
-        where: { userId: owner, type: 'delivery_no_rider' },
+        where: { userId: owner, ...coserNotice(coser.item.title) },
       }),
     ).toBe(0);
     await notifyOwnersWithoutRider(owner, TODAY);
     expect(
       await prisma.notification.count({
-        where: { userId: owner, type: 'delivery_no_rider' },
+        where: { userId: owner, ...coserNotice(coser.item.title) },
       }),
     ).toBe(1);
   });

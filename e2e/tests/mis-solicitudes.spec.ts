@@ -1,3 +1,4 @@
+// Mejora #758: «No tienes solicitudes.». Generado con asistencia de IA – revisado por Max, 14/12/2026
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 03/11/2026
 import { test, expect, type Page } from '@playwright/test';
 
@@ -96,7 +97,7 @@ test.describe('US-04.02 Consultar mis solicitudes', () => {
   });
 
   // Criterio 4
-  test('sin solicitudes se muestra «No tienes solicitudes abiertas»', async ({ page }) => {
+  test('sin solicitudes se muestra «No tienes solicitudes.»', async ({ page }) => {
     const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
     await page.goto('/registro');
     await page.getByLabel('Nombre de usuario').fill(`usuario_${id}`);
@@ -108,7 +109,7 @@ test.describe('US-04.02 Consultar mis solicitudes', () => {
     await openMyReservations(page);
 
     await expect(
-      section(page, 'Enviadas').getByText('No tienes solicitudes abiertas'),
+      section(page, 'Enviadas').getByText('No tienes solicitudes.'),
     ).toBeVisible();
     await expect(
       section(page, 'Recibidas').getByText('Todavía no has recibido solicitudes.'),

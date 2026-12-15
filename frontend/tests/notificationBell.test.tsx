@@ -479,7 +479,9 @@ describe('Campana de notificaciones (US-06.03)', () => {
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
   });
 
-  it('al pulsar una, el foco vuelve a la campana', async () => {
+  // Mejora #755: la lista se cierra y el foco no se pierde; como la notificación lleva a otra
+  // página, el foco acaba en el contenido de la página nueva (antes se quedaba en la campana).
+  it('al pulsar una, el foco no se pierde y acaba en el contenido de la página nueva', async () => {
     const user = userEvent.setup();
     mockApi(() => ({ unreadCount: 0, notifications: [READ] }));
 
@@ -487,7 +489,7 @@ describe('Campana de notificaciones (US-06.03)', () => {
     await user.click(screen.getByRole('button', { name: 'Notificaciones' }));
     await user.click(await screen.findByRole('link', { name: /marta te ha enviado/ }));
 
-    expect(screen.getByRole('button', { name: 'Notificaciones' })).toHaveFocus();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it.each(['https://otra.web/', '//otra.web', 'otra'])(

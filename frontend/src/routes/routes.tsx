@@ -12,6 +12,7 @@ import { DeliveryTrackingPage } from '../pages/DeliveryTrackingPage';
 import { HelpPage } from '../pages/HelpPage';
 import { HomePage } from '../pages/HomePage';
 import { ItemDetailPage } from '../pages/ItemDetailPage';
+import { LockerKioskPage } from '../pages/LockerKioskPage';
 import { LoginPage } from '../pages/LoginPage';
 import { MyFavoritesPage } from '../pages/MyFavoritesPage';
 import { MyItemsPage } from '../pages/MyItemsPage';
@@ -35,6 +36,11 @@ import { AdminLayout } from '../components/AdminLayout';
 import { AdminRoute } from '../components/AdminRoute';
 
 export const routes: RouteObject[] = [
+  // Pantalla del armario, simulada (US-05.07, #591; tarea #660): es la de una máquina del punto de
+  // recogida, pública y fuera del Layout con sesión. Generado con asistencia de IA – revisado por Max,
+  // 14/12/2026
+  { path: '/armario', element: <LockerKioskPage /> },
+  { path: '/armario/:pickupPointId', element: <LockerKioskPage /> },
   {
     path: '/',
     element: (

@@ -455,6 +455,37 @@ describe('Ventana de cancelar (criterios 2, 3 y 4)', () => {
     );
   });
 
+  // Bug #739: el rider recoge el objeto con la ventana abierta. Se explica por qué y deja de verse
+  // lo que se iba a devolver, que ya no se aplica. Generado con asistencia de IA – revisado por Alex,
+  // 14/12/2026
+  it('si el rider ya ha recogido el objeto (409), lo explica y quita lo que se iba a devolver', async () => {
+    logIn();
+    mockApi({
+      'GET /usuarios/me/reservas': Response.json({ sent: [reservation()], received: [] }),
+      'GET /reservas/r1/cancelacion': Response.json(PREVIEW_35),
+      'POST /reservas/r1/cancelar': Response.json(
+        { error: 'El rider ya ha recogido el objeto: la reserva ya no se puede cancelar.' },
+        { status: 409 },
+      ),
+    });
+    const user = userEvent.setup();
+    renderRoute('/mis-solicitudes');
+
+    await openCard(user);
+    await user.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText(/Faltan 5 días/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar reserva' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'El rider ya ha recogido el objeto: la reserva ya no se puede cancelar.',
+    );
+    expect(within(dialog).queryByText(/Faltan 5 días/)).toBeNull();
+    expect(within(dialog).queryByText(/Te devolvemos/)).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Cancelar reserva' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Volver' })).toBeEnabled();
+  });
+
   it('«Volver» cierra la ventana sin cancelar nada', async () => {
     logIn();
     const fetchMock = mockApi({

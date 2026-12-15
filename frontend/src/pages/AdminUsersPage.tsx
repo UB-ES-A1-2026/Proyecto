@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 02/12/2026
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { AdminBlockUserDialog } from '../components/AdminBlockUserDialog';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
@@ -17,6 +18,8 @@ const SEARCH_DELAY_MS = 300;
 
 // Usuarios de Rentit, en tabla, para el admin, que puede bloquear a quien incumple las normas.
 export function AdminUsersPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Usuarios');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const searchId = useId();
