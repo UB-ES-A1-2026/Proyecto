@@ -78,8 +78,8 @@ Exposición final: 22/12.
 | Autenticación | Token de sesión opaco en `Authorization: Bearer`, guardado como hash en la tabla `sesion`; contraseñas con bcrypt |
 | Tests | Vitest (FE y BE), Supertest (API), Playwright (e2e) |
 | Calidad | ESLint + Prettier |
-| CI/CD | GitHub Actions (Sprint 1) |
-| Despliegue | Vercel (frontend) y Render (backend) (Sprint 1) |
+| CI/CD | GitHub Actions |
+| Despliegue | Vercel (frontend) y Render (backend), en preproducción y en producción |
 
 La justificación está en el ADR [docs/adr/0001-stack.md](docs/adr/0001-stack.md).
 
@@ -198,6 +198,7 @@ Cada carpeta tiene su `.env.example`; cópialo a `.env` (que nunca se sube al re
 | `RESEND_API_KEY` | Clave de Resend (empieza por `re_`) para los correos de US-06.04 (ADR 0007). **Opcional**: sin ella no se envía nada y solo se escribe una línea en el log | vacía |
 | `MAIL_FROM` | Remitente de los correos. Con un dominio sin verificar, Resend solo deja `onboarding@resend.dev` | `Rentit <onboarding@resend.dev>` |
 | `APP_URL` | Dirección del frontend, para el enlace «Ver solicitud» de los correos (origen HTTP o HTTPS, sin barra final) | `http://localhost:5173` |
+| `AUTH_RATE_LIMIT_MAX`, `AUTH_SIGNUP_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_IP_EMAIL_MAX`, `AUTH_RATE_LIMIT_EMAIL_MAX` | Límite de intentos del inicio de sesión y del registro (bug #744). **Opcionales**: por defecto 100, 100, 5 y 50. `0` quita esa capa (solo en local y en el CI) | `0` en `backend/.env.example` |
 
 Los tests del backend usan `backend/.env.test`, que apunta a la BD `rentit_test`.
 
@@ -314,7 +315,7 @@ Respuesta `200`:
 | `403` | La cuenta está bloqueada | — |
 | `429` | Demasiados intentos fallidos: desde la misma IP, desde la misma IP con el mismo correo, o con el mismo correo desde todas las IP si esa IP ya ha fallado con él (bug #744) | — |
 
-El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. Solo cuentan los intentos fallidos, en tres capas: 20 por IP cada 15 minutos (`AUTH_RATE_LIMIT_MAX`), 5 por IP y correo cada 15 minutos (`AUTH_RATE_LIMIT_IP_EMAIL_MAX`) y 50 por correo desde todas las IP cada hora (`AUTH_RATE_LIMIT_EMAIL_MAX`; pasado ese umbral solo responde `429` a las IP que ya han fallado con ese correo, así que su dueña entra desde la suya). `AUTH_RATE_LIMIT_MAX=0` quita el límite (solo en local y en el CI). El porqué de cada capa está en `docs/despliegue.md`.
+El `429` responde «Demasiados intentos. Espera unos minutos y vuelve a intentarlo.» y la cabecera `RateLimit` dice cuándo se puede volver a probar. Solo cuentan los intentos fallidos, en tres capas: 100 por IP cada 15 minutos (`AUTH_RATE_LIMIT_MAX`), 5 por IP y correo cada 15 minutos (`AUTH_RATE_LIMIT_IP_EMAIL_MAX`) y 50 por correo desde todas las IP cada hora (`AUTH_RATE_LIMIT_EMAIL_MAX`; pasado ese umbral solo responde `429` a las IP que ya han fallado con ese correo, así que su dueña entra desde la suya). `AUTH_RATE_LIMIT_MAX=0` quita el límite (solo en local y en el CI). El porqué de cada capa está en `docs/despliegue.md`.
 
 ### `POST /auth/logout` (privado)
 
@@ -723,10 +724,23 @@ Usamos **GitFlow**: cada historia de usuario va en una rama `feature/<nº histor
 
 ## Integración continua y despliegue
 
-Planificado para el Sprint 1 (#19, #96, #100):
+<!-- Tarea #760: sección en presente. Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
+Todo corre en GitHub Actions, con 7 workflows en `.github/workflows/`:
 
-- **CI:** GitHub Actions ejecutará lint, tests y build en cada PR, con un servicio PostgreSQL para los tests.
-- **Despliegue:** frontend en Vercel (con preview por PR), backend en Render y base de datos en Supabase, al hacer merge a `main`.
+| Workflow | Cuándo corre | Qué hace |
+|---|---|---|
+| `ci.yml` («CI») | PR hacia `develop`, `staging`, `main` y `feature/**`; push a `develop`, `staging` y `main` | Jobs **Backend** (lint, tipos, formato y tests con PostgreSQL), **Frontend** (lint, tipos, formato, tests y build), **Test del arreglo** (en los bugs), **Cobertura** y **E2E** (Playwright) |
+| `secretos.yml` («Secretos») | Igual que el CI | **gitleaks** revisa todo el historial en busca de claves |
+| `metodologia.yml` («Metodología») | Todo PR | Comprueba que la rama y los commits llevan el código de su historia, spike o requisito técnico |
+| `deploy-frontend.yml` | PR (preview), push a `staging` y `main` | Compila y despliega la web en Vercel: preview por PR, preproducción y producción |
+| `deploy-backend.yml` | Push a `staging` y `main` | Lanza el despliegue en Render, aplica las migraciones y, en preproducción, carga los datos de demo y pasa el smoke test |
+| `datos-demo.yml` | A mano | Carga los datos de demo en la BD de producción |
+| `metricas-tests.yml` | Cada lunes y a mano | Informe semanal de métricas de tests |
+
+- **Checks obligatorios** para mergear a `develop`, `staging` y `main`: «Backend», «Frontend», «E2E», «gitleaks» y «Metodología».
+- **Entornos:** `develop` → PR a `staging` (preproducción: Render `rentit-api-staging`, Vercel `rentit-staging` y su propia base de datos en Supabase) → PR a `main` (producción: Render `rentit-api`, Vercel `rentit` y Supabase). Los secretos de cada entorno están separados.
+- **Producción:** web en https://rentit-ub.vercel.app y API en https://rentit-api-gfkc.onrender.com. **Preproducción:** https://rentit-staging.vercel.app y https://rentit-api-staging.onrender.com.
+- **Cómo se monta y se opera** (servicios, variables de entorno, secretos, datos y fotos de demo): [docs/despliegue.md](docs/despliegue.md) y [docs/secretos.md](docs/secretos.md).
 
 Más detalle en [docs/arquitectura.md](docs/arquitectura.md#4-despliegue).
 
