@@ -385,7 +385,7 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     await waitFor(() => expect(localStorage.getItem('rentit.session')).toBeNull());
   });
 
-  it('quien alquila no ve el bloque; con el objeto dentro ve el mismo paso «En el armario · taquilla 3»', async () => {
+  it('quien alquila no ve el bloque del propietario; con el objeto dentro ve el mismo paso «En el armario · taquilla 3»', async () => {
     mockApi(
       lockerTracking({
         role: 'renter',
@@ -398,9 +398,13 @@ describe('Dejar el objeto en el armario (US-05.03, #641)', () => {
     renderRoute('/entregas/r1');
 
     expect(await screen.findByText('En el armario · taquilla 3')).toBeVisible();
-    expect(screen.queryByRole('region', { name: /armario/i })).not.toBeInTheDocument();
-    // Hasta #591, lo recoge con «Ya tengo el objeto».
-    expect(screen.getByRole('button', { name: 'Ya tengo el objeto' })).toBeEnabled();
+    expect(
+      screen.queryByRole('region', { name: 'Armario del punto de recogida' }),
+    ).not.toBeInTheDocument();
+    // Desde US-05.07 (#591, tarea #660), lo saca con el código: «Recoger del armario» sustituye a «Ya
+    // tengo el objeto». Generado con asistencia de IA – revisado por Max, 14/12/2026
+    expect(screen.getByRole('region', { name: 'Recoger del armario' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ya tengo el objeto' })).not.toBeInTheDocument();
   });
 
   it('con rider o en casa del propietario no hay armario', async () => {
@@ -698,8 +702,17 @@ describe('Armario: foco, doble clic, token y tiempo real (US-05.03, #641)', () =
     expect(await section.findByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
 
     // La recarga de antes de pedirla llega ahora, todavía sin taquilla: se ignora.
-    late.resolve(Response.json(apiTracking(lockerTracking())));
-    await new Promise((done) => setTimeout(done, 50));
+    // Tarea #759: se espera a que el panel lea la recarga tardía, no un tiempo fijo.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    const lateResponse = Response.json(apiTracking(lockerTracking()));
+    const lateRead = new Promise<void>((done) => {
+      const read = lateResponse.json.bind(lateResponse);
+      lateResponse.json = () => read().finally(done);
+    });
+    await act(async () => {
+      late.resolve(lateResponse);
+      await lateRead;
+    });
     expect(section.getByRole('button', { name: 'Ya lo he dejado' })).toBeVisible();
     expect(section.queryByRole('button', { name: 'Dejar en el armario' })).not.toBeInTheDocument();
   });

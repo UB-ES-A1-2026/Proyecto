@@ -69,6 +69,9 @@ describe('GET /api/usuarios/:id', () => {
       rating: { average: null, count: 0 },
       items: [],
       isOwnProfile: false,
+      // Tarea #764: la verificación solo sale en el perfil propio (US-01.5). Generado con
+      // asistencia de IA – revisado por Alex, 14/12/2026
+      verification: null,
     });
   });
 

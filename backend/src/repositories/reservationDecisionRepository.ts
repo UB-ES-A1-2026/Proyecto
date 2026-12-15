@@ -116,9 +116,12 @@ export function acceptIfAvailable(
         return { outcome: 'not_pending' };
       }
       if (current.payment) {
+        // Bug #743: la fecha del cobro, que enseña «Mis pagos» (antes usaba la de la solicitud). Si
+        // el cobro de abajo falla, se deshace con todo lo demás.
+        // Generado con asistencia de IA – revisado por Alex, 14/12/2026
         await transaction.payment.update({
           where: { reservationId: id },
-          data: { status: 'paid' },
+          data: { status: 'paid', paidAt: new Date() },
         });
       }
 

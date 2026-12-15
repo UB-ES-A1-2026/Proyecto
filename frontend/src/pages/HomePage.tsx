@@ -1,3 +1,4 @@
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { FavoriteError } from '../components/FavoriteButton';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
@@ -220,6 +221,8 @@ function RiderHome() {
 // Un rider no ve la portada (US-10.03, T35 #315): el aceptado va a «Trabajos» y el pendiente o
 // rechazado ve el estado de su solicitud.
 export function HomePage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Inicio');
   const { session } = useAuth();
   if (isApprovedRider(session)) return <Navigate to={RIDER_JOBS_PATH} replace />;
   if (isRiderSession(session)) return <RiderHome />;

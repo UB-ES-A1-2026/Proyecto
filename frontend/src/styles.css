@@ -156,6 +156,32 @@ img {
   outline-color: var(--color-focus-on-dark);
 }
 
+/* «Saltar al contenido» (mejora #755): fuera de la pantalla hasta recibir el foco con Tab. */
+.skip-link {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 1000;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  color: var(--color-on-primary);
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+}
+
+/* El contenido recibe el foco por código (tabIndex -1), no es un control: sin aro. */
+#main:focus {
+  outline: none;
+}
+
 /* Iconos de Material Symbols (components/Icon.tsx): toman el color del texto. */
 .icon {
   display: inline-block;

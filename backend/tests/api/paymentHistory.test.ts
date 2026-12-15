@@ -54,6 +54,7 @@ async function paidReservation(
     delivery: string;
     deposit: string | null;
     createdAt: Date;
+    paidAt: Date;
   }> = {},
 ) {
   const reservation = await createTestReservation(itemId, renterId, {
@@ -72,6 +73,12 @@ async function paidReservation(
       rentalReference: `pi_alquiler_${reservation.id}`,
       depositReference: options.deposit ? `pi_fianza_${reservation.id}` : null,
       ...(options.createdAt ? { createdAt: options.createdAt } : {}),
+      // Bug #743: la fecha del cobro, que se guarda al aceptar (solo en los cobrados).
+      paidAt:
+        (options.paymentStatus ?? 'paid') === 'paid' ||
+        options.paymentStatus === 'refunded'
+          ? (options.paidAt ?? new Date())
+          : null,
     },
   });
   return { reservation, payment };
@@ -114,7 +121,7 @@ describe('GET /api/usuarios/me/pagos', () => {
         item: { id: item.id, title: 'Taladro percutor Bosch' },
         startDate: '2036-12-20',
         endDate: '2036-12-20',
-        paidAt: payment.createdAt.toISOString(),
+        paidAt: payment.paidAt!.toISOString(),
         reservationStatus: 'paid',
         rentalAmount: '24.00',
         deliveryAmount: '4.50',
@@ -164,19 +171,24 @@ describe('GET /api/usuarios/me/pagos', () => {
     );
   });
 
-  it('ordena del pago más reciente al más antiguo', async () => {
+  // Bug #743: el orden es el del cobro, no el de la solicitud (aquí van al revés a propósito).
+  // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('ordena del cobro más reciente al más antiguo', async () => {
     const { bruno, item, brunoToken } = await setUp();
     const old = await paidReservation(item.id, bruno.id, {
       startDate: '2036-03-01',
-      createdAt: new Date('2026-11-01T10:00:00Z'),
+      createdAt: new Date('2026-12-09T10:00:00Z'),
+      paidAt: new Date('2026-11-01T10:00:00Z'),
     });
     const recent = await paidReservation(item.id, bruno.id, {
       startDate: '2036-02-01',
-      createdAt: new Date('2026-12-10T10:00:00Z'),
+      createdAt: new Date('2026-11-01T09:00:00Z'),
+      paidAt: new Date('2026-12-10T10:00:00Z'),
     });
     const middle = await paidReservation(item.id, bruno.id, {
       startDate: '2036-04-01',
-      createdAt: new Date('2026-11-20T10:00:00Z'),
+      createdAt: new Date('2026-11-19T10:00:00Z'),
+      paidAt: new Date('2026-11-20T10:00:00Z'),
     });
 
     const response = await getPayments(brunoToken);
@@ -186,6 +198,19 @@ describe('GET /api/usuarios/me/pagos', () => {
       middle.payment.id,
       old.payment.id,
     ]);
+  });
+
+  // Bug #743: solicitada el 10/12 y aceptada (cobrada) el 12/12: sale el 12/12.
+  it('la fecha es la del cobro, no la de la solicitud', async () => {
+    const { bruno, item, brunoToken } = await setUp();
+    await paidReservation(item.id, bruno.id, {
+      createdAt: new Date('2026-12-10T09:00:00Z'),
+      paidAt: new Date('2026-12-12T18:30:00Z'),
+    });
+
+    const response = await getPayments(brunoToken);
+
+    expect(response.body[0].paidAt).toBe('2026-12-12T18:30:00.000Z');
   });
 
   it('suma el total con decimales exactos y da la fianza null si no hay', async () => {

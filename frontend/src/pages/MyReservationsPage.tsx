@@ -1,6 +1,8 @@
 // Generado con asistencia de IA – revisado por Danyal, 01/11/2026
 // Tarea #779: «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+// Mejora #758: «No tienes solicitudes.» en «Enviadas». Generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { CancelReservation } from '../components/CancelReservation';
 import { DeliveryChoice } from '../components/DeliveryChoice';
 import { DeliveryOffer } from '../components/DeliveryOffer';
@@ -120,7 +122,7 @@ function ReservationsMasterDetail({
           title="Enviadas"
           icon="arrow_forward"
           count={reservations.sent.length}
-          emptyMessage="No tienes solicitudes abiertas"
+          emptyMessage="No tienes solicitudes."
         >
           {reservations.sent.map((reservation) => (
             <ReservationCard
@@ -175,6 +177,8 @@ function ReservationsMasterDetail({
 }
 
 export function MyReservationsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Mis solicitudes');
   const { session, clearSession } = useAuth();
   const token = session?.token;
   const [reservations, setReservations] = useState<MyReservations | null>(null);
@@ -475,7 +479,7 @@ export function MyReservationsPage() {
             title="Enviadas"
             icon="arrow_forward"
             count={ordered.sent.length}
-            emptyMessage="No tienes solicitudes abiertas"
+            emptyMessage="No tienes solicitudes."
           >
             {ordered.sent.map((reservation) => (
               <ReservationCard

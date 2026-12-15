@@ -47,7 +47,7 @@ export async function resizePhoto(file: File): Promise<Blob> {
   return jpeg;
 }
 
-type UploadPaths = {
+export type UploadPaths = {
   // Pide la URL temporal del bucket y, al final, confirma la foto subida.
   upload: string;
   confirm: string;
@@ -55,7 +55,9 @@ type UploadPaths = {
   field: string;
 };
 
-async function uploadPhoto<T>(
+// Tarea #765: exportada para la foto del documento de identidad (verificationService, US-01.5).
+// Generado con asistencia de IA – revisado por Max, 14/12/2026
+export async function uploadPhoto<T>(
   file: File,
   token: string,
   paths: UploadPaths,

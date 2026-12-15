@@ -2,6 +2,7 @@
 // Bug #752 (volver a la página anterior al retirar el último objeto): generado con asistencia de IA – revisado por Max, 14/12/2026
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { AdminWithdrawItemDialog } from '../components/AdminWithdrawItemDialog';
 import { Icon } from '../components/Icon';
 import { ApiError } from '../services/apiClient';
@@ -16,6 +17,8 @@ type Query = { q: string; categoryId: string; page: number };
 // Usa la búsqueda pública: de momento se ven los publicados; los pausados y retirados, y su
 // propietario, llegan con el panel completo (US-11.01).
 export function AdminItemsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Objetos publicados');
   const searchId = useId();
   const categoryId = useId();
   const [text, setText] = useState('');

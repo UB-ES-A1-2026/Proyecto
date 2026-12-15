@@ -738,8 +738,9 @@ describe('Elegir otra entrega (US-05.05, #510): envío', () => {
     clearSpy.mockClear();
     unmount();
 
-    expect(clearSpy).toHaveBeenCalled();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Tarea #759: sin esperar un tiempo fijo; al desmontar se limpia el temporizador del foco.
+    // Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
+    await vi.waitFor(() => expect(clearSpy).toHaveBeenCalled());
   });
 });
 

@@ -1,5 +1,6 @@
 // Generado con asistencia de IA (Claude)
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAdminData } from '../components/adminData';
 import { Icon, type IconName } from '../components/Icon';
 import { useAuth } from '../context/useAuth';
@@ -266,6 +267,8 @@ function RiderApplicationCard({
 
 // Solicitudes para ser rider (US-11.03, #318): el admin las acepta o las rechaza.
 export function AdminRiderApplicationsPage() {
+  // Mejora #755: título de la pestaña. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  useDocumentTitle('Solicitudes de rider');
   const { applications, applicationsError, replaceApplication, reloadApplications } =
     useAdminData();
   const [filter, setFilter] = useState<RiderApplicationStatus>('pending');

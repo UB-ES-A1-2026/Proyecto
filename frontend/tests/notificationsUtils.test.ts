@@ -31,6 +31,10 @@ describe('notificationKind', () => {
     ['extension_requested', 'Ampliación pedida', 'event'],
     ['extension_accepted', 'Ampliación aceptada', 'check_circle'],
     ['extension_rejected', 'Ampliación rechazada', 'cancel'],
+    // Tarea #765: verificación de identidad (US-01.5). Revisado por Max, 14/12/2026
+    ['verification_requested', 'Verificación pedida', 'id_card'],
+    ['verification_approved', 'Identidad verificada', 'verified'],
+    ['verification_rejected', 'Verificación rechazada', 'cancel'],
   ])('%s → «%s» con %s', (type, title, icon) => {
     expect(notificationKind(type)).toEqual({ title, icon });
   });
