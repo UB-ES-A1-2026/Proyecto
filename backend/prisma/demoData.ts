@@ -375,6 +375,25 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
     pickupPointDelivery: false,
     status: 'published',
   },
+  // Tarea #778: patinete para pedir más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Solo para el alquiler «En curso» de bruno al que se piden más días (US-04.06, #65) y la reserva
+  // pagada de vecino3 que ocupa los días +4 y +5 (DEMO_NEIGHBOUR_RESERVATIONS): ningún otro e2e lo
+  // usa. Como la carpa: ni en Sant Andreu, ni de Deporte, ni a 4 €/día o menos.
+  {
+    owner: 2,
+    category: 'Electrónica',
+    title: 'Patinete eléctrico plegable',
+    description:
+      'Patinete eléctrico con 25 km de autonomía, luces y cargador. Se pliega en un segundo y cabe en el maletero.',
+    dailyPrice: 10,
+    deposit: 60,
+    neighborhood: 'Sants',
+    address: 'Carrer de Sants, 96, 3º 1ª',
+    homeDelivery: true,
+    riderDelivery: false,
+    pickupPointDelivery: false,
+    status: 'published',
+  },
   // Tarea #770: para pedir un rider de vuelta (US-05.10, #733). Solo por rider.
   // Generado con asistencia de IA – revisado por Alex, 14/12/2026
   {
@@ -697,6 +716,19 @@ export const DEMO_RESERVATIONS: readonly DemoReservation[] = [
     days: 3,
     status: 'in_progress',
   },
+  // Tarea #778: alquiler al que se piden más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // En curso (US-04.06, #65): empezó ayer y acaba mañana; bruno (jordi en la demo) ya tiene el
+  // patinete de ana (marta) y puede pulsar «Pedir más días» en «Enviadas». Sin pasarela: la
+  // ampliación se guarda sin bloqueo. Es para el e2e de la historia (S3-T104): ningún otro e2e debe
+  // usarla. Repetir el seed la deja otra vez en curso y borra sus ampliaciones.
+  {
+    item: { owner: 2, title: 'Patinete eléctrico plegable' },
+    renter: 1,
+    delivery: { mode: 'home' },
+    startInDays: -1,
+    days: 3,
+    status: 'in_progress',
+  },
   // Tarea #770: en curso con rider (US-05.10, #733): empezó ayer y el rider de la demo (dani en
   // local) le llevó a bruno (jordi) la raclette de ana (laura). bruno pide un rider para devolverla
   // (y US-10.05, #734, la devuelve con oscar). No se siembra la vuelta: saldría en «Disponibles» de
@@ -758,6 +790,32 @@ export const DEMO_DEMAND_REQUESTS: readonly {
   { startInDays: 10, days: 3 },
   { startInDays: 10, days: 1 },
 ];
+
+// Tarea #778: reserva de un vecino que ocupa días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Reservas ya pagadas de vecinos de DEMO_DEMAND_REQUESTS (índice en esa lista: 2 = vecino3). La del
+// patinete ocupa los días +4 y +5 y deja libres el +2 y el +3: al pedir más días del alquiler de
+// bruno (US-04.06, #65) se ve el error «El objeto no está disponible en esas fechas.». Repetir el
+// seed la deja igual.
+export interface DemoNeighbourReservation {
+  item: { owner: number; title: string };
+  neighbour: number;
+  delivery: DemoDelivery;
+  startInDays: number;
+  days: number;
+  status: 'paid';
+}
+
+export const DEMO_NEIGHBOUR_RESERVATIONS: readonly DemoNeighbourReservation[] =
+  [
+    {
+      item: { owner: 2, title: 'Patinete eléctrico plegable' },
+      neighbour: 2,
+      delivery: { mode: 'home' },
+      startInDays: 4,
+      days: 2,
+      status: 'paid',
+    },
+  ];
 
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 13/11/2026
 // Objetos de DEMO_ITEMS retirados por el admin (US-11.03), con el motivo que ve su propietario.

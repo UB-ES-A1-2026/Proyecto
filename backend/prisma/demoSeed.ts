@@ -28,6 +28,7 @@ import {
   DEMO_DEMAND_REQUESTS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
+  DEMO_NEIGHBOUR_RESERVATIONS,
   DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
   DEMO_RIDER_DELIVERIES,
@@ -486,10 +487,18 @@ async function upsertDemoReservation(
           'delivery_offered',
           'delivery_chosen',
           'delivery_not_chosen',
+          // Tarea #778: el aviso de pedir más días (US-04.06), que se borra con sus ampliaciones.
+          'extension_requested',
+          'extension_accepted',
+          'extension_rejected',
         ],
       },
     },
   });
+  // Tarea #778: ampliaciones. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Las ampliaciones pedidas al probar (US-04.06, #65) desaparecen y vuelve a salir «Pedir más días».
+  // Se borran aquí porque no se borran con la reserva (onDelete: Restrict).
+  await prisma.rentalExtension.deleteMany({ where: { reservationId: id } });
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas
@@ -607,6 +616,31 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Tarea #778: reservas de vecinos. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Crea o actualiza las reservas de DEMO_NEIGHBOUR_RESERVATIONS (US-04.06, #65): pagadas, de un vecino
+// a un objeto de la lista de dueños. Va después de crear los vecinos (demandNeighbours). Repetir el
+// seed las deja igual, con las fechas contadas desde hoy. Devuelve cuántas ha creado o actualizado.
+export async function upsertDemoNeighbourReservations(
+  prisma: PrismaClient,
+  ownerIds: readonly string[],
+  neighbourIds: readonly string[],
+  today = new Date(),
+): Promise<number> {
+  for (const reservation of DEMO_NEIGHBOUR_RESERVATIONS) {
+    const ownerId = ownerIds[reservation.item.owner];
+    const renterId = neighbourIds[reservation.neighbour];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para la reserva de «${reservation.item.title}»`,
+      );
+    }
+
+    await upsertDemoReservation(prisma, ownerId, renterId, reservation, today);
+  }
+
+  return DEMO_NEIGHBOUR_RESERVATIONS.length;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026

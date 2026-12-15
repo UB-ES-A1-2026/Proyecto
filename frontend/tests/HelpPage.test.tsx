@@ -34,6 +34,7 @@ const SECTIONS = [
   { id: 'valorar', title: 'Valorar un alquiler' },
   { id: 'valorar-arrendatario', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'incidencia-arrendatario', title: 'Abrir una incidencia de un objeto que has alquilado' },
+  { id: 'pedir-mas-dias', title: 'Pedir más días de un alquiler' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
   { id: 'mis-pagos', title: 'Ver tus pagos' },
   { id: 'publicar', title: 'Publicar un objeto' },
@@ -363,6 +364,23 @@ describe('página de ayuda (#89)', () => {
     expect(section).toHaveTextContent('«¿Abrir una incidencia?»');
     expect(section).toHaveTextContent('«Incidencia abierta»');
     expect(section).toHaveTextContent('Cada alquiler tiene una sola incidencia');
+  });
+
+  // Tarea #779: generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('«Pedir más días de un alquiler» explica dónde, el calendario, el importe y el bloqueo', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Pedir más días de un alquiler' });
+    expect(section).toHaveTextContent('abre en «Enviadas» el alquiler');
+    expect(section).toHaveTextContent('«Pedir más días»');
+    expect(section).toHaveTextContent('«Fin actual»');
+    expect(section).toHaveTextContent('posterior a la actual');
+    expect(section).toHaveTextContent('«2 días más × 10,00 € = 20,00 €»');
+    expect(section).toHaveTextContent('«Confirmar y pagar»');
+    expect(section).toHaveTextContent('«Ampliación pendiente hasta el…»');
+    expect(section).toHaveTextContent('la tarjeta con la que pagaste el alquiler');
+    expect(section).toHaveTextContent('48 horas');
+    expect(within(section).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {
