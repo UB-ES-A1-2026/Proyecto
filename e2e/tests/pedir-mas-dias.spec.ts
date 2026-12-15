@@ -182,7 +182,9 @@ test.describe('US-04.06 Pedir más días de un alquiler en curso', () => {
     // Solo se puede ampliar lo que está en curso (bruno tiene otros alquileres en curso en el seed)
     const sent = (await reservations(request, await apiToken(request, BRUNO))).sent;
     expect(sent.some((candidate) => candidate.status === 'paid')).toBe(true);
-    for (const candidate of sent) {
+    // Los alquileres con una ampliación sembrada (US-04.10, #781) se salen: ya tienen una pendiente o su
+    // fecha de fin ya pasó, y no los toca esta historia.
+    for (const candidate of sent.filter(({ extension }) => extension === null)) {
       expect(candidate.canRequestExtension, `${candidate.item.title} (${candidate.status})`).toBe(
         candidate.status === 'in_progress',
       );
