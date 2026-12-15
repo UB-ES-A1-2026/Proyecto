@@ -5,7 +5,7 @@ import {
   expireOverdueForUser,
   type ExpiryLimits,
 } from '../repositories/reservationExpiryRepository.js';
-import { release } from './paymentGateway.js';
+import { release, releaseOrRefund } from './paymentGateway.js';
 import { todayInSpain } from './reservationService.js';
 
 export const EXPIRED_MESSAGE =
@@ -41,5 +41,7 @@ export async function expireOverdueReservations(
   now: Date = new Date(),
 ): Promise<void> {
   const references = await expireOverdueForUser(userId, expiryLimits(now));
-  await releaseHoldsBestEffort(references);
+  // Bug #846: releaseOrRefund, para que una solicitud cobrada cuyo commit falló al aceptar se
+  // reembolse al caducar. Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 15/12/2026
+  await releaseHoldsBestEffort(references, releaseOrRefund);
 }
