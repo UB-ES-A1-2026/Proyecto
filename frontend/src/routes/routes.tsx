@@ -28,6 +28,7 @@ import { SearchPage } from '../pages/SearchPage';
 import { AdminActiveRidersPage } from '../pages/AdminActiveRidersPage';
 import { AdminDashboardPage } from '../pages/AdminDashboardPage';
 import { AdminIncidentsPage } from '../pages/AdminIncidentsPage';
+import { AdminVerificationsPage } from '../pages/AdminVerificationsPage';
 import { AdminItemsPage } from '../pages/AdminItemsPage';
 import { AdminUsersPage } from '../pages/AdminUsersPage';
 import { AdminRiderApplicationsPage } from '../pages/AdminRiderApplicationsPage';
@@ -121,6 +122,7 @@ export const routes: RouteObject[] = [
               { path: 'usuarios', element: <AdminUsersPage /> },
               { path: 'objetos', element: <AdminItemsPage /> },
               { path: 'incidencias', element: <AdminIncidentsPage /> },
+              { path: 'verificaciones', element: <AdminVerificationsPage /> },
               { path: 'riders', element: <AdminActiveRidersPage /> },
               { path: 'solicitudes', element: <AdminRiderApplicationsPage /> },
             ],

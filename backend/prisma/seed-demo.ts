@@ -20,6 +20,7 @@ import {
   assignDemoRider,
   deliverDemoRiderRentals,
   upsertDemoOfferedDeliveries,
+  upsertDemoNeighbourReservations,
   upsertDemoRiderDeliveries,
   upsertDemoRiderJobs,
   upsertDemoConversation,
@@ -62,6 +63,13 @@ async function main(): Promise<void> {
   const riderJobs = await upsertDemoRiderJobs(prisma, ownerIds, neighbourIds);
   // Una reserva con otra entrega ya ofrecida, de vecino4 a marta (US-05.05, #480).
   const offered = await upsertDemoOfferedDeliveries(
+    prisma,
+    ownerIds,
+    neighbourIds,
+  );
+  // Tarea #778: reserva de vecino3. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // vecino3 tiene pagado el patinete de marta los días +4 y +5 (US-04.06, #65).
+  const neighbourReservations = await upsertDemoNeighbourReservations(
     prisma,
     ownerIds,
     neighbourIds,
@@ -121,7 +129,7 @@ async function main(): Promise<void> {
 
   // Nunca se escribe la contraseña en el log.
   console.info(
-    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered} solicitudes`,
+    `Datos de demo listos: ${DEMO_USERS.length} cuentas (${DEMO_USERS.map(({ email }) => email).join(', ')}), el admin ${DEMO_ADMIN.email}, ${riders} riders, ${items} objetos y ${reservations + demand + riderJobs + offered + neighbourReservations} solicitudes`,
   );
 }
 

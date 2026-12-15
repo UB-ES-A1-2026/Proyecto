@@ -32,8 +32,9 @@ const SECTIONS = [
   { id: 'devolver-rider', title: 'Devolver el objeto con un rider' },
   { id: 'notificaciones', title: 'Ver tus notificaciones' },
   { id: 'valorar', title: 'Valorar un alquiler' },
-  { id: 'valorar-inquilino', title: 'Valorar a quien te ha alquilado un objeto' },
+  { id: 'valorar-arrendatario', title: 'Valorar a quien te ha alquilado un objeto' },
   { id: 'incidencia-arrendatario', title: 'Abrir una incidencia de un objeto que has alquilado' },
+  { id: 'pedir-mas-dias', title: 'Pedir más días de un alquiler' },
   { id: 'cancelar', title: 'Cancelar una reserva' },
   { id: 'mis-pagos', title: 'Ver tus pagos' },
   { id: 'publicar', title: 'Publicar un objeto' },
@@ -53,6 +54,45 @@ const SESSION = {
 afterEach(() => localStorage.clear());
 
 describe('página de ayuda (#89)', () => {
+  // Mejora #758: generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('usa «propietario» y «arrendatario», no «dueño» ni «inquilino»', () => {
+    renderRoute('/ayuda');
+
+    const text = screen
+      .getByRole('heading', { level: 1, name: 'Ayuda' })
+      .closest('section')!.textContent!;
+    expect(text).not.toMatch(/dueñ[oa]/i);
+    expect(text).not.toMatch(/inquilin/i);
+    expect(text).toContain('hasta que su propietario los reanude');
+  });
+
+  it('el apartado de valorar a quien te ha alquilado se llama «valorar-arrendatario»', () => {
+    renderRoute('/ayuda');
+
+    expect(document.getElementById('valorar-inquilino')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Valorar a quien te ha alquilado un objeto' }),
+    ).toHaveAttribute('href', '#valorar-arrendatario');
+  });
+
+  it('no dice que «Mi perfil» pida iniciar sesión: sin sesión ese enlace no sale', () => {
+    renderRoute('/ayuda');
+
+    const login = screen.getByRole('region', { name: 'Iniciar sesión' });
+    expect(login).not.toHaveTextContent('«Mi perfil»');
+    const profile = screen.getByRole('region', { name: 'Ver y editar tu perfil' });
+    expect(profile).not.toHaveTextContent('te pedirá que lo hagas');
+    expect(profile).toHaveTextContent(
+      '«Mi perfil» solo aparece en el menú cuando has iniciado sesión.',
+    );
+    // Y es verdad: sin sesión la cabecera no tiene «Mi perfil».
+    expect(
+      within(screen.getByRole('navigation', { name: 'Principal' })).queryByRole('link', {
+        name: 'Mi perfil',
+      }),
+    ).toBeNull();
+  });
+
   it('se ve sin sesión iniciada', () => {
     renderRoute('/ayuda');
 
@@ -160,6 +200,18 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // Mejora #754. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('explica que «Mis solicitudes» y los trabajos disponibles se actualizan solos', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Consultar tus solicitudes' })).toHaveTextContent(
+      'La lista se actualiza sola',
+    );
+    expect(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' })).toHaveTextContent(
+      'Los trabajos nuevos aparecen solos',
+    );
+  });
+
   // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
     renderRoute('/ayuda');
@@ -210,6 +262,9 @@ describe('página de ayuda (#89)', () => {
     ).toBeInTheDocument();
     expect(section.getByText(/«Verificación pendiente»/)).toBeInTheDocument();
     expect(section.getByText(/Si la rechazan, verás el motivo/)).toBeInTheDocument();
+    // Tarea #768: la revisión (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+    expect(section.getByText(/te avisaremos en la campana/)).toBeInTheDocument();
+    expect(section.getByText(/mostrarán «Verificado»/)).toBeInTheDocument();
   });
 
   // Bug #737: el objeto se entrega desde la fecha de inicio y con la fianza retenida.
@@ -272,6 +327,7 @@ describe('página de ayuda (#89)', () => {
     expect(section.getByText(/al pedir otro, el anterior deja de valer/)).toBeVisible();
     expect(section.getByText(/Si sales de la página, tendrás que pedir otro/)).toBeVisible();
     expect(section.getByText(/se bloquea durante 10 minutos/)).toBeVisible();
+    expect(section.getByText(/recuperar el objeto que se ha devuelto en el armario/)).toBeVisible();
 
     const leave = within(screen.getByRole('region', { name: 'Dejar el objeto en el armario' }));
     expect(leave.getByText(/para que lo recoja con su código/)).toBeVisible();
@@ -297,9 +353,11 @@ describe('página de ayuda (#89)', () => {
     ).toBeVisible();
     expect(
       section.getByText(
-        /Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario\./,
+        // Tarea #661 (US-05.09): el propietario lo saca con el código. Generado con asistencia de IA – revisado por Max, 14/12/2026
+        /Pulsa «Mostrar el código» y escríbelo en la pantalla del armario .* y las 48 horas para revisar cómo ha vuelto cuentan desde entonces\./,
       ),
     ).toBeVisible();
+    expect(section.queryByText(/pulsa «Ya lo he recogido»/)).not.toBeInTheDocument();
     expect(
       section.getByText(/Si cambias de idea, pulsa «Ya no lo dejaré en el armario»\./),
     ).toBeVisible();
@@ -324,6 +382,23 @@ describe('página de ayuda (#89)', () => {
     expect(section).toHaveTextContent('«¿Abrir una incidencia?»');
     expect(section).toHaveTextContent('«Incidencia abierta»');
     expect(section).toHaveTextContent('Cada alquiler tiene una sola incidencia');
+  });
+
+  // Tarea #779: generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('«Pedir más días de un alquiler» explica dónde, el calendario, el importe y el bloqueo', () => {
+    renderRoute('/ayuda');
+
+    const section = screen.getByRole('region', { name: 'Pedir más días de un alquiler' });
+    expect(section).toHaveTextContent('abre en «Enviadas» el alquiler');
+    expect(section).toHaveTextContent('«Pedir más días»');
+    expect(section).toHaveTextContent('«Fin actual»');
+    expect(section).toHaveTextContent('posterior a la actual');
+    expect(section).toHaveTextContent('«2 días más × 10,00 € = 20,00 €»');
+    expect(section).toHaveTextContent('«Confirmar y pagar»');
+    expect(section).toHaveTextContent('«Ampliación pendiente hasta el…»');
+    expect(section).toHaveTextContent('la tarjeta con la que pagaste el alquiler');
+    expect(section).toHaveTextContent('48 horas');
+    expect(within(section).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('los pasos enlazan a las pantallas que nombran', async () => {

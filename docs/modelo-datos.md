@@ -35,6 +35,7 @@ erDiagram
   USUARIO ||--o{ VALORACION : "escribe"
   USUARIO ||--o{ VALORACION : "recibe"
   RESERVA ||--o| INCIDENCIA : "puede tener"
+  RESERVA ||--o{ AMPLIACION : "se amplía con"
   OBJETO ||--o{ CONVERSACION : "se habla de"
   USUARIO ||--o{ CONVERSACION : "pregunta (interesado)"
   CONVERSACION ||--o{ MENSAJE : "contiene"
@@ -268,6 +269,18 @@ erDiagram
     id usuario_id PK "FK, PK con objeto_id"
     id objeto_id PK "FK"
     fecha_hora creado_en
+  }
+  AMPLIACION {
+    id id PK
+    id reserva_id FK
+    fecha fecha_fin_anterior
+    fecha fecha_fin_nueva "mayor que la anterior (CHECK)"
+    decimal importe "mayor que 0 (CHECK)"
+    enum estado "pendiente | aceptada | rechazada | caducada"
+    texto referencia_pago UK "opcional"
+    fecha_hora caduca_en
+    fecha_hora respondida_en "opcional"
+    fecha_hora creada_en
   }
 ```
 
@@ -603,7 +616,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `ampliacion_solicitada` (US-04.06), `ampliacion_aceptada`, `ampliacion_rechazada` (US-04.10), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -890,6 +903,26 @@ En la misma migración, `tipo_notificacion` gana `verificacion_pedida`, `verific
 
 **Datos de demo** (`upsertDemoVerifications`, idempotente; contraseña de siempre): irene pendiente (pedida ayer) y pablo rechazado hace 2 días con «La foto está borrosa y no se lee el nombre.» en los dos seeds; lucia, marcos y sofia pendientes (hace 3, 2 y 1 h) solo en `seed.ts`, para los e2e de US-11.06. Las pendientes usan la clave fija `verificaciones/demo/documento-ejemplo.jpg`, que no casa con el patrón por usuario y por eso no se borra al resolver; en staging y producción hay que subir una vez una imagen de un documento claramente falso («ESPÉCIMEN»), nunca uno real. El admin del seed tiene un aviso sin leer por cada pendiente y pablo, el de su rechazo, leído. `upsertDemoVerifiedOwner`: ana (local) / laura (producción) ya están verificadas, con una petición aprobada por el admin y sin clave. Repetir el seed deshace lo resuelto al probar.
 
+### Revisar (US-11.06)
+
+<!-- Tarea #767 (S3-T99). Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+Sin migración: usa esta tabla y los tipos `verificacion_aprobada` / `verificacion_rechazada`. Todo con sesión y **solo admin**: `assertAdmin` va antes de validar nada y, si no lo es (o está bloqueado), **403** «Solo un admin puede revisar las verificaciones de identidad.».
+
+- `GET /api/admin/verificaciones` → `{ verifications: [{ id, user: { id, username }, createdAt }] }`: solo las pendientes, la más antigua primero (`creada_en`, `id`).
+- `GET /api/admin/verificaciones/:id` → `{ id, user, createdAt, status, photo, reviewedAt, rejectionReason }`. `photo` es la URL firmada de lectura (`createViewUrl`) y **solo sale aquí**; `null` si ya está resuelta (no hay clave) o sin S3. **404** «No hemos encontrado esta petición.» si no existe o el id no es un UUID.
+- `POST /api/admin/verificaciones/:id/aprobar` → **200** con el detalle ya `approved`. `POST …/:id/rechazar` con `{ reason }` (se recorta) → **200** con el detalle `rejected`. **400** `field: "reason"` «Explica el motivo del rechazo.» (sin motivo, no es texto o en blanco) y «El motivo puede tener como máximo 500 caracteres.»; **409** «Esta petición ya está resuelta.».
+
+| Decisión | Por qué |
+|---|---|
+| Transición única | `UPDATE … WHERE estado = 'pendiente'` en una transacción (como `resolveIfPending` de US-11.03): si dos admins la resuelven a la vez, gana uno y el otro recibe 409 sin avisar a nadie. Aprobar pone `usuario.verificado = true` en la misma transacción; rechazar no lo toca. Las dos dejan `clave_documento = NULL`, `revisada_por_id` y `revisada_en`. |
+| Borrado de la foto | Después de la transacción y sin hacer fallar la resolución (`deleteQuietly`), **solo** si la clave casa con `^verificaciones/<usuarioId>/<uuid>\.(jpg\|png\|webp)$`. La clave fija del seed (`verificaciones/demo/documento-ejemplo.jpg`) no casa y no se borra, para que repetir el seed vuelva a enseñarla. |
+| Avisos | Con `notify()` después de la transacción; si falla, no se deshace. «Tu identidad está verificada» o «No hemos podido verificar tu identidad: {motivo}», los dos con enlace a `/perfil`. `mensaje` es `varchar(300)`: si el motivo no cabe, se recorta por caracteres con «…» (como el comentario de US-11.04); el motivo completo lo ve el usuario en su perfil. |
+| Tras rechazar | El usuario puede volver a pedirla (US-01.5 crea otra fila). Una vez aprobada no se quita: no hay «Desverificar». |
+
+**Insignia «Verificado»:** `GET /api/usuarios/:id` gana `verified: boolean` (de `usuario.verificado`, para cualquiera) y `GET /api/objetos/:id` gana `owner.verified`. No cambian la búsqueda ni las tarjetas.
+
+**Datos de demo:** ana (desarrollo) / laura (producción), la dueña de casi todos los objetos, ya está verificada: `verificado = true` y una fila `aprobada` revisada por el admin, sin clave (`upsertDemoVerifiedOwner`, de #764). Repetir el seed la deja igual.
+
 ## Tabla `favorito` (Sprint 3 · US-02.06 · #597)
 
 La crea la migración `crea_favorito`. Un usuario guarda en favoritos los objetos que le interesan desde el corazón de la ficha y de las tarjetas (US-02.06); «Mis favoritos» (US-02.07) los lista. Es **privada**: nadie más ve quién ha guardado qué.
@@ -1097,7 +1130,7 @@ No hay tablas nuevas: la vuelta usa `uso_taquilla` con `tramo = vuelta` y los mi
 
 - **El tramo lo da el estado de la reserva.** `paid` es la ida y solo vale para el propietario; `in_progress` es la vuelta y solo vale para el arrendatario, que pide, deja y suelta la taquilla (con la reserva ya `finished` y su objeto aún en la taquilla también es la vuelta, para responder «El objeto ya está en el armario.», bug #738). La vuelta no pide fotos, como «He devuelto el objeto». Las taquillas del punto son las mismas para los dos tramos.
 - **«Ya lo he dejado» en la vuelta cuenta como devuelto** (bug #738, 14/12). En una sola transacción pone `depositada_en` y hace lo mismo que «He devuelto el objeto»: reserva `finished` y `devuelta_en` = la hora del depósito. Las 48 h de revisión, las valoraciones y la cuenta de la fianza empiezan entonces, aunque el propietario no saque el objeto. Avisa al propietario (`estado_entrega`: «{arrendatario} ha dejado {objeto} en el armario de {punto}»), le manda el correo `returned` de siempre y publica `entrega.estado` con `status: "finished"`. Con el objeto ya dentro, soltar o dejar otra vez da 409 como antes. (Hasta el bug #738 no cambiaba ningún estado y el alquiler se quedaba en curso hasta que el propietario lo sacaba.)
-- **`recogida` en la vuelta:** con la reserva `finished` y el objeto dentro, solo pone `retirada_en` (la taquilla queda libre); no cambia la reserva ni `devuelta_en`. Avisa al arrendatario: «{propietario} ya ha recogido {objeto}». Si dos peticiones lo recogen a la vez, la segunda recibe 409. Un objeto dejado antes del arreglo, con la reserva aún `in_progress`, se recoge como antes: en la misma transacción, reserva `finished` y `devuelta_en` = ahora.
+- **`recogida` en la vuelta:** desde US-05.09 (tarea #679), con el objeto dentro responde **409 «El objeto está en el armario: ábrelo con tu código.»** y no cambia nada: el propietario lo saca con el código del armario (ver «Código del armario en la vuelta»). Hasta entonces, con la reserva `finished` solo ponía `retirada_en` y, con la reserva aún `in_progress` (objetos dejados antes del bug #738), además la finalizaba. <!-- Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
 - **`locker.leg`** (`outbound` | `return`). **Ojo con los nombres:** en la BD y en Prisma el tramo de vuelta es `inbound` (`vuelta` en la columna `tramo`), pero la API lo expone como `return` (`lockerView.ts` traduce `inbound` → `return`); por eso `leg` vale `outbound` o `return` en las respuestas y `outbound` o `inbound` en el código del backend que lee `uso_taquilla`. En la vuelta, el arrendatario la ve desde que la pide; el propietario, solo con el objeto dentro; el rider, nunca; al recogerla vuelve a `null`.
 - **`POST /api/entregas/:id/devuelta`** en punto de recogida da 409 «En un punto de recogida, el objeto se devuelve en el armario.». Con rider o a domicilio, igual que antes.
 - **Errores nuevos:**
@@ -1149,6 +1182,36 @@ La migración `crea_intento_armario` añade la tabla **`intento_armario`** (`Loc
 | 409 | El objeto está en el armario: ábrelo con tu código. | `recibida` con el objeto dentro |
 
 **Datos de demo:** la «Mochila de trekking de 40 litros» de ana (laura en la demo), pagada por bruno (jordi) con entrega en el Centre Cívic Cotxeres de Sants y ya dentro de la taquilla 1, sin código. Repetir el seed la vuelve a dejar dentro.
+
+### Código del armario en la vuelta (Sprint 3 · US-05.09 · #593 · tarea #679)
+
+<!-- Tarea #679. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
+**Sin migración ni endpoints nuevos:** las mismas columnas `codigo_hash` y `codigo_caduca_en` de `uso_taquilla` con `tramo = vuelta`, y los endpoints de US-05.07. Sigue el contrato de Kai en #593, con un cambio por el bug #738 (abajo). El armario no distingue ida y vuelta: lo dice el uso al que pertenece el código.
+
+| Decisión | Por qué |
+|---|---|
+| **Abrir en la vuelta no finaliza el alquiler** (cambio sobre el contrato de #593) | Desde el bug #738 el alquiler ya pasa a `finished` al dejar el objeto en la taquilla, con `devuelta_en` = hora del depósito. Abrir solo pone `retirada_en` y borra el código: no cambia la reserva ni `devuelta_en`, así que las 48 h de revisión y la fianza siguen contando desde el depósito. |
+| Un objeto dejado antes del arreglo (reserva aún `in_progress`) sí finaliza al abrir | En la misma transacción, reserva `finished` y `devuelta_en` = ahora, como hacía la recogida de US-05.08. `withdrawReturnAndFinish` desaparece: lo hace `withdrawReturnWithCode`. |
+| El código de la vuelta se puede pedir con la reserva `finished` (y `in_progress`) | Es el estado normal mientras el objeto sigue dentro desde el #738. Con la reserva `paid` sigue siendo la ida (solo el arrendatario). |
+| Mismas defensas que la ida | Hash bcrypt; límite de intentos por IP y armario en `intento_armario` con `pg_advisory_xact_lock`; caducidad de 30 min; el `UPDATE` de la retirada solo encuentra el uso si sigue dentro, sin retirar, sin caducar, del tramo `vuelta` y con el **mismo hash** que se ha comprobado (un código sustituido o ya usado no abre). Si llegan varias peticiones a la vez, solo una abre y sale un solo aviso. |
+| Sin correo al abrir | La recogida de la vuelta tampoco lo mandaba; el correo `returned` ya sale al dejarlo. |
+
+**API:**
+
+- `POST /api/entregas/:id/taquilla/codigo` con la reserva `finished` o `in_progress`: solo el **propietario** y con el objeto devuelto dentro (uso de la vuelta con `depositada_en`). Misma respuesta que en la ida.
+- `POST /api/armarios/:pickupPointId/abrir` con un código de la vuelta: retira el objeto (taquilla libre y sin código), avisa al arrendatario «{propietario} ya ha recogido {objeto}» (`estado_entrega`) y publica `entrega.estado` con `status: "finished"`. Misma respuesta `{ lockerNumber, pickupPoint: { name } }`.
+- `POST /api/entregas/:id/taquilla/recogida` con el objeto en la taquilla de la vuelta: 409 (ver US-05.08). En la ida cancelada (#68) sigue igual.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| 403 | Solo el propietario puede ver el código del armario. | `taquilla/codigo` en la vuelta, pedido por el arrendatario o el rider |
+| 409 | El objeto todavía no está en el armario. | `taquilla/codigo` en curso sin taquilla o sin `depositada_en` |
+| 409 | La entrega no puede pasar a ese estado: los estados van en orden. | `taquilla/codigo` con la reserva `finished` y nada dentro (ya sacado o devuelto sin armario) |
+| 409 | El objeto está en el armario: ábrelo con tu código. | `recogida` con el objeto dentro de la taquilla de la vuelta |
+
+El resto (400, 404 y 429 del armario), como en US-05.07.
+
+**Datos de demo:** el «Saco de dormir de plumas» de ana (laura en la demo), alquilado por bruno (jordi) con entrega en la Biblioteca Poblenou - Manuel Arranz: `finished` al dejarlo hace una hora en la taquilla 1 (uso de la vuelta, sin código), con `devuelta_en` = depósito y la fianza cobrada. Es el único alquiler con taquilla en ese punto. Repetir el seed lo vuelve a dejar dentro y sin código.
 
 ## Alquileres por semana del Resumen (Sprint 3 · US-11.07 · #596 · tarea #669)
 
@@ -1210,6 +1273,41 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 
 **Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
 
+## Tabla `ampliacion` (Sprint 3 · US-04.06 · #65 · tarea #778)
+
+> Tarea #778: tabla `ampliacion`. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+
+Se crea en la migración `crea_ampliacion`, la **única** de US-04.06 Pedir más días (#65) y US-04.10 Aceptar o rechazar una ampliación (#590). Una fila por cada vez que el arrendatario pide más días de un alquiler en curso; puede haber varias por alquiler, pero **como mucho una pendiente**.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | También es la clave de idempotencia del bloqueo en Stripe (`extension_<id>`) |
+| `reserva_id` | `uuid` | sí | FK → `reserva`, `ON DELETE RESTRICT`; índice con `creada_en` | El alquiler que se amplía |
+| `fecha_fin_anterior` | `date` | sí | | `reserva.fecha_fin` al pedirla |
+| `fecha_fin_nueva` | `date` | sí | `CHECK` mayor que `fecha_fin_anterior` | La fecha de fin que pide el arrendatario |
+| `importe` | `numeric(10,2)` | sí | `CHECK` mayor que 0 | Días de más × `objeto.precio_dia` al pedirla. Solo alquiler: sin entrega ni fianza nueva |
+| `estado` | enum `estado_ampliacion` | sí | `pendiente` (por defecto), `aceptada`, `rechazada`, `caducada` | Dónde está. **El dinero se deduce de aquí**: pendiente = bloqueado, aceptada = cobrado, rechazada o caducada = liberado |
+| `referencia_pago` | `text` | no | única | PaymentIntent del bloqueo, con la tarjeta guardada del alquiler. `null` si el alquiler no tiene pasarela (datos de demo o antiguos). Nunca sale en la API |
+| `caduca_en` | `timestamp` | sí | | `creada_en` + 48 h: hasta cuándo puede responder el propietario |
+| `respondida_en` | `timestamp` | no | | Cuándo se aceptó, se rechazó o caducó |
+| `creada_en` | `timestamp` | sí | por defecto ahora | Orden: la última es la que se enseña |
+
+| Decisión | Por qué |
+|---|---|
+| `pago` no cambia | `pago.reserva_id` es único y muchas consultas usan `reservation.payment` (1:1). La ampliación guarda su importe y su bloqueo en su propia fila. Al aceptarla (US-04.10) cambian `reserva.fecha_fin` y `reserva.precio_total`; mientras está pendiente, la reserva no cambia |
+| Una sola pendiente por alquiler | Se garantiza al insertar con `SELECT … FROM objeto … FOR UPDATE`, como al solicitar y al aceptar, sin índice parcial (no hay precedente en las migraciones y Prisma no lo modela). Probado con dos peticiones a la vez |
+| 48 h para responder | Como las solicitudes (#72). Un bloqueo fuera de sesión en Visa caduca a los ~4 días y 18 h (ADR 0003): sin plazo, el propietario podría aceptar sin bloqueo |
+| Caducidad «perezosa» | Sin tarea programada, como las solicitudes (#343). Una pendiente está vencida si `caduca_en` ha pasado, si `reserva.fecha_fin` es anterior a hoy (España) o si la reserva ya no está `en_curso`. Pasa a `caducada` al leer «Mis solicitudes» (cualquiera de las dos partes) o al pedir otra, y el bloqueo se suelta de mejor esfuerzo. Sin aviso |
+| Las pendientes no ocupan fechas | Como las solicitudes pendientes: no bloquean otras solicitudes ni salen en la demanda (US-04.07). Al pedirla, los días `(fecha_fin, fecha_fin_nueva]` no pueden solaparse con otra reserva `aceptada`, `pagada` o `en_curso` del objeto |
+| Límite razonable | La nueva fecha de fin, como mucho a un año de hoy (lo que deja consultar la demanda), y el nuevo `precio_total` tiene que caber en `numeric(10,2)`. Si no, 400 «El periodo es demasiado largo: revisa la fecha de fin.» |
+| Importe calculado en el servidor | El cuerpo solo lleva `endDate`. Días de más × `precio_dia` con `Decimal`, sin coma flotante |
+
+**Avisos** (`tipo_notificacion`, en la misma migración): `ampliacion_solicitada` al propietario al pedirla: «{arrendatario} quiere quedarse {objeto} hasta el {fecha}» (US-04.06); `ampliacion_aceptada` y `ampliacion_rechazada` al arrendatario (los usa US-04.10). Sin correo.
+
+**API** (`POST /api/reservas/:id/ampliacion` con `{ "endDate": "AAAA-MM-DD" }`; contrato completo en #65): solo el arrendatario de ese alquiler en curso. En `GET /api/usuarios/me/reservas` cada reserva lleva `item.dailyPrice`, `extension` (la última, sin la referencia del bloqueo) y `canRequestExtension`.
+
+**Datos de demo:** el «Patinete eléctrico plegable» de ana (marta en la demo), en curso de bruno (jordi) de ayer a mañana, y una reserva pagada de vecino3 del día +4 al +5. Repetir el seed borra las ampliaciones del patinete y sus avisos.
+
 ## Devolución con rider (Sprint 3 · US-05.10 · #733 · tarea #770)
 
 <!-- Tarea #770. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
@@ -1268,4 +1366,4 @@ La migración `crea_devolucion_rider` añade la tabla `devolucion_rider` (`Rider
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07), `verificacion_identidad` (US-01.5 y US-11.06), `devolucion_rider` (US-05.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07), `verificacion_identidad` (US-01.5 y US-11.06), `devolucion_rider` (US-05.10), `ampliacion` (US-04.06 y US-04.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-04.06, US-04.10 |

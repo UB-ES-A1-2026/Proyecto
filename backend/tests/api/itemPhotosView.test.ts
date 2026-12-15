@@ -72,6 +72,7 @@ describe('GET /api/objetos/:id: foto de quien publica', () => {
       id: ana.id,
       username: 'ana',
       photo: 'https://s3.test/ver/usuarios/ana.webp',
+      verified: false, // Tarea #767 (US-11.06), IA – revisado por Alex, 14/12/2026
     });
   });
 

@@ -72,10 +72,26 @@ function card(page: Page, section: 'Enviadas' | 'Recibidas', title: string): Loc
     .filter({ has: page.locator('.reservation-card-title', { hasText: title }) });
 }
 
+// Tarea #759: se espera a que la lista de «Mis solicitudes» haya llegado y pintado (la respuesta de
+// la API y el fin del esqueleto) antes de pulsar, y se pulsa una sola vez. No se reintenta el clic:
+// si la tarjeta se remontara tras otra recarga y perdiera lo desplegado, el test tiene que fallar, no
+// taparlo (Max, revisión de #840). Con la app en local la lista se pide una sola vez y la tarjeta no
+// se remonta. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 async function openCard(page: Page, section: 'Enviadas' | 'Recibidas', title: string) {
+  const listLoaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname.endsWith('/usuarios/me/reservas') &&
+      response.ok(),
+  );
   await page.goto('/mis-solicitudes');
+  await listLoaded;
+  await expect(page.getByText('Cargando tus solicitudes…')).toHaveCount(0);
   const reservation = card(page, section, title);
-  await reservation.locator('.reservation-card-toggle').click();
+  const toggle = reservation.locator('.reservation-card-toggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   return reservation;
 }
 
@@ -344,13 +360,13 @@ test.describe('US-09.01 Abrir una incidencia como propietario', () => {
 
       await login(page, ANA);
       const received = await openCard(page, 'Recibidas', CARPA);
-      await received.getByRole('button', { name: 'Abrir incidencia' }).click();
       const form = received.locator('form.incident-form');
+      await received.getByRole('button', { name: 'Abrir incidencia' }).click();
+      await expect(form).toBeVisible();
       await form.getByRole('radio', { name: 'Daño' }).check();
       await form.getByLabel('Descripción').fill(description);
-      await form.getByRole('button', { name: 'Abrir incidencia' }).click();
-
       const dialog = page.getByRole('dialog', { name: '¿Abrir una incidencia?' });
+      await form.getByRole('button', { name: 'Abrir incidencia' }).click();
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText(CARPA)).toBeVisible();
       await expect(dialog.getByText(/solicitada por bruno/)).toBeVisible();

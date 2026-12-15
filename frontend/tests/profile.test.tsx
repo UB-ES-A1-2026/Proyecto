@@ -24,6 +24,7 @@ function profile(overrides: Partial<PublicProfile> = {}): PublicProfile {
     items: [],
     isOwnProfile: true,
     verification: null,
+    verified: false,
     ...overrides,
   };
 }

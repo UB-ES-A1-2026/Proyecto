@@ -24,6 +24,7 @@ import {
   upsertDemoModerations,
   upsertDemoNotifications,
   upsertDemoOfferedDeliveries,
+  upsertDemoNeighbourReservations,
   upsertDemoReservations,
   upsertDemoRiders,
   upsertUsers,
@@ -53,6 +54,7 @@ import {
   canRenterOpenIncident,
 } from '../../src/services/incidentService.js';
 import { isKnownNeighborhood } from '../../src/services/neighborhoods.js';
+import { canRequestExtension } from '../../src/services/rentalExtension.js';
 import { resetDb } from '../helpers/db.js';
 import { createTestAdmin } from '../helpers/users.js';
 
@@ -65,7 +67,10 @@ const DEMO_PASSWORD = 'una-contraseña-larga';
 // devuelve en el armario (US-05.08) y el de la incidencia del arrendatario (US-09.04).
 const CARPA = 'Carpa plegable 3x3 para fiestas';
 const HAMACA = 'Hamaca de playa plegable';
+// Tarea #679 (US-05.09): finalizada al dejarlo en la taquilla de la vuelta.
+const SACO = 'Saco de dormir de plumas';
 const CAFETERA = 'Cafetera italiana para 6 tazas';
+const PATINETE = 'Patinete eléctrico plegable';
 // Tarea #770: en curso con la ida hecha por dani, para pedir un rider de vuelta (US-05.10).
 const RACLETTE = 'Máquina de raclette para 6';
 
@@ -409,11 +414,11 @@ describe('solicitudes de la demo', () => {
   it('deja un alquiler en curso, entregado y con la fianza cobrada, en el que el propietario puede abrir una incidencia', async () => {
     const userIds = await seedWithReservations();
 
-    // Hay cuatro en curso: la carpa (US-09.01), la hamaca (US-05.08), la cafetera (US-09.04) y la
-    // raclette (US-05.10, tarea #770).
+    // Hay cinco en curso: la carpa (US-09.01), la hamaca (US-05.08), la cafetera (US-09.04), el
+    // patinete (US-04.06, tarea #778) y la raclette (US-05.10, tarea #770).
     expect(
       await prisma.reservation.count({ where: { status: 'in_progress' } }),
-    ).toBe(4);
+    ).toBe(5);
     const rental = await prisma.reservation.findFirstOrThrow({
       where: { status: 'in_progress', item: { title: CARPA } },
       include: { item: true, delivery: true, payment: true, incident: true },
@@ -646,6 +651,82 @@ describe('solicitudes de la demo', () => {
     ).toBe(1);
   });
 
+  // Tarea #679 (US-05.09). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  it('deja el saco finalizado al dejarlo en la taquilla 1 de la Biblioteca Poblenou, sin código (US-05.09)', async () => {
+    const userIds = await seedWithReservations();
+
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { item: { title: SACO } },
+      include: {
+        item: true,
+        payment: true,
+        delivery: { include: { pickupPoint: true } },
+      },
+    });
+    expect(rental).toMatchObject({ status: 'finished', renterId: userIds[1] });
+    expect(rental.item.ownerId).toBe(userIds[0]);
+    expect(rental.payment).toMatchObject({
+      status: 'paid',
+      depositStatus: 'collected',
+    });
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: rental.delivery!.id },
+      include: { locker: true },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'inbound',
+      active: true,
+      depositedAt: expect.any(Date),
+      withdrawnAt: null,
+      codeHash: null,
+      locker: { number: 1 },
+    });
+    // Devuelta al dejarla (bug #738): la hora de la devolución es la del depósito.
+    expect(rental.delivery).toMatchObject({
+      status: 'delivered',
+      returnedAt: uses[0]!.depositedAt,
+      pickupPoint: { name: 'Biblioteca Poblenou - Manuel Arranz' },
+    });
+    // Es el único alquiler con taquilla en ese punto.
+    expect(
+      await prisma.lockerUse.count({
+        where: { locker: { pickupPointId: rental.delivery!.pickupPointId! } },
+      }),
+    ).toBe(1);
+  });
+
+  it('repetir el seed vuelve a dejar el saco dentro y sin código', async () => {
+    const userIds = await seedWithReservations();
+    const delivery = await prisma.delivery.findFirstOrThrow({
+      where: { reservation: { item: { title: SACO } } },
+    });
+    await prisma.lockerUse.updateMany({
+      where: { deliveryId: delivery.id },
+      data: { withdrawnAt: TODAY, active: null },
+    });
+
+    await upsertDemoReservations(prisma, userIds, TODAY);
+
+    const uses = await prisma.lockerUse.findMany({
+      where: { deliveryId: delivery.id },
+    });
+    expect(uses).toHaveLength(1);
+    expect(uses[0]).toMatchObject({
+      leg: 'inbound',
+      active: true,
+      withdrawnAt: null,
+      codeHash: null,
+    });
+    expect(
+      (
+        await prisma.reservation.findFirstOrThrow({
+          where: { id: delivery.reservationId },
+        })
+      ).status,
+    ).toBe('finished');
+  });
+
   it('repetir el seed vuelve a dejar la mochila dentro y sin código', async () => {
     const userIds = await seedWithReservations();
     const delivery = await prisma.delivery.findFirstOrThrow({
@@ -712,7 +793,7 @@ describe('solicitudes de la demo', () => {
   });
 
   // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 10/12/2026
-  it('deja un alquiler devuelto ayer, sin incidencia y con la fianza cobrada, y es el único en el que el propietario puede marcar «Ha vuelto en buen estado»', async () => {
+  it('deja un alquiler devuelto ayer, sin incidencia y con la fianza cobrada, y es el único fuera del armario en el que el propietario puede marcar «Ha vuelto en buen estado»', async () => {
     const userIds = await seedWithReservations();
 
     const reservations = await prisma.reservation.findMany({
@@ -721,17 +802,24 @@ describe('solicitudes de la demo', () => {
     const markable = reservations.filter((reservation) =>
       canMarkGoodCondition(reservation, TODAY),
     );
-    expect(markable).toHaveLength(1);
-    const [rental] = markable;
+    // Tarea #679: el saco, devuelto en el armario hace una hora, también está en sus 48 h (cuentan
+    // desde el depósito, bug #738); es de su e2e, no del de «Ha vuelto en buen estado».
+    expect(markable.map(({ item }) => item.title).sort()).toEqual([
+      SACO,
+      'Trona de viaje plegable',
+    ]);
+    const rental = markable.find(
+      ({ item }) => item.title === 'Trona de viaje plegable',
+    )!;
     expect(rental.item.title).toBe('Trona de viaje plegable');
     expect(rental.item.ownerId).toBe(userIds[2]);
     expect(rental.renterId).toBe(userIds[1]);
     expect(rental.status).toBe('finished');
     expect(rental.incident).toBeNull();
-    // Entregada y devuelta el día antes de cargar el seed: dentro de las 48 h.
+    // Entregada y devuelta 12 h antes de cargar el seed (relativo a `now`): dentro de las 48 h.
     expect(rental.delivery).toMatchObject({
       status: 'delivered',
-      returnedAt: new Date(TODAY.getTime() - 24 * 60 * 60 * 1000),
+      returnedAt: new Date(TODAY.getTime() - 12 * 60 * 60 * 1000),
     });
     expect(rental.payment).toMatchObject({
       status: 'paid',
@@ -1084,10 +1172,12 @@ describe('solicitudes de la demo', () => {
     });
     const twoDays = 48 * 60 * 60 * 1000;
     // Las finalizadas que se acaban de devolver (US-09.05) también tienen pago.
+    // Y la devuelta en el armario (US-05.09, tarea #679): dejarla la finalizó (bug #738).
     const returnedTitles = new Set(
-      DEMO_RESERVATIONS.filter(({ returned }) => returned).map(
-        ({ item }) => item.title,
-      ),
+      DEMO_RESERVATIONS.filter(
+        ({ returned, status, lockerDeposited }) =>
+          returned || (status === 'finished' && lockerDeposited),
+      ).map(({ item }) => item.title),
     );
 
     for (const reservation of reservations) {
@@ -1342,6 +1432,114 @@ describe('solicitudes de la demo', () => {
         where: { reservationId: cancelled.id },
       }),
     ).toBe(1);
+  });
+});
+
+// Tarea #778: seed de pedir más días. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+describe('pedir más días en la demo (US-04.06, #65)', () => {
+  const TODAY = new Date('2026-12-13T10:00:00.000Z');
+  const day = (offset: number) =>
+    new Date(Date.UTC(2026, 11, 13 + offset)).getTime();
+
+  async function seedExtension() {
+    const ownerIds = await seedDemo();
+    await upsertDemoReservations(prisma, ownerIds, TODAY);
+    const neighbourIds = await upsertUsers(
+      prisma,
+      demandNeighbours('demo.rentit.test'),
+      DEMO_PASSWORD,
+      4,
+    );
+    await upsertDemoNeighbourReservations(
+      prisma,
+      ownerIds,
+      neighbourIds,
+      TODAY,
+    );
+    const rental = await prisma.reservation.findFirstOrThrow({
+      where: { status: 'in_progress', item: { title: PATINETE } },
+      include: { item: true, delivery: true, payment: true, extensions: true },
+    });
+    return { ownerIds, neighbourIds, rental };
+  }
+
+  it('deja el patinete en curso, de ayer a mañana, en el que el arrendatario puede pedir más días', async () => {
+    const { ownerIds, rental } = await seedExtension();
+
+    expect(rental.item.ownerId).toBe(ownerIds[2]);
+    expect(rental.renterId).toBe(ownerIds[1]);
+    expect(rental.item.dailyPrice.toFixed(2)).toBe('10.00');
+    expect(rental.startDate.getTime()).toBe(day(-1));
+    expect(rental.endDate.getTime()).toBe(day(1));
+    expect(rental.delivery?.status).toBe('delivered');
+    // Sin pasarela: la ampliación se guarda sin bloqueo.
+    expect(rental.payment?.rentalReference).toBeNull();
+    expect(
+      canRequestExtension(
+        rental.renterId,
+        { ...rental, extensions: [] },
+        TODAY,
+      ),
+    ).toBe(true);
+  });
+
+  it('vecino3 tiene pagado el patinete los días +4 y +5: el +2 y el +3 quedan libres', async () => {
+    const { neighbourIds, rental } = await seedExtension();
+
+    const others = await prisma.reservation.findMany({
+      where: { itemId: rental.itemId, id: { not: rental.id } },
+    });
+    expect(others).toHaveLength(1);
+    expect(others[0]).toMatchObject({
+      renterId: neighbourIds[2],
+      status: 'paid',
+    });
+    expect(others[0]!.startDate.getTime()).toBe(day(4));
+    expect(others[0]!.endDate.getTime()).toBe(day(5));
+  });
+
+  it('repetir el seed borra las ampliaciones y sus avisos y lo deja otra vez en curso', async () => {
+    const { ownerIds, neighbourIds, rental } = await seedExtension();
+    await prisma.rentalExtension.create({
+      data: {
+        reservationId: rental.id,
+        previousEndDate: rental.endDate,
+        newEndDate: new Date(day(3)),
+        amount: 20,
+        expiresAt: new Date(TODAY.getTime() + 48 * 60 * 60 * 1000),
+      },
+    });
+    await prisma.notification.create({
+      data: {
+        userId: ownerIds[2]!,
+        type: 'extension_requested',
+        message: 'bruno quiere quedarse Patinete eléctrico plegable hasta el …',
+        reservationId: rental.id,
+      },
+    });
+
+    await upsertDemoReservations(prisma, ownerIds, TODAY);
+    await upsertDemoNeighbourReservations(
+      prisma,
+      ownerIds,
+      neighbourIds,
+      TODAY,
+    );
+
+    const again = await prisma.reservation.findUniqueOrThrow({
+      where: { id: rental.id },
+      include: { extensions: true },
+    });
+    expect(again.status).toBe('in_progress');
+    expect(again.extensions).toEqual([]);
+    expect(
+      await prisma.notification.count({
+        where: { reservationId: rental.id, type: 'extension_requested' },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.reservation.count({ where: { itemId: rental.itemId } }),
+    ).toBe(2);
   });
 });
 

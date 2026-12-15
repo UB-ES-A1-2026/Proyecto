@@ -11,6 +11,8 @@ type HelpSection = {
   note?: string;
 };
 
+// Mejora #758: «propietario» y «arrendatario» en toda la Ayuda, y «Mi perfil» sin pedir sesión.
+// Generado con asistencia de IA – revisado por Max, 14/12/2026.
 // Textos de «Consultar tus solicitudes» y «Editar un objeto» corregidos (bug #425): generado con
 // asistencia de IA (Claude), pendiente de revisión.
 // Página de ayuda (TR-08, #89). Una sección por flujo ya entregado en develop;
@@ -43,7 +45,8 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Una cuenta de rider no puede buscar, alquilar ni publicar objetos: solo ve el estado de su solicitud y sus trabajos.',
   },
-  // «Trabajos» del rider (US-10.01, #293): generado con asistencia de IA (Claude)
+  // «Trabajos» del rider (US-10.01, #293): generado con asistencia de IA (Claude). Mejora #754: los
+  // trabajos nuevos aparecen solos. Generado con asistencia de IA – revisado por Max, 14/12/2026.
   {
     id: 'trabajos',
     title: 'Aceptar trabajos de entrega',
@@ -52,7 +55,7 @@ const SECTIONS: HelpSection[] = [
       'En «Disponibles» verás las entregas agrupadas por día, cada una con el objeto, el barrio de recogida y el de entrega, la franja y la tarifa.',
       'Pulsa «Aceptar» en la que quieras hacer. Pasa a «Mis trabajos», con la dirección completa de la recogida y de la entrega y «Ver seguimiento», y puedes seguir aceptando otras.',
     ],
-    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista.',
+    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista. Los trabajos nuevos aparecen solos, sin recargar, cada pocos segundos mientras tienes la pantalla a la vista.',
   },
   {
     id: 'entregas-hechas',
@@ -82,7 +85,7 @@ const SECTIONS: HelpSection[] = [
         Pulsa «<Link to="/login">Iniciar sesión</Link>» en el menú.
       </>,
       'Escribe tu correo electrónico y tu contraseña.',
-      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mi perfil»), a esa página.',
+      'Pulsa «Iniciar sesión». Volverás a la página en la que estabas o, si intentabas abrir una página que pide sesión (como «Mis solicitudes»), a esa página.',
     ],
     note: 'Si el correo o la contraseña no son correctos, verás el error debajo del campo.',
   },
@@ -97,7 +100,7 @@ const SECTIONS: HelpSection[] = [
       'Verás tu foto, tu nombre de usuario, desde cuándo eres miembro, tu valoración media, tu bio y los objetos que tienes publicados. Tu correo electrónico solo lo ves tú.',
       'Para cambiar la foto o la bio, pulsa «Editar perfil». Puedes subir una foto JPG, PNG o WebP de hasta 5 MB o quitarla, y escribir una bio de hasta 500 caracteres. Después, pulsa «Guardar».',
     ],
-    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. Si no has iniciado sesión, «Mi perfil» primero te pedirá que lo hagas.',
+    note: 'Cualquiera puede ver tu perfil pulsando tu nombre en la ficha de uno de tus objetos. «Mi perfil» solo aparece en el menú cuando has iniciado sesión.',
   },
   // Tarea #765: pedir la verificación de identidad (US-01.5, #49). Generado con asistencia de IA –
   // revisado por Max, 14/12/2026
@@ -110,6 +113,8 @@ const SECTIONS: HelpSection[] = [
       </>,
       'Pulsa «Subir una foto» y elige una foto de tu DNI, NIE o pasaporte (JPG, PNG o WebP, hasta 5 MB). Verás cómo queda antes de enviarla; si no se lee bien, pulsa «Cambiar la foto».',
       'Pulsa «Enviar»: tu perfil mostrará «Verificación pendiente» hasta que la revisemos.',
+      // Tarea #768: la revisión del equipo (US-11.06). Generado con asistencia de IA – revisado por Max, 14/12/2026
+      'Cuando el equipo la revise, te avisaremos en la campana. Si la aprueba, tu perfil y tus objetos mostrarán «Verificado».',
     ],
     note: 'Solo la ve el equipo de Rentit para comprobar tu nombre. Si la rechazan, verás el motivo en tu perfil y podrás volver a pedirla. Las cuentas de rider no necesitan verificarse.',
   },
@@ -201,7 +206,7 @@ const SECTIONS: HelpSection[] = [
       'Verás los objetos que has guardado, del último al primero. Pulsa uno para abrir su ficha y alquilarlo.',
       'Para quitar uno de la lista, pulsa su corazón («Quitar de favoritos»): desaparece al momento.',
     ],
-    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su dueño los reanude. Los retirados ya no salen.',
+    note: 'Los objetos pausados salen con «Pausado» y no se pueden abrir ni alquilar hasta que su propietario los reanude. Los retirados ya no salen.',
   },
   {
     id: 'solicitar',
@@ -230,6 +235,7 @@ const SECTIONS: HelpSection[] = [
     note: 'Si ese día ya no queda ninguna hora del propietario, verás un aviso y no podrás continuar con rider: elige otra forma de entrega o cambia las fechas. Si al confirmar la hora ya no está disponible, pulsa «Cambiar la entrega» y elige otra.',
   },
   {
+    // Mejora #754: la lista se actualiza sola. Generado con asistencia de IA – revisado por Max, 14/12/2026.
     id: 'mis-solicitudes',
     title: 'Consultar tus solicitudes',
     steps: [
@@ -239,6 +245,7 @@ const SECTIONS: HelpSection[] = [
       </>,
       'En «Enviadas» están las que has pedido tú, y en «Recibidas», las que te han pedido por tus objetos.',
       'Pulsa una solicitud para ver el detalle: las fechas, cómo es la entrega y el desglose del importe (alquiler, entrega y total). Su estado puede ser «Pendiente», «Aceptada», «Pagada», «En curso», «Finalizada», «Rechazada», «Cancelada» o «Caducada».',
+      'La lista se actualiza sola: una solicitud nueva o un cambio de estado aparecen sin recargar la página, y se mantiene la que tenías abierta.',
     ],
   },
   // Mensajes (US-06.01 y US-06.02) con la mejora #716: generado con asistencia de IA – revisado por
@@ -313,7 +320,7 @@ const SECTIONS: HelpSection[] = [
       'En el armario, escanea el QR o escribe el código en su pantalla y pulsa «Abrir taquilla». Da igual si lo escribes en mayúsculas o minúsculas, con guion o sin él.',
       'Saldrá «Taquilla … abierta»: recoge el objeto y cierra la puerta. La entrega pasa a «Entregada» y el alquiler, a «En curso», sin que tengas que pulsar nada más.',
     ],
-    note: 'El código vale 30 minutos. Si caduca, pulsa «Pedir otro código»; al pedir otro, el anterior deja de valer. Si sales de la página, tendrás que pedir otro. Con 5 códigos equivocados en el mismo armario, se bloquea durante 10 minutos. Mientras el objeto está en el armario no hay «Ya tengo el objeto»: solo se saca con el código.',
+    note: 'El código vale 30 minutos. Si caduca, pulsa «Pedir otro código»; al pedir otro, el anterior deja de valer. Si sales de la página, tendrás que pedir otro. Con 5 códigos equivocados en el mismo armario, se bloquea durante 10 minutos. Mientras el objeto está en el armario no hay «Ya tengo el objeto»: solo se saca con el código. El mismo código sirve al propietario para recuperar el objeto que se ha devuelto en el armario (ver «Devolver el objeto en el armario»).',
   },
   // Devolver en el armario (US-05.08, #647): generado con asistencia de IA (Claude) – pendiente de
   // revisar por Kai
@@ -325,7 +332,8 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Devolver en el armario»: te guardamos una taquilla libre del mismo punto durante 2 horas y verás su número. Si cambias de idea, pulsa «Ya no lo dejaré en el armario».',
       // Bug #738: Generado con asistencia de IA – revisado por Alex, 14/12/2026
       'Deja el objeto en esa taquilla y pulsa «Ya lo he dejado»: el alquiler pasa a «Finalizada» y avisaremos al propietario. La entrega mostrará «Devuelto en el armario · esperando a …» hasta que lo saque.',
-      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Cuando lo saques, pulsa «Ya lo he recogido» y la taquilla quedará libre. Las 48 horas para revisar cómo ha vuelto cuentan desde que lo dejaron en el armario.',
+      // Tarea #661 (US-05.09): Generado con asistencia de IA – revisado por Max, 14/12/2026
+      'Si eres el propietario, en «Ver entrega» verás «Recoger del armario». Pulsa «Mostrar el código» y escríbelo en la pantalla del armario (o enséñale el QR): al abrirse la taquilla, el objeto es tuyo. El alquiler ya está «Finalizada» desde que lo dejaron, y las 48 horas para revisar cómo ha vuelto cuentan desde entonces.',
     ],
     note: 'En un punto de recogida no hay «He devuelto el objeto»: se devuelve en el armario. Si no quedan taquillas libres, inténtalo más tarde; si pasan las 2 horas sin confirmar, la taquilla se libera y tienes que pedir otra.',
   },
@@ -366,9 +374,9 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Solo se puede valorar un alquiler finalizado, una sola vez. La puntuación es obligatoria y el comentario lo verán otras personas en el perfil del propietario.',
   },
-  // Valorar al inquilino (US-08.02, #299): generado con asistencia de IA (Claude)
+  // Valorar al arrendatario (US-08.02, #299): generado con asistencia de IA (Claude)
   {
-    id: 'valorar-inquilino',
+    id: 'valorar-arrendatario',
     title: 'Valorar a quien te ha alquilado un objeto',
     steps: [
       'En «Mis solicitudes», abre en «Recibidas» un alquiler «Finalizado» y pulsa «Valorar a…».',
@@ -388,6 +396,18 @@ const SECTIONS: HelpSection[] = [
       'Pulsa «Abrir incidencia» y confírmalo en la ventana «¿Abrir una incidencia?». El alquiler mostrará «Incidencia abierta».',
     ],
     note: 'Avisamos al propietario y el admin revisa la incidencia y decide qué pasa con el pago. Cada alquiler tiene una sola incidencia: si ya la ha abierto el propietario, no verás el botón.',
+  },
+  // Tarea #779: «Pedir más días» (US-04.06, #65). Generado con asistencia de IA – revisado por Max, 14/12/2026
+  {
+    id: 'pedir-mas-dias',
+    title: 'Pedir más días de un alquiler',
+    steps: [
+      'En «Mis solicitudes», abre en «Enviadas» el alquiler, que tiene que estar «En curso», y pulsa «Pedir más días».',
+      'En el calendario verás tu alquiler marcado y tu fecha de fin actual con un borde discontinuo («Fin actual»). Los días de otras reservas salen como «Reservado» y no se pueden elegir. Elige la nueva fecha de fin: tiene que ser posterior a la actual.',
+      'Revisa los días de más y el importe, por ejemplo «2 días más × 10,00 € = 20,00 €», y pulsa «Confirmar y pagar».',
+      'El alquiler mostrará «Ampliación pendiente hasta el…» hasta que el propietario responda. Si acepta, la fecha de fin pasa a ser la nueva.',
+    ],
+    note: 'El importe se bloquea en la tarjeta con la que pagaste el alquiler, sin volver a escribirla, y solo se cobra si el propietario acepta; si la rechaza o no responde en 48 horas, se libera. La fianza no cambia. Solo puedes tener una ampliación pendiente a la vez y no puedes pedirla si ya ha pasado la fecha de fin. Si tu tarjeta pide confirmar el pago con tu banco (como la de prueba de 3D Secure), no se podrá bloquear: usa la 4242 4242 4242 4242.',
   },
   {
     id: 'cancelar',

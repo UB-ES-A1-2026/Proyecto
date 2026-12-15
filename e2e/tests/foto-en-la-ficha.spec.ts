@@ -113,7 +113,8 @@ test.describe('US-03.05 Ver la foto de quien publica en la ficha de un objeto', 
     expect(response.status()).toBe(200);
     const body = await response.json();
 
-    expect(Object.keys(body.owner).sort()).toEqual(['id', 'photo', 'username']);
+    // Tarea #767: owner.verified (US-11.06). Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    expect(Object.keys(body.owner).sort()).toEqual(['id', 'photo', 'username', 'verified']);
     expect(body.owner.username).toBe('ana');
     expect(body.owner.photo === null || typeof body.owner.photo === 'string').toBe(true);
     const json = JSON.stringify(body);

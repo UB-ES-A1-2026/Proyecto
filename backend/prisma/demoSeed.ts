@@ -28,6 +28,7 @@ import {
   DEMO_DEMAND_REQUESTS,
   DEMO_ITEMS,
   DEMO_MODERATIONS,
+  DEMO_NEIGHBOUR_RESERVATIONS,
   DEMO_OFFERED_DELIVERIES,
   DEMO_RESERVATIONS,
   DEMO_RIDER_DELIVERIES,
@@ -372,6 +373,13 @@ async function upsertDemoReservation(
   // Repetir el seed borra las valoraciones hechas al probar: vuelve a salir «Valorar» (#295).
   await prisma.rating.deleteMany({ where: { reservationId: id } });
 
+  // El objeto que está en la taquilla 1 (US-05.07 y US-05.09) se dejó hace una hora.
+  const lockerAssignedAt = new Date(today.getTime() - 70 * 60 * 1000);
+  const lockerDepositedAt = new Date(
+    lockerAssignedAt.getTime() + 10 * 60 * 1000,
+  );
+  const returnedInLocker =
+    reservation.status === 'finished' && reservation.lockerDeposited === true;
   const delivery = {
     ...(await demoDeliveryData(
       prisma,
@@ -389,11 +397,21 @@ async function upsertDemoReservation(
       deliveredAt: data.startDate,
       returnedAt: new Date(today.getTime() - DAY_MS),
     }),
-    // Devuelta ayer (US-09.05, #477): entregada el día de inicio y devuelta el día antes del seed.
+    // Devuelta hace 12 h (US-09.05, #477): entregada el día de inicio y devuelta 12 h antes del seed,
+    // relativo a `now` (no a medianoche) para que la ventana de 48 h dure 36 h más y un e2e que
+    // cruce la medianoche UTC no la pierda. Tarea #759: generado con asistencia de IA – revisado por Alex Matos, 15/12/2026
     ...(reservation.returned && {
       status: 'delivered' as const,
       deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
-      returnedAt: new Date(today.getTime() - DAY_MS),
+      returnedAt: new Date(today.getTime() - 12 * 60 * 60 * 1000),
+    }),
+    // Devuelta en el armario hace una hora (US-05.09, #593 · tarea #679): desde el bug #738, dejarla
+    // en la taquilla de la vuelta la finaliza, y la hora de la devolución es la del depósito.
+    // Generado con asistencia de IA – revisado por Alex, 14/12/2026
+    ...(returnedInLocker && {
+      status: 'delivered' as const,
+      deliveredAt: new Date(data.startDate.getTime() + 10 * 60 * 60 * 1000),
+      returnedAt: lockerDepositedAt,
     }),
   };
   const savedDelivery = await prisma.delivery.upsert({
@@ -409,22 +427,24 @@ async function upsertDemoReservation(
   await prisma.riderReturn.deleteMany({ where: { reservationId: id } });
 
   // Con el objeto ya dentro de la taquilla 1 del punto (US-05.07, #668), sin código: lo dejaron hace
-  // una hora. Ida en las pagadas y vuelta en las en curso.
+  // una hora. Ida en las pagadas y vuelta en las en curso y en las finalizadas al dejarlo (#679).
   // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 13/12/2026
   if (reservation.lockerDeposited && savedDelivery.pickupPointId) {
     const locker = await prisma.locker.findFirstOrThrow({
       where: { pickupPointId: savedDelivery.pickupPointId, number: 1 },
       select: { id: true },
     });
-    const assignedAt = new Date(today.getTime() - 70 * 60 * 1000);
     await prisma.lockerUse.create({
       data: {
         lockerId: locker.id,
         deliveryId: savedDelivery.id,
-        leg: reservation.status === 'in_progress' ? 'inbound' : 'outbound',
-        assignedAt,
-        expiresAt: new Date(assignedAt.getTime() + 2 * 60 * 60 * 1000),
-        depositedAt: new Date(assignedAt.getTime() + 10 * 60 * 1000),
+        leg:
+          reservation.status === 'in_progress' || returnedInLocker
+            ? 'inbound'
+            : 'outbound',
+        assignedAt: lockerAssignedAt,
+        expiresAt: new Date(lockerAssignedAt.getTime() + 2 * 60 * 60 * 1000),
+        depositedAt: lockerDepositedAt,
       },
     });
   }
@@ -486,10 +506,18 @@ async function upsertDemoReservation(
           'delivery_offered',
           'delivery_chosen',
           'delivery_not_chosen',
+          // Tarea #778: el aviso de pedir más días (US-04.06), que se borra con sus ampliaciones.
+          'extension_requested',
+          'extension_accepted',
+          'extension_rejected',
         ],
       },
     },
   });
+  // Tarea #778: ampliaciones. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+  // Las ampliaciones pedidas al probar (US-04.06, #65) desaparecen y vuelve a salir «Pedir más días».
+  // Se borran aquí porque no se borran con la reserva (onDelete: Restrict).
+  await prisma.rentalExtension.deleteMany({ where: { reservationId: id } });
 
   // Pagos (US-07.01, #72): la pendiente tiene el importe bloqueado («autorizado») y la pagada,
   // cobrado. Al repetir el seed se rehace el pago, por si se ha cambiado al probar. Las aceptadas
@@ -502,6 +530,7 @@ async function upsertDemoReservation(
     reservation.status === 'paid' ||
     reservation.status === 'in_progress' ||
     (reservation.status === 'finished' && reservation.returned === true) ||
+    returnedInLocker ||
     reservation.status === 'cancelled';
   if (hasPayment) {
     const paymentStatus = reservation.incident
@@ -526,7 +555,9 @@ async function upsertDemoReservation(
             ? 'collected'
             : reservation.status === 'cancelled'
               ? 'released'
-              : reservation.status === 'in_progress' || reservation.returned
+              : reservation.status === 'in_progress' ||
+                  reservation.returned ||
+                  returnedInLocker
                 ? startedDepositStatus(reservation.days)
                 : 'pending'
           : null,
@@ -607,6 +638,31 @@ export async function upsertDemoRiderJobs(
   }
 
   return DEMO_RIDER_JOBS.length;
+}
+
+// Tarea #778: reservas de vecinos. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Crea o actualiza las reservas de DEMO_NEIGHBOUR_RESERVATIONS (US-04.06, #65): pagadas, de un vecino
+// a un objeto de la lista de dueños. Va después de crear los vecinos (demandNeighbours). Repetir el
+// seed las deja igual, con las fechas contadas desde hoy. Devuelve cuántas ha creado o actualizado.
+export async function upsertDemoNeighbourReservations(
+  prisma: PrismaClient,
+  ownerIds: readonly string[],
+  neighbourIds: readonly string[],
+  today = new Date(),
+): Promise<number> {
+  for (const reservation of DEMO_NEIGHBOUR_RESERVATIONS) {
+    const ownerId = ownerIds[reservation.item.owner];
+    const renterId = neighbourIds[reservation.neighbour];
+    if (!ownerId || !renterId) {
+      throw new Error(
+        `Faltan usuarios para la reserva de «${reservation.item.title}»`,
+      );
+    }
+
+    await upsertDemoReservation(prisma, ownerId, renterId, reservation, today);
+  }
+
+  return DEMO_NEIGHBOUR_RESERVATIONS.length;
 }
 
 // Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 12/12/2026
