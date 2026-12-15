@@ -341,6 +341,24 @@ RENTIT_DEMO_PASSWORD=… RENTIT_FOTOS_OBJETOS=… RENTIT_FOTOS_PERFILES=… \
 
 El script se salta los objetos y los perfiles que **ya tienen foto**, así que se puede repetir. Sale con error si alguna cuenta no entra o si falta un objeto en «Mis objetos» (por ejemplo, porque no se han cargado los datos de demo). Cuidado en producción: son las cuentas y los objetos reales de la demo, así que se prueba antes en preproducción.
 
+Las fotos de los objetos que no tienen la cuenta delante (las del Sprint 3 y las de TR-13) se llaman solo `<título del objeto>.jpg`, en la misma carpeta.
+
+#### Fotos de la entrega y la devolución (TR-13, #885)
+
+La API no deja subir fotos del estado a un alquiler ya terminado. Por eso el seed de la demo crea las filas de `foto_estado` de los alquileres recién devueltos (`DEMO_RECENT_RETURNS` en `backend/prisma/demoData.ts`) con **claves fijas**, `reservas/demo/<alquiler>/entrega/1.jpg` y `…/devolucion/1.jpg`, y `backend/scripts/subir-fotos-estado-demo.mjs` sube los bytes a esas claves **directamente al bucket**, con la API de S3. Se lanza después de «Datos de demo», desde `backend/` (usa `@aws-sdk/client-s3`, que ya es del backend):
+
+```bash
+# Dry-run: dice qué subiría
+S3_ENDPOINT=… S3_REGION=… S3_BUCKET=… S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… \
+RENTIT_FOTOS_ESTADO=<carpeta> node scripts/subir-fotos-estado-demo.mjs
+# Subida de verdad
+… node scripts/subir-fotos-estado-demo.mjs --subir
+```
+
+- Las variables `S3_*` son las mismas que las del backend del entorno (staging o producción, paso 6). Las pone quien lo ejecuta y no se guardan en ningún sitio.
+- La carpeta tiene una foto por clave: `<alquiler> · entrega.jpg` y `<alquiler> · devolucion.jpg` (por ejemplo, `guitarra-laura · devolucion.jpg`).
+- Se salta las claves que ya tienen fichero, así que se puede repetir. Con `--reemplazar`, las vuelve a subir.
+
 ## Armario: la IP del cliente (US-05.07)
 
 <!-- Bug #873: resultado de la comprobación en preproducción. Generado con asistencia de IA – revisado por Alex, 15/12/2026 -->
