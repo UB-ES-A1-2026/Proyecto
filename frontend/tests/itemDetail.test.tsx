@@ -82,6 +82,22 @@ describe('pantalla de detalle del objeto (US-03.03, #58)', () => {
     expect(container).not.toHaveTextContent('ana@rentit.test');
   });
 
+  // Tarea #768: insignia «Verificado» (US-11.06). Va después del enlace, así el texto sigue
+  // empezando por «Publicado por ana». Generado con asistencia de IA – revisado por Max, 14/12/2026
+  it('«Publicado por» lleva «Verificado» después del nombre solo si el propietario lo está', async () => {
+    mockFetch(() => Response.json({ ...ITEM, owner: { ...ITEM.owner, verified: true } }));
+    const { unmount } = renderRoute('/objetos/taladro-1');
+    const owner = await screen.findByRole('region', { name: 'Propietario' });
+    expect(owner).toHaveTextContent(/^APublicado por ana · VerificadoEnviar mensaje$/);
+    unmount();
+
+    mockFetch(() => Response.json({ ...ITEM, owner: { ...ITEM.owner, verified: false } }));
+    renderRoute('/objetos/taladro-1');
+    expect(await screen.findByRole('region', { name: 'Propietario' })).not.toHaveTextContent(
+      'Verificado',
+    );
+  });
+
   // La foto de perfil de quien publica, junto a su nombre (US-03.05, wireframe pantalla 2).
   // Generado con asistencia de IA (Claude), pendiente de revisión.
   it('enseña la foto de perfil de quien publica en lugar de su inicial', async () => {

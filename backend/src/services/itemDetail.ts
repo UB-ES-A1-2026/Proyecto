@@ -30,7 +30,14 @@ export interface ItemDetail {
   // propietario (para rellenar el formulario de editar). Nunca en la API pública.
   address?: string | null;
   // photo: URL de lectura de su foto de perfil, o null (la misma que da su perfil público).
-  owner: { id: string; username: string; photo: string | null };
+  // Tarea #767: verified para la insignia «Verificado» (US-11.06). Generado con asistencia de IA –
+  // revisado por Alex, 14/12/2026
+  owner: {
+    id: string;
+    username: string;
+    photo: string | null;
+    verified: boolean;
+  };
   createdAt: Date;
 }
 
@@ -63,6 +70,7 @@ export function toItemDetail(
       id: item.owner.id,
       username: item.owner.username,
       photo: ownerPhoto,
+      verified: item.owner.verified,
     },
     createdAt: item.createdAt,
   };
