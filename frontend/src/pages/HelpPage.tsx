@@ -45,7 +45,8 @@ const SECTIONS: HelpSection[] = [
     ],
     note: 'Una cuenta de rider no puede buscar, alquilar ni publicar objetos: solo ve el estado de su solicitud y sus trabajos.',
   },
-  // «Trabajos» del rider (US-10.01, #293): generado con asistencia de IA (Claude)
+  // «Trabajos» del rider (US-10.01, #293): generado con asistencia de IA (Claude). Mejora #754: los
+  // trabajos nuevos aparecen solos. Generado con asistencia de IA – revisado por Max, 14/12/2026.
   {
     id: 'trabajos',
     title: 'Aceptar trabajos de entrega',
@@ -54,7 +55,7 @@ const SECTIONS: HelpSection[] = [
       'En «Disponibles» verás las entregas agrupadas por día, cada una con el objeto, el barrio de recogida y el de entrega, la franja y la tarifa.',
       'Pulsa «Aceptar» en la que quieras hacer. Pasa a «Mis trabajos», con la dirección completa de la recogida y de la entrega y «Ver seguimiento», y puedes seguir aceptando otras.',
     ],
-    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista.',
+    note: 'Hasta que aceptas un trabajo solo ves los barrios. Si otro rider lo ha aceptado antes que tú, verás «Ya asignado a otro rider» y desaparece de la lista. Los trabajos nuevos aparecen solos, sin recargar, cada pocos segundos mientras tienes la pantalla a la vista.',
   },
   {
     id: 'entregas-hechas',
@@ -232,6 +233,7 @@ const SECTIONS: HelpSection[] = [
     note: 'Si ese día ya no queda ninguna hora del propietario, verás un aviso y no podrás continuar con rider: elige otra forma de entrega o cambia las fechas. Si al confirmar la hora ya no está disponible, pulsa «Cambiar la entrega» y elige otra.',
   },
   {
+    // Mejora #754: la lista se actualiza sola. Generado con asistencia de IA – revisado por Max, 14/12/2026.
     id: 'mis-solicitudes',
     title: 'Consultar tus solicitudes',
     steps: [
@@ -241,6 +243,7 @@ const SECTIONS: HelpSection[] = [
       </>,
       'En «Enviadas» están las que has pedido tú, y en «Recibidas», las que te han pedido por tus objetos.',
       'Pulsa una solicitud para ver el detalle: las fechas, cómo es la entrega y el desglose del importe (alquiler, entrega y total). Su estado puede ser «Pendiente», «Aceptada», «Pagada», «En curso», «Finalizada», «Rechazada», «Cancelada» o «Caducada».',
+      'La lista se actualiza sola: una solicitud nueva o un cambio de estado aparecen sin recargar la página, y se mantiene la que tenías abierta.',
     ],
   },
   // Mensajes (US-06.01 y US-06.02) con la mejora #716: generado con asistencia de IA – revisado por

@@ -101,6 +101,15 @@ export function sseResponse() {
   };
 }
 
+// Las pantallas que escuchan el canal (mejora #754) abren `/eventos/stream` además de pedir sus datos:
+// en los tests que responden a todo igual, el canal queda abierto y callado.
+export function withIdleStream(
+  handler: (input: RequestInfo | URL, init?: RequestInit) => Response | Promise<Response>,
+) {
+  return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+    String(input).endsWith('/eventos/stream') ? sseResponse().response : handler(input, init);
+}
+
 // Armario del punto de recogida (US-05.03, #641). Generado con asistencia de IA (Claude) – pendiente de
 // revisar por Kai.
 export const LOCKER: DeliveryLocker = {

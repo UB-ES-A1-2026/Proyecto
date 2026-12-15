@@ -200,6 +200,18 @@ describe('página de ayuda (#89)', () => {
     }
   });
 
+  // Mejora #754. Generado con asistencia de IA – revisado por Max, 14/12/2026.
+  it('explica que «Mis solicitudes» y los trabajos disponibles se actualizan solos', () => {
+    renderRoute('/ayuda');
+
+    expect(screen.getByRole('region', { name: 'Consultar tus solicitudes' })).toHaveTextContent(
+      'La lista se actualiza sola',
+    );
+    expect(screen.getByRole('region', { name: 'Aceptar trabajos de entrega' })).toHaveTextContent(
+      'Los trabajos nuevos aparecen solos',
+    );
+  });
+
   // US-05.06 (#587): generado con asistencia de IA (Claude) – revisado por Kai Oliveros, 12/12/2026.
   it('«Elegir la hora de entrega por rider» explica las franjas del propietario y el aviso', () => {
     renderRoute('/ayuda');

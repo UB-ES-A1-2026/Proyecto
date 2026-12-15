@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderRoute } from './renderRoute';
+import { withIdleStream } from './trackingFixtures';
 
 const SESSION = {
   token: 'token-de-prueba',
@@ -62,7 +63,9 @@ describe('layout y navegación (#21)', () => {
 
   it('navega a mis solicitudes con sesión', async () => {
     localStorage.setItem('rentit.session', JSON.stringify(SESSION));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ sent: [], received: [] }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      withIdleStream(() => Response.json({ sent: [], received: [] })),
+    );
     const { router } = renderRoute('/');
 
     await userEvent.setup().click(mainNav().getByRole('link', { name: 'Mis solicitudes' }));
