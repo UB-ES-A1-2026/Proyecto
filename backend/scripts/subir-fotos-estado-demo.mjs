@@ -90,14 +90,15 @@ for (const alquiler of ALQUILERES) {
     const key = clave(alquiler, fase);
     const fichero = path.join(CARPETA, `${alquiler} · ${fase}.jpg`);
     try {
+      // Primero el bucket: si ya tiene la foto, no hace falta el fichero local.
+      if (!REEMPLAZAR && (await existe(key))) {
+        console.log(`  ${key}: ya tiene foto`);
+        continue;
+      }
       const info = await stat(fichero).catch(() => null);
       if (!info) {
         errores++;
         console.log(`  ✗ ${key}: falta el fichero «${path.basename(fichero)}»`);
-        continue;
-      }
-      if (!REEMPLAZAR && (await existe(key))) {
-        console.log(`  ${key}: ya tiene foto`);
         continue;
       }
       if (!SUBIR) {
