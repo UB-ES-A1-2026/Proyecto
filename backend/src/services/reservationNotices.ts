@@ -3,6 +3,7 @@
 // Nadie recibe aviso de lo que acaba de hacer él mismo (decisión del 01/12 en la tarea #466).
 // Generado con asistencia de IA (Claude) – revisado por Alex Matos, 01/12/2026
 import type { NewNotification } from './notificationService.js';
+import { formatDateRange } from './reservationEmails.js';
 
 // Lo mínimo de una reserva para avisar: quién la pide, de quién es el objeto y cuál.
 export interface NoticeReservation {
@@ -460,6 +461,24 @@ export function depositReleased(
       userId: renterId,
       type: 'deposit_released',
       message: `${item.owner.username} ha confirmado que ${item.title} ha vuelto en buen estado. ${deposit}`,
+      reservationId: id,
+    },
+  ];
+}
+
+// Tarea #778: aviso de la ampliación. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+// Al propietario: el arrendatario pide quedarse el objeto más días (US-04.06, #65). La fecha, como
+// en los correos: «16 de diciembre de 2026».
+export function extensionRequested(
+  reservation: NoticeReservation,
+  newEndDate: Date,
+): NewNotification[] {
+  const { id, item, renter } = reservation;
+  return [
+    {
+      userId: item.owner.id,
+      type: 'extension_requested',
+      message: `${renter.username} quiere quedarse ${item.title} hasta ${formatDateRange(newEndDate, newEndDate)}`,
       reservationId: id,
     },
   ];

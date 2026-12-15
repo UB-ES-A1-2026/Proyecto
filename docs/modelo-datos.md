@@ -35,6 +35,7 @@ erDiagram
   USUARIO ||--o{ VALORACION : "escribe"
   USUARIO ||--o{ VALORACION : "recibe"
   RESERVA ||--o| INCIDENCIA : "puede tener"
+  RESERVA ||--o{ AMPLIACION : "se amplía con"
   OBJETO ||--o{ CONVERSACION : "se habla de"
   USUARIO ||--o{ CONVERSACION : "pregunta (interesado)"
   CONVERSACION ||--o{ MENSAJE : "contiene"
@@ -268,6 +269,18 @@ erDiagram
     id usuario_id PK "FK, PK con objeto_id"
     id objeto_id PK "FK"
     fecha_hora creado_en
+  }
+  AMPLIACION {
+    id id PK
+    id reserva_id FK
+    fecha fecha_fin_anterior
+    fecha fecha_fin_nueva "mayor que la anterior (CHECK)"
+    decimal importe "mayor que 0 (CHECK)"
+    enum estado "pendiente | aceptada | rechazada | caducada"
+    texto referencia_pago UK "opcional"
+    fecha_hora caduca_en
+    fecha_hora respondida_en "opcional"
+    fecha_hora creada_en
   }
 ```
 
@@ -603,7 +616,7 @@ Se crea en la migración `crea_notificacion` como parte de US-06.03 (#71, tarea 
 |---|---|---|---|---|
 | `id` | `uuid` | sí | PK | |
 | `usuario_id` | `uuid` | sí | FK → `usuario`, se borra con él | Quién lo recibe |
-| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
+| `tipo` | enum `tipo_notificacion` | sí | `solicitud_recibida`, `solicitud_aceptada`, `solicitud_rechazada`, `solicitud_cancelada`, `estado_entrega`, `valoracion_recibida`, `incidencia_abierta` (US-09.01), `entrega_sin_rider`, `otra_entrega_ofrecida` (US-05.04), `entrega_elegida`, `entrega_sin_elegir` (US-05.05), `incidencia_resuelta` (US-11.04), `fianza_liberada` (US-09.05), `ampliacion_solicitada` (US-04.06), `ampliacion_aceptada`, `ampliacion_rechazada` (US-04.10), `verificacion_pedida` (US-01.5), `verificacion_aprobada`, `verificacion_rechazada` (US-11.06) | Qué ha pasado; decide a qué pantalla lleva |
 | `mensaje` | `varchar(300)` | sí | | El texto que se ve, ya montado (p. ej. «Han aceptado tu solicitud de Taladro percutor Bosch») |
 | `reserva_id` | `uuid` | no | FK → `reserva`, se borra con ella | La solicitud de la que habla |
 | `leida` | `boolean` | sí | por defecto `false` | Resaltada y contada en la campana mientras es `false` |
@@ -1210,6 +1223,41 @@ La migración `tipos_incidencia_arrendatario` añade dos valores a `tipo_inciden
 
 **Datos de demo:** un segundo alquiler en curso: la cafetera italiana de ana (laura en la demo), que ya tiene bruno (jordi). Así bruno puede abrir la incidencia desde «Enviadas» sin tocar la carpa, que es del e2e de US-09.01. Repetir el seed borra la incidencia.
 
+## Tabla `ampliacion` (Sprint 3 · US-04.06 · #65 · tarea #778)
+
+> Tarea #778: tabla `ampliacion`. Generado con asistencia de IA – revisado por Alex, 14/12/2026
+
+Se crea en la migración `crea_ampliacion`, la **única** de US-04.06 Pedir más días (#65) y US-04.10 Aceptar o rechazar una ampliación (#590). Una fila por cada vez que el arrendatario pide más días de un alquiler en curso; puede haber varias por alquiler, pero **como mucho una pendiente**.
+
+| Campo | Tipo | Obligatorio | Restricciones | Para qué |
+|---|---|---|---|---|
+| `id` | `uuid` | sí | PK | También es la clave de idempotencia del bloqueo en Stripe (`extension_<id>`) |
+| `reserva_id` | `uuid` | sí | FK → `reserva`, `ON DELETE RESTRICT`; índice con `creada_en` | El alquiler que se amplía |
+| `fecha_fin_anterior` | `date` | sí | | `reserva.fecha_fin` al pedirla |
+| `fecha_fin_nueva` | `date` | sí | `CHECK` mayor que `fecha_fin_anterior` | La fecha de fin que pide el arrendatario |
+| `importe` | `numeric(10,2)` | sí | `CHECK` mayor que 0 | Días de más × `objeto.precio_dia` al pedirla. Solo alquiler: sin entrega ni fianza nueva |
+| `estado` | enum `estado_ampliacion` | sí | `pendiente` (por defecto), `aceptada`, `rechazada`, `caducada` | Dónde está. **El dinero se deduce de aquí**: pendiente = bloqueado, aceptada = cobrado, rechazada o caducada = liberado |
+| `referencia_pago` | `text` | no | única | PaymentIntent del bloqueo, con la tarjeta guardada del alquiler. `null` si el alquiler no tiene pasarela (datos de demo o antiguos). Nunca sale en la API |
+| `caduca_en` | `timestamp` | sí | | `creada_en` + 48 h: hasta cuándo puede responder el propietario |
+| `respondida_en` | `timestamp` | no | | Cuándo se aceptó, se rechazó o caducó |
+| `creada_en` | `timestamp` | sí | por defecto ahora | Orden: la última es la que se enseña |
+
+| Decisión | Por qué |
+|---|---|
+| `pago` no cambia | `pago.reserva_id` es único y muchas consultas usan `reservation.payment` (1:1). La ampliación guarda su importe y su bloqueo en su propia fila. Al aceptarla (US-04.10) cambian `reserva.fecha_fin` y `reserva.precio_total`; mientras está pendiente, la reserva no cambia |
+| Una sola pendiente por alquiler | Se garantiza al insertar con `SELECT … FROM objeto … FOR UPDATE`, como al solicitar y al aceptar, sin índice parcial (no hay precedente en las migraciones y Prisma no lo modela). Probado con dos peticiones a la vez |
+| 48 h para responder | Como las solicitudes (#72). Un bloqueo fuera de sesión en Visa caduca a los ~4 días y 18 h (ADR 0003): sin plazo, el propietario podría aceptar sin bloqueo |
+| Caducidad «perezosa» | Sin tarea programada, como las solicitudes (#343). Una pendiente está vencida si `caduca_en` ha pasado, si `reserva.fecha_fin` es anterior a hoy (España) o si la reserva ya no está `en_curso`. Pasa a `caducada` al leer «Mis solicitudes» (cualquiera de las dos partes) o al pedir otra, y el bloqueo se suelta de mejor esfuerzo. Sin aviso |
+| Las pendientes no ocupan fechas | Como las solicitudes pendientes: no bloquean otras solicitudes ni salen en la demanda (US-04.07). Al pedirla, los días `(fecha_fin, fecha_fin_nueva]` no pueden solaparse con otra reserva `aceptada`, `pagada` o `en_curso` del objeto |
+| Límite razonable | La nueva fecha de fin, como mucho a un año de hoy (lo que deja consultar la demanda), y el nuevo `precio_total` tiene que caber en `numeric(10,2)`. Si no, 400 «El periodo es demasiado largo: revisa la fecha de fin.» |
+| Importe calculado en el servidor | El cuerpo solo lleva `endDate`. Días de más × `precio_dia` con `Decimal`, sin coma flotante |
+
+**Avisos** (`tipo_notificacion`, en la misma migración): `ampliacion_solicitada` al propietario al pedirla: «{arrendatario} quiere quedarse {objeto} hasta el {fecha}» (US-04.06); `ampliacion_aceptada` y `ampliacion_rechazada` al arrendatario (los usa US-04.10). Sin correo.
+
+**API** (`POST /api/reservas/:id/ampliacion` con `{ "endDate": "AAAA-MM-DD" }`; contrato completo en #65): solo el arrendatario de ese alquiler en curso. En `GET /api/usuarios/me/reservas` cada reserva lleva `item.dailyPrice`, `extension` (la última, sin la referencia del bloqueo) y `canRequestExtension`.
+
+**Datos de demo:** el «Patinete eléctrico plegable» de ana (marta en la demo), en curso de bruno (jordi) de ayer a mañana, y una reserva pagada de vecino3 del día +4 al +5. Repetir el seed borra las ampliaciones del patinete y sus avisos.
+
 ## Devolución con rider (Sprint 3 · US-05.10 · #733 · tarea #770)
 
 <!-- Tarea #770. Generado con asistencia de IA – revisado por Alex, 14/12/2026 -->
@@ -1268,4 +1316,4 @@ La migración `crea_devolucion_rider` añade la tabla `devolucion_rider` (`Rider
 | S0 | `usuario`, `sesion` | US-01.1, US-01.2, US-01.3 |
 | S1 | `categoria`, `objeto`, `foto_objeto`, `reserva` | US-02.x, US-03.x, US-04.01–04.04 |
 | S2 | `solicitud_rider` (US-10.03), `retirada_objeto` (US-11.03), `pago`, `cancelacion`, `punto_recogida`, `entrega`, `valoracion` (+ campos de perfil y rider en `usuario`) | US-07.01, US-04.05, US-05.01–05.02, US-10.01, US-10.03, US-11.03, US-08.x, US-01.4 |
-| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07), `verificacion_identidad` (US-01.5 y US-11.06), `devolucion_rider` (US-05.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04 |
+| S3 | `foto_estado` (US-09.02), `bloqueo_usuario` (US-11.01), `favorito` (US-02.06), `taquilla` y `uso_taquilla` (US-05.03), `intento_armario` (US-05.07), `verificacion_identidad` (US-01.5 y US-11.06), `devolucion_rider` (US-05.10), `ampliacion` (US-04.06 y US-04.10); previstas: `conversacion`, `mensaje`, `notificacion`, `incidencia` | US-06.x, US-09.x, US-11.01, US-11.04, US-04.06, US-04.10 |

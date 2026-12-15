@@ -2,6 +2,7 @@
 # en cada PR hacia develop, staging, main y las ramas de historia (feature/**, estrategia de #160).
 # Generado con asistencia de IA (Claude) – revisado por Marc Sanz, 25/10/2026
 # Generado con asistencia de IA (Claude) – revisado por Maxim Nicolau, 11/11/2026
+# Tarea #759 (TR-11): concurrencia solo en PR, caché de Chromium e informe de Playwright siempre. Generado con asistencia de IA – revisado por Alex Matos, 14/12/2026
 name: CI
 
 on:
@@ -11,10 +12,11 @@ on:
     branches: [develop, main, staging]
   workflow_dispatch:
 
-# Si se sube otro commit al mismo PR, se cancela la ejecución anterior.
+# Si se sube otro commit al mismo PR, se cancela la ejecución anterior. En un push a develop, staging o
+# main no: cada commit tiene que acabar en verde o en rojo, no en «cancelled» (#759).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -210,21 +212,48 @@ jobs:
           cat backend.log frontend.log
           exit 1
 
+      - name: Dependencias de los e2e
+        working-directory: e2e
+        run: npm ci
+
+      # El navegador se guarda por versión de @playwright/test: si no cambia, no se vuelve a descargar (#759).
+      - name: Versión de Playwright
+        id: playwright
+        working-directory: e2e
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Instalar Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      # Con el navegador en caché solo faltan las librerías del sistema, que no se guardan.
+      - name: Instalar las librerías de Chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        working-directory: e2e
+        run: npx playwright install-deps chromium
+
       - name: Tests e2e (Chromium)
         working-directory: e2e
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npx playwright test
+        run: npx playwright test
 
       - name: Logs de los servidores
         if: failure()
         run: cat backend.log frontend.log
 
+      # Siempre, también con todo en verde: un test que pasa al reintentar solo se ve en el informe (#759).
       - name: Informe de Playwright
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: informe-playwright
           path: e2e/playwright-report/
+          if-no-files-found: ignore
           retention-days: 7
